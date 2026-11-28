@@ -32,6 +32,8 @@ function get_the_ID() { return $GLOBALS['pid'] ?? 0; }
 function sanitize_key($k) { return strtolower(preg_replace('/[^a-z0-9_-]/i', '', (string) $k)); }
 function get_permalink($i = 0) { return 'https://x.test/p'; }
 function wp_date($f, $t) { return date($f, $t); }
+if (!function_exists('date_i18n')) { function date_i18n($f, $t = null) { return date($f, $t ?? time()); } }
+if (!function_exists('wp_nonce_field')) { function wp_nonce_field(...$a) { return ''; } }
 if (!function_exists('wp_date')) { function wp_date($f, $t = null) { return date($f, $t); } }
 if (!function_exists('add_query_arg')) { function add_query_arg($a, $u) { return $u . '?' . http_build_query($a); } }
 if (!function_exists('admin_url')) { function admin_url($p) { return 'http://x/' . $p; } }

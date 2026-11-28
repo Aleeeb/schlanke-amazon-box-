@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.93.1
+ * Version: 0.93.4
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.93.1';
+    const VERSION = '0.93.4';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -117,6 +117,11 @@ final class SAB {
         add_filter('pre_do_shortcode_tag', [__CLASS__, 'ord_pre'], 10, 4);
         add_filter('do_shortcode_tag',     [__CLASS__, 'ord_post'], 10, 4);
         add_filter('do_shortcode_tag',     [__CLASS__, 'kreis_post'], 20, 4);
+        add_action('post_updated',         [__CLASS__, 'karte_seit_beitrag'], 10, 3);   // neues Produkt im Artikel: Zählung der Karte beginnt neu
+        add_action('update_option_sab_tausch', [__CLASS__, 'karte_seit_regeln'], 10, 2);   // neue oder entfernte Austausch-Regel: ebenso
+        add_action('add_option_sab_tausch', function ($o, $v) { self::karte_seit_regeln('', $v); }, 10, 2);
+        add_action('sab_karte_seit_ermitteln', [__CLASS__, 'karte_seit_ermitteln']);   // einmalig nach dem Update: Startdatum je Karte aus dem Artikelverlauf
+        add_action('admin_init', function () { if (get_option('sab_karte_seit_v') !== '1' && function_exists('wp_next_scheduled') && !wp_next_scheduled('sab_karte_seit_ermitteln')) { wp_schedule_single_event(time() + 30, 'sab_karte_seit_ermitteln'); } });
         add_filter('the_content',          [__CLASS__, 'ord_reset'], 9);
         add_filter('the_content',          [__CLASS__, 'attr_reparieren'], 8);
         add_filter('the_content',          [__CLASS__, 'karte_punkt'], 8);
@@ -622,13 +627,13 @@ final class SAB {
             $h .= '<p class="description">' . count($schwach) . ' Produkte, schwächste zuerst. „Testen“ zeigt das Produkt groß und dazu bis zu 12 Ersatzvorschläge; es wird nichts geändert.</p><table class="widefat striped" style="max-width:1100px"><thead><tr><th></th><th>Produkt</th><th>Score</th><th>Daten</th><th>Seiten</th><th></th></tr></thead><tbody>';
             foreach (array_slice($schwach, 0, 40) as $a) {
                 $x = (array) $d['items'][$a];
-                $h .= '<tr><td style="width:72px">' . self::mini_bild($a, $x) . '</td><td><strong>' . esc_html(self::anzeige_name($a, $d, [])) . '</strong><br><code>' . esc_html($a) . '</code></td><td><strong>' . (int) $sc[$a] . '</strong></td><td><small>' . self::lern_datenzeile($x) . '</small></td><td>' . count((array) ($fund[$a] ?? [])) . '</td><td>' . $fm('lernen_start', ['sab_alt' => $a], 'Testen', 'button button-primary') . '</td></tr>';
+                $h .= '<tr><td style="width:72px">' . self::amazon_link($a, self::mini_bild($a, $x)) . '</td><td>' . self::amazon_link($a, '<strong>' . esc_html(self::anzeige_name($a, $d, [])) . '</strong> &#8599;', 'color:#2271b1;text-decoration:none') . '<br><code>' . esc_html($a) . '</code></td><td><strong>' . (int) $sc[$a] . '</strong></td><td><small>' . self::lern_datenzeile($x) . '</small></td><td>' . count((array) ($fund[$a] ?? [])) . '</td><td>' . $fm('lernen_start', ['sab_alt' => $a], 'Testen', 'button button-primary') . '</td></tr>';
             }
             return $h . '</tbody></table>' . (count($schwach) > 40 ? '<p class="description">Die ersten 40 sind gezeigt; Schwelle senken, um die schlechtesten zuerst zu sehen.</p>' : '') . self::lernen_erledigt_html($namen);
         }
         $alt = (string) $sim['alt']; $liste = (array) $sim['liste']; $pos = (int) ($sim['pos'] ?? 0); $xa = (array) ($d['items'][$alt] ?? []); $trotz = (array) get_option('sab_trotz', []);
         $sca = $xa ? (int) self::score(array_merge($xa, ['trotz' => isset($trotz[$alt])]))[0] : 0;
-        $h .= '<div style="border:2px solid #b32d2e;background:#fff8f8;padding:12px 16px;margin:12px 0"><h3 style="margin-top:0">Dieses Produkt soll ersetzt werden:</h3><div style="display:flex;gap:16px;align-items:center">' . self::mini_bild($alt, $xa, 140) . '<div><p style="font-size:15px;margin:0 0 4px"><strong>' . esc_html(self::anzeige_name($alt, $d, [])) . '</strong> <code>' . esc_html($alt) . '</code></p><p style="margin:0 0 4px">Score <strong>' . $sca . '</strong>' . (isset($xa['preis']) && $xa['preis'] !== '' ? ' · ' . esc_html((string) $xa['preis']) : '') . '</p><p style="margin:0"><small>' . self::lern_datenzeile($xa) . '</small></p></div></div></div>';
+        $h .= '<div style="border:2px solid #b32d2e;background:#fff8f8;padding:12px 16px;margin:12px 0"><h3 style="margin-top:0">Dieses Produkt soll ersetzt werden:</h3><div style="display:flex;gap:16px;align-items:center">' . self::amazon_link($alt, self::mini_bild($alt, $xa, 140)) . '<div><p style="font-size:15px;margin:0 0 4px">' . self::amazon_link($alt, '<strong>' . esc_html(self::anzeige_name($alt, $d, [])) . '</strong> &#8599;', 'color:#2271b1;text-decoration:none') . ' <code>' . esc_html($alt) . '</code></p><p style="margin:0 0 4px">Score <strong>' . $sca . '</strong>' . (isset($xa['preis']) && $xa['preis'] !== '' ? ' · ' . esc_html((string) $xa['preis']) : '') . '</p><p style="margin:0"><small>' . self::lern_datenzeile($xa) . '</small></p></div></div></div>';
         $h .= '<div style="border:2px solid #2271b1;background:#fff;padding:8px 16px;margin:12px 0"><h3>Welcher Vorschlag passt als Ersatz?</h3><div style="display:flex;flex-wrap:wrap;gap:12px">';
         $gezeigt = 0;
         $kachel = function (string $t, string $v) { return '<span style="flex:1 1 90px;min-width:90px;background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px;padding:4px 6px;text-align:center"><span style="display:block;font-size:11px;color:#50575e">' . esc_html($t) . '</span><span style="display:block;font-size:18px;font-weight:700">' . esc_html($v) . '</span></span>'; };
@@ -639,7 +644,7 @@ final class SAB {
             $st = isset($x['sterne']) && $x['sterne'] !== null ? '★ ' . str_replace('.', ',', (string) $x['sterne']) : '★ –';
             $an = isset($x['anzahl']) && $x['anzahl'] !== null ? (string) (int) $x['anzahl'] : '–';
             $lt = isset($x['liefertage']) && $x['liefertage'] !== null ? 'Ø ' . str_replace('.', ',', (string) round((float) $x['liefertage'], 1)) . ' Tage' : '–';
-            $h .= '<div style="border:1px solid #c3c4c7;padding:10px;flex:1 1 320px;max-width:100%;box-sizing:border-box"><div style="display:flex;gap:10px;align-items:center">' . self::mini_bild($a, $x) . '<span style="flex:1;min-width:0"><strong>' . esc_html(($namen[$a] ?? '') ?: self::kurzname_aus_titel((string) ($x['titel'] ?? ''))) . '</strong><br><small>' . esc_html((string) ($x['preis'] ?? '')) . ' · <code>' . esc_html($a) . '</code></small></span><span style="text-align:center;flex:none"><span style="display:block;font-size:34px;line-height:1;font-weight:800;color:#2271b1">' . (int) ($c['score'] ?? 0) . '</span><small>Score</small></span></div>'
+            $h .= '<div style="border:1px solid #c3c4c7;padding:10px;flex:1 1 320px;max-width:100%;box-sizing:border-box"><div style="display:flex;gap:10px;align-items:center">' . self::amazon_link($a, self::mini_bild($a, $x)) . '<span style="flex:1;min-width:0">' . self::amazon_link($a, '<strong>' . esc_html(($namen[$a] ?? '') ?: self::kurzname_aus_titel((string) ($x['titel'] ?? ''))) . '</strong> &#8599;', 'color:#2271b1;text-decoration:none') . '<br><small>' . esc_html((string) ($x['preis'] ?? '')) . ' · <code>' . esc_html($a) . '</code></small></span><span style="text-align:center;flex:none"><span style="display:block;font-size:34px;line-height:1;font-weight:800;color:#2271b1">' . (int) ($c['score'] ?? 0) . '</span><small>Score</small></span></div>'
                 . '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">' . $kachel('Titel', $pc('titel')) . $kachel('Produktart', $pc('art')) . $kachel('Preis', $pc('preis')) . $kachel('Provision', $pc('prov')) . $kachel('Lieferung/Prime', $pc('liefer')) . '</div>'
                 . '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">' . $kachel('Sterne', $st) . $kachel('Bewertungen', $an) . $kachel('Lieferzeit', $lt) . '</div>'
                 . '<p style="margin:4px 0"><small>' . self::lern_datenzeile($x) . '</small></p>'
@@ -654,6 +659,12 @@ final class SAB {
 
     /** Schwelle für „schwacher Score“ im Reiter Lernen (Standard 40). */
     public static function lern_schwelle(): int { return max(1, min(100, (int) get_option('sab_lern_schwelle', 40))); }
+
+    /** Link zur Amazon-Produktseite im Land dieser Webseite (Backend, ohne Partner-Tag, damit eigene Klicks nicht zählen). */
+    private static function amazon_link(string $asin, string $inner, string $stil = 'text-decoration:none;color:inherit'): string {
+        $l = self::land(''); if (!isset(self::LAENDER[$l]) || !preg_match('/^[A-Z0-9]{10}$/', $asin)) { return $inner; }
+        return '<a href="' . esc_url('https://' . self::LAENDER[$l][0] . '/dp/' . $asin) . '" target="_blank" rel="noopener noreferrer" title="Bei Amazon ansehen" style="' . $stil . '">' . $inner . '</a>';
+    }
 
     /** Kurze Datenzeile eines Produkts wie in der Übersicht: Sterne, Prime, Lieferzeit, Versand, Provision. */
     private static function lern_datenzeile(array $x): string {
@@ -1449,7 +1460,7 @@ final class SAB {
         if ($prime === null) { return '<span style="' . $b . 'border:1px dashed #999;color:#888" title="Prime unbekannt">prime ?</span>'; }
         return $prime
             ? '<span style="' . $b . 'background:#0a6fb7;color:#fff" title="Prime">&#10003; prime</span>'
-            : '<span style="' . $b . 'background:#eee;color:#999;text-decoration:line-through" title="kein Prime">prime</span>';
+            : '<span style="' . $b . 'background:#f0f0f1;color:#50575e;font-style:normal" title="kein Prime">kein Prime</span>';
     }
 
     private static function scorezelle(array $x): string {
@@ -2724,12 +2735,181 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
     public static function klickrate_kreis(string $asin): string {
         $k = self::klickraten(); if (!$k['v'] && !$k['seite'] && !$k['alle']) { return ''; }
         self::$kr_gesetzt = true;
-        $n = $k['seite'][$asin][0] ?? 0; $b = $k['seite'][$asin][1] ?? 0;
-        $rate = $k['v'] > 0 ? $n / $k['v'] : 0.0; $ref = $k['avg'];
-        $kl = $k['v'] < 30 ? 'g' : ($ref <= 0 ? 'g' : ($rate >= $ref * 1.25 ? 'gr' : ($rate <= $ref * 0.75 ? 'r' : 'y')));
+        $v = (int) $k['v']; $n = $k['seite'][$asin][0] ?? 0; $b = $k['seite'][$asin][1] ?? 0;
+        $seit = self::karte_seit_fuer($asin);
+        if ($seit !== '') { [$v, $n, $b] = self::karte_zahlen_seit($asin, $seit); }   // Produkt neu auf dieser Seite: nur zählen, seit es hier steht
+        $rate = $v > 0 ? $n / $v : 0.0; $ref = $k['avg'];
+        $kl = $v < 30 ? 'g' : ($ref <= 0 ? 'g' : ($rate >= $ref * 1.25 ? 'gr' : ($rate <= $ref * 0.75 ? 'r' : 'y')));
         $pz = fn(float $x): string => str_replace('.', ',', (string) round($x * 100, 1)) . ' %';
-        $tip = 'Klickrate dieser Karte auf dieser Seite: ' . $pz($rate) . ' (' . $n . ' Klicks bei ' . $k['v'] . ' Aufrufen in 90 Tagen; davon Bild/Titel ' . $b . ', Knopf/Text ' . ($n - $b) . '). Über alle Seiten: ' . (isset($k['alle'][$asin]) ? $pz((float) $k['alle'][$asin]) : 'noch keine Daten') . '. Schnitt aller Karten: ' . $pz($ref) . '.' . ($k['v'] < 30 ? ' Noch zu wenige Aufrufe für eine Aussage.' : '');
-        return '<span class="sab-kr sab-kr-' . $kl . '" title="' . esc_attr($tip) . '">' . esc_html($pz($rate)) . '</span><span class="sab-kr-n" title="Aufrufe dieser Seite mit Produkten und Klicks auf dieses Produkt, 90 Tage">' . esc_html(number_format((int) $k['v'], 0, ',', '.')) . ' Sichtungen<br>' . esc_html(number_format((int) $n, 0, ',', '.')) . ' Klicks</span>';
+        $sd = $seit !== '' ? date('d.m.', (int) strtotime($seit . ' 00:00:00 UTC')) : '';
+        $zr = $seit !== '' ? ' seit ' . $sd . ' (Produkt seit diesem Tag auf dieser Seite; was vorher gezählt wurde, gehörte zum alten Produkt und zählt nicht mit)' : ' in 90 Tagen';
+        $tip = 'Klickrate dieser Karte auf dieser Seite: ' . $pz($rate) . ' (' . $n . ' Klicks bei ' . $v . ' Aufrufen' . $zr . '; davon Bild/Titel ' . $b . ', Knopf/Text ' . ($n - $b) . '). Über alle Seiten: ' . (isset($k['alle'][$asin]) ? $pz((float) $k['alle'][$asin]) : 'noch keine Daten') . '. Schnitt aller Karten: ' . $pz($ref) . '.' . ($v < 30 ? ' Noch zu wenige Aufrufe für eine Aussage.' : '');
+        return '<span class="sab-kr sab-kr-' . $kl . '" title="' . esc_attr($tip) . '">' . esc_html($pz($rate)) . '</span><span class="sab-kr-n" title="Aufrufe dieser Seite mit Produkten und Klicks auf dieses Produkt, ' . ($seit !== '' ? 'seit das Produkt hier steht (' . esc_attr($sd) . ')' : '90 Tage') . '">' . esc_html(number_format($v, 0, ',', '.')) . ' Sichtungen' . ($seit !== '' ? ' seit ' . esc_html($sd) : '') . '<br>' . esc_html(number_format((int) $n, 0, ',', '.')) . ' Klicks</span>';
+    }
+
+    // ---------- Zählung je Karte neu starten, wenn ein anderes Produkt auf die Seite kommt ----------
+    // Option sab_karte_seit: [Beitrags-ID => [ASIN => Tag (UTC), seit dem das Produkt dort steht]], ohne Zeitgrenze. Ohne Eintrag gilt wie bisher: 90 Tage.
+
+    /** ASINs in einem Artikeltext (Platzhalter und feste Amazon-Links). */
+    public static function seit_asins(string $c): array {
+        $out = [];
+        if (preg_match_all('#(?<![A-Za-z0-9])(B0[A-Za-z0-9]{8})(?![A-Za-z0-9])#i', $c, $m)) { $out = array_merge($out, $m[1]); }
+        if (preg_match_all('#(?:\basins?=["\'][^"\']*?|/dp/|/gp/product/)([0-9]{9}[0-9Xx])(?![A-Za-z0-9])#i', $c, $m)) { $out = array_merge($out, $m[1]); }   // Bücher (ISBN-10) nur an eindeutigen Stellen
+        return array_values(array_unique(array_map('strtoupper', $out)));
+    }
+
+    /** Artikel gespeichert (Editor oder Plugin-Austausch): neue Produkte bekommen „seit heute“, entfernte verlieren ihren Eintrag. */
+    public static function karte_seit_beitrag($id, $nach, $vor): void {
+        if (!is_object($nach) || !is_object($vor) || !in_array((string) ($nach->post_type ?? ''), ['post', 'page'], true)) { return; }
+        $a0 = self::seit_asins((string) ($vor->post_content ?? '')); $a1 = self::seit_asins((string) ($nach->post_content ?? ''));
+        $dazu = array_diff($a1, $a0); $weg = array_diff($a0, $a1);
+        if (!$dazu && !$weg) { return; }
+        $m = (array) get_option('sab_karte_seit', []); $id = (int) $id; $heute = gmdate('Y-m-d');
+        foreach ($weg as $a) { unset($m[$id][$a]); }
+        foreach ($dazu as $a) { $m[$id][$a] = $heute; $g = self::getauscht($a); if ($g !== $a) { $m[$id][$g] = $heute; } }   // angezeigt wird ggf. das Produkt aus der Austausch-Regel
+        if (empty($m[$id])) { unset($m[$id]); }
+        update_option('sab_karte_seit', $m, false); delete_transient('sab_kaum');
+    }
+
+    /** Austausch-Regeln geändert: auf allen Seiten mit dem alten Produkt beginnt die Zählung für das jetzt angezeigte neu. */
+    public static function karte_seit_regeln($alt, $neu): void {
+        $r0 = self::tausch_regeln_lesen((string) $alt); $r1 = self::tausch_regeln_lesen((string) $neu);
+        $betroffen = [];
+        foreach (array_unique(array_merge(array_keys($r0), array_keys($r1))) as $a) {
+            if (($r0[$a] ?? '') === ($r1[$a] ?? '')) { continue; }
+            $betroffen[$a] = array_values(array_filter([$a, $r0[$a] ?? '', $r1[$a] ?? '']));
+        }
+        if (!$betroffen) { return; }
+        $m = (array) get_option('sab_karte_seit', []); $heute = gmdate('Y-m-d');
+        foreach (self::fundstellen(array_keys($betroffen)) as $a => $posts) {
+            foreach (array_keys((array) $posts) as $pid) { foreach ($betroffen[$a] ?? [] as $x) { $m[(int) $pid][$x] = $heute; } }
+        }
+        update_option('sab_karte_seit', $m, false); delete_transient('sab_kaum');
+    }
+
+    /** Erster Tag mit Seitenaufrufen im Zähler (davor gibt es keine Sichtungen, nur Klicks). */
+    private static function zaehl_start(): string {
+        global $wpdb;
+        $d = isset($wpdb) && method_exists($wpdb, 'get_var') ? (string) $wpdb->get_var('SELECT MIN(tag) FROM ' . self::seiten_tabelle()) : '';
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) ? $d : gmdate('Y-m-d');
+    }
+
+    /** Ab welchem Tag ein Produkt ununterbrochen im Artikel steht, aus dem Versionsverlauf (Revisionen). '' = nicht sicher feststellbar. */
+    public static function seit_aus_verlauf(string $asin, array $versionen, string $veroeffentlicht, bool $geaendert): string {
+        // $versionen: [[Tag, Inhalt], …] neueste zuerst
+        $d = '';
+        foreach ($versionen as [$tag, $inhalt]) {
+            if (!in_array($asin, self::seit_asins((string) $inhalt), true)) { return $d; }   // hier fehlte es noch: ab der nächsten Version steht es drin
+            $d = (string) $tag;
+        }
+        if (!$versionen) { return $geaendert ? '' : $veroeffentlicht; }   // nie geändert: steht seit der Veröffentlichung drin
+        return $veroeffentlicht !== '' && $veroeffentlicht < $d ? $veroeffentlicht : $d;   // in allen Versionen enthalten: seit der Veröffentlichung
+    }
+
+    /**
+     * Startdatum für jede Karte setzen, die noch keins hat. $heute = true: alle Karten beginnen heute neu (Knopf „neu starten“).
+     * Sonst aus dem Versionsverlauf des Artikels und dem Austausch-Protokoll, nie früher als der Beginn der Aufrufzählung.
+     */
+    public static function karte_seit_ermitteln(bool $heute = false): int {
+        global $wpdb;
+        if (!isset($wpdb)) { return 0; }
+        if (function_exists('set_time_limit')) { @set_time_limit(300); }
+        $start = $heute ? gmdate('Y-m-d') : self::zaehl_start();
+        $m = $heute ? [] : (array) get_option('sab_karte_seit', []);
+        $regel_tag = [];   // angezeigtes Produkt einer Austausch-Regel => Tag der Regel (aus dem Auto-Austausch-Protokoll)
+        foreach ((array) get_option('sab_auto_log', []) as $l) { if (!empty($l['neu']) && !empty($l['ts'])) { $regel_tag[(string) $l['neu']] = gmdate('Y-m-d', (int) $l['ts']); } }
+        $rows = (array) $wpdb->get_results("SELECT ID, post_date_gmt, post_modified_gmt, post_content FROM {$wpdb->posts} WHERE post_status='publish' AND post_type IN ('post','page') AND (post_content LIKE '%amazon.%' OR post_content LIKE '%[amz\\_%' OR post_content LIKE '%[aawp%' OR post_content LIKE '%[amazon %' OR post_content LIKE '%amzn.%')", ARRAY_A);
+        $n = 0;
+        foreach ($rows as $r) {
+            $pid = (int) $r['ID']; $asins = self::seit_asins((string) $r['post_content']);
+            if (!$asins) { continue; }
+            $versionen = null;
+            foreach ($asins as $a) {
+                $zeige = self::getauscht($a);
+                if (!$heute && isset($m[$pid][$zeige])) { continue; }
+                if ($heute) { $d = $start; }
+                else {
+                    if ($versionen === null) {
+                        $versionen = [[substr((string) $r['post_modified_gmt'], 0, 10), (string) $r['post_content']]];
+                        if (function_exists('wp_get_post_revisions')) { foreach (array_slice((array) wp_get_post_revisions($pid, ['order' => 'DESC', 'orderby' => 'date ID', 'check_enabled' => false]), 0, 300) as $rv) { $versionen[] = [substr((string) $rv->post_date_gmt, 0, 10), (string) $rv->post_content]; } }
+                    }
+                    $nur_aktuell = count($versionen) === 1;
+                    $d = self::seit_aus_verlauf($a, $nur_aktuell ? [] : $versionen, substr((string) $r['post_date_gmt'], 0, 10), (string) $r['post_modified_gmt'] !== (string) $r['post_date_gmt']);
+                    if ($zeige !== $a) { $d = max($d, $regel_tag[$zeige] ?? $start); }   // durch Regel ersetzt: frühestens ab der Regel (unbekannt: Zählbeginn)
+                    if ($d === '' || $d < $start) { $d = $start; }   // unbekannt oder vor dem Zählbeginn: ab Zählbeginn
+                }
+                $m[$pid][$zeige] = $d; if ($zeige !== $a && !isset($m[$pid][$a])) { $m[$pid][$a] = $d; }
+                $n++;
+            }
+        }
+        update_option('sab_karte_seit', $m, false); delete_transient('sab_kaum');
+        update_option('sab_karte_seit_v', '1', false);
+        return $n;
+    }
+
+    const KAUM_RATE = 1000;   // Warnung, wenn weniger als 1 Klick auf so viele Sichtungen kommt (Shogen 27.11.: erst mal 1:1000)
+    const KAUM_MIN = 3000;    // erst ab so vielen Sichtungen seit dem Einsetzen urteilen (vorher ist 0 oder 1 Klick noch Zufall)
+
+    /** Karten, die an ihrer Stelle kaum geklickt werden: [[pid, asin, seit, sichtungen, klicks], …], schlechteste zuerst. 6 Stunden zwischengespeichert. */
+    public static function kaum_geklickt(bool $frisch = false): array {
+        $c = $frisch ? false : get_transient('sab_kaum');
+        if (is_array($c)) { return $c; }
+        global $wpdb; $out = [];
+        if (!isset($wpdb) || !method_exists($wpdb, 'prepare')) { return $out; }
+        $rate = max(1, (int) apply_filters('sab_kaum_rate', self::KAUM_RATE)); $min = max(1, (int) apply_filters('sab_kaum_min', self::KAUM_MIN));
+        $sicht = [];
+        foreach ((array) get_option('sab_karte_seit', []) as $pid => $liste) {
+            $pid = (int) $pid; if ($pid <= 0 || !function_exists('get_permalink') || (function_exists('get_post_status') && get_post_status($pid) !== 'publish')) { continue; }
+            $pfad = self::pfad_sauber((string) get_permalink($pid)); if ($pfad === '') { continue; }
+            foreach ((array) $liste as $asin => $seit) {
+                $asin = (string) $asin; if (self::getauscht($asin) !== $asin || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $seit)) { continue; }   // nur das tatsächlich angezeigte Produkt
+                $sk = $pfad . '|' . $seit;
+                if (!isset($sicht[$sk])) { $sicht[$sk] = (int) $wpdb->get_var($wpdb->prepare('SELECT COALESCE(SUM(n),0) FROM ' . self::seiten_tabelle() . ' WHERE pfad = %s AND tag >= %s', $pfad, $seit)); }
+                if ($sicht[$sk] < $min) { continue; }
+                $k = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . self::klicktabelle() . ' WHERE pfad = %s AND asin = %s AND ts >= %s', $pfad, $asin, $seit . ' 00:00:00'));
+                if ($k * $rate < $sicht[$sk]) { $out[] = [$pid, $asin, (string) $seit, $sicht[$sk], $k]; }
+            }
+        }
+        usort($out, fn($a, $b) => ($a[4] / max(1, $a[3])) <=> ($b[4] / max(1, $b[3])) ?: $b[3] <=> $a[3]);
+        set_transient('sab_kaum', $out, 6 * HOUR_IN_SECONDS);
+        return $out;
+    }
+
+    /** Austausch-Reiter: Abschnitt „Wird kaum geklickt“ mit Link direkt zur Stelle (dort „⇄ tauschen“). */
+    private static function kaum_geklickt_html(array $namen): string {
+        $l = self::kaum_geklickt(!empty($_GET['sab_kaum_neu']));
+        $rate = max(1, (int) apply_filters('sab_kaum_rate', self::KAUM_RATE)); $min = max(1, (int) apply_filters('sab_kaum_min', self::KAUM_MIN));
+        $fz = fn(int $x): string => number_format($x, 0, ',', '.');
+        $h = '<h3 style="margin-top:1.5em">Wird kaum geklickt (' . count($l) . ')</h3><p class="description" style="max-width:820px">Karten mit weniger als 1 Klick auf ' . $fz($rate) . ' Sichtungen an ihrer Stelle, gezählt ab dem Tag, seit dem das Produkt dort steht. Bewertet wird erst ab ' . $fz($min) . ' Sichtungen. Nach einem Tausch beginnt die Zählung neu, die Zeile verschwindet dann. Stand höchstens 6 Stunden alt, <a href="' . esc_url(add_query_arg('sab_kaum_neu', '1')) . '">jetzt neu berechnen</a>.</p>';
+        if (!$l) { return $h . '<p>Keine Karte liegt darunter.</p>'; }
+        $h .= '<table class="widefat striped" style="max-width:980px"><thead><tr><th>Seite</th><th>Produkt</th><th>steht dort seit</th><th>Sichtungen</th><th>Klicks</th><th>Klickrate</th><th></th></tr></thead><tbody>';
+        foreach (array_slice($l, 0, 50) as [$pid, $asin, $seit, $v, $k]) {
+            $url = (string) get_permalink($pid); $t = function_exists('get_the_title') ? (string) get_the_title($pid) : '';
+            $h .= '<tr><td><a href="' . esc_url($url) . '" target="_blank" rel="noopener">' . esc_html($t !== '' ? $t : $url) . '</a></td><td>' . esc_html((string) ($namen[$asin] ?? '')) . ' <code>' . esc_html($asin) . '</code></td><td>' . esc_html(date('d.m.Y', (int) strtotime($seit . ' 00:00:00 UTC'))) . '</td><td>' . $fz($v) . '</td><td>' . $fz($k) . '</td><td>' . ($k > 0 ? '1 zu ' . $fz((int) round($v / $k)) : 'kein Klick') . '</td>'
+                . '<td><a class="button button-small" href="' . esc_url(add_query_arg('sab_zeige', $asin, $url)) . '" target="_blank" rel="noopener">Stelle zeigen und tauschen</a></td></tr>';
+        }
+        return $h . '</tbody></table>' . (count($l) > 50 ? '<p class="description">Gezeigt werden die 50 schwächsten von ' . count($l) . '.</p>' : '');
+    }
+
+    /** Tag, seit dem dieses Produkt auf der gerade angezeigten Seite steht; leer = unbekannt (stand schon vor 0.93.3 dort, dann zählen wie bisher 90 Tage). */
+    private static function karte_seit_fuer(string $asin): string {
+        $pid = function_exists('get_queried_object_id') ? (int) get_queried_object_id() : 0;
+        if ($pid <= 0) { return ''; }
+        $m = (array) get_option('sab_karte_seit', []);
+        $d = (string) ($m[$pid][$asin] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) { return ''; }   // ohne Zeitgrenze: gezählt wird, solange das Produkt hier steht (Messdaten werden standardmäßig nie gelöscht)
+        return $d;
+    }
+
+    /** Aufrufe dieser Seite und Klicks auf dieses Produkt hier ab einem Tag: [Aufrufe, Klicks, davon Bild/Titel]. Nur für Redakteure. */
+    private static function karte_zahlen_seit(string $asin, string $seit): array {
+        global $wpdb;
+        if (!isset($wpdb) || !method_exists($wpdb, 'prepare')) { return [0, 0, 0]; }
+        $pfad = substr((string) wp_parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH), 0, 190);
+        static $v = [];
+        if (!isset($v[$seit])) { $v[$seit] = (int) $wpdb->get_var($wpdb->prepare('SELECT COALESCE(SUM(n),0) FROM ' . self::seiten_tabelle() . ' WHERE pfad = %s AND tag >= %s', $pfad, $seit)); }
+        $r = (array) $wpdb->get_row($wpdb->prepare('SELECT COUNT(*) n, SUM(typ=\'bild\') b FROM ' . self::klicktabelle() . ' WHERE pfad = %s AND asin = %s AND ts >= %s', $pfad, $asin, $seit . ' 00:00:00'), ARRAY_A);
+        return [$v[$seit], (int) ($r['n'] ?? 0), (int) ($r['b'] ?? 0)];
     }
 
     /** Eigene Produktbilder: Zeilen „ASIN | Mediathek-ID oder Bildadresse“ => [ASIN => Wert]. */
@@ -5201,6 +5381,11 @@ JS;
     private static function statistik_html(): string {
         global $wpdb;
         if (!isset($wpdb)) { return '<p>Keine Datenbank.</p>'; }
+        $ks_meldung = '';
+        if (!empty($_POST['sab_karte_neu']) && check_admin_referer('sab_karte_neu')) {
+            $ks_n = self::karte_seit_ermitteln($_POST['sab_karte_neu'] === 'heute');
+            $ks_meldung = '<div class="notice notice-success inline"><p>' . ($_POST['sab_karte_neu'] === 'heute' ? 'Alle Karten zählen ab heute neu (' . (int) $ks_n . ' Produktstellen).' : 'Startdaten ermittelt (' . (int) $ks_n . ' Produktstellen ohne Datum ergänzt).') . '</p></div>';
+        }
         $tage = in_array((int) ($_GET['tage'] ?? 30), [7, 30, 90], true) ? (int) ($_GET['tage'] ?? 30) : 30;
         $t = self::klicktabelle();
         $ab = gmdate('Y-m-d 00:00:00', time() - ($tage - 1) * DAY_IN_SECONDS);
@@ -5292,6 +5477,12 @@ JS;
             }
             $h .= '</div></details>';
         }
+        $ks_m = (array) get_option('sab_karte_seit', []); $ks_z = 0; foreach ($ks_m as $ks_x) { $ks_z += count((array) $ks_x); }
+        $h .= '<h3 style="margin-top:2em">Zählung je Karte</h3>' . $ks_meldung . '<p class="description" style="max-width:820px">Der Kreis an jeder Karte (nur für Redakteure sichtbar) zählt Sichtungen und Klicks ab dem Tag, seit dem das Produkt an dieser Stelle steht, ohne Zeitgrenze. Kommt ein anderes Produkt hin (Editor, Austausch oder Austausch-Regel), beginnt die Zählung an diesem Tag neu. '
+            . 'Für Produkte, die schon vorher da waren, hat das Plugin einmalig das Datum aus dem Versionsverlauf des Artikels ermittelt (frühestens ab Beginn der Aufrufzählung am ' . esc_html(date_i18n('d.m.Y', strtotime(self::zaehl_start()))) . '). Bekannt: ' . (int) $ks_z . ' Produktstellen.</p>'
+            . '<form method="post">' . wp_nonce_field('sab_karte_neu', '_wpnonce', true, false)
+            . '<button class="button" name="sab_karte_neu" value="fehlende">Fehlende Startdaten ermitteln</button> '
+            . '<button class="button" name="sab_karte_neu" value="heute" onclick="return confirm(\'Alle Karten auf allen Seiten zählen ab heute neu. Die bisherigen Startdaten gehen verloren. Fortfahren?\')">Alle Karten ab heute neu zählen</button></form>';
         return $h;
     }
 
@@ -9060,6 +9251,7 @@ JS;
         $land = self::land(''); $d = self::uebersicht_daten($land, false); $trotz = (array) get_option('sab_trotz', []); $namen = self::produkte();
         $h = '<h2>Austausch: Produkte ersetzen, die Amazon nicht mehr liefert</h2>' . '<form method="post">' . wp_nonce_field('sab_speichern', '_wpnonce', true, false) . '<input type="hidden" name="sab_tab" value="austausch"><input type="hidden" name="sab_form" value="hinweis_leer">' . self::hinweis_box('austausch', 'austausch', '<p class="description">Hauptaufgabe des Plugins neben der Ausgabe von Bildern, Links und Karten: Produkte, die bei Amazon fehlen, rechtzeitig durch passende ersetzen. Zu jedem Problemprodukt zeigt das Plugin bis zu vier <strong>passende</strong> Kandidaten aus dem eigenen Bestand plus neue Treffer der Amazon-Suche (zwei, bei wenig Passendem im Bestand bis zu vier) (gleiche Art oder Gruppe, bei Spezialprodukten auch zur Textstelle) aus Amazons Alternativen, Favoriten und dem Katalog, geordnet nach Score; der höhere Provisionssatz zählt stark (5 % schlägt 3 %, es sei denn der Score ist deutlich schlechter). Du kannst einen wählen oder eine eigene ASIN eintragen.</p>') . '</form>';
         $h .= self::scan_knopf_html('austausch') . '<form method="post" style="margin:8px 0">' . wp_nonce_field('sab_speichern', '_wpnonce', true, false) . '<input type="hidden" name="sab_tab" value="austausch"><input type="hidden" name="sab_form" value="bilder_nachladen"><button class="button">Alle Bilder jetzt prüfen und nachladen</button> <span class="description">Holt für alle Produkte dieser Seite ohne frisches Bild das Bild sofort und räumt erledigte Warnungen auf. Die Zahl in „Produkte ohne Bild“ unten zeigt, was noch fehlt.</span></form>';
+        $h .= self::kaum_geklickt_html($namen);
         if (!empty($d['fehler'])) { return $h . '<div class="notice notice-error inline"><p>' . esc_html($d['fehler']) . '</p></div>'; }
         $faelle = self::tausch_faelle((array) $d, $trotz);
         $fund = self::fundstellen(array_keys($faelle) ?: ['XXXXXXXXXX']);
