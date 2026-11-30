@@ -67,3 +67,25 @@ Nichts ist veröffentlicht. Auf `main` wurde nichts geändert und nichts zusamme
 - Die Statistik erfasst die Heatmap auf **allen** Seiten, Affiliate Help nur auf Seiten mit Produkten. Dadurch gibt es mehr Heatmap-Seiten und mehr Zeilen. Falls gewünscht, ist eine Beschränkung auf Beiträge leicht möglich.
 - Angemeldete Abonnenten (ohne Redaktionsrechte) zählt die Statistik nicht mit, Affiliate Help tat es. Ich halte das für in Ordnung.
 - Die 3 alten Fehler in `test-offline.php` sollten getrennt angesehen werden.
+
+
+---
+
+# Nachtrag 0.64.0 (Branch `statistik-heatmap-pro`, aufbauend auf `statistik-heatmap-backend`)
+
+Nichts veröffentlicht, nichts nach main gemergt. 1AB Affiliate Help bleibt 0.94.0 (keine Änderung nötig).
+
+## Neu
+- **Heatmap Plus** (für alle, ohne Code): Lesetiefe je Überschrift, Produktstellen „gesehen gegen geklickt“ (Klickrate je Sichtkontakt), Klicks je Element, Frust-Klicks, tote Klicks, automatische Hinweise, Vergleich Handy ↔ Computer und letzte 30 Tage ↔ 30 Tage davor, Filter nach Herkunftsart. Nur Zähler, keine IP, kein Cookie, keine Eingaben.
+- **Pro-Freischaltung**: ein Plugin für alle, Pro per Code. Der Code ist digital unterschrieben (Ed25519) und wird ohne fremden Server geprüft. Codes erzeugt `tools/pro-code.php`.
+- **Sitzungs-Wiedergabe (Pro)**: Menü „Sitzungen“. Aufzeichnung je Seitenaufruf (Scrollen, Maus/Finger, Klicks, Fenstergröße), Abspielen über der echten Seite mit Tempo, Pausen überspringen, Zeitleiste und Ereignisliste. Filter nach Gerät, Seite und „nur mit Frust-Klicks“. Standardmäßig aus; Anteil, Tagesgrenze, Aufbewahrung, Ausschluss-Seiten und „nur nach Einwilligung“ einstellbar.
+
+## Tests
+- Neu: `tests-wl/test-pro-064.php` (alles bestanden): Plus-Zähler und Hinweise, Pro-Codes (gültig, fremde Domain, Unterdomain, abgelaufen, verändert, fremder Schlüssel, Werkzeug), Wiedergabe (Säuberung, Tagesgrenze, Ausschluss, Roboter, kein Pro, sichere Einbettung im Abspieler).
+- Im echten Browser (Chromium) geprüft: Aufnahme und Plus-Meldungen auf einer Testseite, Abspieler spielt ab und scrollt mit. Keine JavaScript-Fehler.
+- Alle bisherigen Tests bestanden. In `test-offline` bleiben die 3 Fehler, die es schon auf main gab.
+
+## Beim Ausrollen beachten
+- Frontend: Das Zählskript wird um rund 5 KB inline größer (gezippt etwa 2 KB). Es gibt keine zusätzliche Datei und keine Anfrage beim Laden. Die Aufnahme kommt nur mit Pro und eingeschalteter Wiedergabe dazu.
+- Den Pro-Code auf den eigenen Seiten eintragen (Einstellungen → Pro oder wp-config.php). Danach unter Einstellungen → Pro die Wiedergabe einschalten.
+- **Rechtlich (keine Rechtsberatung):** Die Heatmap-Zähler sind datensparsam. Die Sitzungs-Wiedergabe zeichnet dagegen Bewegungen auf; ob das ohne Einwilligung erlaubt ist, ist umstritten (§ 25 TDDDG, DSGVO). Für die Verkaufsfassung nicht als „ohne Cookie-Banner gesetzeskonform“ bewerben, ohne es prüfen zu lassen. Der Datenschutz-Textbaustein nennt die Wiedergabe automatisch, wenn sie läuft.

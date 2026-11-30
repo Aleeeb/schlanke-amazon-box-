@@ -4,9 +4,9 @@ require __DIR__ . '/lib/wp-stubs.php';
 require $argv[1] ?? dirname(__DIR__) . '/statistik/src/mini-statistik/mini-statistik.php';
 global $wpdb;
 
-ok(Mini_Statistik::VERSION === '0.63.0', 'Version 0.63.0');
+ok(version_compare(Mini_Statistik::VERSION, '0.63.0', '>='), 'Version ab 0.63.0 (' . Mini_Statistik::VERSION . ')');
 $kopf = file_get_contents((new ReflectionClass('Mini_Statistik'))->getFileName());
-ok(strpos($kopf, ' * Version: 0.63.0') !== false, 'Kopfzeile 0.63.0');
+ok(strpos($kopf, ' * Version: ' . Mini_Statistik::VERSION) !== false, 'Kopfzeile passt zur Version');
 ok(class_exists('Mini_Statistik_Heatmap') && class_exists('Mini_Statistik_Drilldown') && class_exists('Mini_Statistik_UI'), 'Module geladen (Heatmap, Drill-down, Oberfläche)');
 
 // ---------- Heatmap: gleiche Tabelle und Messregeln wie Affiliate Help ----------
@@ -58,7 +58,8 @@ ok(substr_count($js, '<script>') === 1, 'kein zusätzliches Skript-Tag (eingebet
 $GLOBALS['opt']['sab_heat'] = '0';
 ob_start(); Mini_Statistik::print_script(); $js0 = ob_get_clean();
 ok(strpos($js0, 'c.hm') === false && strpos($js0, '"hm"') === false, 'Heatmap aus: Zählskript ohne Heatmap');
-ok(strlen($js) - strlen($js0) < 1300, 'Heatmap-Teil klein (' . (strlen($js) - strlen($js0)) . ' Zeichen)');
+ok(strlen(Mini_Statistik_Heatmap::skript()) < 1300, 'Heatmap-Teil klein (' . strlen(Mini_Statistik_Heatmap::skript()) . ' Zeichen)');
+ok(strlen($js) - strlen($js0) < 1300 + 5500, 'Heatmap mit Plus zusammen unter 7 KB inline (' . (strlen($js) - strlen($js0)) . ' Zeichen, gezippt rund ein Drittel)');
 unset($GLOBALS['opt']['sab_heat']);
 $GLOBALS['opt']['mini_statistik'] = ['mode' => 'off'];
 ob_start(); Mini_Statistik::print_script(); $jso = ob_get_clean();

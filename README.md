@@ -20,3 +20,8 @@ Ab 0.63 liegt der Quellcode der Statistik zusätzlich entpackt unter `statistik/
 
 ## Heatmap (ab Affiliate Help 0.94 / Statistik 0.63)
 Ist die Statistik ab 0.63 aktiv (Modus Zentrale oder Sender mit Zentrale) und `sab_heat` nicht `0`, erfasst und zeigt die Statistik die Heatmap; Affiliate Help erfasst dann nicht mehr und blendet Ansicht und Leisten-Schalter aus. Sonst macht Affiliate Help alles wie bisher. Beide schreiben in dieselbe Tabelle, eine Seite enthält immer nur ein Heatmap-Skript.
+
+## Statistik 0.64: Heatmap Plus, Pro und Sitzungen
+- `module/heatmap-plus.php`: Lesetiefe je Überschrift, Produktstellen gesehen/geklickt, Klicks je Element, Frust- und tote Klicks, Hinweise, Vergleich Handy/Computer und Zeitraum, Filter nach Herkunftsart. Tabelle `{prefix}ms_heat_el`, nur Zähler, 90 Tage. Für alle (auch ohne Pro).
+- `module/pro.php`: Freischaltung per Code, geprüft mit einem öffentlichen Ed25519-Schlüssel im Plugin (keine Verbindung nach außen). Code eintragen unter Einstellungen → Pro oder `define('MS_PRO_CODE', '…')` in der wp-config.php. Codes erzeugen: `php tools/pro-code.php <geheimer-schluessel> <domain|*> [ablauf] [name]`. Der geheime Schlüssel liegt NICHT im Repo.
+- `module/replay.php` (Pro): Sitzungs-Wiedergabe. Aus, bis sie in Einstellungen → Pro eingeschaltet wird. Aufgezeichnet werden Fenstergröße, Scrollen, Maus/Finger, Klicks, nie Tastatur oder Eingaben. Abgespielt über der echten Seite. Tabelle `{prefix}ms_replay`, Aufbewahrung einstellbar (Standard 30 Tage).

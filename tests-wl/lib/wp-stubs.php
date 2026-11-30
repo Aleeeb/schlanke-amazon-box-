@@ -7,7 +7,7 @@ if (!defined('ARRAY_A')) define('ARRAY_A', 'ARRAY_A');
 $GLOBALS['opt'] = $GLOBALS['opt'] ?? []; $GLOBALS['tr'] = []; $GLOBALS['hooks'] = []; $GLOBALS['cap'] = false; $GLOBALS['login'] = false; $GLOBALS['routes'] = [];
 function add_action($h, $f, $p = 10, $n = 1) { $GLOBALS['hooks'][$h][] = $f; }
 function add_filter($h, $f, $p = 10, $n = 1) { $GLOBALS['hooks'][$h][] = $f; }
-function apply_filters($h, $v, ...$a) { return $v; }
+function apply_filters($h, $v, ...$a) { return array_key_exists($h, $GLOBALS['filter'] ?? []) ? $GLOBALS['filter'][$h] : $v; } // Test kann Filter vorgeben: $GLOBALS['filter'][name] = Wert
 function add_shortcode(...$a) {} function register_activation_hook(...$a) {}
 function plugin_basename($f) { return basename(dirname($f)) . '/' . basename($f); }
 function plugin_dir_path($f) { return dirname($f) . '/'; } function plugin_dir_url($f) { return 'https://x.test/wp-content/plugins/' . basename(dirname($f)) . '/'; }
@@ -35,7 +35,7 @@ function current_user_can($c) { return $GLOBALS['cap']; }
 function is_user_logged_in() { return $GLOBALS['login']; }
 function is_admin() { return false; } function is_preview() { return false; } function is_customize_preview() { return false; } function is_404() { return false; } function is_search() { return false; }
 function wp_create_nonce($a) { return 'nonce'; }
-function add_query_arg($a, $u = '') { $q = []; foreach ($a as $k => $v) if ($v !== null) $q[] = $k . '=' . $v; return $u . (strpos($u, '?') === false ? '?' : '&') . implode('&', $q); }
+function add_query_arg($a, $u = '', $u3 = null) { if (!is_array($a)) { $a = [$a => $u]; $u = (string)$u3; } $q = []; foreach ($a as $k => $v) if ($v !== null) $q[] = $k . '=' . $v; return $u . (strpos($u, '?') === false ? '?' : '&') . implode('&', $q); }
 function remove_query_arg($k, $u = '') { return '/ohne'; }
 function wp_next_scheduled($x) { return true; } function wp_schedule_event(...$a) {}
 function register_rest_route($ns, $r, $a) { $GLOBALS['routes'][$ns . $r] = $a; }

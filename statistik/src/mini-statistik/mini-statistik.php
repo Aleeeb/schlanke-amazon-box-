@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.63.0
+ * Version: 0.64.0
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -12,11 +12,15 @@ require_once __DIR__ . '/weiterlesen-modul.php';
 require_once __DIR__ . '/module/ui.php';
 require_once __DIR__ . '/module/heatmap.php';
 require_once __DIR__ . '/module/drilldown.php';
+require_once __DIR__ . '/module/heatmap-plus.php'; // 0.64: Lesetiefe je Überschrift, Produktstellen, Element-, Frust- und tote Klicks, Hinweise
+require_once __DIR__ . '/module/pro.php';          // 0.64: Pro-Freischaltung per Code (ohne fremden Server)
+require_once __DIR__ . '/module/replay.php';       // 0.64: Sitzungs-Wiedergabe (Pro)
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.63.0';
-    const DB_VERSION = '20'; // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
+    const VERSION = '0.64.0';
+    const DB_VERSION = '21'; // 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
+    // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
     const UPDATE_REPO = 'https://github.com/Aleeeb/schlanke-amazon-box-/';
     const UPDATE_DIR = 'https://github.com/Aleeeb/schlanke-amazon-box-/raw/main/statistik/';
@@ -47,6 +51,7 @@ class Mini_Statistik {
         add_filter('ab1_wl_seiten_url', function () { return admin_url('admin.php?page=mini-statistik-weiterlesen'); });
         AB1_Weiterlesen::init();
         Mini_Statistik_Heatmap::init(); // Heatmap (übernommen aus 1AB Affiliate Help)
+        Mini_Statistik_Heatmap_Plus::init(); Mini_Statistik_Pro::init(); Mini_Statistik_Replay::init(); // 0.64
         add_action('rest_api_init', [__CLASS__, 'routes']);
         add_action('wp_footer', [__CLASS__, 'print_script'], 99);
         add_action('admin_menu', [__CLASS__, 'menu']);
@@ -254,6 +259,7 @@ class Mini_Statistik {
         ) {$wpdb->get_charset_collate()};");
         AB1_Weiterlesen::aktivieren();
         Mini_Statistik_Heatmap::tabelle_anlegen(); // gleiche Tabelle wie Affiliate Help: bestehende Daten bleiben
+        Mini_Statistik_Heatmap_Plus::tabelle_anlegen(); Mini_Statistik_Replay::tabelle_anlegen(); // 0.64
         if (!wp_next_scheduled('mini_statistik_cleanup')) wp_schedule_event(time() + 3600, 'daily', 'mini_statistik_cleanup');
         if (!wp_next_scheduled('ms_status_mail')) wp_schedule_event(time() + 7200, 'daily', 'ms_status_mail');
         if (!wp_next_scheduled('ms_status_alarm')) wp_schedule_event(time() + 1800, 'hourly', 'ms_status_alarm');
@@ -300,6 +306,8 @@ class Mini_Statistik {
         if ($e2 !== '') $payload['e2'] = $e2;
         $heat = Mini_Statistik_Heatmap::aktiv();
         if ($heat) $payload['hm'] = Mini_Statistik_Heatmap::endpunkt(); // Heatmap: immer an die eigene Seite (Zähler bleiben auf jeder Website)
+        if ($heat) $payload['hp'] = Mini_Statistik_Heatmap_Plus::endpunkt(); // 0.64: Überschriften, Produktstellen, Elemente
+        $rpl = Mini_Statistik_Replay::payload(); if ($rpl) $payload['rp'] = $rpl; // 0.64 Pro: Sitzungs-Wiedergabe (nur ein Teil der Aufrufe)
         if (is_404()) { $payload['n4'] = 1; $nq = [];
             foreach (['p', 'page_id', 'attachment_id', 'cat', 'tag', 'author', 'm', 'year', 'monthnum', 'name', 'pagename', 'post_type'] as $qk) { if (isset($_GET[$qk]) && is_scalar($_GET[$qk]) && preg_match('/^[A-Za-z0-9_\-]{1,40}$/', (string)$_GET[$qk])) $nq[] = $qk . '=' . $_GET[$qk]; }
             if ($nq) $payload['nq'] = implode('&', array_slice($nq, 0, 3)); }
@@ -367,7 +375,7 @@ pn=cl(i&&i.alt);if(gen(pn))pn=cl(a.title);if(gen(pn))pn=tnm(a);if(gen(pn)&&b){va
 var sc=(/^(amzn\.to|a\.co)$/i.test(a.hostname)&&!item(a))?(a.pathname||"").replace(/^\//,"").split("/")[0].slice(0,12):"";
 flush();send({t:"c",to:a.hostname,hp:it?"":(a.pathname||"").slice(0,200),sc:sc,l:l.slice(0,80),i:it,m:src(i),v:via,n:pn.slice(0,100)});pend=1;out=Date.now();}
 document.addEventListener("click",click,true);document.addEventListener("auxclick",click,true);
-<?php if ($heat) echo Mini_Statistik_Heatmap::skript(); ?>})();</script>
+<?php if ($heat) echo Mini_Statistik_Heatmap::skript() . Mini_Statistik_Heatmap_Plus::skript(); if ($rpl) echo Mini_Statistik_Replay::skript(); ?>})();</script>
         <?php
     }
 
@@ -1394,6 +1402,7 @@ if(j.data.done){b.textContent='Übernahme fertig: '+j.data.n+' Zeilen. Seite neu
         add_menu_page('1AB-Test-Statistik', '1AB-Test-Statistik', 'manage_options', 'mini-statistik', [__CLASS__, 'page'], 'dashicons-chart-bar', '58.5'); // direkt unter 1AB Affiliate Help (Position 58)
         add_submenu_page('mini-statistik', 'Auswertung', 'Auswertung', 'manage_options', 'mini-statistik', [__CLASS__, 'page']);
         add_submenu_page('mini-statistik', 'Heatmap', 'Heatmap', 'manage_options', 'mini-statistik-heatmap', [__CLASS__, 'heatmap_seite']);
+        add_submenu_page('mini-statistik', 'Sitzungen', 'Sitzungen' . (Mini_Statistik_Pro::an() ? '' : ' (Pro)'), 'manage_options', 'mini-statistik-replay', ['Mini_Statistik_Replay', 'seite']); // 0.64
         add_submenu_page('mini-statistik', 'Weiterlesen & Popup', 'Weiterlesen & Popup', 'manage_options', 'mini-statistik-weiterlesen', [__CLASS__, 'weiterlesen_seite']);
         add_submenu_page('mini-statistik', 'Einstellungen', 'Einstellungen', 'manage_options', 'mini-statistik-einstellungen', function () { $_GET['ms_einst'] = '1'; self::page(); });
     }
@@ -1415,7 +1424,10 @@ if(j.data.done){b.textContent='Übernahme fertig: '+j.data.n+' Zeilen. Seite neu
         elseif (!Mini_Statistik_Heatmap::aktiv()) $hinweis = '<div class="notice notice-info inline"><p>' . (class_exists('SAB') ? 'Die Heatmap erfasst gerade noch 1AB Affiliate Help (die Statistik ist hier im Modus „Aus“ oder ohne Zentrale). Die Daten sind dieselben.' : 'Die Statistik ist hier im Modus „Aus“: es kommen keine neuen Heatmap-Daten dazu.') . '</p></div>';
         $o = Mini_Statistik_UI::css() . $hinweis;
         if ($im_bericht) { Mini_Statistik_Drilldown::$base = $base; $o .= '<p class="ms-krumen"><a href="' . esc_url(Mini_Statistik_Drilldown::zurueck_url()) . '">← Übersicht</a></p>'; }
-        if ($pfad !== '') return $o . Mini_Statistik_Heatmap::detail($pfad, $dev, function ($q) use ($mk, $pfad, $dev) { return $mk($q + ['ms_v' => $pfad, 'hdev' => $dev]); }, $mk([]));
+        // 0.64: Herkunft (hq) und Vergleich (hvgl) bleiben beim Wechseln erhalten; darunter Heatmap Plus
+        $hf = ['hdev' => $dev, 'hq' => isset(Mini_Statistik_Heatmap_Plus::QUELLEN[$_GET['hq'] ?? '']) ? (string)$_GET['hq'] : '', 'hvgl' => in_array($_GET['hvgl'] ?? '', ['geraet', 'zeit'], true) ? (string)$_GET['hvgl'] : ''];
+        $hu = function ($q) use ($mk, $pfad, $hf) { return $mk($q + ['ms_v' => $pfad] + $hf); };
+        if ($pfad !== '') return $o . Mini_Statistik_Heatmap_Plus::css() . Mini_Statistik_Heatmap::detail($pfad, $dev, $hu, $mk([])) . Mini_Statistik_Heatmap_Plus::detail($pfad, $hu, $hf);
         return $o . Mini_Statistik_Heatmap::liste(function ($p) use ($mk) { return $mk(['ms_v' => $p]); });
     }
 
@@ -1540,6 +1552,7 @@ if(j.data.done){b.textContent='Übernahme fertig: '+j.data.n+' Zeilen. Seite neu
         echo '<tr><th>Status-Mail (nur Zentrale)</th><td><label><input type="checkbox" name="mail_status" value="1"' . checked(!empty($o['mail_status']), true, false) . '> Mail senden, wenn der Status schlechter wird</label><br><input type="email" class="regular-text" name="mail_to" value="' . esc_attr($o['mail_to']) . '" placeholder="' . esc_attr((string)get_option('admin_email')) . '"><p class="description">Höchstens eine Mail am Tag, nur bei Verschlechterung (grün zu orange oder rot, orange zu rot). Inhalt: Status, Zahlen und Dateinamen von Fehlern, nichts über einzelne Besucher. Leer lassen = Admin-Adresse der Seite. <button class="button" name="ms_testmail" value="1">Testmail senden</button></p></td></tr>';
         echo '<tr><th>Sofortwarnung (nur Zentrale)</th><td><label><input type="checkbox" name="mail_alarm" value="1"' . checked(!empty($o['mail_alarm']), true, false) . '> Sofort mailen bei roten Werten, vielen Fehlern oder wenn eine Seite keine Daten mehr sendet</label><p class="description">Geprüft stündlich, je Grund höchstens eine Mail in 24 Stunden, mit Tipp „Was jetzt tun?“. Gleicher Empfänger wie oben.</p></td></tr>';
         echo '</table><p><button class="button button-primary" name="ms_save" value="1">Speichern</button></p></form>';
+        echo Mini_Statistik_Pro::karte(); // 0.64: Pro-Code und Sitzungs-Wiedergabe
         echo self::utm_baukasten_html();
         echo '<details class="ms-card"><summary><b>Datenschutz-Textbaustein zum Kopieren</b></summary><p class="description">Vorschlag für die Datenschutzerklärung dieser Seite, passend zu den Einstellungen. Das ist keine Rechtsberatung: bitte rechtlich prüfen lassen, besonders die Frage, ob für das Auslesen von Browser-Werten eine Einwilligung nötig ist (§ 25 TDDDG).</p><textarea id="ms-ds" readonly rows="14" style="width:100%;max-width:100%;box-sizing:border-box">' . esc_textarea(self::datenschutz_text()) . '</textarea><p><button type="button" class="button" onclick="var t=document.getElementById(\'ms-ds\');t.select();try{navigator.clipboard.writeText(t.value)}catch(e){document.execCommand(\'copy\')}this.textContent=\'Kopiert\'">In die Zwischenablage kopieren</button></p></details>';
         if (self::stores($o)) {
@@ -2582,6 +2595,8 @@ b.innerHTML=h;ex(b);
             . "Was gemessen wird: aufgerufene Seite, Herkunftsseite (nur die Domain), Kampagnen-Kennzeichen aus der Adresse (utm-Angaben wie Quelle, Medium, Kampagne, Inhalt, Begriff), grobe Geräteklasse (Handy, Tablet, Computer), Browser und Betriebssystem als grobe Klasse, Sprache, Land (geschätzt aus Zeitzone und Sprache, nicht aus der IP-Adresse), Verweildauer, Scrolltiefe, Klicks auf Links zu anderen Websites, Ladezeiten und Messwerte zur Seitenqualität (zum Beispiel Core Web Vitals), Anzahl und Art von Fehlern beim Laden der Seite sowie, ob Dunkelmodus, Querformat oder Datensparmodus eingestellt sind.\n\n"
             . "Zur Erkennung wiederkehrender Besucher wird aus Ihren technischen Angaben ein Kurzwert gebildet, der sich nach " . ($z > 1 ? $z . ' Tagen' : 'einem Tag') . " ändert und sich danach nicht mehr einer Person zuordnen lässt. " . $keep . "\n\n"
             . "Rechtsgrundlage ist unser berechtigtes Interesse an einer sicheren, schnellen und nutzerfreundlichen Website (Art. 6 Abs. 1 lit. f DSGVO). Sie können der Messung widersprechen, indem Sie in Ihrem Browser „Do Not Track“ aktivieren; dann wird nicht gemessen.\n\n"
+            . "Für eine Heatmap zählen wir je Seite ohne Bezug zu einer Person, wie weit gelesen wird (auch je Zwischenüberschrift), welche Produktstellen sichtbar waren und welche Links, Knöpfe und Bilder angeklickt werden.\n\n"
+            . (class_exists('Mini_Statistik_Replay') && Mini_Statistik_Replay::aktiv() ? "Sitzungs-Wiedergabe: Bei einem Teil der Seitenaufrufe" . (!empty(Mini_Statistik_Replay::opts()['einwilligung']) ? " (nur mit Ihrer Einwilligung)" : "") . " zeichnen wir für diese eine Seite auf, wie gescrollt, wohin die Maus bewegt und wo geklickt wird (Position, Linktext), dazu die Fenstergröße. Tastatureingaben, Formularinhalte und Ihre IP-Adresse werden nicht erfasst, es gibt keine Kennung über die Seite hinaus. Die Aufzeichnungen werden nach " . (int)Mini_Statistik_Replay::opts()['tage'] . " Tagen gelöscht.\n\n" : "")
             . "Die Daten bleiben auf unseren eigenen Servern und werden nicht an Dritte weitergegeben.";
     }
 
