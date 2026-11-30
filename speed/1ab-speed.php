@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: 1AB Speed
- * Description: Schlankes Lazy Load für Bilder, Videos und Iframes (YouTube-Klickvorschau ohne Datenabfrage vor dem Klick) plus Auswertungsseite mit Tempo-Hinweisen.
- * Version: 0.6.10
+ * Description: Schlankes Lazy Load für Bilder, Hintergrundbilder, Videos und Iframes (YouTube-Klickvorschau ohne Datenabfrage vor dem Klick, ersetzt a3 Lazy Load), Inline-CSS auslagern, plus Auswertungsseite mit Tempo-Hinweisen.
+ * Version: 0.7.0
  * Requires at least: 5.0
  * Requires PHP: 7.4
  * Author: 1AB
@@ -11,7 +11,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'ABSPEED_VER', '0.6.10' );
+define( 'ABSPEED_VER', '0.7.0' );
 define( 'ABSPEED_REPO', 'https://github.com/Aleeeb/schlanke-amazon-box-/' );
 define( 'ABSPEED_JSON', 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-1ab-speed.json' );
 
@@ -27,6 +27,15 @@ function abspeed_defaults() {
 		'dims'        => 1, // fehlende Breite/Höhe an Bildern aus der Mediathek ergänzen (damit natives Lazy Load greift, kein Layout-Sprung)
 		'emojis'      => 1, // WordPress-Emoji-Script/-Styles entfernen (spart 1 Script + CSS pro Seite)
 		'exclude'     => 'no-lazy skip-lazy',
+		'skip_n'      => 1, // so viele erste Bilder (inkl. Hintergrundbilder/Autoplay-Videos) im Beitrag sofort laden
+		'bgimages'    => 1, // Hintergrundbilder aus style="background-image:url(…)" erst laden, wenn sie fast sichtbar sind
+		'video_lazy'  => 1, // Autoplay-Videos (z. B. stumme Hintergrundvideos) erst laden, wenn sie fast sichtbar sind
+		'exclude_src' => '', // Bilder/Iframes, deren Adresse einen dieser Teile enthält, nie verzögern
+		'exclude_pages' => '', // auf Seiten, deren Adresse einen dieser Teile enthält, nichts verzögern
+		'css_extern'  => 0, // großes Inline-CSS im Kopf als gecachte Datei laden
+		'css_ids'     => 'wp-custom-css generate-style-inline-css neve-style-inline-css global-styles-inline-css',
+		'css_auto'    => 0, // zusätzlich andere große <style>-Blöcke im Kopf (ab 4 KB) auslagern
+		'jq_migrate'  => 0, // jquery-migrate nur laden, wenn ein Skript es ausdrücklich verlangt
 	);
 }
 function abspeed_opt( $k ) {
@@ -41,58 +50,150 @@ function abspeed_active() {
 	if ( function_exists( 'wp_is_json_request' ) && wp_is_json_request() ) { return false; }
 	return true;
 }
+/** a3 Lazy Load aktiv? (Konstanten/Klassen, falls schon geladen, sonst Liste der aktiven Plugins) */
 function abspeed_a3_active() {
-	return defined( 'A3_LAZY_LOAD_VERSION' ) || class_exists( 'A3_Lazy_Load' ) || class_exists( 'A3_Lazy_Load_Global_Settings' );
+	if ( defined( 'A3_LAZY_VERSION' ) || defined( 'A3_LAZY_LOAD_VERSION' ) || defined( 'A3_LAZY_LOAD_FILE_PATH' ) || class_exists( 'A3_Lazy_Load', false ) || class_exists( 'A3_Lazy_Load_Global_Settings', false ) ) { return true; }
+	foreach ( (array) get_option( 'active_plugins', array() ) as $p ) { if ( strpos( (string) $p, 'a3-lazy-load/' ) === 0 ) { return true; } }
+	if ( function_exists( 'is_multisite' ) && is_multisite() ) { foreach ( array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) as $p ) { if ( strpos( (string) $p, 'a3-lazy-load/' ) === 0 ) { return true; } } }
+	return false;
+}
+
+/** Text mit Leerzeichen/Kommas/Zeilen → Liste */
+function abspeed_list( $s ) {
+	return array_values( array_filter( array_map( 'trim', (array) preg_split( '/[\s,]+/', (string) $s ) ), 'strlen' ) );
+}
+/** So viele erste Bilder/Hintergründe/Autoplay-Videos im Beitrag sofort laden (0 = keins) */
+function abspeed_skip_n() {
+	if ( ! abspeed_opt( 'skip_first' ) ) { return 0; }
+	return max( 1, min( 20, (int) abspeed_opt( 'skip_n' ) ) );
+}
+/** Diese Seite steht in der Ausnahmeliste (Adressteile)? */
+function abspeed_page_excluded() {
+	$l = abspeed_list( abspeed_opt( 'exclude_pages' ) );
+	if ( ! $l ) { return false; }
+	$uri = isset( $_SERVER['REQUEST_URI'] ) ? rawurldecode( (string) $_SERVER['REQUEST_URI'] ) : '';
+	foreach ( $l as $x ) { if ( $uri !== '' && stripos( $uri, $x ) !== false ) { return true; } }
+	return false;
 }
 
 /* ---------- Filter für Inhalte ---------- */
 add_filter( 'the_content', 'abspeed_content', 99 );
-add_filter( 'widget_text_content', 'abspeed_content', 99 );
 add_filter( 'post_thumbnail_html', 'abspeed_content', 99 );
+/* Seitenleiste, Block-Widgets, Profilbilder: verzögern, aber nie als „erstes Bild“ zählen (sind nie das Hauptbild) */
+add_filter( 'widget_text_content', 'abspeed_content_extra', 99 );
+add_filter( 'widget_block_content', 'abspeed_content_extra', 99 );
+add_filter( 'get_avatar', 'abspeed_content_extra', 99 );
 
 $GLOBALS['abspeed_img_count'] = 0;
 $GLOBALS['abspeed_facade']    = false;
+$GLOBALS['abspeed_nocount']   = false;
 
+function abspeed_content_extra( $html ) {
+	$GLOBALS['abspeed_nocount'] = true;
+	$r = abspeed_content( $html );
+	$GLOBALS['abspeed_nocount'] = false;
+	return $r;
+}
+
+/** Position des nächsten Bildes im Beitrag (1, 2, …) oder 0, wenn nicht gezählt wird */
+function abspeed_next_pos() {
+	if ( ! empty( $GLOBALS['abspeed_nocount'] ) ) { return 0; }
+	return ++$GLOBALS['abspeed_img_count'];
+}
+
+/** Ausnahmen: Klassen, data-no-lazy/data-skip-lazy, Adressteile von Bildern/Iframes/Hintergründen */
 function abspeed_excluded( $tag ) {
-	$ex = preg_split( '/\s+/', trim( (string) abspeed_opt( 'exclude' ) ) );
-	foreach ( $ex as $c ) {
-		if ( $c !== '' && preg_match( '/class=["\'][^"\']*\b' . preg_quote( $c, '/' ) . '\b/i', $tag ) ) { return true; }
+	foreach ( abspeed_list( abspeed_opt( 'exclude' ) ) as $c ) {
+		if ( preg_match( '/\sclass=["\'][^"\']*(?<![\w-])' . preg_quote( $c, '/' ) . '(?![\w-])/i', $tag ) ) { return true; }
+	}
+	if ( preg_match( '/\sdata-(?:no|skip)-lazy\b/i', $tag ) ) { return true; }
+	$src = abspeed_list( abspeed_opt( 'exclude_src' ) );
+	if ( $src && preg_match_all( '/\s(?:src|srcset|poster|data-src)=(["\'])(.*?)\1|url\(\s*["\']?([^"\')]+)/is', $tag, $mm, PREG_SET_ORDER ) ) {
+		foreach ( $mm as $x ) {
+			$u = isset( $x[3] ) && $x[3] !== '' ? $x[3] : $x[2];
+			foreach ( $src as $s ) { if ( stripos( $u, $s ) !== false ) { return true; } }
+		}
 	}
 	return false;
+}
+/** Ein anderes Lazy-Load-Plugin (a3 & Co.) hat das Element schon bearbeitet */
+function abspeed_foreign_lazy( $tag ) {
+	return (bool) ( preg_match( '/\s(data-src|data-lazy-src|data-lazy|data-srcset|data-bg|data-lazy-bg)=/i', $tag ) || preg_match( '/class=["\'][^"\']*\b(lazyload|lazyloaded|a3-lazy|lazy-hidden|lazy-loaded)\b/i', $tag ) );
 }
 
 function abspeed_content( $html ) {
 	if ( ! abspeed_active() || ! is_string( $html ) || $html === '' ) { return $html; }
-	if ( abspeed_opt( 'youtube' ) && stripos( $html, '<iframe' ) !== false ) {
-		$html = preg_replace_callback( '#<iframe\b[^>]*>.*?</iframe>#is', 'abspeed_iframe', $html );
+	if ( abspeed_page_excluded() ) { return $html; }
+	if ( ( abspeed_opt( 'youtube' ) || abspeed_opt( 'iframes' ) ) && stripos( $html, '<iframe' ) !== false ) {
+		$r = preg_replace_callback( '#<iframe\b[^>]*>.*?</iframe>#is', 'abspeed_iframe', $html );
+		if ( is_string( $r ) ) { $html = $r; }
 	}
-	if ( abspeed_opt( 'images' ) && stripos( $html, '<img' ) !== false ) {
-		$html = preg_replace_callback( '#<img\b[^>]*>#i', 'abspeed_img', $html );
+	/* Bilder, Videos und Hintergrundbilder in einem Durchgang, damit „die ersten N“ in der echten Reihenfolge gezählt werden */
+	$parts = array();
+	if ( abspeed_opt( 'video' ) && stripos( $html, '<video' ) !== false ) { $parts[] = '<video\b[^>]*>(?:.*?</video>)?'; }
+	if ( abspeed_opt( 'images' ) && stripos( $html, '<img' ) !== false ) { $parts[] = '<img\b[^>]*>'; }
+	if ( abspeed_opt( 'bgimages' ) && ! abspeed_a3_active() && stripos( $html, 'url(' ) !== false ) { $parts[] = '<[a-z][a-z0-9-]*\s[^>]*?\bstyle=[^>]*url\([^>]*>'; }
+	if ( ! $parts ) { return $html; }
+	/* Inhalt von <script>-Blöcken nie anfassen (HTML in JavaScript-Texten würde sonst kaputtgehen) */
+	$keep = array();
+	if ( stripos( $html, '<script' ) !== false ) {
+		$m = preg_replace_callback( '#<script\b[^>]*>.*?</script>#is', function ( $x ) use ( &$keep ) { $keep[] = $x[0]; return "\x01ABSPEED" . ( count( $keep ) - 1 ) . "\x01"; }, $html );
+		if ( ! is_string( $m ) ) { return $html; }
+		$html = $m;
 	}
-	if ( abspeed_opt( 'video' ) && stripos( $html, '<video' ) !== false ) {
-		$html = preg_replace_callback( '#<video\b[^>]*>#i', 'abspeed_video', $html );
-	}
-	return $html;
+	$r = preg_replace_callback( '#' . implode( '|', $parts ) . '#is', 'abspeed_tag', $html );
+	if ( ! is_string( $r ) ) { $r = $html; }
+	if ( $keep ) { $r = preg_replace_callback( '/\x01ABSPEED(\d+)\x01/', function ( $x ) use ( $keep ) { return $keep[ (int) $x[1] ]; }, $r ); }
+	return $r;
+}
+
+function abspeed_tag( $m ) {
+	$t = $m[0];
+	if ( preg_match( '/^<video\b/i', $t ) ) { return abspeed_video_el( $t ); }
+	if ( preg_match( '/^<img\b/i', $t ) ) { return abspeed_opt( 'images' ) ? abspeed_img( array( $t ) ) : $t; }
+	return abspeed_bg( $t );
 }
 
 function abspeed_img( $m ) {
 	$tag = $m[0];
 	if ( abspeed_excluded( $tag ) ) { return $tag; }
 	// a3 Lazy Load / andere Plugins am Werk: nicht anfassen
-	if ( preg_match( '/\b(data-src|data-lazy-src|data-lazy)=/i', $tag ) || preg_match( '/class=["\'][^"\']*\b(lazyload|lazyloaded|a3-lazy|lazy-hidden)\b/i', $tag ) ) { return $tag; }
+	if ( abspeed_foreign_lazy( $tag ) ) { return $tag; }
 	if ( abspeed_opt( 'dims' ) ) { $tag = abspeed_add_dims( $tag ); }
-	$GLOBALS['abspeed_img_count']++;
-	$first = ( $GLOBALS['abspeed_img_count'] === 1 && abspeed_opt( 'skip_first' ) );
-	if ( $first ) {
-		// Hauptbild: sofort laden, hohe Priorität
+	$pos = abspeed_next_pos();
+	if ( $pos && $pos <= abspeed_skip_n() ) {
+		// Hauptbild(er): sofort laden, das allererste mit hoher Priorität
 		$tag = preg_replace( '/\sloading=["\']?lazy["\']?/i', '', $tag );
-		if ( stripos( $tag, 'fetchpriority' ) === false ) { $tag = preg_replace( '/<img\b/i', '<img fetchpriority="high"', $tag, 1 ); }
+		if ( $pos === 1 && stripos( $tag, 'fetchpriority' ) === false ) { $tag = preg_replace( '/<img\b/i', '<img fetchpriority="high"', $tag, 1 ); }
+		if ( abspeed_a3_active() ) { $tag = abspeed_add_class( $tag, 'a3-notlazy' ); } // a3 soll das Hauptbild auch nicht verzögern
 		return $tag;
 	}
-	if ( abspeed_a3_active() ) { return $tag; }
+	if ( abspeed_a3_active() ) { return $tag; } // kein doppeltes Lazy Load: a3 macht die übrigen Bilder
 	if ( stripos( $tag, ' loading=' ) === false ) { $tag = preg_replace( '/<img\b/i', '<img loading="lazy"', $tag, 1 ); }
 	if ( stripos( $tag, ' decoding=' ) === false ) { $tag = preg_replace( '/<img\b/i', '<img decoding="async"', $tag, 1 ); }
 	return $tag;
+}
+
+/** Klasse an ein Start-Tag hängen */
+function abspeed_add_class( $tag, $cls ) {
+	if ( preg_match( '/\sclass=(["\'])/i', $tag ) ) { return preg_replace( '/(\sclass=(["\']))/i', '${1}' . $cls . ' ', $tag, 1 ); }
+	return preg_replace( '/^<([a-z][a-z0-9-]*)/i', '<${1} class="' . $cls . '"', $tag, 1 );
+}
+
+/** Hintergrundbild aus style="background(-image): url(…)": Klasse abspeed-bg; ein kleiner Stil blendet das Bild aus, bis es fast sichtbar ist.
+    Ohne JavaScript greift der Stil nicht (er hängt an html.abspeed-js) → Bild lädt normal. Das Markup bleibt sonst unverändert. */
+function abspeed_bg( $tag ) {
+	if ( preg_match( '/^<(img|video|iframe|source|link|meta|script|style|svg|input)\b/i', $tag ) ) { return $tag; }
+	if ( ! preg_match( '/\sstyle=(["\'])(.*?)\1/is', $tag, $s ) ) { return $tag; }
+	if ( ! preg_match( '/background(?:-image)?\s*:[^;]*url\(/i', $s[2] ) ) { return $tag; }
+	if ( abspeed_excluded( $tag ) || abspeed_foreign_lazy( $tag ) ) { return $tag; }
+	if ( preg_match( '/\sclass=(["\'])[^"\']*\babspeed-bg\b/i', $tag ) ) { return $tag; }
+	/* Vorschaubild der YouTube-Klickvorschau: verzögern, aber nicht als Hauptbild zählen */
+	if ( preg_match( '/\sclass=(["\'])[^"\']*\babspeed-fc\b/i', $tag ) ) { $GLOBALS['abspeed_bg'] = true; return abspeed_add_class( $tag, 'abspeed-bg' ); }
+	$pos = abspeed_next_pos();
+	if ( $pos && $pos <= abspeed_skip_n() ) { return $tag; }
+	$GLOBALS['abspeed_bg'] = true;
+	return abspeed_add_class( $tag, 'abspeed-bg' );
 }
 
 
@@ -140,6 +241,23 @@ function abspeed_add_dims( $tag ) {
 	return preg_replace( '/<img\b/i', '<img width="' . $d[0] . '" height="' . $d[1] . '"', $tag, 1 );
 }
 
+/** Ganzes <video>-Element: ohne Autoplay → preload=none (wie bisher); mit Autoplay → Quelle erst laden, wenn fast sichtbar */
+function abspeed_video_el( $el ) {
+	if ( ! preg_match( '/^<video\b[^>]*>/i', $el, $o ) ) { return $el; }
+	$open = $o[0];
+	if ( abspeed_excluded( $open ) ) { return $el; }
+	if ( ! preg_match( '/\sautoplay\b/i', $open ) ) { return abspeed_video( array( $open ) ) . substr( $el, strlen( $open ) ); }
+	if ( ! abspeed_opt( 'video_lazy' ) || abspeed_a3_active() || abspeed_foreign_lazy( $open ) ) { return $el; }
+	$pos = abspeed_next_pos();
+	if ( $pos && $pos <= abspeed_skip_n() ) { return $el; }
+	$new = preg_replace_callback( '#<(?:video|source)\b[^>]*>#i', function ( $t ) { return preg_replace( '/\ssrc=(["\'])/i', ' data-abs-src=$1', $t[0], 1 ); }, $el );
+	if ( ! is_string( $new ) || $new === $el ) { return $el; } // keine Quelle gefunden
+	$new = preg_replace( '/^<video\b/i', '<video data-abs-video="1"', $new, 1 );
+	if ( ! preg_match( '/\spreload=/i', $open ) ) { $new = preg_replace( '/^<video\b/i', '<video preload="none"', $new, 1 ); }
+	$GLOBALS['abspeed_lz'] = true;
+	return $new;
+}
+
 function abspeed_video( $m ) {
 	$tag = $m[0];
 	if ( abspeed_excluded( $tag ) || preg_match( '/\bautoplay\b/i', $tag ) ) { return $tag; }
@@ -149,20 +267,23 @@ function abspeed_video( $m ) {
 
 function abspeed_iframe( $m ) {
 	$tag = $m[0];
-	if ( abspeed_excluded( $tag ) ) { return $tag; }
+	if ( abspeed_excluded( $tag ) || abspeed_foreign_lazy( $tag ) ) { return $tag; }
 	if ( ! preg_match( '/\ssrc=["\']([^"\']+)["\']/i', $tag, $s ) ) { return $tag; }
 	$src = html_entity_decode( $s[1] );
 	if ( strpos( $src, '//' ) === 0 ) { $src = 'https:' . $src; }
 	$id = '';
 	$provider = '';
-	if ( preg_match( '#^https://(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)/embed/([A-Za-z0-9_-]{6,15})#', $src, $y ) ) { $id = $y[1]; $provider = 'yt'; }
-	elseif ( preg_match( '#^https://player\.vimeo\.com/video/(\d+)#', $src, $y ) ) { $id = $y[1]; $provider = 'vimeo'; }
+	if ( abspeed_opt( 'youtube' ) ) {
+		if ( preg_match( '#^https://(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)/embed/([A-Za-z0-9_-]{6,15})#', $src, $y ) ) { $id = $y[1]; $provider = 'yt'; }
+		elseif ( preg_match( '#^https://player\.vimeo\.com/video/(\d+)#', $src, $y ) ) { $id = $y[1]; $provider = 'vimeo'; }
+	}
 	if ( $provider === '' ) {
 		// andere Iframes: nur lazy
 		if ( ! abspeed_opt( 'iframes' ) ) { return $tag; }
-		// Andere Iframes (z. B. xeno-canto, Karten, Wikimedia): erst laden, wenn sie fast sichtbar sind (Beobachter + Rückfall noscript)
-		if ( preg_match( '#^https?://#i', $src ) && stripos( $tag, 'srcdoc=' ) === false ) {
-			$GLOBALS['abspeed_lziframe'] = true;
+		// Andere Iframes (z. B. xeno-canto, Karten, Wikimedia): erst laden, wenn sie fast sichtbar sind (Beobachter + Rückfall noscript).
+		// Solange a3 Lazy Load aktiv ist, nur das eingebaute loading=lazy (sonst würden beide Plugins die Adresse austauschen).
+		if ( ! abspeed_a3_active() && preg_match( '#^https?://#i', $src ) && stripos( $tag, 'srcdoc=' ) === false ) {
+			$GLOBALS['abspeed_lz'] = true;
 			$lazy = preg_replace( '/\ssrc=(["\'])[^"\']+\1/i', ' src="about:blank" data-abs-src="' . esc_attr( $src ) . '"', $tag, 1 );
 			if ( stripos( $lazy, ' loading=' ) === false ) { $lazy = preg_replace( '/<iframe\b/i', '<iframe loading="lazy"', $lazy, 1 ); }
 			return $lazy . '<noscript>' . $tag . '</noscript>';
@@ -181,18 +302,31 @@ function abspeed_iframe( $m ) {
 		$embed = 'https://player.vimeo.com/video/' . $id . '?autoplay=1&dnt=1';
 	}
 	$bg = '';
-	if ( $provider === 'yt' && abspeed_opt( 'yt_thumb' ) ) { $bg = ' style="background-image:url(https://i.ytimg.com/vi/' . esc_attr( $id ) . '/hqdefault.jpg)"'; }
+	/* Ein einziges style-Attribut (vorher zwei: der Browser nahm nur das erste, das Vorschaubild erschien nie) */
+	if ( $provider === 'yt' && abspeed_opt( 'yt_thumb' ) ) { $bg = ';background-image:url(https://i.ytimg.com/vi/' . esc_attr( $id ) . '/hqdefault.jpg)'; }
 	$GLOBALS['abspeed_facade'] = true;
-	return '<div class="abspeed-fc" data-embed="' . esc_attr( $embed ) . '" data-title="' . esc_attr( $title ) . '" style="aspect-ratio:' . $w . '/' . $h . '"' . $bg . '>'
+	return '<div class="abspeed-fc" data-embed="' . esc_attr( $embed ) . '" data-title="' . esc_attr( $title ) . '" style="aspect-ratio:' . $w . '/' . $h . $bg . '">'
 		. '<button type="button" class="abspeed-play" aria-label="' . esc_attr( $title ) . ' (Video abspielen)"><svg viewBox="0 0 68 48" width="68" height="48" aria-hidden="true"><path d="M66.5 7.7a8 8 0 0 0-5.6-5.7C56 .7 34 .7 34 .7s-22 0-26.900 1.300A8 8 0 0 0 1.500 7.700C.2 12.600.2 24 .2 24s0 11.400 1.300 16.300a8 8 0 0 0 5.600 5.700C12 47.300 34 47.300 34 47.300s22 0 26.900-1.300a8 8 0 0 0 5.600-5.700C67.800 35.400 67.800 24 67.800 24s0-11.400-1.300-16.300z" fill="#212121" fill-opacity=".85"/><path d="M45 24 27 14v20z" fill="#fff"/></svg></button>'
 		. '<noscript><a href="' . esc_url( $embed ) . '">' . esc_html( $title ) . '</a></noscript></div>';
+}
+
+
+/* Früh im Kopf (nur wenn Hintergrundbilder verzögert werden): Merker „JavaScript läuft“ + Stil, der markierte Hintergründe bis zum Sichtbarwerden ausblendet.
+   Sicherheitsnetz: Ist nach dem vollständigen Laden der Seite das Fußskript nicht gelaufen (z. B. wp_footer fehlt im Theme), wird der Merker
+   wieder entfernt und alle Hintergründe erscheinen. data-cfasync/data-no-optimize: Cloudflare Rocket Loader & Co. sollen das nicht verschieben. */
+add_action( 'wp_head', 'abspeed_head', 2 );
+function abspeed_head() {
+	if ( ! abspeed_active() || ! abspeed_opt( 'bgimages' ) || abspeed_a3_active() || abspeed_page_excluded() ) { return; }
+	echo '<script data-cfasync="false" data-no-optimize="1" data-no-defer="1">document.documentElement.classList.add("abspeed-js");addEventListener("load",function(){if(!window.abspeedLz)document.documentElement.classList.remove("abspeed-js")});</script>'
+		. '<style>.abspeed-js .abspeed-bg:not(.abspeed-on){background-image:none!important}</style>' . "\n";
 }
 
 /* Facade-CSS + Klick-Skript nur wenn nötig (klein, inline) */
 add_action( 'wp_footer', 'abspeed_footer', 99 );
 function abspeed_footer() {
-	if ( ! empty( $GLOBALS['abspeed_lziframe'] ) ) {
-		echo '<script>(function(){var l=document.querySelectorAll("iframe[data-abs-src]");function go(f){var s=f.getAttribute("data-abs-src");if(s){f.removeAttribute("data-abs-src");f.src=s;}}if(!("IntersectionObserver" in window)){for(var i=0;i<l.length;i++)go(l[i]);return;}var o=new IntersectionObserver(function(e){for(var i=0;i<e.length;i++){if(e[i].isIntersecting){o.unobserve(e[i].target);go(e[i].target);}}},{rootMargin:"400px 0px"});for(var j=0;j<l.length;j++)o.observe(l[j]);})();</script>';
+	if ( ! empty( $GLOBALS['abspeed_lz'] ) || ! empty( $GLOBALS['abspeed_bg'] ) ) {
+		/* Ein Beobachter für Iframes, Autoplay-Videos und Hintergrundbilder (400 px Vorlauf) */
+		echo '<script data-cfasync="false" data-no-optimize="1" data-no-defer="1">(function(){window.abspeedLz=1;var l=document.querySelectorAll("iframe[data-abs-src],video[data-abs-video],.abspeed-bg");function go(e){var t=e.tagName;if(t==="IFRAME"){var s=e.getAttribute("data-abs-src");if(s){e.removeAttribute("data-abs-src");e.src=s;}}else if(t==="VIDEO"){e.removeAttribute("data-abs-video");var q=[e].concat([].slice.call(e.querySelectorAll("source[data-abs-src]")));for(var i=0;i<q.length;i++){var u=q[i].getAttribute("data-abs-src");if(u){q[i].removeAttribute("data-abs-src");q[i].setAttribute("src",u);}}try{e.load();if(e.autoplay){var p=e.play();if(p&&p.catch)p.catch(function(){});}}catch(x){}}else{e.classList.add("abspeed-on");}}if(!("IntersectionObserver" in window)){for(var i=0;i<l.length;i++)go(l[i]);return;}var o=new IntersectionObserver(function(en){for(var i=0;i<en.length;i++){if(en[i].isIntersecting){o.unobserve(en[i].target);go(en[i].target);}}},{rootMargin:"400px 0px"});for(var j=0;j<l.length;j++)o.observe(l[j]);})();</script>';
 	}
 	if ( empty( $GLOBALS['abspeed_facade'] ) ) { return; }
 	echo '<style>.abspeed-fc{position:relative;width:100%;max-width:100%;background:#111 center/cover no-repeat;cursor:pointer;overflow:hidden;border-radius:6px}.abspeed-fc iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.abspeed-play{position:absolute;inset:0;margin:auto;width:68px;height:48px;border:0;padding:0;background:none;cursor:pointer}.abspeed-fc:hover path:first-child{fill:#f00;fill-opacity:1}</style>';
@@ -211,9 +345,18 @@ add_action( 'admin_init', function () {
 } );
 function abspeed_sanitize( $in ) {
 	$out = array();
-	foreach ( array( 'images', 'skip_first', 'iframes', 'youtube', 'yt_thumb', 'video', 'dims', 'emojis' ) as $k ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
-	$out['exclude'] = isset( $in['exclude'] ) ? sanitize_text_field( $in['exclude'] ) : '';
+	if ( ! is_array( $in ) ) { $in = array(); }
+	foreach ( array( 'images', 'skip_first', 'iframes', 'youtube', 'yt_thumb', 'video', 'dims', 'emojis', 'bgimages', 'video_lazy', 'css_extern', 'css_auto', 'jq_migrate' ) as $k ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
+	$out['exclude']       = isset( $in['exclude'] ) ? sanitize_text_field( $in['exclude'] ) : '';
+	$out['skip_n']        = max( 1, min( 20, isset( $in['skip_n'] ) ? (int) $in['skip_n'] : 1 ) );
+	$out['exclude_src']   = isset( $in['exclude_src'] ) ? sanitize_text_field( implode( ' ', abspeed_list( $in['exclude_src'] ) ) ) : '';
+	$out['exclude_pages'] = isset( $in['exclude_pages'] ) ? sanitize_text_field( implode( ' ', abspeed_list( $in['exclude_pages'] ) ) ) : '';
+	$ids = array();
+	foreach ( abspeed_list( isset( $in['css_ids'] ) ? $in['css_ids'] : '' ) as $x ) { if ( preg_match( '/^[A-Za-z0-9_-]{1,80}$/', $x ) ) { $ids[] = $x; } }
+	$out['css_ids'] = implode( ' ', array_unique( $ids ) );
 	delete_transient( 'abspeed_report' );
+	/* Beim (erneuten) Einschalten: Ordner und Erreichbarkeit der Datei prüfen. Klappt es nicht, bleibt das CSS inline. */
+	if ( $out['css_extern'] && function_exists( 'abspeed_css_selftest' ) && empty( $GLOBALS['abspeed_selftest_done'] ) ) { $GLOBALS['abspeed_selftest_done'] = 1; abspeed_css_selftest(); }
 	return $out;
 }
 
@@ -246,28 +389,68 @@ function abspeed_page() {
 }
 
 function abspeed_settings_page() {
-	$rows = array(
-		'images'     => 'Bilder: verzögert laden (loading=lazy)',
-		'skip_first' => 'Erstes Bild im Beitrag sofort laden (schnellere Hauptbild-Anzeige)',
-		'iframes'    => 'Andere Iframes (Karten, Audio, …) verzögert laden',
-		'youtube'    => 'YouTube/Vimeo erst nach Klick laden (youtube-nocookie, spart viel Ladezeit)',
-		'yt_thumb'   => 'YouTube-Vorschaubild laden (schöner, aber verbindet beim Seitenaufruf mit Google)',
-		'video'      => 'Eigene Videos: erst beim Abspielen laden (preload=none)',
-		'dims'       => 'Fehlende Breite/Höhe an Mediathek-Bildern ergänzen (damit Lazy Load sauber greift, weniger Layout-Sprung)',
-		'emojis'     => 'WordPress-Emoji-Script und -Styles entfernen (ersetzt das Plugin „Disable Emojis“; normale Emojis im Text bleiben sichtbar)',
-	);
+	$box = function ( $k, $label ) {
+		echo '<tr><th>' . esc_html( $label ) . '</th><td><input type="checkbox" name="abspeed_options[' . esc_attr( $k ) . ']" value="1" ' . checked( 1, (int) abspeed_opt( $k ), false ) . '></td></tr>';
+	};
+	$text = function ( $k, $label, $desc = '' ) {
+		echo '<tr><th>' . esc_html( $label ) . '</th><td><input type="text" class="large-text" name="abspeed_options[' . esc_attr( $k ) . ']" value="' . esc_attr( abspeed_opt( $k ) ) . '">' . ( $desc !== '' ? '<p class="description">' . esc_html( $desc ) . '</p>' : '' ) . '</td></tr>';
+	};
+	if ( abspeed_a3_active() ) { abspeed_a3_notice_html(); }
 	echo '<form method="post" action="options.php">';
 	settings_fields( 'abspeed' );
-	echo '<table class="form-table">';
-	foreach ( $rows as $k => $label ) {
-		echo '<tr><th>' . esc_html( $label ) . '</th><td><input type="checkbox" name="abspeed_options[' . esc_attr( $k ) . ']" value="1" ' . checked( 1, (int) abspeed_opt( $k ), false ) . '></td></tr>';
-	}
-	echo '<tr><th>Ausschluss-Klassen (Leerzeichen getrennt)</th><td><input type="text" class="regular-text" name="abspeed_options[exclude]" value="' . esc_attr( abspeed_opt( 'exclude' ) ) . '"></td></tr>';
+	echo '<h2>Verzögertes Laden (Lazy Load)</h2><table class="form-table">';
+	$box( 'images', 'Bilder: verzögert laden (loading=lazy), auch in Widgets und bei Profilbildern' );
+	$box( 'skip_first', 'Die ersten Bilder im Beitrag sofort laden (schnellere Hauptbild-Anzeige, das erste mit hoher Priorität)' );
+	echo '<tr><th>Wie viele erste Bilder sofort laden?</th><td><input type="number" min="1" max="20" style="width:70px" name="abspeed_options[skip_n]" value="' . (int) abspeed_opt( 'skip_n' ) . '"> <span class="description">Zählt Bilder, Hintergrundbilder und Autoplay-Videos in der Reihenfolge im Beitrag (Beitragsbild zuerst). Standard 1.</span></td></tr>';
+	$box( 'bgimages', 'Hintergrundbilder (style="background-image:url(…)" im Beitrag) erst laden, wenn sie fast sichtbar sind' );
+	$box( 'iframes', 'Andere Iframes (Karten, Audio, …) verzögert laden' );
+	$box( 'youtube', 'YouTube/Vimeo erst nach Klick laden (youtube-nocookie, spart viel Ladezeit)' );
+	$box( 'yt_thumb', 'YouTube-Vorschaubild laden (schöner, aber verbindet beim Seitenaufruf mit Google)' );
+	$box( 'video', 'Eigene Videos: erst beim Abspielen laden (preload=none)' );
+	$box( 'video_lazy', 'Autoplay-Videos (z. B. stumme Hintergrundvideos) erst laden, wenn sie fast sichtbar sind' );
+	$box( 'dims', 'Fehlende Breite/Höhe an Mediathek-Bildern ergänzen (damit Lazy Load sauber greift, weniger Layout-Sprung)' );
+	$text( 'exclude', 'Ausschluss-Klassen (Leerzeichen getrennt)', 'Elemente mit einer dieser Klassen (oder dem Merkmal data-no-lazy) werden nie verzögert.' );
+	$text( 'exclude_src', 'Ausschluss nach Bildadresse', 'Teile von Datei-Adressen, z. B. „logo“ oder „/2024/05/titelbild“. Passende Bilder, Iframes und Hintergründe laden sofort.' );
+	$text( 'exclude_pages', 'Ausschluss ganzer Seiten', 'Teile von Seitenadressen, z. B. „/kontakt/“. Dort verzögert 1AB Speed nichts.' );
 	echo '</table>';
+	echo '<h2>Weitere Beschleunigung</h2><table class="form-table">';
+	$box( 'emojis', 'WordPress-Emoji-Script und -Styles entfernen (ersetzt das Plugin „Disable Emojis“; normale Emojis im Text bleiben sichtbar)' );
+	$box( 'css_extern', 'Großes Inline-CSS im Seitenkopf als Datei laden (Browser speichert sie, jede Seite wird kleiner)' );
+	$text( 'css_ids', 'Welche Style-Blöcke? (IDs)', 'Standard: wp-custom-css (Customizer „Zusätzliches CSS“) generate-style-inline-css neve-style-inline-css global-styles-inline-css. Blöcke unter 1 KB und alle anderen bleiben inline.' );
+	$box( 'css_auto', 'Zusätzlich andere große Style-Blöcke im Kopf (ab 4 KB, auch ohne ID, z. B. beim Theme Sparkling) auslagern' );
+	$box( 'jq_migrate', 'jquery-migrate nicht mehr automatisch laden (nur noch, wenn ein Skript es ausdrücklich verlangt)' );
+	echo '</table>';
+	if ( function_exists( 'abspeed_css_status_html' ) ) { echo abspeed_css_status_html(); } // phpcs:ignore
+	echo '<p class="description">Nach dem Einschalten von „Inline-CSS als Datei“ oder „jquery-migrate“ bitte 2–3 Seiten im Browser (privates Fenster) ansehen. Seiten-Cache (Cloudflare/Hoster) danach leeren.</p>';
 	submit_button();
 	echo '</form>';
-	if ( abspeed_a3_active() ) { echo '<p><strong>Hinweis:</strong> a3 Lazy Load ist aktiv. Bilder überlässt das Plugin a3; YouTube-Klickvorschau und Hauptbild-Priorität arbeiten zusätzlich.</p>'; }
 	echo '<p>Notaus: <code>define(\'ABSPEED_OFF\', true);</code> in wp-config.php.</p>';
+}
+
+/* ---------- a3 Lazy Load ablösen ---------- */
+function abspeed_a3_notice_html() {
+	echo '<div class="notice notice-info"><p><strong>a3 Lazy Load kann jetzt deaktiviert werden.</strong> 1AB Speed übernimmt Bilder, Iframes, Videos und Hintergrundbilder (mit Ausnahmen und „erstes Bild sofort“). '
+		. 'Solange a3 aktiv ist, hält sich 1AB Speed bei Bildern, Iframes, Hintergründen und Autoplay-Videos zurück, damit nichts doppelt verzögert wird. '
+		. '<a href="' . esc_url( admin_url( 'plugins.php' ) ) . '">Zu den Plugins</a></p></div>';
+}
+add_action( 'admin_notices', function () {
+	if ( ! current_user_can( 'activate_plugins' ) || ! abspeed_a3_active() || ( defined( 'ABSPEED_OFF' ) && ABSPEED_OFF ) ) { return; }
+	$scr = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	if ( ! $scr || ! in_array( $scr->id, array( 'plugins', 'dashboard' ), true ) ) { return; } // nur Plugin-Liste und Dashboard (eigene Seite zeigt es selbst)
+	abspeed_a3_notice_html();
+} );
+
+/* ---------- jquery-migrate nur bei Bedarf ---------- */
+/* WordPress hängt jquery-migrate an „jquery“. Wir lösen nur diese automatische Verbindung (nur im Frontend).
+   Skripte, die jquery-migrate ausdrücklich als Abhängigkeit angeben, bekommen es weiterhin. */
+add_action( 'wp_enqueue_scripts', 'abspeed_jq_migrate', PHP_INT_MAX );
+add_action( 'wp_print_scripts', 'abspeed_jq_migrate', 0 );
+function abspeed_jq_migrate() {
+	if ( ! abspeed_opt( 'jq_migrate' ) || ! abspeed_active() || abspeed_page_excluded() ) { return; }
+	if ( function_exists( 'is_customize_preview' ) && is_customize_preview() ) { return; }
+	$s = function_exists( 'wp_scripts' ) ? wp_scripts() : null;
+	if ( ! $s || empty( $s->registered['jquery'] ) || ! is_array( $s->registered['jquery']->deps ) ) { return; }
+	$s->registered['jquery']->deps = array_values( array_diff( $s->registered['jquery']->deps, array( 'jquery-migrate' ) ) );
 }
 
 /* ---------- Auswertung ---------- */
@@ -303,7 +486,7 @@ function abspeed_build_report() {
 			if ( strpos( $p, $slug ) === 0 ) { $seen[] = $name; }
 		}
 	}
-	if ( $seen ) { $r[] = abspeed_check( 'Plugins mit Tempo-Einfluss', 'info', implode( ', ', $seen ), 'SiteGround Optimizer nach Umzug zu DreamHost entfernen; Contextual Related Posts belastet die Datenbank.' ); }
+	if ( $seen ) { $r[] = abspeed_check( 'Plugins mit Tempo-Einfluss', 'info', implode( ', ', $seen ), ( in_array( 'a3 Lazy Load', $seen, true ) ? 'a3 Lazy Load kann deaktiviert werden (1AB Speed übernimmt). ' : '' ) . 'SiteGround Optimizer nach Umzug zu DreamHost entfernen; Contextual Related Posts belastet die Datenbank.' ); }
 	// Startseite abrufen
 	$t0 = microtime( true );
 	$res = wp_remote_get( home_url( '/' ), array( 'timeout' => 15, 'redirection' => 3, 'headers' => array( 'Accept-Encoding' => 'gzip, br', 'Cache-Control' => 'no-cache' ), 'user-agent' => '1AB-Speed-Report' ) );
@@ -329,6 +512,11 @@ function abspeed_build_report() {
 	$css = preg_match_all( '#<link[^>]+rel=["\']stylesheet["\'][^>]*>#i', $body );
 	$js  = preg_match_all( '#<script\b[^>]*\ssrc=#i', $body );
 	$r[] = abspeed_check( 'Stylesheets (extern geladen)', $css <= 8 ? 'ok' : 'warn', (string) $css, $css > 8 ? 'Zusammenfassen/Plugins entfernen, die eigene CSS laden.' : '' );
+	$inl = 0;
+	if ( preg_match( '#<head\b.*?</head>#is', $body, $hd ) && preg_match_all( '#<style\b[^>]*>(.*?)</style>#is', $hd[0], $sm ) ) { foreach ( $sm[1] as $c ) { $inl += strlen( $c ); } }
+	$r[] = abspeed_check( 'Inline-CSS im Seitenkopf', $inl < 30000 ? 'ok' : 'warn', size_format( $inl ), $inl >= 30000 ? ( abspeed_opt( 'css_extern' ) ? 'Weitere Blöcke in den Einstellungen unter „Welche Style-Blöcke?“ eintragen (oder „andere große Style-Blöcke“ einschalten).' : 'Einstellung „Großes Inline-CSS im Seitenkopf als Datei laden“ einschalten.' ) : '' );
+	$jm = preg_match( '#jquery-migrate#i', $body );
+	$r[] = abspeed_check( 'jquery-migrate', $jm ? 'info' : 'ok', $jm ? 'geladen' : 'nicht geladen', $jm ? 'Wird meist nicht gebraucht: Einstellung „jquery-migrate nicht mehr automatisch laden“ testen.' : '' );
 	$r[] = abspeed_check( 'Skripte (extern geladen)', $js <= 10 ? 'ok' : 'warn', (string) $js, $js > 10 ? 'Nicht benötigte Skripte/Plugins entfernen, Rest mit defer laden.' : '' );
 	$ext = array();
 	if ( preg_match_all( '#(?:<(?:script|img|iframe|source|video|audio)\b[^>]*\ssrc|<link\b[^>]*\shref)=["\'](https?://([^/"\']+)[^"\']*)["\']#i', $body, $mm ) ) {
@@ -597,6 +785,9 @@ add_action( 'init', function () {
 		return $urls;
 	}, 10, 2 );
 } );
+
+/* Modul Inline-CSS auslagern */
+if ( file_exists( __DIR__ . '/modules/css-extern.php' ) ) { require_once __DIR__ . '/modules/css-extern.php'; }
 
 if ( file_exists( __DIR__ . '/modules/monitor.php' ) ) { require_once __DIR__ . '/modules/monitor.php'; }
 
