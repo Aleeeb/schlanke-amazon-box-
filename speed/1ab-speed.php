@@ -27,7 +27,7 @@ function abspeed_defaults() {
 		'dims'        => 1, // fehlende Breite/Höhe an Bildern aus der Mediathek ergänzen (damit natives Lazy Load greift, kein Layout-Sprung)
 		'emojis'      => 1, // WordPress-Emoji-Script/-Styles entfernen (spart 1 Script + CSS pro Seite)
 		'exclude'     => 'no-lazy skip-lazy',
-		'page'        => 1, // ganze Seite: auch Bilder/Iframes außerhalb des Beitrags (Theme, Widgets) verzögern
+		'page'        => 0, // ganze Seite: auch Bilder/Iframes außerhalb des Beitrags (Theme, Widgets) verzögern. Standard aus (erst per Testmodus prüfen)
 		'avatars'     => 1, // Gravatare verzögern
 		'bg'          => 0, // Hintergrundbilder aus style="…url()" verzögern
 		'exclude_src' => '', // Bilder/Iframes, deren Adresse diesen Text enthält, nie verzögern

@@ -138,7 +138,7 @@ reset_page(); $GLOBALS['abspeed_img_count'] = 1;
 ok( strpos( abspeed_bg_content( '<div style="background-image:url(a.jpg)"></div>' ), 'class="abspeed-bg"' ) !== false, 'Hintergrund: nach einem Bild wird auch das erste verzögert' );
 
 /* ---------- Ganze Seite ---------- */
-opts( array() ); reset_page();
+opts( array() ); ok( abspeed_page_pass( '<html><body><main><img src="q.jpg"></main></body></html>' . str_repeat( ' ', 200 ) ) === '<html><body><main><img src="q.jpg"></main></body></html>' . str_repeat( ' ', 200 ), 'Ganze Seite: standardmäßig aus' ); opts( array( 'page' => 1 ) ); reset_page();
 $page = '<!doctype html><html><head><script>var s="<img src=a.jpg>";</script></head><body><header><img src="logo.png"></header>'
 	. '<main id="main"><img src="haupt.jpg" fetchpriority="high"><img src="w.jpg"><img src="z.jpg" loading="eager"><iframe src="https://k.test/"></iframe>'
 	. '<noscript><img src="n.jpg"></noscript><img class="lazyload" data-src="l.jpg"></main><aside><img src="crp.jpg"></aside></body></html>';
@@ -152,7 +152,7 @@ ok( strpos( $o, '<img class="lazyload" data-src="l.jpg">' ) !== false, 'Seite: f
 $o = abspeed_page_pass( '<html><body><img src="a.jpg"><img src="b.jpg"></body></html>' . str_repeat( ' ', 200 ) );
 ok( strpos( $o, '<img src="a.jpg"><img loading="lazy" decoding="async" src="b.jpg">' ) !== false, 'Seite ohne <main>: erstes Bild sofort, Rest lazy' );
 ok( abspeed_page_pass( '{"a":"<img src=x>"}' ) === '{"a":"<img src=x>"}', 'Seite: kein HTML => unverändert' );
-opts( array( 'bg' => 1 ) ); reset_page(); $GLOBALS['abspeed_img_count'] = 1;
+opts( array( 'bg' => 1, 'page' => 1 ) ); reset_page(); $GLOBALS['abspeed_img_count'] = 1;
 $o = abspeed_page_pass( '<html><body><main><div class="k" style="background-image:url(k.jpg)">x</div></main></body></html>' . str_repeat( ' ', 200 ) );
 ok( strpos( $o, 'class="abspeed-bg k"' ) !== false, 'Seite: Hintergrund außerhalb des Beitrags' );
 
