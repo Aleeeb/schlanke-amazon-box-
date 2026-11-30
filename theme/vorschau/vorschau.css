@@ -3,3 +3,7 @@
 .vorschau-leiste select { width: auto; min-height: 36px; margin-left: 6px; padding: 4px 8px; font: inherit; }
 .vorschau-leiste nav { display: flex; gap: 10px; }
 .vorschau-leiste a { color: #fff; }
+/* Schriften des Themes für den Schrift-Umschalter der Vorschau (im Theme lädt inc/schriften.php nur die gewählte). */
+@font-face { font-family: "Fraunces TH"; src: url("../tierhilfe/fonts/fraunces.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Nunito TH"; src: url("../tierhilfe/fonts/nunito.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Inter TH"; src: url("../tierhilfe/fonts/inter.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }

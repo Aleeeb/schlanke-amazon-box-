@@ -20,15 +20,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Schriftstapel. Nur Systemschriften; „lokal“ nutzt fonts/tierhilfe.woff2, falls vorhanden.
+ * Schriftstapel. „system“ und „serif“ sind Systemschriften (keine Datei). fraunces, nunito und inter liegen
+ * als WOFF2 in fonts/ (SIL OFL, Untermenge Latin); „eigen“ ist eine WOFF2 aus der Mediathek (th_schrift_eigen).
+ * Geladen wird nur die gewählte Schrift (inc/schriften.php). Jeder Stapel endet mit einer Ersatzschrift
+ * mit angepassten Maßen, damit beim Nachladen nichts springt.
  *
  * @return array<string,string>
  */
 function tierhilfe_schriften() {
 	return array(
-		'system' => 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif',
-		'serif'  => '"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif',
-		'lokal'  => '"Tierhilfe",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif',
+		'system'   => 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif',
+		'serif'    => '"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif',
+		'fraunces' => '"Fraunces TH","Fraunces TH Ersatz",Georgia,serif',
+		'nunito'   => '"Nunito TH","Nunito TH Ersatz",system-ui,sans-serif',
+		'inter'    => '"Inter TH","Inter TH Ersatz",system-ui,sans-serif',
+		'eigen'    => '"Tierhilfe Eigen",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif',
 	);
 }
 
@@ -291,7 +297,7 @@ function tierhilfe_farbpakete() {
 		'farbe_linie'       => '#e2dccf',
 	);
 	$pakete = array(
-		'schnecke' => array(
+		'schnecke'          => array(
 			'name'  => __( 'Snail (forest green, sun yellow)', 'tierhilfe' ),
 			'werte' => array(
 				'farbe_leit'        => '#1d6b4a',
@@ -303,7 +309,7 @@ function tierhilfe_farbpakete() {
 				'farbe_fuss_text'   => '#e7f0ea',
 			),
 		),
-		'feder'    => array(
+		'feder'             => array(
 			'name'  => __( 'Feather (sky blue, robin orange)', 'tierhilfe' ),
 			'werte' => array(
 				'farbe_leit'        => '#155a96',
@@ -315,7 +321,7 @@ function tierhilfe_farbpakete() {
 				'farbe_fuss_text'   => '#e6eef6',
 			),
 		),
-		'zecke'    => array(
+		'zecke'             => array(
 			'name'  => __( 'Tick (moss green, poppy red)', 'tierhilfe' ),
 			'werte' => array(
 				'farbe_leit'        => '#4a6a1f',
@@ -327,8 +333,8 @@ function tierhilfe_farbpakete() {
 				'farbe_fuss_text'   => '#eef3e4',
 			),
 		),
-		'maulwurf' => array(
-			'name'  => __( 'Mole (earth brown, clover green)', 'tierhilfe' ),
+		'maulwurf'          => array(
+			'name'  => __( 'Mole, variant earth (earth brown, clover green)', 'tierhilfe' ),
 			'werte' => array(
 				'farbe_leit'        => '#6b4a2e',
 				'farbe_akzent'      => '#7bb662',
@@ -339,7 +345,31 @@ function tierhilfe_farbpakete() {
 				'farbe_fuss_text'   => '#f3ebe1',
 			),
 		),
-		'achtsam'  => array(
+		'maulwurf_petrol'   => array(
+			'name'  => __( 'Mole, variant petrol (petrol green, ochre)', 'tierhilfe' ),
+			'werte' => array(
+				'farbe_leit'        => '#17605a',
+				'farbe_akzent'      => '#dda15e',
+				'farbe_akzent_text' => '#2b1a05',
+				'farbe_flaeche'     => '#edf3f1',
+				'farbe_flaeche_2'   => '#f6efe4',
+				'farbe_fuss'        => '#0f3a37',
+				'farbe_fuss_text'   => '#e3f0ed',
+			),
+		),
+		'maulwurf_schiefer' => array(
+			'name'  => __( 'Mole, variant slate (warm slate, clover green)', 'tierhilfe' ),
+			'werte' => array(
+				'farbe_leit'        => '#4f565d',
+				'farbe_akzent'      => '#7bb662',
+				'farbe_akzent_text' => '#10240a',
+				'farbe_flaeche'     => '#f1efeb',
+				'farbe_flaeche_2'   => '#eaf1e4',
+				'farbe_fuss'        => '#2c3136',
+				'farbe_fuss_text'   => '#eceae6',
+			),
+		),
+		'achtsam'           => array(
 			'name'  => __( 'Mindful (lotus blue, lavender)', 'tierhilfe' ),
 			'werte' => array(
 				'farbe_leit'        => '#2f5aae',
@@ -380,7 +410,7 @@ function tierhilfe_paket_der_seite() {
 }
 
 /**
- * Alle übrigen Einstellungen (keine CSS-Variablen). typ: janein | auswahl | text | textlang | url | bild | video | zahl | json.
+ * Alle übrigen Einstellungen (keine CSS-Variablen). typ: janein | auswahl | text | textlang | url | bild | video | schriftdatei | zahl.
  *
  * @return array<string,array<string,mixed>>
  */
@@ -405,6 +435,12 @@ function tierhilfe_optionen() {
 			'auswahl'  => $pakete,
 			'bereich'  => 'farben',
 			'label'    => __( 'Colour preset (sets all colours, adjust freely afterwards)', 'tierhilfe' ),
+		),
+		'schrift_eigen'     => array(
+			'typ'      => 'schriftdatei',
+			'standard' => 0,
+			'bereich'  => 'schrift',
+			'label'    => __( 'Own font from the media library (WOFF2, ideally ≤ 60 KB; choose “Own font” above)', 'tierhilfe' ),
 		),
 		// Kopf.
 		'kopf_layout'       => array(
@@ -465,6 +501,22 @@ function tierhilfe_optionen() {
 			'bereich'  => 'hero',
 			'label'    => __( 'Hero image (also the still image for the video)', 'tierhilfe' ),
 		),
+		'hero_bild_handy'   => array(
+			'typ'      => 'bild',
+			'standard' => 0,
+			'bereich'  => 'hero',
+			'label'    => __( 'Hero image for phones (optional, portrait format looks best)', 'tierhilfe' ),
+		),
+		'hero_ausrichtung'  => array(
+			'typ'      => 'auswahl',
+			'standard' => 'links',
+			'auswahl'  => array(
+				'links' => __( 'Left', 'tierhilfe' ),
+				'mitte' => __( 'Centred', 'tierhilfe' ),
+			),
+			'bereich'  => 'hero',
+			'label'    => __( 'Text alignment in the hero', 'tierhilfe' ),
+		),
 		'hero_titel'        => array(
 			'typ'      => 'text',
 			'standard' => '',
@@ -511,7 +563,19 @@ function tierhilfe_optionen() {
 			'typ'      => 'video',
 			'standard' => 0,
 			'bereich'  => 'hero',
-			'label'    => __( 'Video file (MP4 or WebM, silent, 10–20 s, ideally ≤ 2 MB)', 'tierhilfe' ),
+			'label'    => __( 'Video file MP4 (silent, 10–20 s, ideally ≤ 2 MB)', 'tierhilfe' ),
+		),
+		'hero_video_webm'   => array(
+			'typ'      => 'video',
+			'standard' => 0,
+			'bereich'  => 'hero',
+			'label'    => __( 'Video file WebM (optional, often smaller; browsers that can play it take it first)', 'tierhilfe' ),
+		),
+		'hero_video_handy'  => array(
+			'typ'      => 'janein',
+			'standard' => false,
+			'bereich'  => 'hero',
+			'label'    => __( 'Also play the video on phones (never with data saver)', 'tierhilfe' ),
 		),
 		'hero_video_ab'     => array(
 			'typ'      => 'zahl',
@@ -597,6 +661,12 @@ function tierhilfe_optionen() {
 			'standard' => true,
 			'bereich'  => 'layout',
 			'label'    => __( 'Widgets in “Sidebar, sticky” stay visible when scrolling', 'tierhilfe' ),
+		),
+		'bausteine_immer'   => array(
+			'typ'      => 'janein',
+			'standard' => false,
+			'bereich'  => 'layout',
+			'label'    => __( 'Always load all building-block styles (safety switch; slightly slower)', 'tierhilfe' ),
 		),
 		'beitrag_titelbild' => array(
 			'typ'      => 'janein',
@@ -721,6 +791,9 @@ function tierhilfe_bereinige( $schluessel, $wert ) {
 		case 'bild':
 		case 'video':
 			return absint( $wert );
+		case 'schriftdatei':
+			$datei = absint( $wert );
+			return ( $datei && 'woff2' === strtolower( pathinfo( (string) get_attached_file( $datei ), PATHINFO_EXTENSION ) ) ) ? $datei : 0;
 		case 'textlang':
 			return is_string( $wert ) ? sanitize_textarea_field( $wert ) : '';
 		default:

@@ -1,7 +1,7 @@
 <!doctype html>
-<!-- Statische Vorschau des Themes Tierhilfe 1.0.0-beta: Kategorie-Archiv (Kartenraster). Erzeugt aus der echten Theme-Ausgabe mit theme/pruefung/vorschau-bauen.py; style.css und th-start.js kommen direkt aus ../tierhilfe/. -->
+<!-- Statische Vorschau des Themes Tierhilfe 1.0.0-beta.2: Kategorie-Archiv (Kartenraster). Erzeugt aus der echten Theme-Ausgabe mit theme/pruefung/vorschau-bauen.py; CSS, Schriften und Skripte kommen direkt aus ../tierhilfe/. -->
 
-<html lang="de-DE">
+<html lang="en-US">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,30 +10,32 @@
 document.documentElement.classList.add("th-js");
 </script>
 <link rel='stylesheet' id='tierhilfe-css' href='../tierhilfe/style.css' media='all' />
-<style id="tierhilfe-inline-css">
+<link rel='stylesheet' id='tierhilfe-karten-css' href='../tierhilfe/css/karten.css' media='all' />
+<link rel='stylesheet' id='tierhilfe-muster-css' href='../tierhilfe/css/muster.css' media='all' />
+<style id='tierhilfe-inline-css'>
 :root{--th-leit:#1d6b4a;--th-leit-text:#ffffff;--th-akzent:#f2b84b;--th-akzent-text:#2a1f00;--th-hintergrund:#fffcf7;--th-flaeche:#f4efe4;--th-flaeche-2:#e7efe7;--th-text:#1f2a24;--th-text-leise:#545e58;--th-linie:#e2dccf;--th-fuss:#173f30;--th-fuss-text:#e7f0ea;--th-schrift-text:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--th-schrift-titel:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--th-schrift-groesse:18px;--th-schrift-groesse-desktop:19px;--th-zeilenhoehe:1.65;--th-titel-gewicht:700;--th-breite-seite:1200px;--th-lesebreite:68ch;--th-breite-seitenleiste:320px;--th-radius:16px;--th-radius-klein:10px;--th-abstand:24px;--th-uebergang:180ms;--th-logo-breite:180px;--th-hero-hoehe:62vh;--th-hero-abdunklung:55%;}
 </style>
 <link rel="stylesheet" href="plugin-css.css">
 <link rel="stylesheet" href="vorschau.css">
 </head>
-<body class="archive category category-schneckenabwehr category-2 wp-embed-responsive wp-theme-tierhilfe th-kopf-rechts th-kopf-mitlaufend th-sl-rechts th-sl-handy-unten th-archiv-raster">
-<a class="th-sprunglink" href="#th-inhalt">Zum Inhalt springen</a>
+<body class="archive category category-schneckenabwehr category-2 wp-embed-responsive th-kopf-rechts th-kopf-mitlaufend th-sl-rechts th-sl-handy-unten th-archiv-raster">
+<a class="th-sprunglink" href="#th-inhalt">Skip to content</a>
 <header class="th-kopf" id="th-kopf">
 	<div class="th-kopf__innen th-breit">
 		<div class="th-marke"><a class="th-marke__name" href="index.html" rel="home">Schneckenhilfe</a></div>
 		<button type="button" class="th-menue-knopf" aria-expanded="false" aria-controls="th-navigation">
-			<svg aria-hidden="true" class="th-symbol th-symbol--menue" fill="none" focusable="false" height="24" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" stroke="currentColor" viewbox="0 0 24 24" width="24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>			<span>Menü</span>
+			<svg class="th-symbol th-symbol--menue" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>			<span>Menu</span>
 		</button>
-		<nav class="th-nav" id="th-navigation" aria-label="Hauptmenü">
+		<nav class="th-nav" id="th-navigation" aria-label="Main menu">
 			<ul id="th-menue" class="th-menue"><li id="menu-item-21" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-home menu-item-21"><a href="index.html">Start</a></li>
-<li id="menu-item-22" class="menu-item menu-item-type-custom menu-item-object-custom current-menu-item menu-item-has-children menu-item-22"><a href="archiv.html" aria-current="page">Schneckenabwehr</a><button type="button" class="th-unter-knopf" aria-expanded="false" aria-label="Untermenü zeigen: Schneckenabwehr"><svg aria-hidden="true" class="th-symbol th-symbol--runter" fill="none" focusable="false" height="24" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" stroke="currentColor" viewbox="0 0 24 24" width="24"><path d="m6 9 6 6 6-6" /></svg></button>
+<li id="menu-item-22" class="menu-item menu-item-type-custom menu-item-object-custom current-menu-item menu-item-has-children menu-item-22"><a href="archiv.html" aria-current="page">Schneckenabwehr</a><button type="button" class="th-unter-knopf" aria-expanded="false" aria-label="Show submenu: Schneckenabwehr"><svg class="th-symbol th-symbol--runter" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></button>
 <ul class="sub-menu">
 	<li id="menu-item-23" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-23"><a href="beitrag.html">Schneckenzaun</a></li>
 	<li id="menu-item-24" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-24"><a href="beitrag.html">Kupferband</a></li>
 	<li id="menu-item-25" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-25"><a href="beitrag.html">Pflanzen, die Schnecken meiden</a></li>
 </ul>
 </li>
-<li id="menu-item-26" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-has-children menu-item-26"><a href="#">Natürliche Helfer</a><button type="button" class="th-unter-knopf" aria-expanded="false" aria-label="Untermenü zeigen: Natürliche Helfer"><svg aria-hidden="true" class="th-symbol th-symbol--runter" fill="none" focusable="false" height="24" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" stroke="currentColor" viewbox="0 0 24 24" width="24"><path d="m6 9 6 6 6-6" /></svg></button>
+<li id="menu-item-26" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-has-children menu-item-26"><a href="#">Natürliche Helfer</a><button type="button" class="th-unter-knopf" aria-expanded="false" aria-label="Show submenu: Natürliche Helfer"><svg class="th-symbol th-symbol--runter" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></button>
 <ul class="sub-menu">
 	<li id="menu-item-27" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-27"><a href="beitrag.html">Igel</a></li>
 	<li id="menu-item-28" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-28"><a href="beitrag.html">Laufenten</a></li>
@@ -43,10 +45,10 @@ document.documentElement.classList.add("th-js");
 <li id="menu-item-30" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-30"><a href="#">Über uns</a></li>
 <li id="menu-item-31" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-31"><a href="#">Kontakt</a></li>
 </ul>							<div class="th-kopf__suche"><form role="search" method="get" class="th-suche search-form" action="#">
-	<label class="screen-reader-text" for="th-suche-1">Suche nach:</label>
-	<input type="search" id="th-suche-1" class="th-suche__feld search-field" name="s" value="" placeholder="Suchen …">
+	<label class="screen-reader-text" for="th-suche-1">Search for:</label>
+	<input type="search" id="th-suche-1" class="th-suche__feld search-field" name="s" value="" placeholder="Search …">
 	<button type="submit" class="th-suche__knopf search-submit">
-		<svg aria-hidden="true" class="th-symbol th-symbol--suche" fill="none" focusable="false" height="24" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" stroke="currentColor" viewbox="0 0 24 24" width="24"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>		<span class="screen-reader-text">Suchen</span>
+		<svg class="th-symbol th-symbol--suche" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>		<span class="screen-reader-text">Search</span>
 	</button>
 </form>
 </div>
@@ -79,12 +81,12 @@ document.documentElement.classList.add("th-js");
 </article>
 		</div>
 			</div>
-<aside class="th-seitenleiste" aria-label="Seitenleiste">
+<aside class="th-seitenleiste" aria-label="Sidebar">
 			<section id="search-2" class="widget th-widget widget_search"><form role="search" method="get" class="th-suche search-form" action="#">
-	<label class="screen-reader-text" for="th-suche-2">Suche nach:</label>
-	<input type="search" id="th-suche-2" class="th-suche__feld search-field" name="s" value="" placeholder="Suchen …">
+	<label class="screen-reader-text" for="th-suche-2">Search for:</label>
+	<input type="search" id="th-suche-2" class="th-suche__feld search-field" name="s" value="" placeholder="Search …">
 	<button type="submit" class="th-suche__knopf search-submit">
-		<svg aria-hidden="true" class="th-symbol th-symbol--suche" fill="none" focusable="false" height="24" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" stroke="currentColor" viewbox="0 0 24 24" width="24"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>		<span class="screen-reader-text">Suchen</span>
+		<svg class="th-symbol th-symbol--suche" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>		<span class="screen-reader-text">Search</span>
 	</button>
 </form>
 </section><section id="categories-2" class="widget th-widget widget_categories"><h2 class="widget-title th-widget__titel">Themen</h2><nav aria-label="Themen">
@@ -97,6 +99,8 @@ document.documentElement.classList.add("th-js");
 </li>
 	<li class="cat-item cat-item-2 current-cat"><a aria-current="page" href="archiv.html">Schneckenabwehr</a>
 </li>
+	<li class="cat-item cat-item-1"><a href="#">Uncategorized</a>
+</li>
 			</ul>
 
 			</nav></section>
@@ -104,19 +108,19 @@ document.documentElement.classList.add("th-js");
 		<h2 class="widget-title th-widget__titel">Neu im Blog</h2><nav aria-label="Neu im Blog">
 		<ul>
 											<li>
+					<a href="farbklassen.html">Farbklassen-Test</a>
+									</li>
+											<li>
 					<a href="beitrag.html">Schnecken sanft vertreiben: 12 Wege ohne Gift</a>
+									</li>
+											<li>
+					<a href="#">Hello world!</a>
 									</li>
 											<li>
 					<a href="#">Igel im Garten willkommen heißen</a>
 									</li>
 											<li>
 					<a href="#">Hochbeet schneckensicher bauen</a>
-									</li>
-											<li>
-					<a href="#">Laufenten als natürliche Helfer</a>
-									</li>
-											<li>
-					<a href="#">Kaffeesatz gegen Schnecken: Mythos oder Hilfe?</a>
 									</li>
 					</ul>
 
@@ -125,7 +129,7 @@ document.documentElement.classList.add("th-js");
 	</aside>
 </div></main>
 <footer class="th-fuss">
-	<svg aria-hidden="true" class="th-welle th-welle--fuss" focusable="false" preserveaspectratio="none" viewbox="0 0 1440 48"><path d="M0 26C180 6 360 6 540 22s360 26 540 10 270-24 360-18V48H0z" /></svg>	<div class="th-breit">
+	<svg class="th-welle th-welle--fuss" viewBox="0 0 1440 48" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 26C180 6 360 6 540 22s360 26 540 10 270-24 360-18V48H0z" /></svg>	<div class="th-breit">
 					<div class="th-fuss__spalten th-fuss__spalten--3">
 									<div class="th-fuss__spalte">
 						<section id="custom_html-3" class="widget_text widget th-widget widget_custom_html"><h2 class="widget-title th-widget__titel">Über uns</h2><div class="textwidget custom-html-widget"><p>Wir zeigen sanfte Wege im Garten, ohne Gift und ohne Tierleid.</p></div></section>					</div>
@@ -141,23 +145,23 @@ document.documentElement.classList.add("th-js");
 		<h2 class="widget-title th-widget__titel">Neueste Ratgeber</h2><nav aria-label="Neueste Ratgeber">
 		<ul>
 											<li>
+					<a href="farbklassen.html">Farbklassen-Test</a>
+									</li>
+											<li>
 					<a href="beitrag.html">Schnecken sanft vertreiben: 12 Wege ohne Gift</a>
 									</li>
 											<li>
+					<a href="#">Hello world!</a>
+									</li>
+											<li>
 					<a href="#">Igel im Garten willkommen heißen</a>
-									</li>
-											<li>
-					<a href="#">Hochbeet schneckensicher bauen</a>
-									</li>
-											<li>
-					<a href="#">Laufenten als natürliche Helfer</a>
 									</li>
 					</ul>
 
 		</nav></section>					</div>
 							</div>
 				<div class="th-fuss__leiste">
-			<nav class="th-fuss__nav" aria-label="Footer-Menü"><ul id="menu-footer-1" class="th-fuss__menue"><li class="menu-item menu-item-type-custom menu-item-object-custom menu-item-32"><a href="#">Über uns</a></li>
+			<nav class="th-fuss__nav" aria-label="Footer menu"><ul id="menu-footer-1" class="th-fuss__menue"><li class="menu-item menu-item-type-custom menu-item-object-custom menu-item-32"><a href="#">Über uns</a></li>
 <li class="menu-item menu-item-type-custom menu-item-object-custom menu-item-33"><a href="#">Kontakt</a></li>
 <li class="menu-item menu-item-type-custom menu-item-object-custom menu-item-34"><a href="#">Impressum</a></li>
 <li class="menu-item menu-item-type-custom menu-item-object-custom menu-item-35"><a href="#">Datenschutz</a></li>
@@ -165,7 +169,7 @@ document.documentElement.classList.add("th-js");
 		</div>
 	</div>
 </footer>
-<script data-wp-strategy="defer" defer id="tierhilfe-js" src="../tierhilfe/js/th-start.js"></script>
+<script src="../tierhilfe/js/th-start.js" id="tierhilfe-js" defer data-wp-strategy="defer"></script>
 <script src="vorschau.js"></script>
 </body>
 </html>

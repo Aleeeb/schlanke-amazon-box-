@@ -1,0 +1,10 @@
+/* Tierhilfe – Baustein toc.css: Inhaltsverzeichnis von Table of Contents Plus (toc_*).
+   Geladen von inc/bausteine.php nur, wenn der Baustein auf der Seite vorkommt. Übersicht: DESIGN.md, Abschnitt 5. */
+
+#toc_container a,.toc_widget_list a,.toc_toggle a{display:inline-flex;align-items:center;min-height:var(--th-tipp)}
+#toc_container, .toc_widget{width:auto !important;margin:0 0 1.6em;padding:1rem 1.25rem;background:var(--th-flaeche) !important;border:0 !important;border-radius:var(--th-radius);font-size:.94em}
+.toc_title{margin:0 0 .4rem;font-weight:700;text-align:left !important}
+#toc_container ul, .toc_widget_list{list-style:none;margin:0;padding:0}
+#toc_container ul ul{padding-left:1rem}
+.toc_number{margin-right:.4em;color:var(--th-leit)}
+#toc_container a, .toc_widget_list a, .toc_toggle a{color:var(--th-text);text-decoration:none}

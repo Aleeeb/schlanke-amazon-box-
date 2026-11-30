@@ -1,4 +1,4 @@
-# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta
+# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.2
 
 Diese Datei beschreibt alle Design-Werte, CSS-Klassen, Vorlagen und Einstellungen des Themes.
 Sie ist für Menschen und für Claude gedacht: Wer etwas ändern will, findet hier, **wo** es steht.
@@ -10,11 +10,16 @@ Alles Sichtbare hängt an den Design-Werten unten. Wer sie ändert (Customizer, 
 
 | Datei | Aufgabe |
 |---|---|
-| `style.css` | Die eine CSS-Datei (≤ 30 KB), 14 Abschnitte, mit Standardwerten aller Variablen |
+| `style.css` | Kern-CSS (≤ 20 KB), das jede Seite braucht, 12 Abschnitte, mit Standardwerten aller Variablen |
+| `css/*.css` | Baustein-CSS: nur geladen, wenn der Baustein vorkommt (Tabelle in Abschnitt 9) |
 | `functions.php` | Lädt nur die Teile aus `inc/` |
 | `inc/werte.php` | **Die eine Quelle:** Design-Werte, Farbpakete, Optionen, Prüffunktionen, CSS-Variablen |
 | `inc/einrichtung.php` | Theme-Funktionen, Menüpositionen, Widget-Bereiche, Körper-Klassen, Seitenleisten-Position |
-| `inc/laden.php` | CSS/JS einbinden, CSS-Variablen inline (einziges Inline-CSS), Emoji/oEmbed/jquery-migrate aus, Block-CSS nur für genutzte Blöcke |
+| `inc/laden.php` | CSS/JS einbinden, CSS-Variablen + @font-face inline (einziges Inline-CSS), Emoji/oEmbed/jquery-migrate aus, Block-CSS nur für genutzte Blöcke |
+| `inc/bausteine.php` | Entscheidet je Seite, welche Bausteine aus `css/` nötig sind, und liefert Kern + Bausteine als eine gecachte Datei aus |
+| `inc/schriften.php` | Schriften vom eigenen Server: @font-face und Preload nur der gewählten Schrift, WOFF2-Upload für die Mediathek |
+| `inc/hero.php` | Hero mit Bild, Handy-Bild und Video (`tierhilfe_hero()`), lädt `js/th-video.js` nur bei Video |
+| `inc/updater.php` | Updates über GitHub mit SHA-256-Prüfung (Abschnitt 10); nur im Backend/Cron geladen |
 | `inc/zusatz-css.php` | „Zusätzliches CSS“ wird als gecachte Datei `uploads/tierhilfe/zusatz-css-<Blog>.css` ausgeliefert |
 | `inc/vorlagen.php` | Kleine Ausgabe-Funktionen: Symbole, Welle, Logo, Menü, Untermenü-Knöpfe, Beitrags-Infos, Copyright |
 | `inc/muster.php` | Block-Muster „Hinweis: Partnerlinks“ und „Dank-Karte“ |
@@ -25,11 +30,13 @@ Alles Sichtbare hängt an den Design-Werten unten. Wer sie ändert (Customizer, 
 | `single.php`, `page.php`, `404.php`, `front-page.php` | Beitrag, Seite, Fehlerseite, Startseite |
 | `page-templates/volle-breite.php` | Seitenvorlage „Volle Breite (ohne Seitenleiste)“ (auch für Beiträge) |
 | `page-templates/leinwand.php` | Seitenvorlage „Leere Leinwand (nur Kopf und Fuß)“ für Startseiten aus eigenen Blöcken |
+| `page-templates/video-kopf.php` | Seitenvorlage „Video-Kopf“: Hero mit Bild/Video über jeder Seite oder jedem Beitrag |
 | `template-parts/hero.php`, `karte.php`, `seite.php` | Hero der Theme-Startseite, eine Karte, Inhalt einer Seite |
-| `js/th-start.js` | Einziges Frontend-Skript (≤ 3 KB, defer): Handy-Menü, Untermenüs, Kopf beim Scrollen, Hero-Video |
+| `js/th-start.js` | Frontend-Skript jeder Seite (defer): Handy-Menü, Untermenüs, Kopf beim Scrollen |
+| `js/th-video.js` | Nur auf Seiten mit Hero-Video (defer): Video nach dem Laden, Pause-Knopf, Anhalten außer Sicht. Beide Skripte zusammen ≤ 3 KB |
 | `js/th-customizer-vorschau.js`, `js/th-customizer-steuerung.js` | Nur im Customizer: Live-Vorschau, Farbpakete, Export-Download |
 | `languages/de_DE.l10n.php`, `es_ES…`, `fr_FR…` | Übersetzungen (lesbares PHP-Format von WordPress 6.5+); Ausgangstexte sind Englisch |
-| `fonts/` | Platz für eine eigene Schrift `tierhilfe.woff2` (≤ 60 KB, variabel). Leer = Systemschrift |
+| `fonts/` | Fraunces, Nunito, Inter als WOFF2 (SIL OFL, Latin-Untermenge): `<name>.woff2` variabel 400–700, `<name>-700.woff2` nur Stärke 700 für Überschriften, Lizenz `<name>-OFL.txt` |
 
 ## 2. Design-Werte (CSS-Variablen)
 
@@ -73,8 +80,15 @@ kommen aus dem gewählten Farbpaket.
 `--th-leit-dunkel` (Leitfarbe abgedunkelt: Hover, Überschriften h3, Widget-Titel), `--th-schatten` (nur beim Darüberfahren),
 `--th-rand` (Seitenrand am Handy, mindestens 16 px), `--th-tipp` (44 px, Mindestgröße jeder Tippfläche), `--th-welle` (Form der Wellenlinie unter Überschriften).
 
-**Schriften:** `system` = Systemschrift (Standard, am schnellsten), `serif` = warme Serifenschrift aus Systemschriften,
-`lokal` = Datei `fonts/tierhilfe.woff2` (nie von fremden Servern). Für Überschriften setzt `serif` zusätzlich die Körper-Klasse `th-titel-serif`.
+**Schriften** (`schrift_text`, `schrift_titel`): `system` = Systemschrift (Standard, am schnellsten), `serif` = warme Serifenschrift aus
+Systemschriften, `fraunces` (runde, warme Serifenschrift), `nunito` (runde, freundliche Schrift ohne Serifen), `inter` (moderne, klare
+Schrift ohne Serifen), `eigen` = WOFF2 aus der Mediathek (`th_schrift_eigen`). Alles kommt vom eigenen Server (nie Google Fonts).
+Geladen wird nur, was gewählt ist: Textschrift als variable Datei (400–700, 22–31 KB), eine andere Überschriftenschrift nur in Stärke 700
+(13–17 KB). Größte Kombination 47 KB (Grenze 60 KB). `font-display: swap`, Preload nur der gewählten Datei(en), dazu eine Ersatzschrift
+mit angepassten Maßen (`size-adjust`), damit beim Austausch nichts springt. Kursiv wird vom Browser schräg gestellt (keine eigene Datei).
+Untermenge: Latin mit Umlauten, ß, ñ, ç, é/è/ê, œ, €, „“ ‚‘ «» – … (Unicode 0020–00FF plus wenige Zeichen).
+Messung: Mit Webschrift liegt das LCP am Handy rund 0,1–0,3 s höher als mit Systemschrift; Systemschrift bleibt darum Standard.
+Für eine nicht-System-Überschriftenschrift setzt das Theme die Körper-Klasse `th-titel-<schrift>`.
 
 ## 3. Farbpakete (Vorlagen je Seite)
 
@@ -86,17 +100,22 @@ Ohne Einstellung erkennt das Theme die Seite an der Adresse und nimmt das passen
 | `schnecke` | schneckenhilfe.de, slughelp.com, ayuda-babosas.com, aide-limaces.info | Waldgrün #1d6b4a | Sonnengelb #f2b84b | Leinen #f4efe4 | Salbei #e7efe7 | #173f30 |
 | `feder` | federhilfe.de | Himmelblau #155a96 | Rotkehlchen-Orange #e8833a | Morgennebel #eef3f8 | #f6efe6 | #12395e |
 | `zecke` | zeckenhilfe.de | Moosgrün #4a6a1f (Vorschlag) | Mohnrot #c8372d (Text weiß) | #f2f0e4 | #eaf0e0 | #2b3f16 |
-| `maulwurf` | maulwurfhilfe.de | Erdbraun #6b4a2e (heute Dunkelblau #0F248C) | Klee-Grün #7bb662 | #f5eee5 | #eaf1e4 | #3a2818 |
+| `maulwurf` | maulwurfhilfe.de (Variante 1) | Erdbraun #6b4a2e (heute Dunkelblau #0F248C) | Klee-Grün #7bb662 | #f5eee5 | #eaf1e4 | #3a2818 |
+| `maulwurf_petrol` | maulwurfhilfe.de (Variante 2) | Petrolgrün #17605a | Ocker #dda15e (Text #2b1a05) | #edf3f1 | #f6efe4 | #0f3a37 |
+| `maulwurf_schiefer` | maulwurfhilfe.de (Variante 3) | Warmes Schiefer #4f565d | Klee-Grün #7bb662 | #f1efeb | #eaf1e4 | #2c3136 |
 | `achtsam` | hilftachtsam.de | Lotusblau #2f5aae | Lavendel #b9a6e3 | #f1f0f8 | #f6f1ea | #1e3566 |
 
 Gemeinsam in allen Paketen: Hintergrund #fffcf7 (warmes Weiß), Text #1f2a24, leiser Text #545e58, Linien #e2dccf, Text auf Leitfarbe weiß.
-Alle Pakete erfüllen WCAG AA (Text mindestens 4,5 : 1); schwächstes Paar je Paket 5,1 bis 5,9 : 1 (Messung: `theme/pruefung/pruefe-theme.php`).
+Alle Pakete erfüllen WCAG AA (Text mindestens 4,5 : 1); schwächstes Paar je Paket 5,1 bis 6,0 : 1 (Messung: `theme/pruefung/pruefe-theme.php`).
+Die drei Maulwurf-Varianten nebeneinander: `theme/vorschau/maulwurf-varianten.html` und `vorschau/ansichten/maulwurf-varianten.jpg`.
+Automatisch nimmt maulwurfhilfe.de Variante 1; jede Variante ist im Customizer mit einem Klick wählbar.
 
 ## 4. Weitere Einstellungen (keine CSS-Variablen)
 
 | Einstellung | Werte | Standard | Customizer | Bedeutung |
 |---|---|---|---|---|
-| `th_farbpaket` | schnecke, feder, zecke, maulwurf, achtsam | schnecke | farben | Farbpaket (setzt alle Farben, danach frei anpassbar) |
+| `th_farbpaket` | schnecke, feder, zecke, maulwurf, maulwurf_petrol, maulwurf_schiefer, achtsam | nach Adresse | farben | Farbpaket (setzt alle Farben, danach frei anpassbar) |
+| `th_schrift_eigen` | schriftdatei | 0 | schrift | Eigene WOFF2 aus der Mediathek (nur Dateien mit WOFF2-Kennung; Hinweis über 60 KB) |
 | `th_kopf_layout` | rechts, unten | rechts | kopf | Aufbau des Kopfes |
 | `th_kopf_suche` | janein | an | kopf | Suche im Kopf zeigen |
 | `th_kopf_knopf_text` | text | (leer) | kopf | Knopf im Kopf: Text (leer = kein Knopf) |
@@ -105,6 +124,8 @@ Alle Pakete erfüllen WCAG AA (Text mindestens 4,5 : 1); schwächstes Paar je Pa
 | `th_start_modus` | auto, seite, theme | auto | hero | Startseite |
 | `th_hero_an` | janein | an | hero | Hero auf der Theme-Startseite zeigen |
 | `th_hero_bild` | bild | 0 | hero | Hero-Bild (auch Standbild für das Video) |
+| `th_hero_bild_handy` | bild | 0 | hero | Eigenes Bild für Handys bis 767 px (Hochformat), per `<picture>` |
+| `th_hero_ausrichtung` | links, mitte | links | hero | Ausrichtung von Titel, Text und Knöpfen im Hero |
 | `th_hero_titel` | text | (leer) | hero | Hero-Überschrift (leer = Seitentitel) |
 | `th_hero_text` | textlang | (leer) | hero | Hero-Text (leer = Untertitel der Seite) |
 | `th_hero_knopf1_text` | text | (leer) | hero | Knopf 1: Text |
@@ -112,8 +133,10 @@ Alle Pakete erfüllen WCAG AA (Text mindestens 4,5 : 1); schwächstes Paar je Pa
 | `th_hero_knopf2_text` | text | (leer) | hero | Knopf 2: Text |
 | `th_hero_knopf2_url` | url | (leer) | hero | Knopf 2: Link |
 | `th_hero_video_an` | janein | aus | hero | Hintergrundvideo abspielen |
-| `th_hero_video` | video | 0 | hero | Videodatei (MP4 oder WebM, stumm, 10–20 s, am besten ≤ 2 MB) |
-| `th_hero_video_ab` | zahl | 768 | hero | Video erst ab dieser Bildschirmbreite (px) |
+| `th_hero_video` | video | 0 | hero | Videodatei MP4 (stumm, 10–20 s, am besten ≤ 2 MB; Hinweis im Customizer über 5 MB) |
+| `th_hero_video_webm` | video | 0 | hero | Videodatei WebM (optional, wird zuerst angeboten) |
+| `th_hero_video_handy` | janein | aus | hero | Video auch am Handy abspielen (nie bei Datensparmodus/2G/„Bewegung reduzieren“) |
+| `th_hero_video_ab` | zahl | 768 | hero | Video erst ab dieser Bildschirmbreite (px); gilt nicht, wenn „auch am Handy“ an ist |
 | `th_start_kacheln` | janein | an | hero | Neueste Beiträge als Karten zeigen |
 | `th_start_schritte` | janein | an | hero | Schritte „So hilfst du“ zeigen |
 | `th_schritt1_titel` | text | (leer) | hero | Schritt 1: Titel |
@@ -126,6 +149,7 @@ Alle Pakete erfüllen WCAG AA (Text mindestens 4,5 : 1); schwächstes Paar je Pa
 | `th_sl_seite` | rechts, links, aus | rechts | layout | Seitenleiste bei Seiten |
 | `th_sl_archiv` | rechts, links, aus | rechts | layout | Seitenleiste bei Archiven und Suche |
 | `th_sl_mitlaufend` | janein | an | layout | Widgets in „Seitenleiste, mitlaufend“ bleiben beim Scrollen sichtbar |
+| `th_bausteine_immer` | janein | aus | layout | Sicherheitsschalter: alle Bausteine auf jeder Seite laden |
 | `th_beitrag_titelbild` | janein | an | layout | Titelbild bei Beiträgen zeigen |
 | `th_beitrag_datum` | janein | an | layout | Datum bei Beiträgen zeigen |
 | `th_archiv_stil` | raster, liste | raster | layout | Archive und Suche |
@@ -134,7 +158,8 @@ Alle Pakete erfüllen WCAG AA (Text mindestens 4,5 : 1); schwächstes Paar je Pa
 | `th_fuss_copyright` | text | © {jahr} {name} | fuss | Copyright-Zeile ({jahr} = aktuelles Jahr, {name} = Seitentitel) |
 
 Prüfung: Jede Einstellung läuft durch `tierhilfe_bereinige()` (Farbe → `sanitize_hex_color`, Zahl → auf min/max begrenzt,
-Auswahl → nur erlaubte Schlüssel, URL → `esc_url_raw` nur http/https/mailto, Text → `sanitize_text_field`, Bild/Video → ganze Zahl).
+Auswahl → nur erlaubte Schlüssel, URL → `esc_url_raw` nur http/https/mailto, Text → `sanitize_text_field`, Bild/Video → ganze Zahl,
+Schriftdatei → nur Anhang mit Endung .woff2).
 Ungültige Werte werden zum Standardwert. Gelesen wird immer über `tierhilfe_wert()`, also auch beim Ausgeben noch einmal geprüft.
 
 ## 5. CSS-Klassen
@@ -149,7 +174,7 @@ Alle Klassen des Themes beginnen mit `th-`. Aufbau nach BEM-Art: `th-block`, `th
 | Rahmen | `th-breit` (Seitenbreite mit Rand), `th-rahmen` (Raster Inhalt + Seitenleiste), `th-spalte`, `th-haupt`, `th-titel`, `th-listenkopf`, `th-listenkopf__text`, `th-leer` |
 | Kopf | `th-kopf`, `th-kopf__innen`, `th-marke`, `th-marke__name`, `th-menue-knopf`, `th-nav`, `th-menue`, `th-unter-knopf`, `th-kopf__suche`, `th-kopf__knopf`, `th-sprunglink` |
 | Knöpfe | `th-knopf`, `th-knopf--akzent`, `th-knopf--hell` (für dunkle Flächen); Block-Knöpfe (`wp-block-button__link`, `is-style-outline`) sehen gleich aus |
-| Hero | `th-hero`, `th-hero--bild`, `th-hero__bild`, `th-hero__video`, `th-hero__innen`, `th-hero__titel`, `th-hero__text`, `th-hero__knoepfe`, `th-hero__pause`, `th-welle`, `th-welle--hero`, `th-welle--fuss` |
+| Hero (`css/hero.css`) | `th-hero`, `th-hero--bild`, `th-hero--links`, `th-hero--mitte`, `th-hero__bild` (auch im `<picture>` mit Handy-Bild), `th-hero__video`, `th-hero__innen`, `th-hero__titel`, `th-hero__text`, `th-hero__knoepfe`, `th-hero__pause`, `th-welle`, `th-welle--hero`, `th-welle--fuss`; Daten am Hero: `data-th-video`, `data-th-webm`, `data-th-video-ab` |
 | Startseite | `th-start`, `th-start__inhalt`, `th-abschnitt`, `th-abschnitt__titel` (mit Wellenlinie), `th-schritte`, `th-schritt`, `th-schritt__titel` |
 | Karten | `th-karten` (Raster), `th-karte`, `th-karte__bild`, `th-karte__text`, `th-karte__titel`, `th-karte__link` (macht die ganze Karte klickbar), `th-karte__auszug` |
 | Beitrag | `th-artikel`, `th-artikel__kopf`, `th-artikel__bild`, `th-infos`, `th-infos__kat`, `th-infos__trenner`, `th-inhalt` (Lesespalte; `alignwide`/`alignfull` laufen breiter), `th-seitenlinks`, `th-weiter`, `th-weiter__hinweis`, `th-weiter__titel`, `th-seitenzahlen` |
@@ -161,7 +186,7 @@ Alle Klassen des Themes beginnen mit `th-`. Aufbau nach BEM-Art: `th-block`, `th
 | Eigene Bausteine | `th-hinweis` (Partnerlink-Hinweis), `th-dank` + `sh-danke` (Dank-Karte), `th-dank__titel`, `th-dank__notiz` |
 | Symbole | `th-symbol`, `th-symbol--suche|menue|runter|pfeil|pause|abspielen` (SVG, keine Icon-Schrift) |
 
-**Fremde Klassen, die das Theme mitträgt** (Abschnitt 13 in `style.css`; Farben der Produktknöpfe bleiben, wie die Plugins sie testen):
+**Fremde Klassen, die das Theme mitträgt** (Bausteine in `css/`, Abschnitt 9; Farben der Produktknöpfe bleiben, wie die Plugins sie testen):
 
 | Herkunft | Klassen | Was das Theme tut |
 |---|---|---|
@@ -173,12 +198,15 @@ Alle Klassen des Themes beginnen mit `th-`. Aufbau nach BEM-Art: `th-block`, `th
 | Table of Contents Plus | `#toc_container`, `toc_title`, `toc_list`, `toc_number`, `toc_widget`, `toc_widget_list`, `toc_toggle` | Fläche, Leitfarbe, Tippflächen |
 | StarBox | `abh_box`, `abh_tabs`, `abh_image`, `abh_name`, `abh_job`, `abh_description` | Fläche, runde Bilder, Tippflächen |
 | WordPress-Blöcke | `is-layout-flex|grid|flow|constrained`, `is-content-justification-*`, `has-text-align-*`, `has-*-font-size` | Ersatz für das Inline-CSS „global-styles“ (Abschnitt 8) |
+| WordPress-Palette | `has-<slug>-color`, `has-<slug>-background-color` (black, white, vivid-red, pale-cyan-blue … alle 12), Variablen `--wp--preset--color|spacing|font-size--*` | `css/farbklassen.css`: Originalfarben, Abstände und Größen wie bei WordPress |
+| GeneratePress-Palette | `has-contrast|contrast-2|contrast-3|base|base-2|base-3|accent-color` / `-background-color`, Variablen `--contrast` … `--accent` | `css/farbklassen.css`: auf Theme-Farben gelegt (accent → Leitfarbe, contrast → Text, base → Fläche) |
+| Neve-Palette | `has-neve-link-color|neve-link-hover|neve-text-color|nv-site-bg|nv-light-bg|nv-dark-bg|nv-text-dark-bg|nv-c-1|nv-c-2-…`, Variablen `--nv-*` | `css/farbklassen.css`: auf Theme-Farben gelegt (Link → Leitfarbe, dunkle Fläche → Footer-Farbe) |
 
 ## 6. Menüs, Widget-Bereiche, Vorlagen, Muster
 
 - **Menüpositionen:** `primary` (Hauptmenü, 2 Ebenen) und `footer`. Der Name `primary` ist gewählt, damit WordPress beim Wechsel von GeneratePress, Neve oder Sparkling das Hauptmenü selbst zuordnet. Ohne Menü erscheint ein Ersatz (Start + erste 6 Seiten).
 - **Widget-Bereiche:** `sidebar-1` (Seitenleiste; gleiche Kennung wie GeneratePress und Sparkling), `th-mitlaufend` (unter der Seitenleiste, bleibt beim Scrollen stehen), `footer-1` bis `footer-4`. Ohne Widgets: Seitenleiste zeigt Suche + Neueste Beiträge, Footer zeigt Seitenname + Untertitel.
-- **Seitenvorlagen:** Standard, „Volle Breite (ohne Seitenleiste)“, „Leere Leinwand (nur Kopf und Fuß)“.
+- **Seitenvorlagen:** Standard, „Volle Breite (ohne Seitenleiste)“, „Leere Leinwand (nur Kopf und Fuß)“, „Video-Kopf“ (für Seiten und Beiträge: Hero mit Titel der Seite, Textauszug als Untertitel, Beitragsbild oder Hero-Bild als Standbild, Video aus dem Customizer; darunter Inhalt in voller Breite). Die Namen sind englisch im Code und in allen drei Sprachdateien übersetzt.
 - **Startseite:** `th_start_modus` = `auto` (statische Seite wie heute, sonst Theme-Startseite), `seite`, `theme` (Hero, Inhalt der statischen Seite, Karten, „So hilfst du“).
 - **Block-Muster** (Kategorie „Tierhilfe“): `tierhilfe/hinweis-partner`, `tierhilfe/dank-karte` (Klassen `sh-danke th-dank`, Links nach dem Einfügen eintragen).
 
@@ -201,4 +229,48 @@ Format (JSON, unter 2 KB):
 - **Neuer Design-Wert:** in `inc/werte.php` → `tierhilfe_design_werte()` eintragen, in `style.css` Abschnitt 1 den Standard ergänzen und die Variable nutzen, hier in Abschnitt 2 eintragen. Customizer, Live-Vorschau und Export kommen von selbst.
 - **Neues Farbpaket:** `tierhilfe_farbpakete()` und `tierhilfe_paket_der_seite()`; danach `vorschau/vorschau.js` angleichen (die Prüfung meldet Abweichungen).
 - **Neuer fester Text:** englisch mit `__( '…', 'tierhilfe' )`, Übersetzung in alle drei `languages/*.l10n.php`.
-- **Vor jeder Version:** `php theme/pruefung/pruefe-theme.php` (Größen, Kontraste, fremde Hosts, Übersetzungen) und `phpcs --standard=theme/pruefung/phpcs.xml theme/tierhilfe` (WordPress-Regeln mit Sicherheitsteil, PHP 7.4–8.4).
+- **Neuer Baustein:** Datei `css/<name>.css` mit Kopfkommentar anlegen, in `tierhilfe_bausteine()` (inc/bausteine.php) die Bedingung eintragen, hier in Abschnitt 9 ergänzen. Grenze je Baustein 8 KB.
+- **Vor jeder Version:** `php theme/pruefung/pruefe-theme.php` (Größen, Kontraste, Schriften, fremde Hosts, PHP 7.4, Übersetzungen, Update-Datei), `phpcs --standard=theme/pruefung/phpcs.xml theme/tierhilfe` (WordPress-Regeln mit Sicherheitsteil, PHP 7.4–8.4) und `bash theme/pruefung/zip-bauen.sh` (ZIP + `update-tierhilfe.json`).
+
+## 9. CSS-Aufteilung: Kern und Bausteine
+
+Ziel: Jede Seite lädt nur das CSS, das sie zeigt. `style.css` ist der Kern (≤ 20 KB: Werte, Grundlagen, Knöpfe, Rahmen, Kopf und Menü,
+Inhalt, Block-Grundlagen, Seitenleiste, Suche, Footer, Formulare). Alles andere liegt in `css/` und wird von `inc/bausteine.php` im Kopf
+der Seite dazugenommen. Ausgeliefert wird **eine** Datei je Kombination: `uploads/tierhilfe/bausteine-<Kennung>.css` = Kern + Bausteine,
+einmal geschrieben und danach vom Browser gecacht (Kennung aus Version, Namen und Änderungszeit; alte Dateien räumt das Backend nach einem
+Update weg). So hat eine Seite eine CSS-Anfrage wie vorher. Seiten ohne Bausteine laden nur `style.css`. Kann nichts geschrieben werden,
+kommen `style.css` und die Einzeldateien – nie fehlt CSS. Notschalter: Customizer > Layout > „Alle Bausteine immer laden“,
+Filter `tierhilfe_bausteine` (einzelne erzwingen) und `tierhilfe_bausteine_buendeln` (Bündeln aus).
+
+| Baustein | Größe | Wird geladen, wenn … |
+|---|---|---|
+| `hero.css` | 2,9 KB | Theme-Startseite mit Hero, Seitenvorlage „Video-Kopf“ oder `th-hero` im Inhalt |
+| `start.css` | 1,3 KB | Theme-Startseite mit Karten oder „So hilfst du“ |
+| `karten.css` | 1,6 KB | Blog, Archive, Suche, 404 oder Theme-Startseite (auch Listenkopf und „nichts gefunden“) |
+| `kommentare.css` | 1,3 KB | Beitrag/Seite mit Kommentaren oder offenem Kommentarformular |
+| `tabelle.css` | 0,5 KB | eine Tabelle im Inhalt oder in einem Widget |
+| `muster.css` | 1,1 KB | `th-hinweis`, `th-dank` oder `sh-danke` im Inhalt oder in einem sichtbaren Widget |
+| `farbklassen.css` | 6,0 KB | Farbklassen `has-…-color`, `var(--wp--preset…)`, `var(--contrast…)`, `var(--nv-…)` im Inhalt oder in Widgets |
+| `sab.css` | 0,9 KB | Platzhalter `[amz_…]` oder Klassen `sab-` (1AB Affiliate Help) |
+| `weiterlesen.css` | 0,6 KB | Beitrag und 1AB-Test-Statistik aktiv (Weiterlesen/Popup) oder `ab1wl`/`ab1p` im Inhalt |
+| `sm.css` | 1,4 KB | Seitenfarben-Blöcke `sm-box`, `sm-prods` … |
+| `hero-bloecke.css` | 0,9 KB | Klassen `fh-`, `mh-`, `al-` im Inhalt |
+| `toc.css` | 0,9 KB | Einzelseite mit aktivem Table of Contents Plus, TOC-Widget aktiv oder `[toc`/`toc_` im Inhalt |
+| `starbox.css` | 0,6 KB | Beitrag mit aktiver StarBox oder `[starbox`/`abh_` im Inhalt |
+
+Widgets zählen nur aus Bereichen, die auf der Seite sichtbar sind (Footer immer, Seitenleiste nur, wenn sie an ist).
+Im Block-Editor sind alle Bausteine geladen, damit dort alles wie im Frontend aussieht.
+
+## 10. Updates über GitHub
+
+`inc/updater.php` (nur im Backend, im WordPress-Hintergrundlauf und mit WP-CLI geladen, nie im Frontend):
+- liest höchstens alle 12 Stunden (oder bei „Erneut prüfen“) `update-tierhilfe.json` aus dem Repo, nur für angemeldete Leute mit dem Recht
+  „Themes aktualisieren“. Der Hintergrundlauf fragt nie selbst, er nutzt das gemerkte Ergebnis.
+- Format: `{"version":"1.0.0-beta.2","zip":"https://github.com/Aleeeb/schlanke-amazon-box-/raw/theme-tierhilfe/theme/tierhilfe-1.0.0-beta.2.zip","sha256":"…"}`.
+  Das ZIP muss aus diesem Repo kommen, die Summe muss da sein (64 Hex-Zeichen), sonst wird nichts gemeldet.
+- prüft das heruntergeladene ZIP mit SHA-256, bevor WordPress es auspackt; stimmt die Summe nicht, wird nichts installiert.
+- Beta: Die JSON-Datei liegt im Branch `theme-tierhilfe`. Nach dem Zusammenführen in `main` in wp-config.php
+  `define( 'TIERHILFE_UPDATE_JSON', 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-tierhilfe.json' );`
+  setzen (oder die Adresse in `inc/updater.php` ändern). Abschalten: `define( 'TIERHILFE_UPDATE_AUS', true );`.
+- Neue Version veröffentlichen: Version in `style.css` erhöhen, `bash theme/pruefung/zip-bauen.sh` (baut ZIP und schreibt
+  `update-tierhilfe.json` mit Summe), beides committen und pushen.

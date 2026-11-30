@@ -1,6 +1,6 @@
 <?php
 /**
- * Template Name: Leere Leinwand (nur Kopf und Fuß)
+ * Template Name: Blank canvas (header and footer only)
  * Template Post Type: page
  *
  * Tierhilfe – nur Kopf, Inhalt und Fuß. Kein Seitentitel, keine Seitenleiste, keine Kommentare.

@@ -1,0 +1,7 @@
+/* Tierhilfe – Baustein starbox.css: Autorenbox StarBox (abh_*).
+   Geladen von inc/bausteine.php nur, wenn der Baustein auf der Seite vorkommt. Übersicht: DESIGN.md, Abschnitt 5. */
+
+.abh_box{margin:2.5em 0 0 !important;padding:1.25rem !important;background:var(--th-flaeche) !important;border:0 !important;border-radius:var(--th-radius)}
+.abh_tabs{list-style:none;padding:0;border:0 !important}
+.abh_tabs li a{display:inline-flex !important;align-items:center;justify-content:center;min-height:var(--th-tipp);min-width:var(--th-tipp)}
+.abh_image img{border-radius:50% !important}

@@ -1,0 +1,9 @@
+/* Tierhilfe – Baustein hero-bloecke.css: Hero-Blöcke im Inhalt: fh- (Federhilfe), mh- (Maulwurfhilfe), al- (Aide-Limaces).
+   Geladen von inc/bausteine.php nur, wenn der Baustein auf der Seite vorkommt. Übersicht: DESIGN.md, Abschnitt 5. */
+
+:is(.fh-hero,.mh-hero,.al-hero) a:is([class*="btn"],[class*="button"]){display:inline-flex;align-items:center;min-height:var(--th-tipp)}
+:is(.fh-hero, .mh-hero, .al-hero){max-width:none;margin:0 0 2em;padding:clamp(1.5rem, 5vw, 3.5rem) clamp(1rem, 4vw, 2.5rem);overflow:hidden;border-radius:var(--th-radius);background-color:var(--th-flaeche-2);background-size:cover}
+:is(.fh-hero, .mh-hero, .al-hero) :is(h1, h2){margin-top:0}
+:is(.fh-hero, .mh-hero, .al-hero) h2::after{display:none}
+:is(.fh-hero, .mh-hero, .al-hero) a:is([class*="btn"], [class*="button"]){padding:0 1.3em;border-radius:999px;font-weight:600;text-decoration:none}
+:is([class^="fh-"], [class^="mh-"], [class^="al-"]){max-width:100%}

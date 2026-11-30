@@ -106,7 +106,7 @@ function tierhilfe_import_anwenden( $daten ) {
 	}
 	foreach ( $alle as $schluessel => $wert ) {
 		$b = tierhilfe_beschreibung( (string) $schluessel );
-		if ( null === $b || ( in_array( $b['typ'], array( 'bild', 'video' ), true ) && ! $gleiche_seite ) ) {
+		if ( null === $b || ( in_array( $b['typ'], array( 'bild', 'video', 'schriftdatei' ), true ) && ! $gleiche_seite ) ) {
 			continue;
 		}
 		set_theme_mod( 'th_' . $schluessel, tierhilfe_bereinige( (string) $schluessel, $wert ) );
@@ -167,9 +167,12 @@ function tierhilfe_customizer( $c ) {
 	}
 
 	$schrift_auswahl = array(
-		'system' => __( 'System font (fastest)', 'tierhilfe' ),
-		'serif'  => __( 'Warm serif (system fonts)', 'tierhilfe' ),
-		'lokal'  => __( 'Local font from fonts/tierhilfe.woff2', 'tierhilfe' ),
+		'system'   => __( 'System font (fastest, no download)', 'tierhilfe' ),
+		'serif'    => __( 'Warm serif (system fonts, no download)', 'tierhilfe' ),
+		'fraunces' => __( 'Fraunces – round, warm serif (own server)', 'tierhilfe' ),
+		'nunito'   => __( 'Nunito – friendly, rounded sans (own server)', 'tierhilfe' ),
+		'inter'    => __( 'Inter – modern, clear sans (own server)', 'tierhilfe' ),
+		'eigen'    => __( 'Own font from the media library (WOFF2)', 'tierhilfe' ),
 	);
 
 	$alle = array_merge( tierhilfe_optionen(), tierhilfe_design_werte() );
@@ -184,13 +187,14 @@ function tierhilfe_customizer( $c ) {
 			array(
 				'default'           => tierhilfe_standard( $schluessel ),
 				'sanitize_callback' => 'tierhilfe_customizer_pruefen',
-				'transport'         => $design ? 'postMessage' : 'refresh',
+				'transport'         => $design && 'schrift' !== $b['typ'] ? 'postMessage' : 'refresh',
 				'capability'        => 'edit_theme_options',
 			)
 		);
 		$basis = array(
-			'label'   => $b['label'],
-			'section' => 'th_' . $b['bereich'],
+			'label'    => $b['label'],
+			'section'  => 'th_' . $b['bereich'],
+			'priority' => 'schriftdatei' === $b['typ'] ? 50 : 10, // Schriftdatei unter die Schriftauswahl.
 		);
 		switch ( $b['typ'] ) {
 			case 'farbe':
@@ -198,7 +202,13 @@ function tierhilfe_customizer( $c ) {
 				break;
 			case 'bild':
 			case 'video':
-				$c->add_control( new WP_Customize_Media_Control( $c, $id, array_merge( $basis, array( 'mime_type' => 'bild' === $b['typ'] ? 'image' : 'video' ) ) ) );
+			case 'schriftdatei':
+				$arten = array(
+					'bild'         => 'image',
+					'video'        => 'video',
+					'schriftdatei' => 'font',
+				);
+				$c->add_control( new WP_Customize_Media_Control( $c, $id, array_merge( $basis, array( 'mime_type' => $arten[ $b['typ'] ] ) ) ) );
 				break;
 			case 'zahl':
 				$c->add_control(
@@ -305,9 +315,18 @@ function tierhilfe_customizer_steuerung() {
 	foreach ( tierhilfe_farbpakete() as $schluessel => $paket ) {
 		$pakete[ $schluessel ] = $paket['werte'];
 	}
+	// Größen-Hinweise: Video über 5 MB, eigene Schrift über 60 KB (%s = Größe der gewählten Datei).
+	$grenzen = array(
+		/* translators: %s: file size, e.g. "7.4 MB" */
+		'th_hero_video'      => array( 5242880, __( 'This video file is %s. Videos over 5 MB load slowly on many connections – ideally ≤ 2 MB (10–20 s, 720p, without sound).', 'tierhilfe' ) ),
+		/* translators: %s: file size, e.g. "7.4 MB" */
+		'th_hero_video_webm' => array( 5242880, __( 'This video file is %s. Videos over 5 MB load slowly on many connections – ideally ≤ 2 MB (10–20 s, 720p, without sound).', 'tierhilfe' ) ),
+		/* translators: %s: file size, e.g. "84 KB" */
+		'th_schrift_eigen'   => array( 61440, __( 'This font file is %s. More than 60 KB slows down every page – use a Latin subset.', 'tierhilfe' ) ),
+	);
 	wp_add_inline_script(
 		'tierhilfe-customizer-steuerung',
-		'window.tierhilfePakete=' . wp_json_encode( $pakete ) . ';window.tierhilfeSeite=' . wp_json_encode( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) . ';',
+		'window.tierhilfePakete=' . wp_json_encode( $pakete ) . ';window.tierhilfeSeite=' . wp_json_encode( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) . ';window.tierhilfeGrenzen=' . wp_json_encode( $grenzen ) . ';',
 		'before'
 	);
 }

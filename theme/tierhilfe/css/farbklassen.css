@@ -1,0 +1,48 @@
+/* Tierhilfe – Baustein farbklassen.css: Ersatz für die Farbklassen, die sonst aus „global-styles“ bzw. dem alten Theme kämen.
+   Geladen von inc/bausteine.php nur, wenn Inhalt oder Widgets solche Klassen/Variablen nutzen. Übersicht: DESIGN.md, Abschnitt 5.
+   0. Voreinstellungen von WordPress als Variablen (--wp--preset--color/spacing/font-size), die Blöcke inline nutzen.
+   1. WordPress-Standardpalette (has-<slug>-color, has-<slug>-background-color) in den Originalfarben.
+   2. GeneratePress-Palette (contrast, base, accent) und 3. Neve-Palette (neve-…, nv-…) auf die Theme-Farben gelegt,
+      damit alte Inhalte nach dem Wechsel zur Leitfarbe der Seite passen. */
+
+:root{
+--wp--preset--spacing--20:.44rem;--wp--preset--spacing--30:.67rem;--wp--preset--spacing--40:1rem;--wp--preset--spacing--50:1.5rem;--wp--preset--spacing--60:2.25rem;--wp--preset--spacing--70:3.38rem;--wp--preset--spacing--80:5.06rem;
+--wp--preset--font-size--small:.85em;--wp--preset--font-size--medium:1.15em;--wp--preset--font-size--large:1.45em;--wp--preset--font-size--x-large:1.9em;
+--wp--preset--color--black:#000000;--wp--preset--color--cyan-bluish-gray:#abb8c3;--wp--preset--color--white:#ffffff;--wp--preset--color--pale-pink:#f78da7;--wp--preset--color--vivid-red:#cf2e2e;--wp--preset--color--luminous-vivid-orange:#ff6900;--wp--preset--color--luminous-vivid-amber:#fcb900;--wp--preset--color--light-green-cyan:#7bdcb5;--wp--preset--color--vivid-green-cyan:#00d084;--wp--preset--color--pale-cyan-blue:#8ed1fc;--wp--preset--color--vivid-cyan-blue:#0693e3;--wp--preset--color--vivid-purple:#9b51e0;
+--contrast:var(--th-text);--contrast-2:var(--th-text-leise);--contrast-3:color-mix(in srgb,var(--th-text-leise) 50%,var(--th-hintergrund));--base:var(--th-flaeche);--base-2:var(--th-flaeche-2);--base-3:var(--th-hintergrund);--accent:var(--th-leit);
+--nv-primary-accent:var(--th-leit);--nv-secondary-accent:var(--th-leit-dunkel);--nv-site-bg:var(--th-hintergrund);--nv-light-bg:var(--th-flaeche);--nv-dark-bg:var(--th-fuss);--nv-text-color:var(--th-text);--nv-text-dark-bg:var(--th-fuss-text);--nv-c-1:var(--th-akzent);--nv-c-2:var(--th-leit-dunkel);}
+/* 1 WordPress */
+.has-black-color{color:#000000 !important}.has-black-background-color{background-color:#000000 !important}
+.has-cyan-bluish-gray-color{color:#abb8c3 !important}.has-cyan-bluish-gray-background-color{background-color:#abb8c3 !important}
+.has-white-color{color:#ffffff !important}.has-white-background-color{background-color:#ffffff !important}
+.has-pale-pink-color{color:#f78da7 !important}.has-pale-pink-background-color{background-color:#f78da7 !important}
+.has-vivid-red-color{color:#cf2e2e !important}.has-vivid-red-background-color{background-color:#cf2e2e !important}
+.has-luminous-vivid-orange-color{color:#ff6900 !important}.has-luminous-vivid-orange-background-color{background-color:#ff6900 !important}
+.has-luminous-vivid-amber-color{color:#fcb900 !important}.has-luminous-vivid-amber-background-color{background-color:#fcb900 !important}
+.has-light-green-cyan-color{color:#7bdcb5 !important}.has-light-green-cyan-background-color{background-color:#7bdcb5 !important}
+.has-vivid-green-cyan-color{color:#00d084 !important}.has-vivid-green-cyan-background-color{background-color:#00d084 !important}
+.has-pale-cyan-blue-color{color:#8ed1fc !important}.has-pale-cyan-blue-background-color{background-color:#8ed1fc !important}
+.has-vivid-cyan-blue-color{color:#0693e3 !important}.has-vivid-cyan-blue-background-color{background-color:#0693e3 !important}
+.has-vivid-purple-color{color:#9b51e0 !important}.has-vivid-purple-background-color{background-color:#9b51e0 !important}
+/* 2 GeneratePress */
+.has-contrast-color{color:var(--contrast)}.has-contrast-background-color{background-color:var(--contrast)}
+.has-contrast-2-color{color:var(--contrast-2)}.has-contrast-2-background-color{background-color:var(--contrast-2)}
+.has-contrast-3-color{color:var(--contrast-3)}.has-contrast-3-background-color{background-color:var(--contrast-3)}
+.has-base-color{color:var(--base)}.has-base-background-color{background-color:var(--base)}
+.has-base-2-color{color:var(--base-2)}.has-base-2-background-color{background-color:var(--base-2)}
+.has-base-3-color{color:var(--base-3)}.has-base-3-background-color{background-color:var(--base-3)}
+.has-accent-color{color:var(--accent)}.has-accent-background-color{background-color:var(--accent)}
+/* 3 Neve */
+.has-neve-link-color-color{color:var(--nv-primary-accent) !important}.has-neve-link-color-background-color{background-color:var(--nv-primary-accent) !important}
+.has-neve-link-hover-color{color:var(--nv-secondary-accent) !important}.has-neve-link-hover-background-color{background-color:var(--nv-secondary-accent) !important}
+.has-nv-site-bg-color{color:var(--nv-site-bg) !important}.has-nv-site-bg-background-color{background-color:var(--nv-site-bg) !important}
+.has-nv-light-bg-color{color:var(--nv-light-bg) !important}.has-nv-light-bg-background-color{background-color:var(--nv-light-bg) !important}
+.has-nv-dark-bg-color{color:var(--nv-dark-bg) !important}.has-nv-dark-bg-background-color{background-color:var(--nv-dark-bg) !important}
+.has-neve-text-color-color{color:var(--nv-text-color) !important}.has-neve-text-color-background-color{background-color:var(--nv-text-color) !important}
+.has-nv-text-dark-bg-color{color:var(--nv-text-dark-bg) !important}.has-nv-text-dark-bg-background-color{background-color:var(--nv-text-dark-bg) !important}
+.has-nv-c-1-color{color:var(--nv-c-1) !important}.has-nv-c-1-background-color{background-color:var(--nv-c-1) !important}
+.has-nv-c-2-color{color:var(--nv-c-2) !important}.has-nv-c-2-background-color{background-color:var(--nv-c-2) !important}
+/* Links in farbigen Flächen erben die Textfarbe, damit sie lesbar bleiben */
+.has-background.has-text-color a:where(:not(.wp-element-button)){color:inherit}
+/* Farbige Absätze und Überschriften: weiche Ecken wie das Theme */
+:where(p,h2,h3,h4,.wp-block-column).has-background{border-radius:var(--th-radius-klein)}

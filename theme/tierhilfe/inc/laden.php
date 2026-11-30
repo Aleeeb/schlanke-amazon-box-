@@ -3,8 +3,9 @@
  * Tierhilfe – Dateien laden und Unnötiges abschalten.
  *
  * Aufgabe:
- * - style.css (eine Datei) und js/th-start.js (defer, ohne jQuery) einbinden.
- * - Die Design-Werte als CSS-Variablen ausgeben (einziges Inline-CSS des Themes, < 2 KB).
+ * - style.css (Kern-CSS) und js/th-start.js (defer, ohne jQuery) einbinden; Bausteine: inc/bausteine.php.
+ * - Die Design-Werte als CSS-Variablen ausgeben, dazu @font-face nur der gewählten Schrift
+ *   (einziges Inline-CSS des Themes, < 2 KB; Schriften: inc/schriften.php).
  * - Emoji-Skript, oEmbed-Skript, jquery-migrate und Generator-Hinweis im Frontend abschalten.
  * - Block-CSS nur für genutzte Blöcke, als Dateien statt inline.
  * - Die großen Inline-Stile von WordPress (global-styles, auto-sizes) durch kleine Regeln in style.css ersetzen.
@@ -34,7 +35,7 @@ function tierhilfe_version() {
  */
 function tierhilfe_dateien() {
 	wp_enqueue_style( 'tierhilfe', get_template_directory_uri() . '/style.css', array(), tierhilfe_version() );
-	wp_add_inline_style( 'tierhilfe', tierhilfe_css_variablen() );
+	wp_add_inline_style( 'tierhilfe', tierhilfe_css_variablen() . tierhilfe_schrift_css() );
 
 	wp_enqueue_script(
 		'tierhilfe',
@@ -64,7 +65,8 @@ add_action( 'wp_head', 'tierhilfe_js_klasse', 1 );
 
 /**
  * Große Inline-Stile von WordPress abmelden: „global-styles“ (Voreinstellungen des Block-Editors)
- * und die Stile der Block-Varianten. Ersatz steht in style.css (Abschnitt 8 „Block-Grundlagen“).
+ * und die Stile der Block-Varianten. Ersatz steht in style.css (Abschnitt 8 „Block-Grundlagen“) und – nur wenn
+ * Inhalte Farbklassen oder Voreinstellungen nutzen – in css/farbklassen.css (WordPress, GeneratePress, Neve).
  * „core-block-supports“ bleibt: Das ist Layout-CSS, das einzelne Blöcke im Inhalt selbst mitbringen.
  * Zurück zum WordPress-Verhalten: add_filter( 'tierhilfe_wp_global_styles', '__return_true' );
  */

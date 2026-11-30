@@ -1,7 +1,7 @@
 <?php
 $_SERVER['HTTP_HOST'] = 'localhost:8099';
 require '/root/wp/wp-load.php';
-foreach ( array( 'th_farbe_leit','th_radius','th_lesebreite','th_sl_beitrag','th_fuss_spalten','th_kopf_knopf_url','th_kopf_knopf_text','th_hero_titel','th_schrift_text','th_fuss_copyright','th_farbpaket','th_hero_bild' ) as $k ) { remove_theme_mod( $k ); }
+foreach ( array( 'th_farbe_leit','th_radius','th_lesebreite','th_sl_beitrag','th_fuss_spalten','th_kopf_knopf_url','th_kopf_knopf_text','th_hero_titel','th_schrift_text','th_fuss_copyright','th_farbpaket','th_hero_bild','th_schrift_eigen','th_schrift_titel','th_hero_video_webm','th_hero_bild_handy','th_hero_ausrichtung','th_bausteine_immer','th_hero_video_handy' ) as $k ) { remove_theme_mod( $k ); }
 // Export -> Import auf "andere Seite" simulieren.
 $export = tierhilfe_export_daten();
 echo 'Export: ', strlen( wp_json_encode( $export ) ), " Bytes, Werte ", count( $export['werte'] ), ", Einstellungen ", count( $export['einstellungen'] ), "\n";

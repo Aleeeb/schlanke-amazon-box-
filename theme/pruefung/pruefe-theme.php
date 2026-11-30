@@ -3,9 +3,10 @@
  * Tierhilfe – Prüfskript für die harten Grenzen (läuft ohne WordPress, nur PHP-CLI).
  *
  * Aufruf im Repo:  php theme/pruefung/pruefe-theme.php
- * Prüft: CSS-Größe, JS-Größe, Inline-Variablen je Farbpaket, Kontraste aller Farbpakete (WCAG AA),
- * fremde Hosts und jQuery im Theme, Kopfkommentar jeder Datei, Vollständigkeit der Übersetzungen,
- * Gleichstand der Farbpakete in der Vorschau. Ende mit Code 1, wenn eine Grenze gerissen ist.
+ * Prüft: Kern-CSS und Baustein-CSS, JS-Größe, Inline-CSS (Variablen + @font-face) je Farbpaket und Schrift,
+ * Schriftgröße je Seite, Kontraste aller Farbpakete (WCAG AA), fremde Hosts und jQuery im Theme, einfache
+ * PHP-7.4-Verträglichkeit, Kopfkommentar jeder Datei, Vollständigkeit der Übersetzungen, Gleichstand der
+ * Farbpakete in der Vorschau, update-tierhilfe.json passend zur Version. Ende mit Code 1, wenn eine Grenze gerissen ist.
  * Nicht Teil des Theme-ZIPs.
  *
  * @package Tierhilfe
@@ -22,11 +23,18 @@ function home_url() { return 'https://schneckenhilfe.de'; }
 function wp_parse_url( $u, $k ) { return parse_url( $u, $k ); }
 $GLOBALS['th_mods'] = array();
 function get_theme_mod( $k, $d = false ) { return isset( $GLOBALS['th_mods'][ $k ] ) ? $GLOBALS['th_mods'][ $k ] : $d; }
-function esc_url_raw( $u ) { return $u; }
 function absint( $v ) { return abs( (int) $v ); }
 function sanitize_text_field( $v ) { return trim( strip_tags( $v ) ); }
 function sanitize_textarea_field( $v ) { return trim( strip_tags( $v ) ); }
+function get_template_directory_uri() { return 'https://schneckenhilfe.de/wp-content/themes/tierhilfe'; }
+function esc_url_raw( $u ) { return $u; }
+function get_attached_file( $id ) { return ''; }
+function wp_get_attachment_url( $id ) { return 'https://schneckenhilfe.de/wp-content/uploads/2026/11/eigene-schrift.woff2'; }
+function set_url_scheme( $u ) { return $u; }
+function add_action() {}
+function add_filter() {}
 require $theme . '/inc/werte.php';
+require $theme . '/inc/schriften.php';
 
 $fehler = 0;
 $zeile  = function ( $ok, $text ) use ( &$fehler ) {
@@ -36,16 +44,38 @@ $zeile  = function ( $ok, $text ) use ( &$fehler ) {
 
 echo "Größen\n";
 $css = filesize( $theme . '/style.css' );
-$zeile( $css <= 30720, sprintf( 'style.css: %d Bytes (Grenze 30 720 = 30 KB)', $css ) );
-$js = filesize( $theme . '/js/th-start.js' );
-$zeile( $js <= 3072, sprintf( 'js/th-start.js (Frontend): %d Bytes (Grenze 3 072 = 3 KB)', $js ) );
-$max_inline = 0;
-foreach ( array_keys( tierhilfe_farbpakete() ) as $paket ) {
-	$GLOBALS['th_mods'] = array( 'th_farbpaket' => $paket );
-	$max_inline = max( $max_inline, strlen( tierhilfe_css_variablen() ) );
+$zeile( $css <= 20480, sprintf( 'style.css (Kern, jede Seite): %d Bytes (Grenze 20 480 = 20 KB)', $css ) );
+$summe = $css;
+foreach ( glob( $theme . '/css/*.css' ) as $datei ) {
+	$b = filesize( $datei );
+	$summe += $b;
+	$zeile( $b <= 8192, sprintf( 'css/%s (Baustein): %d Bytes (Grenze 8 192)', basename( $datei ), $b ) );
 }
-$zeile( $max_inline <= 2048, sprintf( 'Inline-CSS-Variablen: höchstens %d Bytes (Grenze 2 048)', $max_inline ) );
+printf( "  info   alle CSS-Dateien zusammen: %d Bytes (eine Seite lädt den Kern und nur ihre Bausteine)\n", $summe );
+$js = filesize( $theme . '/js/th-start.js' ) + filesize( $theme . '/js/th-video.js' );
+$zeile( $js <= 3072, sprintf( 'js/th-start.js + js/th-video.js (Frontend, schlimmster Fall Seite mit Video): %d Bytes (Grenze 3 072 = 3 KB)', $js ) );
+$max_inline = 0;
+$schriften  = array_keys( tierhilfe_schriften() );
+foreach ( array_keys( tierhilfe_farbpakete() ) as $paket ) {
+	foreach ( $schriften as $text ) {
+		foreach ( $schriften as $titel ) {
+			$GLOBALS['th_mods'] = array( 'th_farbpaket' => $paket, 'th_schrift_text' => $text, 'th_schrift_titel' => $titel, 'th_schrift_eigen' => 5 );
+			$max_inline = max( $max_inline, strlen( tierhilfe_css_variablen() . tierhilfe_schrift_css() ) );
+		}
+	}
+}
+$GLOBALS['th_mods'] = array();
+$zeile( $max_inline <= 2048, sprintf( 'Inline-CSS (Variablen + @font-face der gewählten Schrift): höchstens %d Bytes (Grenze 2 048)', $max_inline ) );
 $zeile( count( tierhilfe_design_werte() ) >= 20 && count( tierhilfe_design_werte() ) <= 30, count( tierhilfe_design_werte() ) . ' Design-Werte (Ziel rund 25)' );
+$schwerste = 0; $paar = '';
+foreach ( array_keys( tierhilfe_schrift_dateien() ) as $text ) {
+	foreach ( array_keys( tierhilfe_schrift_dateien() ) as $titel ) {
+		$b = filesize( "$theme/fonts/$text.woff2" ) + ( $text === $titel ? 0 : filesize( "$theme/fonts/$titel-700.woff2" ) );
+		if ( $b > $schwerste ) { $schwerste = $b; $paar = "Text $text + Überschrift $titel"; }
+	}
+	$zeile( false !== strpos( file_get_contents( "$theme/fonts/$text-OFL.txt" ), 'SIL Open Font License' ), "fonts/$text: Lizenz SIL OFL liegt bei" );
+}
+$zeile( $schwerste <= 61440, sprintf( 'Schrift je Seite höchstens %d Bytes (%s; Grenze 61 440 = 60 KB)', $schwerste, $paar ) );
 
 echo "Kontraste je Farbpaket (WCAG AA: Text 4,5 : 1)\n";
 $lum = function ( $hex ) {
@@ -113,7 +143,7 @@ foreach ( $dateien as $datei ) {
 	$text = file_get_contents( $datei->getPathname() );
 	if ( preg_match_all( '#https?://[^\s\'")]+#', $text, $m ) ) {
 		foreach ( $m[0] as $u ) {
-			if ( ! preg_match( '#^https?://(www\.w3\.org/2000/svg|github\.com/Aleeeb|www\.gnu\.org/licenses)#', $u ) ) { $fremd[] = "$pfad: $u"; }
+			if ( ! preg_match( '#^https?://(www\.w3\.org/2000/svg|github\.com/Aleeeb/schlanke-amazon-box-|raw\.githubusercontent\.com/Aleeeb/schlanke-amazon-box-/|www\.gnu\.org/licenses)#', $u ) ) { $fremd[] = "$pfad: $u"; }
 		}
 	}
 	if ( preg_match( '/jQuery\s*[(.]|\$\(\s*[\'"document]/', $text ) && 'js' === $ext ) { $jquery[] = $pfad; }
@@ -124,6 +154,17 @@ $zeile( ! $fremd, 'keine fremden Hosts in PHP/JS/CSS' . ( $fremd ? ': ' . implod
 $zeile( ! $jquery, 'kein jQuery in den Skripten' . ( $jquery ? ': ' . implode( ', ', $jquery ) : '' ) );
 $zeile( ! $ohne_kopf, 'jede Datei beginnt mit einem Kopfkommentar' . ( $ohne_kopf ? ': ' . implode( ', ', $ohne_kopf ) : '' ) );
 
+echo "PHP 7.4 (einfacher Check auf Sprachmittel ab PHP 8)\n";
+$neu8 = array();
+foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $theme, FilesystemIterator::SKIP_DOTS ) ) as $datei ) {
+	if ( 'php' !== $datei->getExtension() ) { continue; }
+	$text = file_get_contents( $datei->getPathname() );
+	foreach ( array( '/\bstr_(contains|starts_with|ends_with)\s*\(/' => 'str_contains & Co.', '/\bmatch\s*\(/' => 'match', '/\?->/' => 'Nullsafe ?->', '/\benum\s+\w+/' => 'enum', '/\breadonly\s+(public|protected|private|class|function)/' => 'readonly', '/function\s*\w*\s*\([^)]*\)\s*:\s*(mixed|never|static)\b/' => 'Rückgabetyp ab PHP 8', '/#\[/' => 'Attribut #[...]' ) as $muster => $name ) {
+		if ( preg_match( $muster, $text ) ) { $neu8[] = substr( $datei->getPathname(), strlen( $theme ) + 1 ) . ": $name"; }
+	}
+}
+$zeile( ! $neu8, 'keine Sprachmittel ab PHP 8 gefunden' . ( $neu8 ? ': ' . implode( ', ', $neu8 ) : '' ) );
+
 echo "Übersetzungen\n";
 $texte = array();
 foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $theme, FilesystemIterator::SKIP_DOTS ) ) as $datei ) {
@@ -131,6 +172,7 @@ foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $theme,
 	$text = file_get_contents( $datei->getPathname() );
 	preg_match_all( "/\b(?:__|esc_html__|esc_attr__|esc_html_e|esc_attr_e|_e)\(\s*'((?:[^'\\\\]|\\\\.)*)'\s*,\s*'tierhilfe'/", $text, $m );
 	foreach ( $m[1] as $t ) { $texte[ stripslashes( $t ) ] = true; }
+	if ( preg_match( '/^\s*\*\s*Template Name:\s*(.+)$/m', $text, $vorlage ) ) { $texte[ trim( $vorlage[1] ) ] = true; } // Namen der Seitenvorlagen übersetzt WordPress mit der Text-Domain.
 	preg_match_all( "/_n\(\s*'([^']*)'/", $text, $m );
 	foreach ( $m[1] as $t ) { $texte[ $t ] = true; }
 }
@@ -149,6 +191,17 @@ foreach ( tierhilfe_farbpakete() as $name => $paket ) {
 	}
 }
 $zeile( $gleich, 'Farbpakete in vorschau/vorschau.js stimmen mit inc/werte.php überein' );
+
+echo "Update-Datei\n";
+$version = trim( preg_replace( '/^Version:\s*/m', '', ( preg_match( '/^Version:.*$/m', file_get_contents( $theme . '/style.css' ), $m ) ? $m[0] : '' ) ) );
+$json    = json_decode( (string) @file_get_contents( dirname( __DIR__, 2 ) . '/update-tierhilfe.json' ), true );
+$zip     = dirname( __DIR__ ) . "/tierhilfe-$version.zip";
+if ( is_array( $json ) && file_exists( $zip ) && ( $json['version'] ?? '' ) === $version ) {
+	$zeile( hash_file( 'sha256', $zip ) === ( $json['sha256'] ?? '' ), "update-tierhilfe.json: Version $version, SHA-256 passt zu tierhilfe-$version.zip" );
+	$zeile( 0 === strpos( (string) ( $json['zip'] ?? '' ), 'https://github.com/Aleeeb/schlanke-amazon-box-/' ) && false !== strpos( (string) $json['zip'], "tierhilfe-$version.zip" ), 'update-tierhilfe.json: ZIP-Adresse zeigt ins eigene Repo' );
+} else {
+	echo "  info   update-tierhilfe.json oder ZIP für $version noch nicht gebaut (zip-bauen.sh schreibt beides)\n";
+}
 
 echo $fehler ? "\n$fehler Grenze(n) gerissen.\n" : "\nAlle Grenzen eingehalten.\n";
 exit( $fehler ? 1 : 0 );

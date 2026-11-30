@@ -1,6 +1,6 @@
 <?php
 /**
- * Template Name: Volle Breite (ohne Seitenleiste)
+ * Template Name: Full width (no sidebar)
  * Template Post Type: page, post
  *
  * Tierhilfe – Seite ohne Seitenleiste. Text bleibt in der Lesespalte, breite Blöcke nutzen die ganze Breite.

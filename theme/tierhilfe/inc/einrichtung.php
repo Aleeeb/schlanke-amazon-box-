@@ -39,7 +39,9 @@ function tierhilfe_einrichten() {
 	add_theme_support( 'align-wide' );
 	add_theme_support( 'customize-selective-refresh-widgets' );
 	add_theme_support( 'editor-styles' );
-	add_editor_style( 'style.css' );
+	if ( is_admin() ) {
+		add_editor_style( array_merge( array( 'style.css' ), tierhilfe_alle_bausteine() ) );
+	}
 
 	register_nav_menus(
 		array(
@@ -110,10 +112,10 @@ add_action( 'widgets_init', 'tierhilfe_widget_bereiche' );
  * @return string
  */
 function tierhilfe_seitenleiste_position() {
-	if ( is_front_page() && ! is_home() ) {
+	if ( ( is_front_page() && ! is_home() ) || 'theme' === tierhilfe_start_modus() ) {
 		return 'aus';
 	}
-	if ( is_page_template( array( 'page-templates/volle-breite.php', 'page-templates/leinwand.php' ) ) || is_404() ) {
+	if ( is_page_template( array( 'page-templates/volle-breite.php', 'page-templates/leinwand.php', 'page-templates/video-kopf.php' ) ) || is_404() ) {
 		return 'aus';
 	}
 	if ( is_singular( 'post' ) || is_attachment() ) {

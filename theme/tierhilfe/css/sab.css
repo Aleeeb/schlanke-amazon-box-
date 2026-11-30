@@ -1,0 +1,11 @@
+/* Tierhilfe – Baustein sab.css: Produktkarten von 1AB Affiliate Help (sab-*, Platzhalter [amz_…]). Farben der Produktknöpfe bleiben, wie das Plugin sie testet.
+   Geladen von inc/bausteine.php nur, wenn der Baustein auf der Seite vorkommt. Übersicht: DESIGN.md, Abschnitt 5. */
+
+.sab-karte-ebay,.sab-karte-rez{min-width:var(--th-tipp)}
+.sab-karten, .sab-produkt, .sab-karte{max-width:100%}
+.th-inhalt .sab-karten{max-width:none}
+.sab-karte, .sab-link{border-radius:var(--th-radius);font-family:inherit}
+.sab-karte-ebay, .sab-karte-rez, .sab-karte-btn, .sab-text{display:inline-flex !important;align-items:center;justify-content:center;min-height:var(--th-tipp)}
+.sab-karte-ebay, .sab-karte-rez{padding:0 8px !important}
+.sab-hinweis{font-size:.85em;color:var(--th-text-leise)}
+@media (max-width:480px){.sab-karten{grid-template-columns:minmax(0, 1fr) !important}}

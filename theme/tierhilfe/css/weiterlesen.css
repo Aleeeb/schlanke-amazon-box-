@@ -1,0 +1,9 @@
+/* Tierhilfe – Baustein weiterlesen.css: Weiterlesen-Kasten (ab1wl) und Popup (#ab1p) von 1AB-Test-Statistik.
+   Geladen von inc/bausteine.php nur, wenn der Baustein auf der Seite vorkommt. Übersicht: DESIGN.md, Abschnitt 5. */
+
+.ab1wl h2::after{display:none}
+#ab1p .ab1p-box{border-radius:var(--th-radius);font-family:var(--th-schrift-text)}
+#ab1p .ab1p-h{color:var(--th-text)}
+#ab1p .ab1p-k, #ab1p .ab1p-liste a{color:var(--th-leit)}
+#ab1p :is(.ab1p-x, .ab1p-liste a, .ab1p-n){min-width:var(--th-tipp);min-height:var(--th-tipp)}
+#ab1p .ab1p-n{display:flex;align-items:center;justify-content:center}
