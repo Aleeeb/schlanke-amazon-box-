@@ -1,8 +1,8 @@
 <?php
-// Offline-Test (reine Funktionen) für 0.41: php tests-wl/test-weiterlesen-041.php <Pfad zu weiterlesen-modul.php>
+// Offline-Test (reine Funktionen) für 0.41: php tests-wl/test-weiterlesen-041.php [Pfad zu weiterlesen-modul.php]
 define('ABSPATH', __DIR__ . '/'); 
 function add_action(...$a){} function add_filter(...$a){} function add_shortcode(...$a){} function register_activation_hook(...$a){}
-require $argv[1];
+require $argv[1] ?? dirname(__DIR__) . '/statistik/src/mini-statistik/weiterlesen-modul.php';   // ohne Angabe: entpackter Quellcode im Repo
 $f = 0; function ok($c, $m) { global $f; echo ($c ? 'OK   ' : 'FEHLT ') . $m . "\n"; if (!$c) $f++; }
 $w = AB1_Weiterlesen::textwoerter('<p>Nistkasten Nistkasten Wildbiene und die Hecke. Nistkasten bauen für Wildbiene</p><script>x</script>');
 ok($w[0] === 'nistkasten' && in_array('wildbiene', $w) && !in_array('und', $w), 'Textwörter nach Häufigkeit: ' . implode(',', $w));
