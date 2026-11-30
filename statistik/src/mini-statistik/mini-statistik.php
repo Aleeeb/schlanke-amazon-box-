@@ -2,17 +2,19 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.62.1
+ * Version: 0.63.0
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
 
 require_once __DIR__ . '/weiterlesen-modul.php';
+require_once __DIR__ . '/heatmap-modul.php';   // 0.63: Heatmap (aus 1AB Affiliate Help übernommen), ohne Besucherkennung
+require_once __DIR__ . '/drilldown-modul.php'; // 0.63: Einzelheiten zu jeder Zahl (Anzeige im Backend)
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.62.1';
-    const DB_VERSION = '19';
+    const VERSION = '0.63.0';
+    const DB_VERSION = '20';
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
     const UPDATE_REPO = 'https://github.com/Aleeeb/schlanke-amazon-box-/';
     const UPDATE_DIR = 'https://github.com/Aleeeb/schlanke-amazon-box-/raw/main/statistik/';
@@ -248,6 +250,7 @@ class Mini_Statistik {
             KEY t0 (t0)
         ) {$wpdb->get_charset_collate()};");
         AB1_Weiterlesen::aktivieren();
+        MS_Heatmap::tabelle(true); // 0.63: gleiche Tabelle wie 1AB Affiliate Help (sab_heat), vorhandene Daten bleiben
         if (!wp_next_scheduled('mini_statistik_cleanup')) wp_schedule_event(time() + 3600, 'daily', 'mini_statistik_cleanup');
         if (!wp_next_scheduled('ms_status_mail')) wp_schedule_event(time() + 7200, 'daily', 'ms_status_mail');
         if (!wp_next_scheduled('ms_status_alarm')) wp_schedule_event(time() + 1800, 'hourly', 'ms_status_alarm');
@@ -1472,7 +1475,7 @@ if(j.data.done){b.textContent='Übernahme fertig: '+j.data.n+' Zeilen. Seite neu
         self::styles();
         echo '<div class="wrap ms"><h1>1AB-Test-Statistik <a class="page-title-action" href="' . esc_url(wp_nonce_url(admin_url('admin.php?page=mini-statistik&ms_update_jetzt=1'), 'ms_update_jetzt')) . '">Nach Updates suchen</a></h1>' . $um;
         self::$settings_html = self::settings_html($o);
-        if (self::stores($o) || $o['mode'] === 'client') { if (!empty($o['live_show'])) self::live_box(); self::bericht_platz(); } // Rahmen sofort, Auswertung kommt gleich nach (schnellere Seite)
+        if (self::stores($o) || $o['mode'] === 'client') { if (!empty($o['live_show']) && empty($_GET['ms_d'])) self::live_box(); self::bericht_platz(); } // 0.63: Einzelheiten ohne Echtzeit-Karte (ruhiger); Rahmen sofort, Auswertung kommt gleich nach (schnellere Seite)
         else echo self::$settings_html; // Modus „Aus“: keine Auswertung, nur die Einstellungen
         if ($o['mode'] === 'client' && self::stores($o)) self::hol_box();
         echo '</div>';
@@ -1612,13 +1615,23 @@ f.addEventListener("change",function(){var fl=f.files&&f.files[0];if(!fl||!fl.sl
 .ms [style*="font-size:10px"],.ms [style*="font-size:11px"],.ms [style*="font-size:12px"],.ms [style*="font-size:12.5px"],.ms [style*="font-size:13px"]{font-size:14.5px!important}
 .ms-card:has(.ms-tbl:not(.ms-fit))::after{font-size:13px}
 }
+/* 0.63 Ruhiger, mit Drill-down: weniger Schatten, sanfte Leisten, Namen führen in die Einzelheiten */
+.ms{--ms-soft:#f6f7f9}
+.ms-card{box-shadow:none;border-color:#e6e8eb}.ms-kpi{box-shadow:none;border-top-width:2px}.ms-card.ms-nav{background:var(--ms-soft)}
+a.ms-dl{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-decoration-color:#8c8f94;text-underline-offset:3px}a.ms-dl:hover{color:var(--ms-acc);text-decoration-color:var(--ms-acc)}
+.ms-pgw{display:flex;align-items:flex-start;gap:6px}.ms-pgw .ms-pg{flex:1 1 auto;min-width:0}
+a.ms-dk{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#eef3f8;color:var(--ms-acc2);text-decoration:none;font-size:16px;line-height:1;font-weight:700}a.ms-dk:hover{background:var(--ms-acc);color:#fff}
+.ms-dd-kopf h2.ms-dd-titel{font-size:22px;margin:12px 0 2px}.ms-dd-wahl{margin:10px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.ms-chip{display:inline-block;padding:4px 12px;border-radius:999px;border:1px solid #c3c8cf;background:#fff;text-decoration:none;font-size:13px;color:var(--ms-acc2)}.ms-chip.ms-on{background:var(--ms-acc);border-color:var(--ms-acc);color:#fff;font-weight:600}
+.ms-heat-b{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:8px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}.ms-heat-k{width:100%;max-width:260px;height:auto;display:block;margin:0 auto}.ms-heat-t td,.ms-heat-t th{padding:4px 8px}
+@media(max-width:782px){.ms svg.ms-vl{height:170px}.ms svg.ms-vl text{display:none}a.ms-dk{width:36px;height:36px;font-size:20px}.ms-chip{padding:8px 14px;font-size:15px}.ms-dd-kopf h2.ms-dd-titel{font-size:21px}.ms .ms-zurueck{display:block;text-align:center;margin-bottom:6px}}
 </style>';
         // 0.60 Handy-Feinschliff: Tabellen ab 3 Spalten werden Karten, Diagrammbeschriftungen bleiben lesbar, Reiterleiste zeigt „mehr“
         echo '<script>(function(){
 function poli(){if(window.innerWidth>782)return;var R=document.querySelector(".ms");if(!R)return;
 R.querySelectorAll("table.ms-tbl:not(.ms-stack):not(.ms-nostack)").forEach(function(t){var th=[].map.call(t.querySelectorAll("thead th"),function(x){return x.textContent.trim();});if(th.length<3)return;
 t.classList.add("ms-stack");t.querySelectorAll("tbody tr").forEach(function(tr){var c=tr.children;if(c.length!==th.length)return;for(var i=0;i<c.length;i++){if(i===0){if(!c[i].classList.contains("ms-pgc"))c[i].classList.add("ms-c1");}else if(!c[i].hasAttribute("data-l")&&th[i])c[i].setAttribute("data-l",th[i]);}});});
-R.querySelectorAll("svg[viewBox]").forEach(function(g){if(g.dataset.msf==g.clientWidth||!g.clientWidth)return;g.dataset.msf=g.clientWidth;if(!g.dataset.vb0)g.dataset.vb0=g.getAttribute("viewBox");g.setAttribute("viewBox",g.dataset.vb0);var vb=g.viewBox.baseVal;if(!vb||!vb.width)return;var k=vb.width/g.clientWidth;if(k<1.15)return;
+R.querySelectorAll("svg[viewBox]:not(.ms-vl)").forEach(function(g){if(g.dataset.msf==g.clientWidth||!g.clientWidth)return;g.dataset.msf=g.clientWidth;if(!g.dataset.vb0)g.dataset.vb0=g.getAttribute("viewBox");g.setAttribute("viewBox",g.dataset.vb0);var vb=g.viewBox.baseVal;if(!vb||!vb.width)return;var k=vb.width/g.clientWidth;if(k<1.15)return;
 var T=[].slice.call(g.querySelectorAll("text"));T.forEach(function(x){if(!x.dataset.f0)x.dataset.f0=x.getAttribute("font-size")||"12";x.setAttribute("font-size",Math.max(parseFloat(x.dataset.f0),11*k).toFixed(1));x.style.display="";});
 var keep=[];T.reverse().forEach(function(x){var b;try{b=x.getBBox();}catch(e){return;}var p=2*k;for(var i=0;i<keep.length;i++){var c=keep[i];if(b.x<c.x+c.width+p&&c.x<b.x+b.width+p&&b.y<c.y+c.height&&c.y<b.y+b.height){x.style.display="none";return;}}keep.push(b);});
 try{var bb=g.getBBox();var x0=Math.min(vb.x,bb.x),y0=Math.min(vb.y,bb.y),x1=Math.max(vb.x+vb.width,bb.x+bb.width),y1=Math.max(vb.y+vb.height,bb.y+bb.height+2);g.setAttribute("viewBox",x0+" "+y0+" "+(x1-x0)+" "+(y1-y0));}catch(e){}});
@@ -1635,7 +1648,9 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
         foreach ($rows as $r) {
             $cls = $class;
             if (is_array($class)) $cls = $class[$r[0]] ?? '';
-            echo '<div class="ms-row"><span class="n" title="' . esc_attr($r[0]) . '">' . esc_html(self::pg_label($r[0])) . '</span><div class="ms-bar ' . esc_attr($cls) . '"><i style="width:' . round(100 * (int)$r[1] / $max) . '%"></i></div><span class="v">' . (int)$r[1] . '</span></div>';
+            $nm_ = esc_html(self::pg_label($r[0]));
+            if (!empty($r[2])) $nm_ = '<a class="ms-dl" href="' . esc_url($r[2]) . '" title="Einzelheiten: Verlauf, Herkunft, Klicks">' . $nm_ . '</a>'; // 0.63 Drill-down
+            echo '<div class="ms-row"><span class="n" title="' . esc_attr($r[0]) . '">' . $nm_ . '</span><div class="ms-bar ' . esc_attr($cls) . '"><i style="width:' . round(100 * (int)$r[1] / $max) . '%"></i></div><span class="v">' . (int)$r[1] . '</span></div>';
         }
         echo '</div>';
     }
@@ -1668,7 +1683,7 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
         foreach (array_slice($pg, 0, 100, true) as $k => $x) {
             $v = $views[$k] ?? 0; arsort($x['prod']);
             $top = []; foreach (array_slice($x['prod'], 0, 3, true) as $nm => $c) $top[] = esc_html(mb_substr((string)$nm, 0, 50)) . ' (' . (int)$c . ')';
-            $out .= '<tr><td><a href="' . esc_url('https://' . $k) . '" target="_blank" rel="noopener noreferrer">' . esc_html($k) . '</a></td><td class="num"><b>' . $x['n'] . '</b></td><td class="num">' . $x['Amazon'] . '</td><td class="num">' . $x['eBay'] . '</td><td class="num">' . ($x['Sonstige'] + $x['Eigene Seiten']) . '</td><td class="num">' . $v . '</td><td class="num">' . ($v ? round(100 * $x['n'] / $v) . ' %' : '–') . '</td><td class="ms-note">' . implode('<br>', $top) . '</td></tr>';
+            $out .= '<tr><td>' . (class_exists('MS_Drill') && MS_Drill::url('seite', $k) !== '' ? MS_Drill::link(esc_html($k), 'seite', $k) . ' <a href="' . esc_url('https://' . $k) . '" target="_blank" rel="noopener noreferrer" title="Seite öffnen">↗</a>' : '<a href="' . esc_url('https://' . $k) . '" target="_blank" rel="noopener noreferrer">' . esc_html($k) . '</a>') . '</td><td class="num"><b>' . $x['n'] . '</b></td><td class="num">' . $x['Amazon'] . '</td><td class="num">' . $x['eBay'] . '</td><td class="num">' . ($x['Sonstige'] + $x['Eigene Seiten']) . '</td><td class="num">' . $v . '</td><td class="num">' . ($v ? round(100 * $x['n'] / $v) . ' %' : '–') . '</td><td class="ms-note">' . implode('<br>', $top) . '</td></tr>';
         }
         if (!$pg) $out .= '<tr><td colspan="8">Noch keine Klicks.</td></tr>';
         return $out . '</tbody></table></div><p class="ms-note">Die 100 Seiten mit den meisten Klicks im gewählten Zeitraum. Spaltenköpfe anklicken zum Sortieren.</p></div>';
@@ -1750,8 +1765,9 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
         if ($host === '') $host = self::$pg_site;
         $full = $host !== '' ? $host . $path : $path;
         $tag = $multi ? '<small class="ms-pg-s">' . esc_html(preg_replace('/^www\.|\.[a-z.]+$/i', '', $host)) . '</small>' : '';
-        return '<details class="ms-pg"><summary title="' . esc_attr($full) . '"><span class="ms-pg-n">' . esc_html(self::pg_name($path, $host, false)) . '</span>' . $tag . '</summary>'
-            . ($host !== '' ? '<a href="' . esc_url('https://' . $full) . '" target="_blank" rel="noopener">' . esc_html($full) . '</a>' : '<span>' . esc_html($full) . '</span>') . '</details>';
+        $dk = class_exists('MS_Drill') ? MS_Drill::knopf('seite', $full) : ''; // 0.63: „›“ führt in die Einzelheiten der Seite
+        return ($dk !== '' ? '<div class="ms-pgw">' : '') . '<details class="ms-pg"><summary title="' . esc_attr($full) . '"><span class="ms-pg-n">' . esc_html(self::pg_name($path, $host, false)) . '</span>' . $tag . '</summary>'
+            . ($host !== '' ? '<a href="' . esc_url('https://' . $full) . '" target="_blank" rel="noopener">' . esc_html($full) . '</a>' : '<span>' . esc_html($full) . '</span>') . '</details>' . ($dk !== '' ? $dk . '</div>' : '');
     }
 
     static function pg_label($label) {
@@ -2373,7 +2389,7 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
     // ---------- Eigene Auswertung auf jeder Seite: Bericht kommt fertig von der Zentrale ----------
     const REMOTE_BASE = 'https://ms.invalid/admin.php?page=mini-statistik';
     static $settings_html = ''; // Einstellungen als Reiter-Inhalt (von page() vorbereitet)
-    const TAB_NAMES = ['u' => 'Übersicht', 'k' => 'Klicks', 'v' => 'Verhalten auf den Seiten', 'p' => 'Pfade', 'b' => 'Besucher', 'c' => 'Vergleich mit Google', 'q' => 'Qualität', 'm' => 'Browser & Verhalten', 'x' => 'Speed', 's' => 'Suche & 404', 'r' => 'Roboter', 'w' => 'Weiterlesen & Popup', 'e' => 'Einstellungen'];
+    const TAB_NAMES = ['u' => 'Übersicht', 'k' => 'Klicks', 'v' => 'Verhalten auf den Seiten', 'p' => 'Pfade', 'b' => 'Besucher', 'c' => 'Vergleich mit Google', 'q' => 'Qualität', 'm' => 'Browser & Verhalten', 'x' => 'Speed', 's' => 'Suche & 404', 'r' => 'Roboter', 'h' => 'Heatmap', 'w' => 'Weiterlesen & Popup', 'e' => 'Einstellungen'];
     static $remote = null; // gesetzt (Seitenname), während die Zentrale einen Bericht für eine Sende-Seite erzeugt
 
     // ---------- Pure-Ansicht: zeigt die vorhandenen Daten so, wie sie OHNE Besucherkennung (kein Hash, kein Salz, kein Pseudonym) aussähen ----------
@@ -2436,7 +2452,7 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
         $sites = self::allowed_sites();
         if (!isset($sites[$site]) || !hash_equals($sites[$site], (string)($d['k'] ?? ''))) return new WP_REST_Response(null, 403);
         $q = [];
-        foreach (['ms_pane', 'tage', 'von', 'bis', 'bots', 'vgl', 'vf', 'vb', 'pure', 'sg', 'sk', 'sw', 'sd', 'sy', 'sz', 'hide', 'f_src', 'f_dev', 'f_br', 'f_os', 'f_lg', 'f_cc'] as $k) if (isset($d['q'][$k]) && is_scalar($d['q'][$k])) $q[$k] = substr((string)$d['q'][$k], 0, 60);
+        foreach (['ms_pane', 'tage', 'von', 'bis', 'bots', 'vgl', 'vf', 'vb', 'pure', 'sg', 'sk', 'sw', 'sd', 'sy', 'sz', 'hide', 'f_src', 'f_dev', 'f_br', 'f_os', 'f_lg', 'f_cc', 'ms_d', 'ms_v', 'hm'] as $k) if (isset($d['q'][$k]) && is_scalar($d['q'][$k])) $q[$k] = substr((string)$d['q'][$k], 0, $k === 'ms_v' ? 360 : 60);
         $q['seite'] = $site;
         $ck = 'ms_rb_' . md5($site . '|' . self::VERSION . '|' . json_encode($q));
         $html = get_transient($ck);
@@ -2483,7 +2499,11 @@ b.innerHTML=h;ex(b);
         $o = self::opts();
         if ($o['hub_url'] === '' || $o['site_key'] === '') return '<div class="notice notice-warning inline"><p>Bitte in den Einstellungen die Adresse der Zentrale und das Kennwort dieser Seite eintragen.</p></div>';
         $q = [];
+        $dd = MS_Drill::anfrage();
+        if ($dd && $dd[0] === 'heat') return MS_Heatmap::detail($dd[1], (string)($_GET['ms_hd'] ?? '')) . MS_Drill::zurueck_js(); // Heatmap liegt hier, nicht bei der Zentrale
         foreach (['ms_pane', 'tage', 'von', 'bis', 'bots', 'vgl', 'vf', 'vb', 'sg', 'sk', 'sw', 'sd', 'sy', 'sz', 'hide', 'f_src', 'f_dev', 'f_br', 'f_os', 'f_lg', 'f_cc'] as $k) if (isset($_GET[$k]) && is_scalar($_GET[$k])) $q[$k] = sanitize_text_field(wp_unslash((string)$_GET[$k]));
+        if ($dd) { $q['ms_d'] = $dd[0]; $q['ms_v'] = $dd[1]; } // Einzelheiten rechnet die Zentrale
+        $q['hm'] = '1'; // diese Version zeigt den Reiter Heatmap selbst an
         if (self::pure_an()) $q['pure'] = '1'; // Pure-Ansicht des Admins dieser Seite: die Zentrale rechnet dann ohne Besucherkennung
         if (!isset($q['tage']) && !isset($q['von']) && (int)$o['def_days'] !== 30) $q['tage'] = (string)(int)$o['def_days'];
         if (!empty($o['hide_tabs'])) $q['hide'] = implode(',', array_map('sanitize_key', (array)$o['hide_tabs']));
@@ -2493,6 +2513,7 @@ b.innerHTML=h;ex(b);
         $j = json_decode(wp_remote_retrieve_body($r), true);
         $html = is_array($j) ? (string)($j['html'] ?? '') : '';
         if ($html === '') return '<div class="notice notice-info inline"><p>Noch keine Daten für diese Seite.</p></div>';
+        if (strpos($html, '<!--MS_HEAT-->') !== false) $html = str_replace('<!--MS_HEAT-->', MS_Heatmap::reiter(), $html);
         return str_replace(array(self::REMOTE_BASE, '<!--MS_SYS-->', '<!--MS_SETTINGS-->'), array(admin_url('admin.php?page=mini-statistik'), self::system_panel(), self::$settings_html), $html) . (isset($q['ms_pane']) ? '' : '<p class="ms-note">Diese Auswertung kommt live von der Zentrale (höchstens 1 Minute alt), hier wird nichts gespeichert.</p>');
     }
 
@@ -2741,6 +2762,18 @@ bau();})();</script>';
         return $h . '</div>';
     }
 
+    /** Sortieren per Klick auf den Spaltenkopf (aus 0.62.1 unverändert): Zahlen mit Einheiten (KB/MB, ms/s/min, %), Datum, sonst Text */
+    static function sortier_js() {
+        return '<script>(function(){var U={b:1,byte:1,bytes:1,kb:1024,mb:1048576,gb:1073741824,ms:.001,s:1,sek:1,min:60,std:3600,"std.":3600,h:3600,tg:86400,"tg.":86400,tag:86400,tage:86400,"%":1};
+function v(c){if(!c)return "";if(c.hasAttribute("data-sort")){var s=c.getAttribute("data-sort"),n0=parseFloat(s);return isNaN(n0)?s.toLowerCase():n0;}
+var t=c.textContent.trim().replace(/\\s+/g," ");if(!t)return "";
+var m=t.match(/^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{2,4})?(?: (\\d{1,2}):(\\d{2}))?/);if(m&&(m[3]||/^\\d{1,2}\\.\\d{1,2}\\.$/.test(t))){var y=m[3]?(+m[3]<100?2000+ +m[3]:+m[3]):2000;return Date.UTC(y,m[2]-1,+m[1],+(m[4]||0),+(m[5]||0))/1e3;}
+var x=t.replace(/ *\\([^)]*\\)$/,"").replace(/ +(schlecht|gut|ok|verbesserungswürdig)$/i,""),re=/^(-?\\d[\\d.]*(?:,\\d+)?) ?(kb|mb|gb|bytes|byte|b|ms|sek|s|min|std\\.?|h|tage|tag|tg\\.?|%)?(?: |$)/i,sum=0,hit=0,r;
+while(x&&(r=x.match(re))){var n=parseFloat(r[1].replace(/\\./g,"").replace(",","."));sum+=n*(r[2]?U[r[2].toLowerCase()]:1);hit++;x=x.slice(r[0].length);if(!r[2])break;}
+if(hit&&!x)return sum;return t.toLowerCase();}
+document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if(!b||b.rows.length<2||tb.dataset.s)return;tb.dataset.s="1";tb.querySelectorAll("th").forEach(function(th,i){if(!th.textContent.trim())return;th.style.cursor="pointer";th.title="Zum Sortieren klicken";th.addEventListener("click",function(){var d=th.dataset.d==="a"?-1:1;th.dataset.d=d>0?"a":"d";var r=[].slice.call(b.rows);r.sort(function(x,y){var p=v(x.cells[i]),q=v(y.cells[i]);if(typeof p==="number"&&typeof q!=="number")return -1;if(typeof q==="number"&&typeof p!=="number")return 1;if(typeof p==="string")return p.localeCompare(q,"de")*d;return (p<q?-1:p>q?1:0)*d;});r.forEach(function(x){b.appendChild(x);});});});});})();</script>';
+    }
+
     static function report() {
         global $wpdb;
         $pane = sanitize_key((string)($_GET['ms_pane'] ?? '')); // nur dieser Reiter wird berechnet und ohne Rahmen geliefert
@@ -2782,6 +2815,14 @@ bau();})();</script>';
 
         $sites = $wpdb->get_col($wpdb->prepare("SELECT DISTINCT site FROM $t WHERE day >= %s AND day <= %s ORDER BY site", $from, $to));
         $base = self::$remote !== null ? self::REMOTE_BASE : admin_url('admin.php?page=mini-statistik');
+        // 0.63 Drill-down: Zeitraum, Seite, Roboter-Schalter und Filter für alle Links merken; mit ms_d/ms_v nur die Einzelheiten zeigen
+        MS_Drill::kontext($base, ['tage' => $custom ? null : ($yday ? 'gestern' : $days), 'von' => $custom ? $from : null, 'bis' => $custom ? $to : null, 'seite' => self::$remote === null ? $sel : null, 'bots' => $incl ? 1 : null] + array_map('rawurlencode', $fq));
+        if ($pane === '' && ($dd = MS_Drill::anfrage())) {
+            if ($dd[0] === 'heat') { echo self::$remote === null ? MS_Heatmap::detail($dd[1], (string)($_GET['ms_hd'] ?? ''), MS_Drill::zurueck_url()) . MS_Drill::zurueck_js() : '<div class="ms-card"><p class="ms-note">Die Heatmap liegt auf der Website selbst und wird dort angezeigt.</p></div>'; return; }
+            echo MS_Drill::ansicht($dd[0], $dd[1], ['t' => $t, 'w' => $w, 'from' => $from, 'to' => $to, 'days' => $days, 'pure' => $pure, 'remote' => self::$remote]);
+            echo self::sortier_js();
+            return;
+        }
         echo '<div class="ms-card ms-nav"><b>Auswertung</b> &nbsp; ';
         foreach (['1' => 'Heute', 'gestern' => 'Gestern', '7' => '7 Tage', '30' => '30 Tage', '90' => '90 Tage', '365' => '1 Jahr', '3650' => 'Alles'] as $n => $nl) {
             $on = !$custom && (($n === 'gestern') ? $yday : (!$yday && (int)$n === $days));
@@ -3083,7 +3124,7 @@ bau();})();</script>';
             foreach ($pr as $x) if ($x['type'] === 'back' || $x['type'] === 'view') { $rb++; $rd[] = $x['d']; }
             $back_cell = $pure ? '<span class="ms-note">entfällt</span>' : ($pr ? '<b>' . round(100 * $rb / count($pr)) . ' %</b>' : '–');
             $time_cell = $pure ? '<span class="ms-note">entfällt</span>' : ($rd ? self::fmt_time(array_sum($rd) / count($rd)) : '–');
-            echo '<tr><td style="width:72px">' . $thumb . '</td><td><b>' . esc_html($name) . '</b>' . ($sub ? '<br><span class="ms-note">' . $sub . '</span>' : '') . '</td><td><span class="ms-pill ms-p-' . esc_attr($q['p']) . '">' . esc_html($q['p']) . '</span></td><td class="num"><b>' . (int)$q['n'] . '</b></td><td class="num">' . (int)$q['ni'] . '</td><td class="num">' . (int)$q['nt'] . '</td><td class="num">' . $back_cell . '</td><td class="num">' . $time_cell . '</td><td>' . implode('<br>', array_map(function ($pg, $n_) use ($unas) { return '<a href="' . esc_url('https://' . $pg) . '" target="_blank" rel="noopener noreferrer">' . esc_html($pg) . '</a>' . ($unas ? ' (' . (int)$n_ . ')' : ''); }, array_slice(array_keys($q['pages']), 0, $unas ? 4 : 1), array_slice(array_values($q['pages']), 0, $unas ? 4 : 1))) . '</td><td>' . ($q['lt'] ? esc_html(wp_date('d.m.y H:i', strtotime($q['lt'] . ' UTC'))) : '–') . '</td><td><form method="post">' . wp_nonce_field('ms_hide', '_wpnonce', true, false) . '<input type="hidden" name="pk" value="' . esc_attr($pk) . '"><button class="button button-small" name="ms_hide" value="hide" title="Aus dieser Liste ausblenden (Daten bleiben gespeichert)">ausblenden</button></form></td></tr>';
+            echo '<tr><td style="width:72px">' . $thumb . '</td><td><b>' . ($q['item'] !== '' ? MS_Drill::link(esc_html($name), 'produkt', $q['item']) : esc_html($name)) . '</b>' . ($sub ? '<br><span class="ms-note">' . $sub . '</span>' : '') . '</td><td><span class="ms-pill ms-p-' . esc_attr($q['p']) . '">' . esc_html($q['p']) . '</span></td><td class="num"><b>' . (int)$q['n'] . '</b></td><td class="num">' . (int)$q['ni'] . '</td><td class="num">' . (int)$q['nt'] . '</td><td class="num">' . $back_cell . '</td><td class="num">' . $time_cell . '</td><td>' . implode('<br>', array_map(function ($pg, $n_) use ($unas) { return '<a href="' . esc_url('https://' . $pg) . '" target="_blank" rel="noopener noreferrer">' . esc_html($pg) . '</a>' . ($unas ? ' (' . (int)$n_ . ')' : ''); }, array_slice(array_keys($q['pages']), 0, $unas ? 4 : 1), array_slice(array_values($q['pages']), 0, $unas ? 4 : 1))) . '</td><td>' . ($q['lt'] ? esc_html(wp_date('d.m.y H:i', strtotime($q['lt'] . ' UTC'))) : '–') . '</td><td><form method="post">' . wp_nonce_field('ms_hide', '_wpnonce', true, false) . '<input type="hidden" name="pk" value="' . esc_attr($pk) . '"><button class="button button-small" name="ms_hide" value="hide" title="Aus dieser Liste ausblenden (Daten bleiben gespeichert)">ausblenden</button></form></td></tr>';
         }
         if (!$products) echo '<tr><td colspan="11">Noch keine Klicks auf Amazon oder eBay.</td></tr>';
         echo '</tbody></table></div>';
@@ -3154,12 +3195,12 @@ bau();})();</script>';
         }
         arsort($kinds);
         self::bars('Herkunft nach Art', array_map(fn($k, $v) => [$k, $v], array_keys($kinds), array_values($kinds)));
-        self::bars('Herkunft', array_map(fn($r) => [$r->a, (int)$r->n], $ref));
+        self::bars('Herkunft', array_map(fn($r) => [$r->a, (int)$r->n, MS_Drill::url('quelle', $r->a === 'direkt / unbekannt' ? MS_Drill::DIREKT : $r->a)], $ref));
         $dev = $wpdb->get_results("SELECT COALESCE(NULLIF(device,''),'unbekannt') a, COUNT(*) n FROM $t WHERE kind='view' AND $w GROUP BY COALESCE(NULLIF(device,''),'unbekannt') ORDER BY n DESC");
         $dn_ = ['desktop' => 'Computer', 'mobil' => 'Handy', 'tablet' => 'Tablet', 'unbekannt' => 'unbekannt'];
         self::bars('Geräte', array_map(fn($r) => [$dn_[$r->a] ?? $r->a, (int)$r->n], $dev));
         $cty = $wpdb->get_results("SELECT cc, COUNT(*) n FROM $t WHERE kind='view' AND cc <> '' AND $w GROUP BY cc ORDER BY n DESC LIMIT 10");
-        self::bars('Länder (geschätzt)', array_map(fn($r) => [trim(self::flag($r->cc) . ' ' . self::country_name($r->cc)), (int)$r->n], $cty));
+        self::bars('Länder (geschätzt)', array_map(fn($r) => [trim(self::flag($r->cc) . ' ' . self::country_name($r->cc)), (int)$r->n, MS_Drill::url('land', $r->cc)], $cty));
         echo '</div>';
 
         $cut('u');
@@ -3222,17 +3263,13 @@ bau();})();</script>';
         $sec['s'] = $lz('s') ? sprintf($ph, 's') : self::search_report($w, !$sel, $pure ? $views : $visitors);
         $sec['r'] = $lz('r') ? sprintf($ph, 'r') : ($robot_top ?? '') . self::robot_report($w_all);
         if (self::$remote === null) { ob_start(); AB1_Weiterlesen::tab(); $sec['w'] = ($pure ? self::pure_karte('Weiterlesen & Popup (gehört nicht zu Pure)', 'Das Popup merkt sich 7 Tage lang, wem es schon gezeigt wurde, und die Auswertung je Variante nutzt eine eigene Kennung. Das ist Wiedererkennung und gehört deshalb in die Premium-Version. Die Einstellungen unten funktionieren unverändert.') : '') . ob_get_clean(); }
-        $sortjs = '<script>(function(){var U={b:1,byte:1,bytes:1,kb:1024,mb:1048576,gb:1073741824,ms:.001,s:1,sek:1,min:60,std:3600,"std.":3600,h:3600,tg:86400,"tg.":86400,tag:86400,tage:86400,"%":1};
-function v(c){if(!c)return "";if(c.hasAttribute("data-sort")){var s=c.getAttribute("data-sort"),n0=parseFloat(s);return isNaN(n0)?s.toLowerCase():n0;}
-var t=c.textContent.trim().replace(/\\s+/g," ");if(!t)return "";
-var m=t.match(/^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{2,4})?(?: (\\d{1,2}):(\\d{2}))?/);if(m&&(m[3]||/^\\d{1,2}\\.\\d{1,2}\\.$/.test(t))){var y=m[3]?(+m[3]<100?2000+ +m[3]:+m[3]):2000;return Date.UTC(y,m[2]-1,+m[1],+(m[4]||0),+(m[5]||0))/1e3;}
-var x=t.replace(/ *\\([^)]*\\)$/,"").replace(/ +(schlecht|gut|ok|verbesserungswürdig)$/i,""),re=/^(-?\\d[\\d.]*(?:,\\d+)?) ?(kb|mb|gb|bytes|byte|b|ms|sek|s|min|std\\.?|h|tage|tag|tg\\.?|%)?(?: |$)/i,sum=0,hit=0,r;
-while(x&&(r=x.match(re))){var n=parseFloat(r[1].replace(/\\./g,"").replace(",","."));sum+=n*(r[2]?U[r[2].toLowerCase()]:1);hit++;x=x.slice(r[0].length);if(!r[2])break;}
-if(hit&&!x)return sum;return t.toLowerCase();}
-document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if(!b||b.rows.length<2||tb.dataset.s)return;tb.dataset.s="1";tb.querySelectorAll("th").forEach(function(th,i){if(!th.textContent.trim())return;th.style.cursor="pointer";th.title="Zum Sortieren klicken";th.addEventListener("click",function(){var d=th.dataset.d==="a"?-1:1;th.dataset.d=d>0?"a":"d";var r=[].slice.call(b.rows);r.sort(function(x,y){var p=v(x.cells[i]),q=v(y.cells[i]);if(typeof p==="number"&&typeof q!=="number")return -1;if(typeof q==="number"&&typeof p!=="number")return 1;if(typeof p==="string")return p.localeCompare(q,"de")*d;return (p<q?-1:p>q?1:0)*d;});r.forEach(function(x){b.appendChild(x);});});});});})();</script>';
+        $sortjs = self::sortier_js(); // 0.63: unverändert aus 0.62.1, jetzt auch in den Einzelheiten genutzt
         if ($pane !== '') { ob_end_clean(); echo ($sec[$pane] ?? '') . $sortjs; return; }
         $sec['e'] = self::$remote !== null ? '<!--MS_SETTINGS-->' : self::$settings_html;
+        // 0.63 Heatmap: die Daten liegen auf jeder Website selbst; für Sende-Seiten setzt deren Plugin den Reiter ein (nur wenn es ihn kennt: hm=1)
+        $sec['h'] = self::$remote !== null ? '<!--MS_HEAT-->' : MS_Heatmap::reiter();
         $tabs = self::TAB_NAMES;
+        if (self::$remote !== null && empty($_GET['hm'])) unset($tabs['h']);
         if (self::$remote !== null) unset($tabs['w']);
         if (!$has_ga) unset($tabs['c']);
         if ($pure && isset($tabs['b'])) $tabs['b'] = 'Merkmale der Aufrufe';
