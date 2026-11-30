@@ -3,7 +3,7 @@
 Stand: 30.11.2026. **Nicht veröffentlicht.** `update-1ab-speed.json` und main sind unverändert (dort steht weiter 0.6.10). 0.8.0 baut auf 0.7.0 (Branch `speed-css-lazyload`) auf und enthält alles davon.
 
 ## Neu in 0.8
-Alle neuen Schalter sind **standardmäßig aus**. Bei einem Update ändert sich auf keiner Seite etwas, bis man sie einschaltet. Die mit ⚗ markierten Schalter wirken im Testmodus nur für Admins.
+Alle neuen Schalter sind **standardmäßig aus**. Bei einem Update ändert sich auf keiner Seite etwas, bis man sie einschaltet. Auch „Ganze Seite“ aus 0.7 ist jetzt standardmäßig aus und wird per Testmodus geprüft (Entscheidung Alexander, 30.11.). Die mit ⚗ markierten Schalter wirken im Testmodus nur für Admins.
 
 ### Testmodus und Vergleich
 - **Testmodus:**
@@ -62,7 +62,7 @@ Alle neuen Schalter sind **standardmäßig aus**. Bei einem Update ändert sich 
 
 ## Tests
 - `php -l`: alle Dateien ohne Fehler.
-- `tests/test-speed.php`: **97 Prüfungen, alle bestanden** (77 aus 0.7, 20 neu für 0.8).
+- `tests/test-speed.php`: **98 Prüfungen, alle bestanden**.
 - **Echtes WordPress 6.6** (SQLite, nachgebautes Theme mit VG-Wort-Datei, Mediathek-Fotos), `tests/wp-browser/test08.py`: **27 Prüfungen, alle bestanden.** Geprüft wurden:
   - Testmodus für Besucher, Admin und Vergleichsansichten, jeweils mit no-store
   - Vorladen mit derselben Datei wie das Hauptbild
