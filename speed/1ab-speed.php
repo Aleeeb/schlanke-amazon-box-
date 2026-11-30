@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Speed
  * Description: Schlankes Lazy Load für Bilder, Videos und Iframes (YouTube-Klickvorschau ohne Datenabfrage vor dem Klick) plus Auswertungsseite mit Tempo-Hinweisen.
- * Version: 0.6.6
+ * Version: 0.6.10
  * Requires at least: 5.0
  * Requires PHP: 7.4
  * Author: 1AB
@@ -11,7 +11,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'ABSPEED_VER', '0.6.6' );
+define( 'ABSPEED_VER', '0.6.10' );
 define( 'ABSPEED_REPO', 'https://github.com/Aleeeb/schlanke-amazon-box-/' );
 define( 'ABSPEED_JSON', 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-1ab-speed.json' );
 
@@ -25,6 +25,7 @@ function abspeed_defaults() {
 		'yt_thumb'    => 0, // Vorschaubild von YouTube laden (Datenschutz: nein)
 		'video'       => 1, // <video> preload=none
 		'dims'        => 1, // fehlende Breite/Höhe an Bildern aus der Mediathek ergänzen (damit natives Lazy Load greift, kein Layout-Sprung)
+		'emojis'      => 1, // WordPress-Emoji-Script/-Styles entfernen (spart 1 Script + CSS pro Seite)
 		'exclude'     => 'no-lazy skip-lazy',
 	);
 }
@@ -210,7 +211,7 @@ add_action( 'admin_init', function () {
 } );
 function abspeed_sanitize( $in ) {
 	$out = array();
-	foreach ( array( 'images', 'skip_first', 'iframes', 'youtube', 'yt_thumb', 'video', 'dims' ) as $k ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
+	foreach ( array( 'images', 'skip_first', 'iframes', 'youtube', 'yt_thumb', 'video', 'dims', 'emojis' ) as $k ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
 	$out['exclude'] = isset( $in['exclude'] ) ? sanitize_text_field( $in['exclude'] ) : '';
 	delete_transient( 'abspeed_report' );
 	return $out;
@@ -253,6 +254,7 @@ function abspeed_settings_page() {
 		'yt_thumb'   => 'YouTube-Vorschaubild laden (schöner, aber verbindet beim Seitenaufruf mit Google)',
 		'video'      => 'Eigene Videos: erst beim Abspielen laden (preload=none)',
 		'dims'       => 'Fehlende Breite/Höhe an Mediathek-Bildern ergänzen (damit Lazy Load sauber greift, weniger Layout-Sprung)',
+		'emojis'     => 'WordPress-Emoji-Script und -Styles entfernen (ersetzt das Plugin „Disable Emojis“; normale Emojis im Text bleiben sichtbar)',
 	);
 	echo '<form method="post" action="options.php">';
 	settings_fields( 'abspeed' );
@@ -534,6 +536,17 @@ function abspeed_pre_download( $reply, $package ) {
 	return new WP_Error( 'abspeed_summe', 'Das Update konnte nicht geprüft werden (' . $last . '). Meist liegt es daran, dass GitHub eine alte Datei bis zu 5 Minuten zwischenspeichert. Es wurde nichts installiert; das Plugin versucht es in 10 Minuten automatisch erneut.' );
 }
 
+/* WordPress deaktiviert ein Plugin vor einem Update (außer im Cron) und aktiviert es nur über die Oberfläche wieder. Nach einem Update über
+   den Knopf oder die Plugin-Seite blieb 1AB Speed deshalb aus. Darum: Direkt nach dem Deaktivieren wieder eintragen (nur Option, keine Hooks, kein Extra-Aufwand). */
+add_filter( 'upgrader_pre_install', 'abspeed_keep_active', 11, 2 );
+function abspeed_keep_active( $response, $hook_extra ) {
+	$key = plugin_basename( __FILE__ );
+	if ( is_wp_error( $response ) || ! is_array( $hook_extra ) || empty( $hook_extra['plugin'] ) || (string) $hook_extra['plugin'] !== $key ) { return $response; }
+	$act = (array) get_option( 'active_plugins', array() );
+	if ( ! in_array( $key, $act, true ) ) { $act[] = $key; sort( $act ); update_option( 'active_plugins', $act ); }
+	return $response;
+}
+
 /* Knopf „Jetzt aktualisieren“: prüft sofort bei GitHub und installiert, wenn es eine neue Version gibt */
 function abspeed_install_now() {
 	$neu = abspeed_update_check( true );
@@ -564,6 +577,27 @@ function abspeed_update_box() {
 }
 
 /* Modul Überwachung (Zentrale prüft die anderen Seiten) */
+/* Emojis: WordPress-Emoji-Script/-Styles entfernen (wie das Plugin „Disable Emojis“). Emojis im Text zeigt der Browser selbst an. */
+add_action( 'init', function () {
+	if ( ( defined( 'ABSPEED_OFF' ) && ABSPEED_OFF ) || ! abspeed_opt( 'emojis' ) ) { return; }
+	remove_action( 'wp_head', 'print_emoji_detection_script', 7 );
+	remove_action( 'admin_print_scripts', 'print_emoji_detection_script' );
+	remove_action( 'wp_print_styles', 'print_emoji_styles' );
+	remove_action( 'admin_print_styles', 'print_emoji_styles' );
+	remove_action( 'embed_head', 'print_emoji_detection_script' );
+	remove_filter( 'the_content_feed', 'wp_staticize_emoji' );
+	remove_filter( 'comment_text_rss', 'wp_staticize_emoji' );
+	remove_filter( 'wp_mail', 'wp_staticize_emoji_for_email' );
+	add_filter( 'emoji_svg_url', '__return_false' );
+	add_filter( 'tiny_mce_plugins', function ( $p ) { return is_array( $p ) ? array_diff( $p, array( 'wpemoji' ) ) : $p; } );
+	add_filter( 'wp_resource_hints', function ( $urls, $rel ) {
+		if ( 'dns-prefetch' === $rel && is_array( $urls ) ) {
+			$urls = array_filter( $urls, function ( $u ) { $h = is_array( $u ) ? ( $u['href'] ?? '' ) : $u; return false === strpos( (string) $h, 's.w.org' ); } );
+		}
+		return $urls;
+	}, 10, 2 );
+} );
+
 if ( file_exists( __DIR__ . '/modules/monitor.php' ) ) { require_once __DIR__ . '/modules/monitor.php'; }
 
 /* Modul Sicherung/Wiederherstellung (eigene Datei, legt Untermenü „Sicherung“ an) */

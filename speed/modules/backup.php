@@ -8,7 +8,7 @@
  * 0.5.0: inkrementell (nur geänderte/neue Dateien, Index je Sicherung), Aufbewahrung (neueste, ca. 1 Woche, optional ca. 1 Monat).
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
-define( 'ABBK_VER', '0.6.6' );
+define( 'ABBK_VER', '0.6.10' );
 define( 'ABBK_TMP', 'abt_' );
 define( 'ABBK_OLD', 'abo_' );
 
@@ -246,7 +246,7 @@ function abbk_precheck( $full ) {
 	elseif ( $sp['free'] < $need ) { $lv = 'block'; $why = 'Es ist nicht genug Platz frei.'; }
 	elseif ( $sp['total'] && ( $sp['free'] - $need < 0.2 * $sp['total'] || $sp['module'] + $need > $sp['total'] / 3 ) ) { $lv = 'warn'; $why = 'Danach wäre der Speicher fast voll oder die Sicherungen würden mehr als ein Drittel belegen.'; }
 	elseif ( $light[0] === 'grau' ) { $lv = 'unknown'; $why = $light[1]; }
-	return array( 'level' => $lv, 'why' => $why, 'need' => $need, 'free' => $sp['free'], 'total' => $sp['total'], 'module' => $sp['module'], 'src' => $sp['src'], 'zeus' => abbk_zeus() );
+	return array( 'level' => $lv, 'why' => $why, 'need' => $need, 'free' => $sp['free'], 'total' => $sp['total'], 'module' => $sp['module'], 'src' => $sp['src'], 'zeus' => abbk_zeus(), 'ack' => (int) get_option( 'abbk_ack_warn', 0 ) );
 }
 function abbk_space_check( $full_needed, $kind ) {
 	if ( $kind !== 'pre' ) { abbk_zeus_clean(); }
@@ -917,6 +917,10 @@ function abbk_rtask_swap( &$job, $man ) {
 	}
 	$d = basename( abbk_root() );
 	update_option( 'abbk_dir', $d, false );
+	/* Dieses Plugin muss nach dem Tausch aktiv bleiben (die zurückgespielte Liste stammt von der Quellseite) */
+	$own = plugin_basename( dirname( __DIR__ ) . '/1ab-speed.php' );
+	$act = (array) get_option( 'active_plugins', array() );
+	if ( ! in_array( $own, $act, true ) ) { $act[] = $own; sort( $act ); update_option( 'active_plugins', $act ); }
 	$job['log'][] = 'Datenbank getauscht. Bitte danach neu anmelden und Permalinks speichern.';
 	return true;
 }
@@ -1089,7 +1093,7 @@ function abbk_disk_status() {
 	$pc = (array) get_option( 'abbk_pc_ids', array() ); $home = abbk_home(); $n = 0; $nc = 0;
 	foreach ( abbk_live_manifests() as $id => $m ) { if ( ( isset( $m['kind'] ) && $m['kind'] === 'pre' ) || untrailingslashit( $m['home'] ) !== $home ) { continue; } $n++; if ( ! in_array( $id, $pc, true ) ) { $nc++; } }
 	$ss = get_option( 'abbk_site_size', array() );
-	return array( 'light' => $l[0], 'why' => $l[1], 'total' => $sp['total'], 'free' => $sp['free'], 'module' => $sp['module'], 'src' => $sp['src'], 'est' => $est, 'site' => isset( $ss['size'] ) ? (int) $ss['size'] : null, 'sitecomp' => isset( $ss['comp'] ) ? $ss['comp'] : null, 'sitetop' => isset( $ss['top'] ) ? $ss['top'] : null, 'max' => max( 1, min( 10, (int) get_option( 'abbk_max', 3 ) ) ), 'needpc' => (bool) get_option( 'abbk_need_pc', 1 ), 'quota' => (float) get_option( 'abbk_quota_gb', 0 ), 'count' => $n, 'notpc' => $nc );
+	return array( 'ack' => (int) get_option( 'abbk_ack_warn', 0 ), 'light' => $l[0], 'why' => $l[1], 'total' => $sp['total'], 'free' => $sp['free'], 'module' => $sp['module'], 'src' => $sp['src'], 'est' => $est, 'site' => isset( $ss['size'] ) ? (int) $ss['size'] : null, 'sitecomp' => isset( $ss['comp'] ) ? $ss['comp'] : null, 'sitetop' => isset( $ss['top'] ) ? $ss['top'] : null, 'max' => max( 1, min( 10, (int) get_option( 'abbk_max', 3 ) ) ), 'needpc' => (bool) get_option( 'abbk_need_pc', 1 ), 'quota' => (float) get_option( 'abbk_quota_gb', 0 ), 'count' => $n, 'notpc' => $nc );
 }
 function abbk_status() {
 	$last = null;
@@ -1139,6 +1143,7 @@ function abbk_ajax() {
 				if ( isset( $_POST['max'] ) ) { update_option( 'abbk_max', max( 1, min( 10, (int) $_POST['max'] ) ), false ); }
 				if ( isset( $_POST['needpc'] ) ) { update_option( 'abbk_need_pc', $_POST['needpc'] === '0' ? 0 : 1, false ); }
 				if ( isset( $_POST['quota'] ) ) { update_option( 'abbk_quota_gb', max( 0, min( 100000, (float) str_replace( ',', '.', $_POST['quota'] ) ) ), false ); }
+				if ( isset( $_POST['ack'] ) ) { update_option( 'abbk_ack_warn', $_POST['ack'] === '0' ? 0 : 1, false ); }
 				if ( isset( $_POST['zeus'] ) ) { update_option( 'abbk_zeus', $_POST['zeus'] === '0' ? 0 : 1, false ); }
 				if ( isset( $_POST['week'] ) ) { update_option( 'abbk_week', $_POST['week'] === '0' ? 0 : 1, false ); }
 				if ( ! empty( $_POST['rescan'] ) ) { abbk_site_size( true ); }
@@ -1250,7 +1255,7 @@ function abbk_page() {
 	echo '<h2>Stand</h2><div id="abbk-status" style="background:#fff;border:1px solid #ccd0d4;padding:10px;max-width:900px">Lade …</div>';
 	echo '<p><label>Automatisch sichern: <select id="abbk-freq"><option value="off">aus</option><option value="daily">täglich</option><option value="weekly">wöchentlich</option></select></label> <span class="description">läuft auf dem Server über den WordPress-Zeitplaner (startet bei Seitenaufrufen, kein offener Browser nötig).</span></p>';
 	echo '<p><label><input type="checkbox" id="abbk-zeus"> Sicherungen nach der geprüften Kopie auf meinen Computer vom Server löschen (empfohlen: auf dem Server bleibt nur eine kleine Stand-Liste)</label> · <label><input type="checkbox" id="abbk-week"> auf dem Computer zusätzlich einen Wochenstand behalten</label></p>';
-	echo '<p>Höchstens <input type="number" id="abbk-max" min="1" max="10" style="width:60px"> Sicherungen auf dem Server · <label><input type="checkbox" id="abbk-needpc"> erst löschen, wenn sie geprüft auf meinem Computer liegen</label> · Speicherlimit meines Tarifs (GB, optional) <input type="text" id="abbk-quota" style="width:70px"> <button class="button" id="abbk-savecfg">Speichern</button> <button class="button" id="abbk-rescan">Platzbedarf neu messen</button></p>';
+	echo '<p>Höchstens <input type="number" id="abbk-max" min="1" max="10" style="width:60px"> Sicherungen auf dem Server · <label><input type="checkbox" id="abbk-needpc"> erst löschen, wenn sie geprüft auf meinem Computer liegen</label> · Speicherlimit meines Tarifs (GB, optional) <input type="text" id="abbk-quota" style="width:70px"> <label><input type="checkbox" id="abbk-ack"> Platzwarnung vor dem Start nicht mehr anzeigen (bei wirklich zu wenig Platz wird trotzdem gestoppt)</label> <button class="button" id="abbk-savecfg">Speichern</button> <button class="button" id="abbk-rescan">Platzbedarf neu messen</button></p>';
 	echo '<p><label><input type="checkbox" id="abbk-autopc"> Automatisch auf meinen Computer kopieren, sobald der Ordner verfügbar ist</label> <button class="button" id="abbk-pcfolder">Ordner wählen und merken</button> <button class="button" id="abbk-pcallow" style="display:none">Zugriff erlauben und jetzt kopieren</button><br><span class="description">Chrome fragt einmal nach der Ordner-Freigabe: „Bei jedem Besuch zulassen“ wählen, dann braucht es danach keine Klicks mehr (Chrome ab Version 122). Geht nur in Chrome/Edge und nur, solange dieser Admin-Tab geöffnet ist. Ohne offenen Tab wird nicht kopiert.</span></p>';
 	echo '<h2>1. Neue Sicherung</h2><p>';
 	foreach ( $comps as $k => $l ) { echo '<label style="margin-right:14px"><input type="checkbox" class="abbk-c" value="' . esc_attr( $k ) . '" checked> ' . esc_html( $l ) . '</label>'; }
@@ -1284,11 +1289,12 @@ async function post(d,tries){var fd=new FormData();fd.append('action','abbk');fd
  tries=tries||3;var err;for(var i=0;i<tries;i++){try{var r=await fetch(AJ,{method:'POST',body:fd,credentials:'same-origin'});var t=await r.text();var j;try{j=JSON.parse(t)}catch(e){throw new Error('Serverantwort unlesbar (HTTP '+r.status+')')}
  if(!j.success)throw new Error(typeof j.data==='string'?j.data:'Fehler');return j.data;}catch(e){err=e;if(String(e.message).indexOf('Serverantwort')!==0)throw e;await new Promise(function(r){setTimeout(r,2000)});}}throw err;}
 function mb(b){return (b/1048576).toFixed(1)+' MB'}
+function askInline(q){return new Promise(function(res){var old=document.getElementById('abbk-ask');if(old)old.remove();var b=document.createElement('div');b.id='abbk-ask';b.style.cssText='background:#fff8e5;border:1px solid #dba617;padding:10px;margin:10px 0;max-width:900px';var t=document.createElement('p');t.style.whiteSpace='pre-line';t.textContent=q;b.appendChild(t);var l=document.createElement('label');var c=document.createElement('input');c.type='checkbox';l.appendChild(c);l.appendChild(document.createTextNode(' Verstanden, nicht mehr fragen'));b.appendChild(l);b.appendChild(document.createElement('br'));function mk(txt,v,pri){var x=document.createElement('button');x.className='button'+(pri?' button-primary':'');x.style.margin='8px 6px 0 0';x.textContent=txt;x.onclick=async function(){if(v&&c.checked){try{await post({op:'cfg',freq:$('abbk-freq').value,ack:1});}catch(e){}}b.remove();res(v);};b.appendChild(x);}mk('Trotzdem anlegen',true,true);mk('Abbrechen',false,false);$('abbk-story').parentNode.insertBefore(b,$('abbk-story'));});}
 async function drive(op,id,prog){var last='';$('abbk-err').style.display='none';while(true){var r=await post({op:op,id:id});if(r.msg!==last){last=r.msg;log(r.msg);var h=human(r.msg);if(h[0]!=='fin'&&h[0]!=='st'&&!/^p/.test(h[0])||(/^p/.test(h[0])&&PH.k!==h[0]&&false))phase(h[0],h[1]);bar(r.pct,h[1]);}prog.textContent=r.pct+' %';if(r.done){bar(100,'Fertig');(r.log||[]).forEach(function(l){var t=humanLog(l);if(t)say(t);});return r;}}}
 $('abbk-go').onclick=async function(){if(COPYING){alert('Es wird gerade auf den Computer kopiert. Bitte warten, bis das fertig ist.');return;}if(RUNNING){return;}var c=[].slice.call(document.querySelectorAll('.abbk-c:checked')).map(function(x){return x.value});if(!c.length){alert('Bitte Teile wählen.');return;}
  RUNNING=true;this.disabled=true;try{var pc0=await post({op:'precheck',full:$('abbk-full').checked?1:0});
  if(pc0.level==='block'){showErr('Nicht genug freier Speicher auf dem Server: frei '+mb(pc0.free)+', nötig ca. '+mb(pc0.need)+'.');RUNNING=false;this.disabled=false;return;}
- if(pc0.level!=='ok'||!pc0.zeus){var q='Achtung: Diese Sicherung wird auf dem Server angelegt und braucht dort ca. '+mb(pc0.need)+(pc0.zeus?' (nur bis sie auf dem Computer liegt)':'')+'.\n'+(pc0.free!==null?'Frei sind '+mb(pc0.free)+(pc0.total?' von '+mb(pc0.total):'')+'.':'Der freie Speicher ist nicht ermittelbar.')+(pc0.why?'\n'+pc0.why:'')+'\n\nTrotzdem anlegen?';if(!confirm(q)){RUNNING=false;this.disabled=false;return;}}
+ if((pc0.level!=='ok'||!pc0.zeus)&&!(pc0.ack&&pc0.level!=='ok'&&pc0.level!=='block')){var q='Achtung: Diese Sicherung wird auf dem Server angelegt und braucht dort ca. '+mb(pc0.need)+(pc0.zeus?' (nur bis sie auf dem Computer liegt)':'')+'.\n'+(pc0.free!==null?'Frei sind '+mb(pc0.free)+(pc0.total?' von '+mb(pc0.total):'')+'.':'Der freie Speicher ist nicht ermittelbar.')+(pc0.why?'\n'+pc0.why:'')+'\n\nTrotzdem anlegen?';if(!pc0.ack){var ok=await askInline(q);if(!ok){RUNNING=false;this.disabled=false;return;}}}
  var id=await post({op:'start',comps:c,label:$('abbk-label').value,chunk:$('abbk-chunk').value,full:$('abbk-full').checked?1:0,month:$('abbk-month').checked?1:0,autoprune:$('abbk-auto').checked?1:0});$('abbk-story').innerHTML='';PH={};log('Sicherung '+id+' gestartet');say('Sicherung gestartet','wait');await drive('step',id,$('abbk-prog'));log('Sicherung fertig.');$('abbk-prog').textContent='Fertig';await showStatus();if(ST&&ST.last)say('Sicherung fertig ('+(ST.last.mode==='inc'?'nur Änderungen'+(ST.last.new!==null?', '+mb(ST.last.new)+' neu':''):'voll')+'). Insgesamt auf dem Server: '+mb(ST.total));$('abbk-label').value='';$('abbk-full').checked=false;RUNNING=false;showStatus();if(ST&&ST.zeus){say('Jetzt wird auf den Computer kopiert; danach wird die Sicherung vom Server gelöscht.','wait');try{await autoCopy(true);}catch(e2){}}}catch(e){log('FEHLER: '+e.message);$('abbk-prog').textContent='Fehler: '+e.message;}RUNNING=false;this.disabled=false;load();};
 async function load(){var L=await post({op:'list'});var h='';if(!L.length)h='<p>Noch keine Sicherung.</p>';
  L.forEach(function(s){var d=new Date(s.created*1000).toLocaleString();h+='<div style="background:#fff;border:1px solid #ccd0d4;padding:8px;margin:6px 0"><strong>'+d+'</strong> '+(s.label?'– '+s.label+' ':'')+' <em>'+mb(s.size)+'</em>'+(s.inc?' <span style="color:#555">(nur Änderungen)</span>':'')+' <span style="color:#555">neu: '+Object.keys(s.by||{}).map(function(k){return (COMPS[k]||k)+' '+mb(s.by[k])}).join(', ')+'</span>'+(s.pinned?' <strong>(behalten)</strong>':'')+(s.complete?'':' <span style="color:#b32d2e">(unvollständig)</span>')+'<br>';
@@ -1307,7 +1313,7 @@ async function savePC(id,btn,root0,quiet){if(!window.showDirectoryPicker){alert(
  if(RUNNING){if(!quiet)alert('Es läuft gerade eine Sicherung oder Wiederherstellung. Bitte warten, bis sie fertig ist.');return;}
  var root=root0;if(!root){try{root=await window.showDirectoryPicker({mode:'readwrite'});await idbSet(root);}catch(e){return;}}
  var L=await post({op:'list'});var s=L.filter(function(x){return x.id===id})[0];if(!s)return;if(btn)btn.disabled=true;COPYING=true;
- var list=s.parts.map(function(p){return {name:p.name,size:p.size,sha256:p.sha256,own:p.set||id,srv:p.srv!==false}}).concat([{name:'manifest.json',size:0,sha256:'',own:id}]);
+ var list=s.parts.map(function(p){return {name:p.name,size:p.size,sha256:p.sha256,own:p.set||id,srv:p.srv!==false}}).concat([{name:'manifest.json',size:0,sha256:'',own:id,srv:true}]);
  $('abbk-err').style.display='none';$('abbk-story').innerHTML='';PH={};say('Kopie auf den Computer gestartet ('+list.length+' Teile)','wait');
  var cur='';
  try{for(var i=0;i<list.length;i++){var p=list[i];cur=p.own+'/'+p.name;bar(Math.round(100*i/list.length),'Kopiere '+(i+1)+' von '+list.length+': '+p.name);
@@ -1341,7 +1347,7 @@ $('abbk-up').onclick=async function(){if(!window.showDirectoryPicker){alert('Nur
   async function scan(h,id){try{var mh=await h.getFileHandle('manifest.json');var m=JSON.parse(await(await mh.getFile()).text());dirs[id]=h;mans[id]=m;}catch(e){dirs[id]=h;}}
   if(RX.test(dir.name)){await scan(dir,dir.name);}
   for await(var e of dir.values()){if(e.kind==='directory'&&RX.test(e.name)){await scan(await dir.getDirectoryHandle(e.name),e.name);}}
-  var ids=Object.keys(mans).sort(function(a,b){return mans[b].created-mans[a].created});if(!ids.length){alert('Keine Sicherung (manifest.json) im gewählten Ordner gefunden. Bitte den Ordner wählen, der die Sicherungsordner (Name wie 20261120-194500-ab12c) enthält.');this.disabled=false;return;}
+  var ids=Object.keys(mans).sort(function(a,b){return mans[b].created-mans[a].created});if(!ids.length){var nm=Object.keys(dirs);alert((nm.length?'Im Ordner '+nm.join(', ')+' fehlt manifest.json. Die Kopie auf den Computer war vermutlich unvollständig (manifest.json wird als letzte Datei geschrieben). Bitte auf der Ursprungsseite bei dieser Sicherung nochmal „Auf meinen Computer speichern“ klicken.':'Keine Sicherung im gewählten Ordner gefunden. Bitte den Ordner wählen, der die Sicherungsordner (Name wie 20261120-194500-ab12c) enthält.'));this.disabled=false;return;}
   var id=ids[0];if(ids.length>1){var c=prompt('Welche Sicherung hochladen? Neueste ist vorgewählt:\n'+ids.map(function(i){return i+'  '+new Date(mans[i].created*1000).toLocaleString()+' '+(mans[i].label||'')}).join('\n'),id);if(!c)return;id=c.trim();if(!mans[id]){alert('Unbekannte ID.');return;}}
   var man=mans[id];var up=man.parts.map(function(p){return {own:p.set||id,name:p.name}});
   for(var i=0;i<up.length;i++){var o=up[i];if(!dirs[o.own]){throw new Error('Ordner '+o.own+' fehlt (enthält Teile der Sicherung). Bitte den übergeordneten Ordner wählen.');}
@@ -1406,11 +1412,11 @@ async function showStatus(){ST=await post({op:'status'});var s=ST,h='';var fr={o
  if(s.pc){var old=s.last&&s.pc.id!==s.last.id;h+='<p><strong>Kopie auf meinem Computer:</strong> Ordner „'+s.pc.name+'“, zuletzt '+new Date(s.pc.time*1000).toLocaleString()+' ('+ago(s.pc.time)+')'+(old?' <span style="color:#b32d2e">– neuere Sicherung noch nicht kopiert</span>':' – aktuell')+'</p>';}else{h+='<p><strong>Kopie auf meinem Computer:</strong> <span style="color:#b32d2e">noch nie kopiert</span></p>';}
 var D=s.disk;if(D){var col={gruen:'#00a32a',gelb:'#dba617',rot:'#d63638',grau:'#8c8f94'}[D.light]||'#8c8f94';var nm={gruen:'Grün',gelb:'Gelb',rot:'Rot',grau:'Unbekannt'}[D.light];
   h+='<p><strong>Speicher:</strong> <span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:'+col+';vertical-align:middle"></span> <strong>'+nm+'</strong> – '+D.why+'<br>'+(D.total!==null?'Gesamt '+mb(D.total)+(D.src==='quota'?' (Tarif-Limit)':' (Datenträger des Servers)')+' · frei '+mb(D.free)+' · ':'')+'Sicherungen belegen '+mb(D.module)+(D.site!==null?' · Seite ca. '+mb(D.site):'')+' · erwartete volle Sicherung ca. '+mb(D.est)+'<br>'+(D.sitecomp?'Davon: '+Object.keys(D.sitecomp).map(function(k){return (COMPS[k]||k)+' '+mb(D.sitecomp[k])}).join(', ')+'<br>':'')+(D.sitetop?'Größte Ordner: '+Object.keys(D.sitetop).map(function(k){return k+' '+mb(D.sitetop[k])}).join(', ')+'<br>':'')+D.count+' von höchstens '+D.max+' Sicherungen auf dem Server'+(D.notpc>0?', davon '+D.notpc+' noch nicht auf meinem Computer':'')+'</p>';
-  if(!window._cfgset){window._cfgset=1;$('abbk-zeus').checked=s.zeus;$('abbk-week').checked=s.week;$('abbk-max').value=D.max;$('abbk-needpc').checked=D.needpc;$('abbk-quota').value=D.quota||'';}}
+  if(!window._cfgset){window._cfgset=1;$('abbk-zeus').checked=s.zeus;$('abbk-week').checked=s.week;$('abbk-max').value=D.max;$('abbk-needpc').checked=D.needpc;$('abbk-quota').value=D.quota||'';$('abbk-ack').checked=!!D.ack;}}
  h+='<p><strong>Zeitplan:</strong> '+fr[s.freq]+(s.freq!=='off'?', nächste Sicherung ab '+new Date(s.next*1000).toLocaleString():'')+'</p>';
  if(s.err)h+='<p style="color:#b32d2e">Letzter automatischer Lauf: Fehler – '+s.err+'</p>';
  $('abbk-status').innerHTML=h;$('abbk-freq').value=s.freq;}
-$('abbk-savecfg').onclick=async function(){await post({op:'cfg',zeus:$('abbk-zeus').checked?1:0,week:$('abbk-week').checked?1:0,freq:$('abbk-freq').value,max:$('abbk-max').value,needpc:$('abbk-needpc').checked?1:0,quota:$('abbk-quota').value});log('Einstellungen gespeichert.');showStatus();};
+$('abbk-savecfg').onclick=async function(){await post({op:'cfg',zeus:$('abbk-zeus').checked?1:0,week:$('abbk-week').checked?1:0,freq:$('abbk-freq').value,max:$('abbk-max').value,needpc:$('abbk-needpc').checked?1:0,quota:$('abbk-quota').value,ack:$('abbk-ack').checked?1:0});log('Einstellungen gespeichert.');showStatus();};
 $('abbk-rescan').onclick=async function(){this.disabled=true;bar(0,'Seitengröße wird gemessen …');await post({op:'cfg',freq:$('abbk-freq').value,rescan:1});bar(100,'Gemessen');showStatus();this.disabled=false;};
 $('abbk-freq').onchange=async function(){await post({op:'cfg',freq:this.value});showStatus();};
 var AUTO=localStorage.getItem('abbk_autopc')==='1';$('abbk-autopc').checked=AUTO;
@@ -1418,7 +1424,7 @@ $('abbk-autopc').onchange=function(){AUTO=this.checked;localStorage.setItem('abb
 $('abbk-pcfolder').onclick=async function(){if(!window.showDirectoryPicker){alert('Nur in Chrome/Edge.');return;}try{var r=await window.showDirectoryPicker({mode:'readwrite'});await idbSet(r);log('Ordner gemerkt: '+r.name);autoCopy(true);}catch(e){}};
 $('abbk-pcallow').onclick=function(){autoCopy(true);};
 var BUSY=false;
-async function autoCopy(interactive){if(BUSY||COPYING||RUNNING||!window.showDirectoryPicker||(!AUTO&&!interactive))return;var h=await idbGet();if(!h){if(interactive)alert('Bitte zuerst „Ordner wählen und merken“.');return;}
+async function autoCopy(interactive){if(BUSY||COPYING||RUNNING||!window.showDirectoryPicker||(!AUTO&&!interactive))return;var h=await idbGet();if(!h){if(interactive)say('Noch kein Ordner auf dem Computer gewählt: bitte oben „Ordner wählen und merken“ klicken. Die Sicherung bleibt bis dahin auf dem Server.','err');return;}
  var perm=await h.queryPermission({mode:'readwrite'});if(perm!=='granted'){if(interactive){perm=await h.requestPermission({mode:'readwrite'});}}
  if(perm!=='granted'){$('abbk-pcallow').style.display='';return;}$('abbk-pcallow').style.display='none';
  try{await h.values().next();}catch(e){log('Ordner auf dem Computer nicht erreichbar (Laufwerk nicht verbunden?)');return;}
