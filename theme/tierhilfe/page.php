@@ -1,13 +1,22 @@
-<?php get_header(); ?>
-<div class="wrap layout mit-seitenleiste">
-<?php while ( have_posts() ) : the_post(); ?>
-	<article class="inhalt">
-		<h1><?php the_title(); ?></h1>
-		<?php if ( is_single() ) : ?><p class="meta"><?php echo esc_html( get_the_date() ); ?></p><?php endif; ?>
-		<?php the_content(); ?>
-		<?php if ( comments_open() || get_comments_number() ) { comments_template(); } ?>
-	</article>
-<?php endwhile; ?>
-	<?php get_sidebar(); ?>
+<?php
+/**
+ * Tierhilfe – Seite (Standard-Vorlage).
+ *
+ * Aufgabe: Titel als H1, Inhalt in der Lesespalte, Kommentare falls offen.
+ * Seitenleiste nach Einstellung „Seiten“. Weitere Vorlagen: page-templates/.
+ *
+ * @package Tierhilfe
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+get_header();
+tierhilfe_rahmen_auf();
+?>
+<div class="th-spalte">
+	<?php get_template_part( 'template-parts/seite' ); ?>
 </div>
-<?php get_footer();
+<?php
+tierhilfe_rahmen_zu();
+get_footer();

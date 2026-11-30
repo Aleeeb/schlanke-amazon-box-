@@ -1,17 +1,42 @@
-<aside class="seitenleiste">
-	<section class="widget widget-suche"><?php get_search_form(); ?></section>
-	<?php dynamic_sidebar( 'seitenleiste' ); ?>
-	<?php tierhilfe_dank_karte(); ?>
-	<?php if ( ! is_active_sidebar( 'seitenleiste' ) ) : ?>
-	<section class="widget"><h2 class="widget-title"><?php echo esc_html( tierhilfe_t( 'cats' ) ); ?></h2><p class="chips">
-		<?php foreach ( tierhilfe_kategorien( 10 ) as $c ) { echo '<a href="' . esc_url( get_category_link( $c ) ) . '">' . esc_html( $c->name ) . '</a>'; } ?>
-	</p></section>
-	<section class="widget"><h2 class="widget-title"><?php echo esc_html( tierhilfe_t( 'recent' ) ); ?></h2><ol class="top-liste">
-		<?php foreach ( tierhilfe_neueste( 5 ) as $id ) { echo '<li><a href="' . esc_url( get_permalink( $id ) ) . '">' . esc_html( get_the_title( $id ) ) . '</a></li>'; } ?>
-	</ol></section>
+<?php
+/**
+ * Tierhilfe – Seitenleiste.
+ *
+ * Aufgabe: Widget-Bereich „sidebar-1“, darunter „th-mitlaufend“ (bleibt beim Scrollen stehen).
+ * Ersatz ohne Widgets: Suche und die neuesten Beiträge, damit die Spalte nie leer ist.
+ * Position und Handy-Verhalten kommen als Körper-Klassen (inc/einrichtung.php).
+ *
+ * @package Tierhilfe
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+?>
+<aside class="th-seitenleiste" aria-label="<?php esc_attr_e( 'Sidebar', 'tierhilfe' ); ?>">
+	<?php if ( is_active_sidebar( 'sidebar-1' ) ) : ?>
+		<?php dynamic_sidebar( 'sidebar-1' ); ?>
+	<?php elseif ( ! is_active_sidebar( 'th-mitlaufend' ) ) : ?>
+		<section class="widget th-widget widget_search"><?php get_search_form(); ?></section>
+		<?php
+		the_widget(
+			'WP_Widget_Recent_Posts',
+			array(
+				'title'  => __( 'Latest posts', 'tierhilfe' ),
+				'number' => 5,
+			),
+			array(
+				'before_widget' => '<section class="widget th-widget widget_recent_entries">',
+				'after_widget'  => '</section>',
+				'before_title'  => '<h2 class="widget-title th-widget__titel">',
+				'after_title'   => '</h2>',
+			)
+		);
+		?>
 	<?php endif; ?>
-	<?php tierhilfe_tipp_des_tages(); ?>
-	<?php if ( is_active_sidebar( 'seitenleiste-a' ) ) : ?><div class="slot-a"><?php dynamic_sidebar( 'seitenleiste-a' ); ?></div><?php endif; ?>
-	<?php if ( is_active_sidebar( 'seitenleiste-b' ) ) : ?><div class="slot-b"><?php dynamic_sidebar( 'seitenleiste-b' ); ?></div><?php endif; ?>
-	<?php if ( is_active_sidebar( 'seitenleiste-fest' ) ) : ?><div class="sticky"><?php dynamic_sidebar( 'seitenleiste-fest' ); ?></div><?php endif; ?>
+	<?php if ( is_active_sidebar( 'th-mitlaufend' ) ) : ?>
+		<div class="th-seitenleiste__fest<?php echo tierhilfe_wert( 'sl_mitlaufend' ) ? ' ist-mitlaufend' : ''; ?>">
+			<?php dynamic_sidebar( 'th-mitlaufend' ); ?>
+		</div>
+	<?php endif; ?>
 </aside>
