@@ -91,7 +91,9 @@ function abspeed_bg_footer() {
 /* ---------- Ganze Seite: alles, was nicht durch die Inhaltsfilter lief ---------- */
 add_action( 'template_redirect', 'abspeed_page_start', 9999 );
 function abspeed_page_start() {
-	if ( ! abspeed_opt( 'page' ) || ! abspeed_lazy_here() ) { return; }
+	$lazy    = abspeed_opt( 'page' ) && abspeed_lazy_here();
+	$preload = ( abspeed_opt( 'preload' ) || abspeed_opt( 'webp_old' ) ) && abspeed_active() && ! abspeed_url_excluded();
+	if ( ! $lazy && ! $preload ) { return; }
 	if ( ( function_exists( 'is_customize_preview' ) && is_customize_preview() ) || ( function_exists( 'amp_is_request' ) && amp_is_request() ) ) { return; }
 	ob_start( 'abspeed_page_pass' );
 }
@@ -109,12 +111,47 @@ function abspeed_page_pass( $html ) {
 	if ( function_exists( 'headers_list' ) ) {
 		foreach ( headers_list() as $h ) { if ( stripos( $h, 'content-type:' ) === 0 && stripos( $h, 'text/html' ) === false ) { return $html; } }
 	}
+	if ( ! ( abspeed_opt( 'page' ) && abspeed_lazy_here() ) ) { return abspeed_final_pass( $html ); } // nur WebP/Vorladen
 	$GLOBALS['abspeed_pp_main']  = abspeed_main_pos( $html );
 	$GLOBALS['abspeed_pp_first'] = false;
 	$bg = abspeed_opt( 'bg' ) ? '|<(?!img\b|iframe\b|video\b|source\b)[a-z][a-z0-9-]*\s[^>]*\bstyle\s*=[^>]*url\([^>]*>' : '';
 	$re = '#<(script|style|noscript|textarea|template)\b[^>]*>.*?</\1\s*>|<img\b[^>]*>|<iframe\b[^>]*>|<video\b[^>]*>' . $bg . '#is';
 	$out = preg_replace_callback( $re, 'abspeed_page_cb', $html, -1, $n, PREG_OFFSET_CAPTURE );
-	return is_string( $out ) ? $out : $html; // Regex-Fehler: Seite unverändert ausliefern
+	return abspeed_final_pass( is_string( $out ) ? $out : $html ); // Regex-Fehler: Seite unverändert ausliefern
+}
+
+/** Zum Schluss: WebP-Adressen einsetzen (nur außerhalb von <script>/<style>), dann Hauptbild vorladen (mit den WebP-Adressen) */
+function abspeed_final_pass( $html ) {
+	if ( function_exists( 'abspeed_webp_html' ) && abspeed_opt( 'webp_old' ) ) { $html = abspeed_protected( $html, 'abspeed_webp_html' ); }
+	return abspeed_preload_pass( $html );
+}
+
+/**
+ * Hauptbild vorladen: das erste Bild mit fetchpriority="high" im Seitenkörper bekommt einen <link rel="preload"> im Kopf –
+ * mit genau seinen src/srcset/sizes. So lädt der Browser es so früh wie möglich und nie doppelt (gleiche Datei).
+ */
+function abspeed_preload_pass( $html ) {
+	if ( ! abspeed_opt( 'preload' ) || ! is_string( $html ) ) { return $html; }
+	$hp = stripos( $html, '</head>' );
+	if ( $hp === false || stripos( $html, 'rel="preload" as="image"' ) !== false || stripos( $html, "rel='preload' as='image'" ) !== false ) { return $html; } // schon vorhanden (Theme/anderes Plugin)
+	$body = substr( $html, $hp );
+	$body = preg_replace( '#<(script|style|noscript|template|textarea)\b[^>]*>.*?</\1\s*>#is', '', $body );
+	if ( ! is_string( $body ) || ! preg_match( '#<img\b[^>]*\sfetchpriority=["\']high["\'][^>]*>#i', $body, $m ) ) { return $html; }
+	$t = $m[0];
+	if ( preg_match( '/\sloading=["\']?lazy/i', $t ) || ! preg_match( '/\ssrc=(["\'])(.*?)\1/is', $t, $src ) || stripos( $src[2], 'data:' ) === 0 ) { return $html; }
+	$link = '<link rel="preload" as="image" href="' . esc_attr( html_entity_decode( $src[2] ) ) . '"';
+	if ( preg_match( '/\ssrcset=(["\'])(.*?)\1/is', $t, $ss ) && trim( $ss[2] ) !== '' ) {
+		$link .= ' imagesrcset="' . esc_attr( html_entity_decode( $ss[2] ) ) . '"';
+		if ( preg_match( '/\ssizes=(["\'])(.*?)\1/is', $t, $sz ) && stripos( trim( $sz[2] ), 'auto' ) !== 0 ) { $link .= ' imagesizes="' . esc_attr( html_entity_decode( $sz[2] ) ) . '"'; }
+	}
+	$link .= ' fetchpriority="high">' . "\n";
+	/* möglichst weit oben: direkt nach <meta charset> bzw. <head> */
+	$hs = stripos( $html, '<head' );
+	if ( $hs === false || $hs > $hp ) { return $html; }
+	$ins = strpos( $html, '>', $hs );
+	if ( preg_match( '#<meta\s+charset=[^>]*>#i', substr( $html, $hs, $hp - $hs ), $mc, PREG_OFFSET_CAPTURE ) ) { $ins = $hs + $mc[0][1] + strlen( $mc[0][0] ) - 1; }
+	if ( $ins === false ) { return $html; }
+	return substr( $html, 0, $ins + 1 ) . "\n" . $link . substr( $html, $ins + 1 );
 }
 
 function abspeed_page_cb( $m ) {

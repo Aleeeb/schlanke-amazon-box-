@@ -10,3 +10,4 @@ So wurde 1AB Speed 0.7.0 am 30.11.2026 in einem echten WordPress geprüft. WordP
 4. `speed/` als `wp-content/plugins/1ab-speed/` kopieren und `theme-gp-test/` als `wp-content/themes/gp-test/` (dazu `img/logo.png` und `img/hero.jpg` anlegen).
 5. `php setup.php <wp-ordner> '{"css_file":1,"bg":1}'`, dann im WordPress-Ordner `php -S 127.0.0.1:8899` starten.
 6. `node browsertest.js http://127.0.0.1:8899/testbeitrag/ an` ausführen und dasselbe mit allen Schaltern aus wiederholen. Danach die Screenshots vergleichen; sie müssen pixelgleich sein.
+7. Für 0.8: `php setup08.php <wp-ordner> medien`, dann `python3 test08.py <scratch-ordner>` (erwartet setup08.php und wpsite/ im selben Ordner).

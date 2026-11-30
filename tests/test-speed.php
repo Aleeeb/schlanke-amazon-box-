@@ -46,6 +46,10 @@ function wp_styles() { return $GLOBALS['ws']; }
 function wp_img_tag_add_auto_sizes( $i ) { return preg_match( '/\ssizes="auto/i', $i ) ? $i : preg_replace( '/(\ssizes=")/i', '${1}auto, ', $i, 1 ); }
 function wp_scripts() { return $GLOBALS['wsc']; }
 
+
+if ( ! function_exists( 'is_user_logged_in' ) ) { function is_user_logged_in() { return ! empty( $GLOBALS['logged_in'] ); } }
+if ( ! function_exists( 'wp_dequeue_style' ) ) { function wp_dequeue_style( $h ) { $GLOBALS['ws']->queue = array_values( array_diff( $GLOBALS['ws']->queue, array( $h ) ) ); } }
+if ( ! function_exists( 'is_ssl' ) ) { function is_ssl() { return true; } }
 require dirname( __DIR__ ) . '/speed/1ab-speed.php';
 
 $fail = 0;
@@ -264,6 +268,68 @@ opts( array() ); reset_page();
 $out2 = array(); exec( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __FILE__ ) . ' rest', $out2, $rc2 );
 echo implode( "\n", $out2 ) . "\n";
 ok( $rc2 === 0, 'REST-Teil bestanden' );
+
+
+/* ===================== 0.8 ===================== */
+ok( ABSPEED_VER === '0.8.0' && strpos( file_get_contents( dirname( __DIR__ ) . '/speed/1ab-speed.php' ), ' * Version: 0.8.0' ) !== false, '0.8: Version in Kopfzeile und Konstante' );
+$d = abspeed_defaults();
+$neu = array( 'testmode', 'preload', 'spec', 'xmlrpc', 'embeds', 'head_clean', 'heartbeat', 'max_px', 'srcset_old', 'webp', 'webp_old', 'vgw_css' );
+$alle0 = true; foreach ( $neu as $k ) { if ( ! array_key_exists( $k, $d ) || $d[ $k ] !== 0 ) { $alle0 = false; } }
+ok( $alle0, '0.8: alle neuen Schalter standardmäßig aus' );
+/* Testmodus */
+opts( array( 'testmode' => 1, 'preload' => 1, 'xmlrpc' => 1, 'images' => 1 ) );
+$GLOBALS['abspeed_view_mode_force'] = 'visitor';
+ok( abspeed_opt( 'preload' ) === 0 && abspeed_opt( 'xmlrpc' ) === 1 && abspeed_opt( 'images' ) === 1, 'Testmodus: Besucher bekommen ⚗-Funktionen nicht, andere schon' );
+$GLOBALS['abspeed_view_mode_force'] = 'tester';
+ok( abspeed_opt( 'preload' ) === 1, 'Testmodus: Admin bekommt ⚗-Funktionen' );
+$GLOBALS['abspeed_view_mode_force'] = 'off';
+ok( abspeed_opt( 'images' ) === 0 && abspeed_opt( 'preload' ) === 0 && abspeed_opt( 'exclude' ) === 'no-lazy skip-lazy' && ! abspeed_active(), 'Vergleich ?abspeed=off: alle Schalter aus, Texte bleiben' );
+$GLOBALS['abspeed_view_mode_force'] = '';
+opts( array( 'testmode' => 0, 'preload' => 1 ) );
+$GLOBALS['abspeed_view_mode_force'] = 'visitor';
+ok( abspeed_opt( 'preload' ) === 1, 'Ohne Testmodus: Besucher bekommen eingeschaltete Funktionen' );
+unset( $GLOBALS['abspeed_view_mode_force'] );
+/* Vorladen */
+opts( array( 'preload' => 1 ) );
+$page = '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="a.css"></head><body><script>var x="<img fetchpriority=\"high\" src=\"js.jpg\">";</script><img src="https://x.test/logo.png"><img fetchpriority="high" src="https://x.test/h.jpg" srcset="https://x.test/h-300.jpg 300w, https://x.test/h.jpg 1200w" sizes="(max-width: 1200px) 100vw, 1200px"></body></html>';
+$o = abspeed_preload_pass( $page );
+ok( strpos( $o, '<meta charset="utf-8">' . "\n" . '<link rel="preload" as="image" href="https://x.test/h.jpg" imagesrcset="https://x.test/h-300.jpg 300w, https://x.test/h.jpg 1200w" imagesizes="(max-width: 1200px) 100vw, 1200px" fetchpriority="high">' ) !== false, 'Vorladen: Link mit genau src/srcset/sizes direkt nach meta charset (Bild in <script> ignoriert)' );
+ok( abspeed_preload_pass( $o ) === $o, 'Vorladen: nie doppelt' );
+$lz = str_replace( 'fetchpriority="high" src="https://x.test/h.jpg"', 'fetchpriority="high" loading="lazy" src="https://x.test/h.jpg"', $page );
+ok( abspeed_preload_pass( $lz ) === $lz && abspeed_preload_pass( '<html><body><img fetchpriority="high" src="a.jpg"></body></html>' ) === '<html><body><img fetchpriority="high" src="a.jpg"></body></html>', 'Vorladen: nicht bei lazy-Bild und nicht ohne <head>' );
+/* Links vorab laden */
+opts( array( 'spec' => 1 ) );
+$c = abspeed_spec_config( array( 'mode' => 'auto', 'eagerness' => 'auto' ) );
+ok( $c['mode'] === 'prefetch' && $c['eagerness'] === 'moderate' && abspeed_spec_config( null ) === null, 'Links vorab: prefetch/moderate (kein prerender wegen Statistik), abgeschaltet bleibt abgeschaltet' );
+opts( array() );
+ok( abspeed_spec_config( array( 'mode' => 'auto', 'eagerness' => 'auto' ) ) === array( 'mode' => 'auto', 'eagerness' => 'auto' ), 'Links vorab: aus = WordPress-Standard' );
+/* VG-Wort-CSS */
+$GLOBALS['ws'] = (object) array( 'queue' => array( 'vgw', 'theme' ), 'registered' => array( 'vgw' => (object) array( 'src' => '/wp-content/plugins/vgw-metis/admin/css/vgw-metis-sidebar.css', 'deps' => array() ), 'theme' => (object) array( 'src' => '/t.css', 'deps' => array() ) ) );
+opts( array( 'vgw_css' => 1 ) ); $GLOBALS['logged_in'] = true; abspeed_vgw_css();
+ok( in_array( 'vgw', $GLOBALS['ws']->queue, true ), 'VG-Wort-CSS: für angemeldete Nutzer bleibt es' );
+$GLOBALS['logged_in'] = false; abspeed_vgw_css();
+ok( $GLOBALS['ws']->queue === array( 'theme' ), 'VG-Wort-CSS: für Besucher entfernt' );
+$GLOBALS['ws']->queue = array( 'vgw', 'theme' ); $GLOBALS['ws']->registered['theme']->deps = array( 'vgw' ); abspeed_vgw_css();
+ok( in_array( 'vgw', $GLOBALS['ws']->queue, true ), 'VG-Wort-CSS: bleibt, wenn ein anderes Stylesheet davon abhängt' );
+opts( array() );
+/* WebP ausliefern */
+@mkdir( $GLOBALS['up'] . '/2026/11', 0777, true );
+file_put_contents( $GLOBALS['up'] . '/2026/11/a-300x200.jpg', 'x' ); file_put_contents( $GLOBALS['up'] . '/2026/11/a-300x200.jpg.webp', 'x' ); file_put_contents( $GLOBALS['up'] . '/2026/11/a.jpg', 'x' );
+opts( array( 'webp_old' => 1 ) ); delete_option( 'abspeed_webp_broken' );
+$h = '<a href="https://x.test/wp-content/uploads/2026/11/a-300x200.jpg"><img src="https://x.test/wp-content/uploads/2026/11/a-300x200.jpg" srcset="https://x.test/wp-content/uploads/2026/11/a-300x200.jpg 300w, https://x.test/wp-content/uploads/2026/11/a.jpg 1200w"></a>';
+$w = abspeed_webp_html( $h );
+ok( strpos( $w, 'src="https://x.test/wp-content/uploads/2026/11/a-300x200.jpg.webp"' ) !== false && strpos( $w, 'a-300x200.jpg.webp 300w' ) !== false && strpos( $w, 'a.jpg 1200w' ) !== false, 'WebP: nur Dateien mit vorhandenem .webp werden ersetzt' );
+ok( strpos( $w, '<a href="https://x.test/wp-content/uploads/2026/11/a-300x200.jpg">' ) !== false, 'WebP: Links auf das Original bleiben' );
+update_option( 'abspeed_webp_broken', 'kaputt' );
+ok( abspeed_webp_html( $h ) === $h, 'WebP: Selbsttest fehlgeschlagen → keine Änderung' );
+delete_option( 'abspeed_webp_broken' ); opts( array() );
+ok( abspeed_webp_html( $h ) === $h, 'WebP: ausgeschaltet → keine Änderung' );
+/* Einstellungen speichern */
+$GLOBALS['abspeed_webp_tested'] = 1;
+$s8 = abspeed_sanitize( array( 'testmode' => '1', 'max_px' => '50', 'webp' => 'on' ) );
+ok( $s8['testmode'] === 1 && $s8['max_px'] === 800 && $s8['webp'] === 1 && $s8['preload'] === 0, 'Einstellungen 0.8: Schalter und Höchstgröße (mind. 800 px) sauber gespeichert' );
+$s8 = abspeed_sanitize( array( 'max_px' => '' ) );
+ok( $s8['max_px'] === 0, 'Höchstgröße leer = WordPress-Standard' );
 
 $out = array(); exec( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __FILE__ ) . ' a3', $out, $rc );
 echo implode( "\n", $out ) . "\n";

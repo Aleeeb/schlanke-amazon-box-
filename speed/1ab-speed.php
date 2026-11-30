@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: 1AB Speed
- * Description: Schlankes Lazy Load für Bilder, Hintergrundbilder, Videos und Iframes (ersetzt a3 Lazy Load; YouTube-Klickvorschau ohne Datenabfrage vor dem Klick), Inline-CSS als Datei, Auswertungsseite mit Tempo-Hinweisen.
- * Version: 0.7.0
+ * Description: Schlankes Lazy Load für Bilder, Hintergrundbilder, Videos und Iframes (ersetzt a3 Lazy Load; YouTube-Klickvorschau ohne Datenabfrage vor dem Klick), Inline-CSS als Datei, Hauptbild vorladen, WebP, Testmodus, Auswertung mit Bilder-Check.
+ * Version: 0.8.0
  * Requires at least: 5.0
  * Requires PHP: 7.4
  * Author: 1AB
@@ -11,7 +11,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'ABSPEED_VER', '0.7.0' );
+define( 'ABSPEED_VER', '0.8.0' );
 define( 'ABSPEED_REPO', 'https://github.com/Aleeeb/schlanke-amazon-box-/' );
 define( 'ABSPEED_JSON', 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-1ab-speed.json' );
 
@@ -36,16 +36,41 @@ function abspeed_defaults() {
 		'css_skip'    => '', // Style-Handles, die inline bleiben sollen
 		'jq_migrate'  => 0, // jQuery Migrate nur bei Bedarf laden
 		'jq_need'     => '', // Skript-Handles, die jQuery Migrate brauchen
+		/* Neu in 0.8 (alle standardmäßig aus) */
+		'testmode'    => 0, // Testmodus: Funktionen aus abspeed_testable() wirken nur für angemeldete Admins
+		'preload'     => 0, // Hauptbild im Seitenkopf vorladen (<link rel="preload">), genau mit seinen srcset/sizes
+		'spec'        => 0, // Links beim Draufzeigen vorab laden (Speculation Rules „moderate“, nur prefetch, ab WordPress 6.8)
+		'xmlrpc'      => 0, // XML-RPC abschalten (Sicherheit; nicht bei Jetpack oder Handy-App nötig)
+		'embeds'      => 0, // eigene Beiträge nicht mehr als oEmbed anbieten (wp-embed.js, Discovery-Links); YouTube & Co. im Beitrag gehen weiter
+		'head_clean'  => 0, // überflüssige Kopfzeilen weg (RSD, wlwmanifest, Shortlink, WordPress-Version)
+		'heartbeat'   => 0, // WordPress-Heartbeat auf 60 Sekunden verlangsamen (weniger Last auf dem Server)
+		'max_px'      => 0, // Höchstgröße neuer Uploads in Pixeln (0 = WordPress-Standard 2560)
+		'srcset_old'  => 0, // alte Bilder ohne srcset (direkt eingefügte Mediathek-Adresse) bekommen srcset/sizes
+		'webp'        => 0, // neue Uploads: Zwischengrößen als WebP erzeugen (Original bleibt JPEG/PNG)
+		'webp_old'    => 0, // vorhandene Bilder im Hintergrund nach WebP umwandeln und ausliefern
+		'vgw_css'     => 0, // VG-Wort-METIS-Editor-Stylesheet (vgw-metis-sidebar.css) nicht für Besucher laden
 	);
+}
+/** Funktionen, die im Testmodus nur für Admins wirken (alles Neue und alles, was das Aussehen/Verhalten ändern kann) */
+function abspeed_testable() {
+	return array( 'page', 'bg', 'css_file', 'jq_migrate', 'preload', 'spec', 'embeds', 'srcset_old', 'webp_old', 'vgw_css' );
 }
 function abspeed_opt( $k ) {
 	$o = get_option( 'abspeed_options', array() );
 	$d = abspeed_defaults();
 	if ( ! is_array( $o ) ) { $o = array(); }
-	return array_key_exists( $k, $o ) ? $o[ $k ] : $d[ $k ];
+	$v = array_key_exists( $k, $o ) ? $o[ $k ] : ( array_key_exists( $k, $d ) ? $d[ $k ] : 0 );
+	/* Nur im Frontend: Vergleichsansicht (?abspeed=off) und Testmodus */
+	if ( isset( $d[ $k ] ) && is_int( $d[ $k ] ) && $k !== 'testmode' && $k !== 'max_px' && function_exists( 'abspeed_view_mode' ) ) {
+		$m = abspeed_view_mode();
+		if ( $m === 'off' ) { return 0; }
+		if ( $m === 'visitor' && in_array( $k, abspeed_testable(), true ) && ! empty( $o['testmode'] ) ) { return 0; }
+	}
+	return $v;
 }
 function abspeed_active() {
 	if ( defined( 'ABSPEED_OFF' ) && ABSPEED_OFF ) { return false; }
+	if ( function_exists( 'abspeed_view_mode' ) && abspeed_view_mode() === 'off' ) { return false; } // Vergleichsansicht ?abspeed=off
 	if ( is_admin() || is_feed() || is_embed() || wp_doing_ajax() ) { return false; }
 	if ( function_exists( 'wp_is_json_request' ) && wp_is_json_request() ) { return false; }
 	/* REST-API (/wp-json/…), XML-RPC, Cron, WP-CLI: Inhalte gehen an Apps/andere Seiten ohne unser CSS/JS – nichts umbauen */
@@ -126,6 +151,7 @@ function abspeed_img( $m ) {
 	if ( abspeed_excluded( $tag ) ) { return $tag; }
 	// a3 Lazy Load / andere Plugins am Werk: nicht anfassen
 	if ( preg_match( '/\b(data-src|data-lazy-src|data-lazy)=/i', $tag ) || preg_match( '/class=["\'][^"\']*\b(lazyload|lazyloaded|a3-lazy|lazy-hidden)\b/i', $tag ) ) { return $tag; }
+	if ( function_exists( 'abspeed_srcset_old' ) ) { $tag = abspeed_srcset_old( $tag ); }
 	if ( abspeed_opt( 'dims' ) ) { $tag = abspeed_add_dims( $tag ); }
 	$GLOBALS['abspeed_img_count']++;
 	$first = ( $GLOBALS['abspeed_img_count'] === 1 && abspeed_opt( 'skip_first' ) );
@@ -273,11 +299,16 @@ add_action( 'admin_init', function () {
 } );
 function abspeed_sanitize( $in ) {
 	$out = array();
-	foreach ( array( 'images', 'skip_first', 'iframes', 'youtube', 'yt_thumb', 'video', 'dims', 'emojis', 'page', 'avatars', 'bg', 'css_file', 'jq_migrate' ) as $k ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
+	foreach ( array( 'images', 'skip_first', 'iframes', 'youtube', 'yt_thumb', 'video', 'dims', 'emojis', 'page', 'avatars', 'bg', 'css_file', 'jq_migrate', 'testmode', 'preload', 'spec', 'xmlrpc', 'embeds', 'head_clean', 'heartbeat', 'srcset_old', 'webp', 'webp_old', 'vgw_css' ) as $k ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
+	$px = isset( $in['max_px'] ) ? (int) $in['max_px'] : 0;
+	$out['max_px'] = $px <= 0 ? 0 : max( 800, min( 8000, $px ) );
 	foreach ( array( 'exclude', 'exclude_src', 'css_skip', 'jq_need' ) as $k ) { $out[ $k ] = isset( $in[ $k ] ) ? sanitize_text_field( $in[ $k ] ) : ''; }
 	$out['exclude_urls'] = isset( $in['exclude_urls'] ) ? sanitize_textarea_field( $in['exclude_urls'] ) : '';
 	delete_transient( 'abspeed_css_test' );
 	delete_transient( 'abspeed_report' );
+	delete_transient( 'abspeed_webp_ok' );
+	/* WebP für vorhandene Bilder eingeschaltet: zuerst prüfen, ob der Server .webp-Dateien richtig ausliefert */
+	if ( $out['webp_old'] && function_exists( 'abspeed_webp_selftest' ) && empty( $GLOBALS['abspeed_webp_tested'] ) ) { $GLOBALS['abspeed_webp_tested'] = 1; abspeed_webp_selftest(); }
 	return $out;
 }
 
@@ -337,6 +368,31 @@ function abspeed_settings_page() {
 	echo '<tr><th>CSS: diese Style-Handles inline lassen</th><td><input type="text" class="regular-text" name="abspeed_options[css_skip]" value="' . esc_attr( abspeed_opt( 'css_skip' ) ) . '" placeholder="global-styles"><p class="description">Nur nötig, wenn nach dem Auslagern etwas anders aussieht (Handle steht in der Tabelle unten).</p></td></tr>';
 	echo '<tr><th>Skripte, die jQuery Migrate brauchen (Handles)</th><td><input type="text" class="regular-text" name="abspeed_options[jq_need]" value="' . esc_attr( abspeed_opt( 'jq_need' ) ) . '"><p class="description">Nur wenn nach dem Einschalten etwas nicht mehr geht (Fehler in der Browser-Konsole mit „jQuery.fn…“).</p></td></tr>';
 	echo '</table>';
+	/* Neu in 0.8 */
+	$rows2 = array(
+		'testmode'   => '<strong>Testmodus:</strong> die mit ⚗ markierten Funktionen wirken nur für angemeldete Admins (Besucher sehen alles wie vorher). Zum Prüfen oben in der Admin-Leiste „1AB Speed“ → Vergleich.',
+		'preload'    => '⚗ Hauptbild im Seitenkopf vorladen (genau das Bild mit hoher Priorität, mit seinen Größen; nichts wird doppelt geladen)',
+		'spec'       => '⚗ Links beim Draufzeigen vorab laden (WordPress 6.8+, nur Seite holen, ohne JavaScript – zählt in der Statistik nicht mit)',
+		'embeds'     => '⚗ Eigene Beiträge nicht mehr als Einbettung für fremde Seiten anbieten (spart wp-embed.js; YouTube & Co. im Beitrag gehen weiter)',
+		'vgw_css'    => '⚗ VG-Wort-METIS: Editor-Stylesheet (vgw-metis-sidebar.css) nicht für Besucher laden (Zählmarke bleibt)',
+		'xmlrpc'     => 'XML-RPC abschalten (Schutz vor Angriffen; nur nötig für Jetpack oder die alte WordPress-App)',
+		'head_clean' => 'Überflüssige Zeilen im Seitenkopf entfernen (RSD, wlwmanifest, Shortlink, WordPress-Versionsnummer)',
+		'heartbeat'  => 'WordPress-Heartbeat auf 60 Sekunden verlangsamen (weniger Serverlast, Autospeichern bleibt)',
+		'srcset_old' => '⚗ Alte Bilder ohne srcset (direkt eingefügte Mediathek-Adresse) bekommen srcset/sizes – Handys laden kleinere Fassungen',
+		'webp'       => 'Neue Uploads: Zwischengrößen als WebP erzeugen (nur JPEG-Fotos; Original bleibt JPEG)' . ( function_exists( 'abspeed_webp_supported' ) && ! abspeed_webp_supported() ? ' <em>– dieser Server kann kein WebP schreiben</em>' : '' ),
+		'webp_old'   => '⚗ Vorhandene Bilder im Hintergrund zusätzlich als WebP ablegen und ausliefern (Originale bleiben; pausiert bei wenig Speicher und während einer Sicherung)',
+	);
+	echo '<h2>Neu in 0.8</h2><table class="form-table">';
+	foreach ( $rows2 as $k => $label ) {
+		echo '<tr><th>' . wp_kses( $label, array( 'strong' => array(), 'em' => array() ) ) . '</th><td><input type="checkbox" name="abspeed_options[' . esc_attr( $k ) . ']" value="1" ' . checked( 1, (int) abspeed_opt( $k ), false ) . '></td></tr>';
+	}
+	echo '<tr><th>Höchstgröße neuer Uploads (Pixel, längste Seite; leer = WordPress-Standard 2560)</th><td><input type="number" min="0" max="8000" step="10" style="width:100px" name="abspeed_options[max_px]" value="' . ( (int) abspeed_opt( 'max_px' ) ? (int) abspeed_opt( 'max_px' ) : '' ) . '" placeholder="1920"> <span class="description">Größere Fotos werden beim Hochladen verkleinert; das Original wird trotzdem aufbewahrt.</span></td></tr>';
+	echo '</table>';
+	if ( function_exists( 'abspeed_webp_state' ) && ( abspeed_opt( 'webp_old' ) || get_option( 'abspeed_webp_state' ) ) ) {
+		$st = abspeed_webp_state();
+		$b  = get_option( 'abspeed_webp_broken' );
+		echo '<p class="description">WebP vorhandene Bilder: ' . (int) $st['files'] . ' Dateien erzeugt, ' . esc_html( size_format( (int) $st['saved'] ) ) . ' kleiner' . ( $st['errors'] ? ', ' . (int) $st['errors'] . ' Fehler' : '' ) . ( $st['done'] ? ' – fertig.' : ' – läuft alle 5 Minuten weiter.' ) . ( $st['msg'] ? ' ' . esc_html( $st['msg'] ) : '' ) . ( $b ? ' <strong style="color:#b32d2e">' . esc_html( $b ) . '</strong>' : '' ) . '</p>';
+	}
 	submit_button();
 	echo '</form>';
 	if ( abspeed_a3_active() ) { echo '<p><strong>Hinweis:</strong> a3 Lazy Load ist noch aktiv. Bilder, Iframes und Hintergründe überlässt 1AB Speed solange a3 (kein doppeltes Verzögern); YouTube-Klickvorschau und Hauptbild-Priorität arbeiten zusätzlich. a3 Lazy Load kann jetzt deaktiviert werden – danach übernimmt 1AB Speed automatisch.</p>'; }
@@ -384,6 +440,7 @@ function abspeed_build_report() {
 	$dt = round( ( microtime( true ) - $t0 ) * 1000 );
 	if ( is_wp_error( $res ) ) {
 		$r[] = abspeed_check( 'Startseite abrufen', 'warn', $res->get_error_message() );
+		if ( function_exists( 'abspeed_image_report' ) ) { $r = array_merge( $r, abspeed_image_report( '' ) ); }
 		return $r;
 	}
 	$body = wp_remote_retrieve_body( $res );
@@ -429,6 +486,7 @@ function abspeed_build_report() {
 	$ifr = preg_match_all( '#<iframe\b#i', $body );
 	$r[] = abspeed_check( 'Iframes mit sofortigem Laden (Startseite)', $ifr === 0 ? 'ok' : 'warn', (string) $ifr, $ifr ? 'Iframes/Videos per Klickvorschau laden (Einstellungen).' : '' );
 	$r[] = abspeed_check( 'HTTP-Version / Protokoll', 'info', isset( $h['alt-svc'] ) ? 'HTTP/3 angeboten' : 'keine Angabe' );
+	if ( function_exists( 'abspeed_image_report' ) ) { $r = array_merge( $r, abspeed_image_report( $body ) ); }
 	return $r;
 }
 
@@ -681,7 +739,7 @@ add_action( 'init', function () {
 if ( file_exists( __DIR__ . '/modules/monitor.php' ) ) { require_once __DIR__ . '/modules/monitor.php'; }
 
 /* Module: Lazy-Load-Ergänzungen (a3-Ersatz), Inline-CSS als Datei, jQuery Migrate bei Bedarf */
-foreach ( array( 'lazy-extra', 'css-file', 'jquery-migrate' ) as $abspeed_m ) {
+foreach ( array( 'testmodus', 'lazy-extra', 'css-file', 'jquery-migrate', 'schlank', 'bilder' ) as $abspeed_m ) {
 	if ( file_exists( __DIR__ . '/modules/' . $abspeed_m . '.php' ) ) { require_once __DIR__ . '/modules/' . $abspeed_m . '.php'; }
 }
 unset( $abspeed_m );
