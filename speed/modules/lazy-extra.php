@@ -79,13 +79,13 @@ function abspeed_bg_content( $html ) {
 add_action( 'wp_head', 'abspeed_bg_head', 2 );
 function abspeed_bg_head() {
 	if ( ! abspeed_opt( 'bg' ) || ! abspeed_lazy_here() ) { return; }
-	echo '<script>document.documentElement.className+=" abs-js";</script><style>.abs-js .abspeed-bg{background-image:none!important}</style>' . "\n";
+	echo '<script data-cfasync="false" data-no-optimize="1" data-no-defer="1">document.documentElement.className+=" abs-js";addEventListener("load",function(){if(!window.abspeedBg)document.documentElement.className=document.documentElement.className.replace(" abs-js","")});</script><style>.abs-js .abspeed-bg{background-image:none!important}</style>' . "\n";
 }
 add_action( 'wp_footer', 'abspeed_bg_footer', 98 );
 function abspeed_bg_footer() {
 	if ( ! abspeed_opt( 'bg' ) || ! abspeed_lazy_here() ) { return; }
 	// Immer ausgeben, wenn die Funktion an ist: der Ganze-Seite-Durchgang findet weitere Hintergründe erst nach dem Fuß.
-	echo '<script>(function(){function go(e){e.classList.remove("abspeed-bg")}function run(){var l=document.querySelectorAll(".abspeed-bg");if(!l.length)return;if(!("IntersectionObserver" in window)){for(var i=0;i<l.length;i++)go(l[i]);return}var o=new IntersectionObserver(function(x){for(var i=0;i<x.length;i++){if(x[i].isIntersecting){o.unobserve(x[i].target);go(x[i].target)}}},{rootMargin:"300px 0px"});for(var j=0;j<l.length;j++)o.observe(l[j])}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",run)}else{run()}})();</script>';
+	echo '<script data-cfasync="false" data-no-optimize="1" data-no-defer="1">(function(){window.abspeedBg=1;function go(e){e.classList.remove("abspeed-bg")}function run(){var l=document.querySelectorAll(".abspeed-bg");if(!l.length)return;if(!("IntersectionObserver" in window)){for(var i=0;i<l.length;i++)go(l[i]);return}var o=new IntersectionObserver(function(x){for(var i=0;i<x.length;i++){if(x[i].isIntersecting){o.unobserve(x[i].target);go(x[i].target)}}},{rootMargin:"300px 0px"});for(var j=0;j<l.length;j++)o.observe(l[j])}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",run)}else{run()}})();</script>';
 }
 
 /* ---------- Ganze Seite: alles, was nicht durch die Inhaltsfilter lief ---------- */

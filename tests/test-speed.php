@@ -228,6 +228,15 @@ abspeed_jqm_need();
 ok( in_array( 'jquery-migrate', $GLOBALS['wsc']->registered['alt-skript']->deps, true ), 'jQuery Migrate: eingetragenes Skript bekommt Migrate' );
 
 /* a3-Teil im eigenen Prozess */
+/* Übernahmen aus speed-css-lazyload-alt */
+opts( array( 'yt_thumb' => 1 ) ); $h = abspeed_content( '<iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe>' );
+ok( substr_count( $h, ' style=' ) === 1 && strpos( $h, 'aspect-ratio:16/9;background-image:url(https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg)' ) !== false, 'YouTube-Vorschau: nur ein style-Attribut, Vorschaubild sichtbar' );
+opts( array( 'youtube' => 0 ) ); $h = abspeed_content( '<iframe src="https://karte.test/x"></iframe><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe>' );
+ok( strpos( $h, 'abspeed-fc' ) === false && substr_count( $h, 'loading="lazy"' ) >= 2, 'Klickvorschau aus: Iframes werden trotzdem verzögert' );
+opts( array( 'bg' => 1 ) ); ob_start(); abspeed_bg_head(); $hd = ob_get_clean(); ob_start(); abspeed_bg_footer(); $ft = ob_get_clean();
+ok( strpos( $hd, 'data-cfasync="false"' ) !== false && strpos( $hd, 'window.abspeedBg' ) !== false && strpos( $ft, 'window.abspeedBg=1' ) !== false, 'Hintergründe: Sicherheitsnetz ohne Fußskript, Rocket Loader ausgenommen' );
+opts( array() );
+
 $out = array(); exec( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __FILE__ ) . ' a3', $out, $rc );
 echo implode( "\n", $out ) . "\n";
 ok( $rc === 0, 'a3-Teil bestanden' );

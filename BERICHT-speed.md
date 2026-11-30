@@ -71,3 +71,14 @@ Vergleich mit a3 Lazy Load (Bilder in Inhalt, Widgets, Beitragsbildern, Gravatar
 - Sollen „Ganze Seite“ und Gravatare beim ersten Ausrollen lieber auch standardmäßig aus sein? (Ich habe sie an gelassen, weil sie auf a3-Seiten ohnehin ruhen und sonst nur `loading="lazy"` ergänzen.)
 - Hintergrundbilder sind aus Vorsicht standardmäßig aus (großes Titelbild könnte sonst kurz später erscheinen). Auf welchen Seiten soll ich sie einschalten?
 - Hinweis zum Auftrag: Das `add_repo`-Werkzeug stand in diesem Lauf nicht zur Verfügung; das Repo war schon geklont, Pushen ging trotzdem.
+
+## Nachtrag (zweiter Lauf, 30.11.2026): Übernahmen aus `speed-css-lazyload-alt`
+Die Aufgabe lief zweimal gleichzeitig. Die zweite Fassung liegt im Branch `speed-css-lazyload-alt`. **Dieser Branch hier ist die empfohlene Fassung.** Aus der anderen Fassung habe ich nur kleine Verbesserungen übernommen:
+- **YouTube-Vorschaubild:** Es wurden zwei `style`-Attribute ausgegeben. Der Browser nahm nur das erste, deshalb erschien das Vorschaubild nie. Jetzt ist es ein einziges Attribut. Der Fehler steckte schon in 0.6.10.
+- **Iframes, wenn die Klickvorschau aus ist:** Bisher wurden dann gar keine Iframes verzögert. Jetzt werden sie wie andere Iframes behandelt.
+- **Hintergrundbilder:**
+  - Neu ist ein Sicherheitsnetz: Läuft das Fußskript nicht (z. B. weil `wp_footer` fehlt oder ein Optimierer es verzögert), erscheinen alle Hintergründe nach dem Laden der Seite trotzdem.
+  - Die Skripte sind mit `data-cfasync="false"`/`data-no-optimize` markiert, damit Cloudflare Rocket Loader & Co. sie nicht verschieben.
+- 3 neue Prüfungen. `tests/test-speed.php` meldet „Alles bestanden“ (72 Prüfungen). `php -l` ist ohne Fehler.
+- Das ZIP ist neu gebaut: `1ab-speed-0.7.0.zip`, sha256 `d6cf4f80a95ded3c7b448f924febdd18afd754a0876d222f2dce75603db8690f`. Es liegt weiterhin nur im Branch.
+- **Nicht geändert:** „Ganze Seite“ bleibt standardmäßig an. Das ist die offene Frage oben und Alexanders Entscheidung.

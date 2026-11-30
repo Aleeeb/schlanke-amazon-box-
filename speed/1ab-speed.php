@@ -84,7 +84,7 @@ function abspeed_excluded( $tag ) {
 function abspeed_content( $html ) {
 	if ( ! abspeed_active() || ! is_string( $html ) || $html === '' ) { return $html; }
 	if ( function_exists( 'abspeed_url_excluded' ) && abspeed_url_excluded() ) { return $html; }
-	if ( abspeed_opt( 'youtube' ) && stripos( $html, '<iframe' ) !== false ) {
+	if ( ( abspeed_opt( 'youtube' ) || abspeed_opt( 'iframes' ) ) && stripos( $html, '<iframe' ) !== false ) {
 		$html = preg_replace_callback( '#<iframe\b[^>]*>.*?</iframe>#is', 'abspeed_iframe', $html );
 	}
 	if ( abspeed_opt( 'images' ) && stripos( $html, '<img' ) !== false ) {
@@ -178,7 +178,8 @@ function abspeed_iframe( $m ) {
 	if ( strpos( $src, '//' ) === 0 ) { $src = 'https:' . $src; }
 	$id = '';
 	$provider = '';
-	if ( preg_match( '#^https://(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)/embed/([A-Za-z0-9_-]{6,15})#', $src, $y ) ) { $id = $y[1]; $provider = 'yt'; }
+	if ( ! abspeed_opt( 'youtube' ) ) { /* Klickvorschau aus: wie andere Iframes behandeln */ }
+	elseif ( preg_match( '#^https://(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)/embed/([A-Za-z0-9_-]{6,15})#', $src, $y ) ) { $id = $y[1]; $provider = 'yt'; }
 	elseif ( preg_match( '#^https://player\.vimeo\.com/video/(\d+)#', $src, $y ) ) { $id = $y[1]; $provider = 'vimeo'; }
 	if ( $provider === '' ) {
 		// andere Iframes: nur lazy
@@ -204,9 +205,10 @@ function abspeed_iframe( $m ) {
 		$embed = 'https://player.vimeo.com/video/' . $id . '?autoplay=1&dnt=1';
 	}
 	$bg = '';
-	if ( $provider === 'yt' && abspeed_opt( 'yt_thumb' ) ) { $bg = ' style="background-image:url(https://i.ytimg.com/vi/' . esc_attr( $id ) . '/hqdefault.jpg)"'; }
+	/* Ein einziges style-Attribut (vorher zwei: der Browser nahm nur das erste, das Vorschaubild erschien nie) */
+	if ( $provider === 'yt' && abspeed_opt( 'yt_thumb' ) ) { $bg = ';background-image:url(https://i.ytimg.com/vi/' . esc_attr( $id ) . '/hqdefault.jpg)'; }
 	$GLOBALS['abspeed_facade'] = true;
-	return '<div class="abspeed-fc" data-embed="' . esc_attr( $embed ) . '" data-title="' . esc_attr( $title ) . '" style="aspect-ratio:' . $w . '/' . $h . '"' . $bg . '>'
+	return '<div class="abspeed-fc" data-embed="' . esc_attr( $embed ) . '" data-title="' . esc_attr( $title ) . '" style="aspect-ratio:' . $w . '/' . $h . $bg . '">'
 		. '<button type="button" class="abspeed-play" aria-label="' . esc_attr( $title ) . ' (Video abspielen)"><svg viewBox="0 0 68 48" width="68" height="48" aria-hidden="true"><path d="M66.5 7.7a8 8 0 0 0-5.6-5.7C56 .7 34 .7 34 .7s-22 0-26.900 1.300A8 8 0 0 0 1.500 7.700C.2 12.600.2 24 .2 24s0 11.400 1.300 16.300a8 8 0 0 0 5.600 5.700C12 47.300 34 47.300 34 47.300s22 0 26.900-1.300a8 8 0 0 0 5.600-5.700C67.800 35.400 67.800 24 67.800 24s0-11.400-1.300-16.300z" fill="#212121" fill-opacity=".85"/><path d="M45 24 27 14v20z" fill="#fff"/></svg></button>'
 		. '<noscript><a href="' . esc_url( $embed ) . '">' . esc_html( $title ) . '</a></noscript></div>';
 }
