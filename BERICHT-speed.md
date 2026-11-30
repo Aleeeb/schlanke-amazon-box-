@@ -82,3 +82,29 @@ Die Aufgabe lief zweimal gleichzeitig. Die zweite Fassung liegt im Branch `speed
 - 3 neue Prüfungen. `tests/test-speed.php` meldet „Alles bestanden“ (72 Prüfungen). `php -l` ist ohne Fehler.
 - Das ZIP ist neu gebaut: `1ab-speed-0.7.0.zip`, sha256 `d6cf4f80a95ded3c7b448f924febdd18afd754a0876d222f2dce75603db8690f`. Es liegt weiterhin nur im Branch.
 - **Nicht geändert:** „Ganze Seite“ bleibt standardmäßig an. Das ist die offene Frage oben und Alexanders Entscheidung.
+
+## Nachtrag 2 (30.11.2026): Test in echtem WordPress, 3 Fehler behoben
+**So wurde getestet:**
+- Echtes WordPress 6.6 mit SQLite (offline aus npm, Anleitung in `tests/wp-browser/LIESMICH.md`).
+- Nachgebautes klassisches Theme: Inline-CSS wie GeneratePress, roher `<style>`-Block wie Sparkling, Widget, „Ähnliche Beiträge“, Logo.
+- Browser: Chromium, Desktop und Handy.
+
+**Ergebnis mit allen neuen Schaltern an** (CSS als Datei, Hintergründe, jquery-migrate aus, ganze Seite):
+- Seite **pixelgleich** zu „alles aus“, auf Desktop und Handy.
+- Keine JavaScript-Fehler, keine PHP-Hinweise.
+- Inline-CSS im Kopf: 21,9 KB → 5,5 KB. Der Rest ist der Sparkling-artige Block ohne ID, der laut Plan inline bleibt.
+- Hintergrund unten erst nach dem Scrollen geladen. Karte (Iframe) ebenfalls erst nach dem Scrollen. Klickvorschau funktioniert.
+- Logo ist nicht verzögert. Hauptbild hat `fetchpriority=high`, „Ähnliche Beiträge“ und Widget sind verzögert.
+- jQuery läuft ohne Migrate.
+- Mehraufwand pro Seitenaufruf etwa 1,3 ms (Median 27,9 → 29,2 ms).
+- Mit a3 (nachgebaut): nichts doppelt verzögert.
+- Feeds, 404-Seite und Suche ohne Fehler.
+
+**Gefunden und behoben:**
+1. **JavaScript im Beitrag ging kaputt** (Fehler schon seit 0.6.x). Bilder in JavaScript-Texten, z. B. `"<img src=\"x.jpg\">"`, bekamen `loading="lazy"` eingefügt, und das ergab einen Syntaxfehler. Jetzt werden `<script>`, `<style>`, `<textarea>` und `<template>` nie angefasst. Das gilt für Inhalte und Hintergründe.
+2. **REST-API (`/wp-json/…`) lieferte umgebaute Inhalte aus.** Apps und andere Seiten bekamen die YouTube-Klickvorschau ohne unser CSS/JS, also ein Video ohne Funktion. Jetzt gibt es bei REST, XML-RPC, Cron, WP-CLI und XML-Abrufen keine Änderungen mehr.
+3. **`sizes="auto"` (ab WordPress 6.7):**
+   - Beim Hauptbild, dem 1AB Speed `loading=lazy` wegnimmt, blieb `auto` stehen. Der Browser rechnet dann mit voller Bildschirmbreite und lädt ein zu großes Hauptbild. Jetzt wird `auto` dort entfernt.
+   - Bei Bildern, die 1AB Speed selbst verzögert, ergänzt das Plugin jetzt `auto`. Dann wählt der Browser die passende Bildgröße.
+
+`tests/test-speed.php`: 77 Prüfungen, alle bestanden. Die neuen Prüfungen schlagen mit dem alten Code fehl. Das ZIP ist neu gebaut, sha256 steht in der Commit-Nachricht. Veröffentlicht ist weiterhin nichts.

@@ -39,7 +39,7 @@ function abspeed_avatar( $html ) {
 	return preg_replace_callback( '#<img\b[^>]*>#i', function ( $m ) {
 		$t = $m[0];
 		if ( abspeed_excluded( $t ) || abspeed_foreign_lazy( $t ) || stripos( $t, ' loading=' ) !== false ) { return $t; }
-		return preg_replace( '/<img\b/i', '<img loading="lazy" decoding="async"', $t, 1 );
+		return abspeed_sizes_auto( preg_replace( '/<img\b/i', '<img loading="lazy" decoding="async"', $t, 1 ), true );
 	}, $html );
 }
 
@@ -73,7 +73,7 @@ add_filter( 'widget_text_content', 'abspeed_bg_content', 100 );
 add_filter( 'widget_block_content', 'abspeed_bg_content', 100 );
 function abspeed_bg_content( $html ) {
 	if ( ! abspeed_opt( 'bg' ) || ! is_string( $html ) || $html === '' || ! abspeed_lazy_here() ) { return $html; }
-	return abspeed_bg_html( $html );
+	return abspeed_protected( $html, 'abspeed_bg_html' );
 }
 /* Im Kopf: bei aktivem JavaScript Hintergründe mit Klasse abspeed-bg vorerst ausblenden (ohne JavaScript: normal sichtbar). */
 add_action( 'wp_head', 'abspeed_bg_head', 2 );
@@ -127,7 +127,7 @@ function abspeed_page_cb( $m ) {
 	if ( strpos( $name, 'img' ) === 0 ) {
 		if ( abspeed_excluded( $t ) || abspeed_foreign_lazy( $t ) || preg_match( '/\s(loading|fetchpriority)=/i', $t ) ) { return $t; }
 		if ( $main === false && ! $GLOBALS['abspeed_pp_first'] ) { $GLOBALS['abspeed_pp_first'] = true; return $t; } // ohne erkennbaren Hauptteil: erstes Bild sofort
-		return preg_replace( '/<img\b/i', '<img loading="lazy"' . ( stripos( $t, ' decoding=' ) === false ? ' decoding="async"' : '' ), $t, 1 );
+		return abspeed_sizes_auto( preg_replace( '/<img\b/i', '<img loading="lazy"' . ( stripos( $t, ' decoding=' ) === false ? ' decoding="async"' : '' ), $t, 1 ), true );
 	}
 	if ( strpos( $name, 'iframe' ) === 0 ) {
 		if ( ! abspeed_opt( 'iframes' ) || abspeed_excluded( $t ) || abspeed_foreign_lazy( $t ) || stripos( $t, ' loading=' ) !== false ) { return $t; }

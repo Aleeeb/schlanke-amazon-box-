@@ -5,6 +5,8 @@ define( 'ABSPATH', dirname( __DIR__ ) . '/' );
 const DAY_IN_SECONDS = 86400; const HOUR_IN_SECONDS = 3600;
 $A3 = isset( $argv[1] ) && $argv[1] === 'a3';
 if ( $A3 ) { define( 'A3_LAZY_VERSION', '2.7' ); }
+$REST = isset( $argv[1] ) && $argv[1] === 'rest';
+if ( $REST ) { define( 'REST_REQUEST', true ); }
 
 $GLOBALS['opt'] = array(); $GLOBALS['tr'] = array(); $GLOBALS['hooks'] = array(); $GLOBALS['removed'] = array();
 $GLOBALS['up'] = sys_get_temp_dir() . '/abspeed-test-' . getmypid();
@@ -41,6 +43,7 @@ class FakeStyles { public $registered = array(); public $queue = array(); public
 	function add( $h, $src, $deps = array() ) { $this->registered[ $h ] = new FakeDep( $h, $src, $deps ); }
 	function inline( $h, $css ) { $this->registered[ $h ]->extra['after'][] = $css; } }
 function wp_styles() { return $GLOBALS['ws']; }
+function wp_img_tag_add_auto_sizes( $i ) { return preg_match( '/\ssizes="auto/i', $i ) ? $i : preg_replace( '/(\ssizes=")/i', '${1}auto, ', $i, 1 ); }
 function wp_scripts() { return $GLOBALS['wsc']; }
 
 require dirname( __DIR__ ) . '/speed/1ab-speed.php';
@@ -51,6 +54,15 @@ function opts( $a ) { $GLOBALS['opt']['abspeed_options'] = array_merge( abspeed_
 function reset_page() { $GLOBALS['abspeed_img_count'] = 0; $GLOBALS['abspeed_bg_count'] = 0; $GLOBALS['abspeed_bg'] = false; $GLOBALS['abspeed_css_links'] = array(); }
 function rrmdir( $d ) { foreach ( (array) glob( $d . '/*' ) as $f ) { is_dir( $f ) ? rrmdir( $f ) : unlink( $f ); } @rmdir( $d ); }
 function big( $tag, $n = 3000 ) { return '.' . $tag . '{color:red}' . str_repeat( '/*x*/', (int) ( $n / 5 ) ); }
+
+if ( $REST ) {
+	/* ---------- REST-API: Inhalte gehen an Apps/andere Seiten, nichts umbauen ---------- */
+	opts( array( 'bg' => 1 ) ); reset_page();
+	$in = '<p><img src="https://x.test/a.jpg"><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe><div style="background-image:url(/b.jpg)"></div></p>';
+	ok( abspeed_content( $in ) === $in && abspeed_bg_content( $in ) === $in, 'REST-API: Inhalt bleibt unverändert (keine Klickvorschau ohne unser CSS/JS)' );
+	echo $fail ? "$fail FEHLER\n" : "Alles bestanden\n";
+	exit( $fail ? 1 : 0 );
+}
 
 if ( $A3 ) {
 	/* ---------- a3 Lazy Load ist aktiv: nichts doppelt verzögern ---------- */
@@ -236,6 +248,22 @@ ok( strpos( $h, 'abspeed-fc' ) === false && substr_count( $h, 'loading="lazy"' )
 opts( array( 'bg' => 1 ) ); ob_start(); abspeed_bg_head(); $hd = ob_get_clean(); ob_start(); abspeed_bg_footer(); $ft = ob_get_clean();
 ok( strpos( $hd, 'data-cfasync="false"' ) !== false && strpos( $hd, 'window.abspeedBg' ) !== false && strpos( $ft, 'window.abspeedBg=1' ) !== false, 'Hintergründe: Sicherheitsnetz ohne Fußskript, Rocket Loader ausgenommen' );
 opts( array() );
+
+/* sizes="auto": beim Hauptbild entfernen (sonst 100vw), bei verzögerten Bildern über WordPress ergänzen */
+opts( array() ); reset_page();
+$h = abspeed_content( '<img loading="lazy" src="https://x.test/a.jpg" srcset="https://x.test/a-300.jpg 300w, https://x.test/a.jpg 1200w" sizes="auto, (max-width: 1200px) 100vw, 1200px"><img src="https://x.test/b.jpg" srcset="https://x.test/b-300.jpg 300w" sizes="(max-width: 300px) 100vw, 300px">' );
+ok( strpos( $h, 'sizes="(max-width: 1200px) 100vw, 1200px"' ) !== false && strpos( $h, 'fetchpriority="high"' ) !== false, 'Hauptbild: „auto“ aus sizes entfernt (sonst lädt der Browser die volle Breite)' );
+ok( strpos( $h, 'sizes="auto, (max-width: 300px) 100vw, 300px"' ) !== false, 'Verzögertes Bild: sizes="auto, …" ergänzt (passende Bildgröße)' );
+
+/* Inhalt von <script> wird nie angefasst (sonst JavaScript-Fehler durch eingefügte Anführungszeichen) */
+opts( array( 'bg' => 1 ) ); reset_page();
+$js = '<script>var t = "<img src=\\"x.jpg\\"><div style=\\"background:url(y.jpg)\\"></div>";</script>';
+$h  = abspeed_bg_content( abspeed_content( '<img src="https://x.test/a.jpg">' . $js . '<img src="https://x.test/b.jpg"><div style="background-image:url(/c.jpg)"></div>' ) );
+ok( strpos( $h, $js ) !== false && strpos( $h, 'loading="lazy"' ) !== false && strpos( $h, 'abspeed-bg' ) !== false, 'Inhalt von <script> bleibt unverändert, Bilder/Hintergründe davor und danach werden bearbeitet' );
+opts( array() ); reset_page();
+$out2 = array(); exec( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __FILE__ ) . ' rest', $out2, $rc2 );
+echo implode( "\n", $out2 ) . "\n";
+ok( $rc2 === 0, 'REST-Teil bestanden' );
 
 $out = array(); exec( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __FILE__ ) . ' a3', $out, $rc );
 echo implode( "\n", $out ) . "\n";

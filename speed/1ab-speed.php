@@ -48,6 +48,10 @@ function abspeed_active() {
 	if ( defined( 'ABSPEED_OFF' ) && ABSPEED_OFF ) { return false; }
 	if ( is_admin() || is_feed() || is_embed() || wp_doing_ajax() ) { return false; }
 	if ( function_exists( 'wp_is_json_request' ) && wp_is_json_request() ) { return false; }
+	/* REST-API (/wp-json/…), XML-RPC, Cron, WP-CLI: Inhalte gehen an Apps/andere Seiten ohne unser CSS/JS – nichts umbauen */
+	if ( ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) || ( defined( 'WP_CLI' ) && WP_CLI ) ) { return false; }
+	if ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() ) { return false; }
+	if ( function_exists( 'wp_is_xml_request' ) && wp_is_xml_request() ) { return false; }
 	return true;
 }
 function abspeed_a3_active() {
@@ -84,6 +88,27 @@ function abspeed_excluded( $tag ) {
 function abspeed_content( $html ) {
 	if ( ! abspeed_active() || ! is_string( $html ) || $html === '' ) { return $html; }
 	if ( function_exists( 'abspeed_url_excluded' ) && abspeed_url_excluded() ) { return $html; }
+	return abspeed_protected( $html, 'abspeed_content_inner' );
+}
+
+/** $cb nur auf den Teil des HTML anwenden, der nicht in <script>, <style>, <textarea> oder <template> steht.
+    HTML in JavaScript-Texten (z. B. "<img src=\"x.jpg\">") würde sonst durch eingefügte Anführungszeichen kaputtgehen. */
+function abspeed_protected( $html, $cb ) {
+	$keep = array();
+	if ( preg_match( '#<(script|style|textarea|template)\b#i', $html ) ) {
+		$m = preg_replace_callback( '#<(script|style|textarea|template)\b[^>]*>.*?</\1\s*>#is', function ( $x ) use ( &$keep ) { $keep[] = $x[0]; return "\x01ABSKEEP" . ( count( $keep ) - 1 ) . "\x01"; }, $html );
+		if ( ! is_string( $m ) ) { return $html; } // Regex-Grenze erreicht: lieber gar nichts ändern
+		$html = $m;
+	}
+	$html = call_user_func( $cb, $html );
+	if ( $keep ) {
+		$r = preg_replace_callback( '/\x01ABSKEEP(\d+)\x01/', function ( $x ) use ( $keep ) { return $keep[ (int) $x[1] ]; }, $html );
+		$html = is_string( $r ) ? $r : $html;
+	}
+	return $html;
+}
+
+function abspeed_content_inner( $html ) {
 	if ( ( abspeed_opt( 'youtube' ) || abspeed_opt( 'iframes' ) ) && stripos( $html, '<iframe' ) !== false ) {
 		$html = preg_replace_callback( '#<iframe\b[^>]*>.*?</iframe>#is', 'abspeed_iframe', $html );
 	}
@@ -107,13 +132,25 @@ function abspeed_img( $m ) {
 	if ( $first ) {
 		// Hauptbild: sofort laden, hohe Priorität
 		$tag = preg_replace( '/\sloading=["\']?lazy["\']?/i', '', $tag );
+		$tag = abspeed_sizes_auto( $tag, false ); // „auto“ in sizes gilt nur bei loading=lazy, sonst nimmt der Browser 100vw (zu großes Hauptbild)
 		if ( stripos( $tag, 'fetchpriority' ) === false ) { $tag = preg_replace( '/<img\b/i', '<img fetchpriority="high"', $tag, 1 ); }
 		return $tag;
 	}
 	if ( abspeed_a3_active() ) { return $tag; }
 	if ( stripos( $tag, ' loading=' ) === false ) { $tag = preg_replace( '/<img\b/i', '<img loading="lazy"', $tag, 1 ); }
 	if ( stripos( $tag, ' decoding=' ) === false ) { $tag = preg_replace( '/<img\b/i', '<img decoding="async"', $tag, 1 ); }
-	return $tag;
+	return abspeed_sizes_auto( $tag, true );
+}
+
+/** sizes="auto, …" (WordPress 6.7+): bei verzögerten Bildern ergänzen (der Browser wählt dann die passende Bildgröße aus srcset
+    nach der wirklichen Anzeigebreite), bei sofort geladenen Bildern entfernen (dort ist „auto“ ungültig). */
+function abspeed_sizes_auto( $tag, $lazy ) {
+	if ( $lazy ) {
+		if ( ! preg_match( '/\sloading=["\']?lazy\b/i', $tag ) ) { return $tag; }
+		return function_exists( 'wp_img_tag_add_auto_sizes' ) ? wp_img_tag_add_auto_sizes( $tag ) : $tag;
+	}
+	$r = preg_replace( '/(\ssizes=["\'])\s*auto\s*,\s*/i', '$1', $tag, 1 );
+	return is_string( $r ) ? $r : $tag;
 }
 
 
