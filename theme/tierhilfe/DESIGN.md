@@ -1,4 +1,4 @@
-# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.2
+# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.3
 
 Diese Datei beschreibt alle Design-Werte, CSS-Klassen, Vorlagen und Einstellungen des Themes.
 Sie ist für Menschen und für Claude gedacht: Wer etwas ändern will, findet hier, **wo** es steht.
@@ -21,6 +21,7 @@ Alles Sichtbare hängt an den Design-Werten unten. Wer sie ändert (Customizer, 
 | `inc/hero.php` | Hero mit Bild, Handy-Bild und Video (`tierhilfe_hero()`), lädt `js/th-video.js` nur bei Video |
 | `inc/updater.php` | Updates über GitHub mit SHA-256-Prüfung (Abschnitt 10); nur im Backend/Cron geladen |
 | `inc/zusatz-css.php` | „Zusätzliches CSS“ wird als gecachte Datei `uploads/tierhilfe/zusatz-css-<Blog>.css` ausgeliefert |
+| `inc/vorheriges-css.php` | Beim Wechsel zu Tierhilfe: Hatte das vorige Theme Zusätzliches CSS, zeigt das Backend einen Hinweis mit „In Tierhilfe übernehmen“ (Abschnitt 9); nur im Backend geladen |
 | `inc/vorlagen.php` | Kleine Ausgabe-Funktionen: Symbole, Welle, Logo, Menü, Untermenü-Knöpfe, Beitrags-Infos, Copyright |
 | `inc/muster.php` | Block-Muster „Hinweis: Partnerlinks“ und „Dank-Karte“ |
 | `inc/customizer.php` | Customizer-Bereich „Tierhilfe-Theme“, Live-Vorschau, Export/Import |
@@ -254,6 +255,10 @@ Filter `tierhilfe_bausteine` (einzelne erzwingen) und `tierhilfe_bausteine_buend
 | `sab.css` | 0,9 KB | Platzhalter `[amz_…]` oder Klassen `sab-` (1AB Affiliate Help) |
 | `weiterlesen.css` | 0,6 KB | Beitrag und 1AB-Test-Statistik aktiv (Weiterlesen/Popup) oder `ab1wl`/`ab1p` im Inhalt |
 | `sm.css` | 1,4 KB | Seitenfarben-Blöcke `sm-box`, `sm-prods` … |
+| `endblock.css` | 7,1 KB | Endblock am Artikelende: `sm-world`, `sm-full` oder `sm-strip` im Inhalt (Kacheln, Streifen, Produktkästen, Wischleiste) |
+| `endblock-tiere.css` | 4,6 KB | `sm-crawl` im Inhalt: die kriechenden Tiere (Aufbau, Berührung, kleine Bewegungen); am Handy ausgeblendet |
+| `endblock-tiere2.css` | 6,0 KB | wie `endblock-tiere.css`: die Laufwege der fünf Tiere (zwei Dateien nur wegen der 8-KB-Grenze) |
+| `hinweis.css` | 3,4 KB | Hinweis-Widget `uh-box` (Seitenleiste) oder Beitragsliste `sh-pop` (Footer) in einem sichtbaren Widget |
 | `hero-bloecke.css` | 0,9 KB | Klassen `fh-`, `mh-`, `al-` im Inhalt |
 | `toc.css` | 0,9 KB | Einzelseite mit aktivem Table of Contents Plus, TOC-Widget aktiv oder `[toc`/`toc_` im Inhalt |
 | `starbox.css` | 0,6 KB | Beitrag mit aktiver StarBox oder `[starbox`/`abh_` im Inhalt |
@@ -261,12 +266,27 @@ Filter `tierhilfe_bausteine` (einzelne erzwingen) und `tierhilfe_bausteine_buend
 Widgets zählen nur aus Bereichen, die auf der Seite sichtbar sind (Footer immer, Seitenleiste nur, wenn sie an ist).
 Im Block-Editor sind alle Bausteine geladen, damit dort alles wie im Frontend aussieht.
 
+### Zusätzliches CSS des vorigen Themes (seit 1.0.0-beta.3)
+
+WordPress speichert „Zusätzliches CSS“ **je Theme**. Wer zu Tierhilfe wechselt, verliert damit das CSS des alten Themes still und leise
+(so waren auf ayuda-babosas.com der Endblock und das Hinweis-Widget ungestaltet: riesige Tier- und Herzsymbole). Zwei Maßnahmen:
+
+1. **Bekannte Stile sind jetzt Bausteine im Theme:** `endblock*.css` (Endblock `sm-*`) und `hinweis.css` (Hinweis-Widget `uh-*`, Footer-Liste
+   `sh-pop`). Sie stammen aus dem Zusätzlichen CSS von Neve/GeneratePress, sind aufgeräumt und werden nur geladen, wenn die Klassen vorkommen.
+   Das Zusätzliche CSS dafür wird nicht mehr gebraucht.
+2. **Hinweis beim Wechsel (`inc/vorheriges-css.php`):** Beim Aktivieren merkt sich das Theme, ob das vorige Theme Zusätzliches CSS hatte.
+   Das Backend zeigt dann (nur Leuten mit dem Recht „Themes bearbeiten“) einen Hinweis mit **„In Tierhilfe übernehmen“** (hängt das alte CSS mit
+   Kopfkommentar an das Zusätzliche CSS von Tierhilfe an und öffnet es im Customizer zur Kontrolle) und **„Hinweis ausblenden“**. Es geschieht nichts
+   von selbst, das CSS des alten Themes bleibt unberührt. Hat Tierhilfe schon eigenes Zusätzliches CSS, kommt kein Hinweis.
+
+Test ohne WordPress: `php theme/pruefung/test-bausteine-und-altes-css.php`.
+
 ## 10. Updates über GitHub
 
 `inc/updater.php` (nur im Backend, im WordPress-Hintergrundlauf und mit WP-CLI geladen, nie im Frontend):
 - liest höchstens alle 12 Stunden (oder bei „Erneut prüfen“) `update-tierhilfe.json` aus dem Repo, nur für angemeldete Leute mit dem Recht
   „Themes aktualisieren“. Der Hintergrundlauf fragt nie selbst, er nutzt das gemerkte Ergebnis.
-- Format: `{"version":"1.0.0-beta.2","zip":"https://github.com/Aleeeb/schlanke-amazon-box-/raw/theme-tierhilfe/theme/tierhilfe-1.0.0-beta.2.zip","sha256":"…"}`.
+- Format: `{"version":"1.0.0-beta.3","zip":"https://github.com/Aleeeb/schlanke-amazon-box-/raw/theme-tierhilfe/theme/tierhilfe-1.0.0-beta.3.zip","sha256":"…"}`.
   Das ZIP muss aus diesem Repo kommen, die Summe muss da sein (64 Hex-Zeichen), sonst wird nichts gemeldet.
 - prüft das heruntergeladene ZIP mit SHA-256, bevor WordPress es auspackt; stimmt die Summe nicht, wird nichts installiert.
 - Beta: Die JSON-Datei liegt im Branch `theme-tierhilfe`. Nach dem Zusammenführen in `main` in wp-config.php

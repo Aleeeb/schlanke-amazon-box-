@@ -100,20 +100,26 @@ function tierhilfe_bausteine() {
 	$finde     = function ( $muster ) use ( $text ) {
 		return '' !== $text && (bool) preg_match( $muster, $text );
 	};
+	$tiere     = $finde( '/\bsm-crawl\b/' );
 	$bausteine = array(
-		'hero'         => tierhilfe_hat_hero() || $finde( '/\bth-hero\b/' ),
-		'start'        => $theme && ( tierhilfe_wert( 'start_kacheln' ) || tierhilfe_wert( 'start_schritte' ) ),
-		'karten'       => ! $einzeln || $theme,
-		'kommentare'   => $einzeln && $id && ( comments_open( $id ) || get_comments_number( $id ) > 0 ),
-		'tabelle'      => $finde( '/<table|wp:table/i' ),
-		'muster'       => $finde( '/\b(th-hinweis|th-dank|sh-danke)\b/' ),
-		'farbklassen'  => $finde( '/has-[a-z0-9-]+-(background-|border-)?color|var\(--(wp--preset--|contrast|base|accent|nv-)|var:preset\|/' ),
-		'sab'          => $finde( '/\[amz_|\bsab-/' ),
-		'weiterlesen'  => ( is_singular( 'post' ) && ( class_exists( 'AB1_Weiterlesen' ) || class_exists( 'Mini_Statistik' ) ) ) || $finde( '/\bab1(wl|p)\b/' ),
-		'sm'           => $finde( '/\bsm-(box|rec|kicker|prods|prod|world|btn)\b/' ),
-		'hero-bloecke' => $finde( '/class="[^"]*\b(fh|mh|al)-[a-z]/' ),
-		'toc'          => ( $einzeln && class_exists( 'toc' ) ) || is_active_widget( false, false, 'toc-widget' ) || $finde( '/\[toc|\btoc_/' ),
-		'starbox'      => ( is_singular( 'post' ) && ( class_exists( 'ABH_Classes_ObjController' ) || defined( 'ABH_VERSION' ) ) ) || $finde( '/\[starbox|\babh_/' ),
+		'hero'            => tierhilfe_hat_hero() || $finde( '/\bth-hero\b/' ),
+		'start'           => $theme && ( tierhilfe_wert( 'start_kacheln' ) || tierhilfe_wert( 'start_schritte' ) ),
+		'karten'          => ! $einzeln || $theme,
+		'kommentare'      => $einzeln && $id && ( comments_open( $id ) || get_comments_number( $id ) > 0 ),
+		'tabelle'         => $finde( '/<table|wp:table/i' ),
+		'muster'          => $finde( '/\b(th-hinweis|th-dank|sh-danke)\b/' ),
+		'farbklassen'     => $finde( '/has-[a-z0-9-]+-(background-|border-)?color|var\(--(wp--preset--|contrast|base|accent|nv-)|var:preset\|/' ),
+		'sab'             => $finde( '/\[amz_|\bsab-/' ),
+		'weiterlesen'     => ( is_singular( 'post' ) && ( class_exists( 'AB1_Weiterlesen' ) || class_exists( 'Mini_Statistik' ) ) ) || $finde( '/\bab1(wl|p)\b/' ),
+		'sm'              => $finde( '/\bsm-(box|rec|kicker|prods|prod|world|btn)\b/' ),
+		// Endblock und Hinweis-Widget (früher im Zusätzlichen CSS des alten Themes); Reihenfolge wie früher, nach „sm“.
+		'endblock'        => $finde( '/\bsm-(world|full|strip)\b/' ),
+		'endblock-tiere'  => $tiere,
+		'endblock-tiere2' => $tiere,
+		'hinweis'         => $finde( '/\b(uh-box|sh-pop)\b/' ),
+		'hero-bloecke'    => $finde( '/class="[^"]*\b(fh|mh|al)-[a-z]/' ),
+		'toc'             => ( $einzeln && class_exists( 'toc' ) ) || is_active_widget( false, false, 'toc-widget' ) || $finde( '/\[toc|\btoc_/' ),
+		'starbox'         => ( is_singular( 'post' ) && ( class_exists( 'ABH_Classes_ObjController' ) || defined( 'ABH_VERSION' ) ) ) || $finde( '/\[starbox|\babh_/' ),
 	);
 	if ( tierhilfe_wert( 'bausteine_immer' ) ) {
 		$bausteine = array_fill_keys( array_keys( $bausteine ), true );

@@ -27,6 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 $tierhilfe_teile = array( 'werte', 'einrichtung', 'laden', 'bausteine', 'schriften', 'hero', 'zusatz-css', 'vorlagen', 'muster', 'customizer' );
 if ( is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 	$tierhilfe_teile[] = 'updater';
+	$tierhilfe_teile[] = 'vorheriges-css';
 }
 foreach ( $tierhilfe_teile as $tierhilfe_teil ) {
 	require_once get_template_directory() . '/inc/' . $tierhilfe_teil . '.php';

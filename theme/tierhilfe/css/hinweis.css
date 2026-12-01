@@ -1,0 +1,36 @@
+/* Tierhilfe – Baustein hinweis.css: Hinweis-Widget „uh-*“ (Seitenleiste: Motto, „Unterstütze“-Kasten, Knöpfe) und die Beitragsliste „sh-pop“ im Footer.
+   Kommt aus dem alten Zusätzlichen CSS (Neve/GeneratePress); jetzt im Theme, damit ein Theme-Wechsel es nicht mehr verliert.
+   Geladen von inc/bausteine.php nur, wenn uh-box oder sh-pop auf der Seite vorkommt. Übersicht: DESIGN.md, Abschnitt 9. */
+
+.uh-box{--uh-a:#2f8f4e;--uh-ah:#26763f;--uh-tint:#f7fbf8;--uh-line:#e4ebe6;--uh-a2:#c9d94a;font-size:15px;line-height:1.6;color:#3b3b3b}
+.uh-box p{margin:0 0 .9em}
+.uh-box a{color:var(--uh-a)}
+.uh-box .uh-ico{width:18px;height:18px;flex:0 0 18px;margin-top:2px}
+.uh-box .uh-title{position:relative;margin:0 0 14px;padding-bottom:11px;font-family:Georgia,"Palatino Linotype",serif;font-size:19px;font-weight:700;line-height:1.3;color:#2a2a2a}
+.uh-box .uh-title::after{content:"";position:absolute;left:0;bottom:0;width:44px;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--uh-a),var(--uh-a2))}
+.uh-box .uh-title a{color:inherit;text-decoration:none}
+.uh-box .uh-title a:hover{color:var(--uh-a)}
+.uh-box .uh-motto{margin:1.1em 0 1.3em;padding-left:12px;border-left:3px solid var(--uh-a);font-weight:600;color:#2a2a2a;line-height:1.5}
+.uh-box .uh-support{margin-top:6px;padding:16px 16px 6px;background:var(--uh-tint);border:1px solid var(--uh-line);border-radius:12px}
+.uh-box .uh-stitle{display:flex;gap:8px;align-items:flex-start;margin-bottom:12px;font-family:Georgia,"Palatino Linotype",serif;font-size:17px;font-weight:700;line-height:1.3;color:var(--uh-a)}
+.uh-box .uh-stitle a{color:inherit;text-decoration:none}
+.uh-box .uh-stitle a:hover{text-decoration:underline;text-underline-offset:3px}
+.uh-box .uh-note{font-size:14px;line-height:1.55;color:#5b6170}
+.uh-box .uh-btns{display:grid;gap:8px;margin:14px 0 8px}
+.uh-box a.uh-btn{display:block;text-align:center;background:var(--uh-a);color:#fff;text-decoration:none;font-weight:600;font-size:14px;line-height:1.3;padding:10px 16px;border:1px solid var(--uh-a);border-radius:999px;box-shadow:none;transition:background .15s,box-shadow .15s,color .15s}
+.uh-box a.uh-btn::after{content:" \2192"}
+.uh-box a.uh-btn:hover{background:var(--uh-ah);border-color:var(--uh-ah);color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.15)}
+.uh-box a.uh-btn-2{background:#fff;color:var(--uh-a)}
+.uh-box a.uh-btn-2:hover{background:var(--uh-a);color:#fff}
+.uh-box .uh-motiv{display:flex;gap:6px;justify-content:center;align-items:flex-start;margin:0 0 14px;font-size:13.5px;line-height:1.45;color:var(--uh-a);text-align:center}
+.uh-box .uh-motiv .uh-ico{width:16px;height:16px;flex-basis:16px;margin-top:1px}
+.uh-box .uh-tip{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;line-height:1.5;color:#6b7280}
+.uh-box .uh-tip .uh-ico{width:16px;height:16px;flex-basis:16px;color:var(--uh-a);opacity:.7}
+.uh-box .uh-thanks{margin:4px 0 10px;padding-top:12px;border-top:1px dashed var(--uh-line);text-align:center;font-style:italic;font-size:14px;color:#555}
+@media (max-width:768px){.uh-box .uh-support{padding:14px 12px 4px}}
+
+.sh-pop{list-style:none;margin:0;padding:0}
+.sh-pop li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.12)}
+.sh-pop img{width:52px;height:52px;border-radius:8px;object-fit:cover;display:block}
+.sh-pop li a:first-child{flex:0 0 auto;width:52px}
+.sh-pop a{font-size:15px;line-height:1.35}

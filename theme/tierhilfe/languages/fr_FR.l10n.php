@@ -182,5 +182,10 @@ return array(
 		'Blank canvas (header and footer only)'            => 'Toile vierge (en-tête et pied de page seulement)',
 		'Video header (large header with image or video)'  => 'En-tête vidéo (grand en-tête avec image ou vidéo)',
 		'Full width (no sidebar)'                          => 'Pleine largeur (sans barre latérale)',
+		'Tierhilfe: the previous theme “%1$s” had Additional CSS (%2$s KB). WordPress saves it per theme, so it is no longer active. Pages can look wrong in places (for example unstyled blocks or oversized icons).' => 'Tierhilfe : le thème précédent « %1$s » avait du CSS additionnel (%2$s Ko). WordPress l’enregistre par thème ; il n’est donc plus actif. Certaines pages peuvent s’afficher de travers (par exemple des blocs sans style ou des icônes énormes).',
+		'Copy it into Tierhilfe' => 'Le copier dans Tierhilfe',
+		'Hide this notice' => 'Masquer cet avis',
+		'Sorry, you are not allowed to do that.' => 'Vous n’avez pas l’autorisation de faire cela.',
+		'The CSS could not be copied.' => 'Le CSS n’a pas pu être copié.',
 	),
 );
