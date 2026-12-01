@@ -34,3 +34,6 @@
 .sh-pop img{width:52px;height:52px;border-radius:8px;object-fit:cover;display:block}
 .sh-pop li a:first-child{flex:0 0 auto;width:52px}
 .sh-pop a{font-size:15px;line-height:1.35}
+/* Von Hand gebaute Widget-Überschriften (Eigenes HTML mit h2.widget-title ohne th-widget__titel) wie die übrigen Widget-Titel */
+.th-widget .widget-title{margin:0 0 .6rem;font-size:1.1rem;color:var(--th-leit-dunkel)}
+.th-fuss .widget-title{color:#fff;font-size:1.05rem}

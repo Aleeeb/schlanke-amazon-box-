@@ -1,4 +1,4 @@
-# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.3
+# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.4
 
 Diese Datei beschreibt alle Design-Werte, CSS-Klassen, Vorlagen und Einstellungen des Themes.
 Sie ist für Menschen und für Claude gedacht: Wer etwas ändern will, findet hier, **wo** es steht.
@@ -258,7 +258,7 @@ Filter `tierhilfe_bausteine` (einzelne erzwingen) und `tierhilfe_bausteine_buend
 | `endblock.css` | 7,1 KB | Endblock am Artikelende: `sm-world`, `sm-full` oder `sm-strip` im Inhalt (Kacheln, Streifen, Produktkästen, Wischleiste) |
 | `endblock-tiere.css` | 4,6 KB | `sm-crawl` im Inhalt: die kriechenden Tiere (Aufbau, Berührung, kleine Bewegungen); am Handy ausgeblendet |
 | `endblock-tiere2.css` | 6,0 KB | wie `endblock-tiere.css`: die Laufwege der fünf Tiere (zwei Dateien nur wegen der 8-KB-Grenze) |
-| `hinweis.css` | 3,4 KB | Hinweis-Widget `uh-box` (Seitenleiste) oder Beitragsliste `sh-pop` (Footer) in einem sichtbaren Widget |
+| `hinweis.css` | 3,7 KB | Hinweis-Widget `uh-box` (Seitenleiste) oder Beitragsliste `sh-pop` (Footer) in einem sichtbaren Widget; dazu die Überschrift `h2.widget-title` von Hand gebauter HTML-Widgets |
 | `hero-bloecke.css` | 0,9 KB | Klassen `fh-`, `mh-`, `al-` im Inhalt |
 | `toc.css` | 0,9 KB | Einzelseite mit aktivem Table of Contents Plus, TOC-Widget aktiv oder `[toc`/`toc_` im Inhalt |
 | `starbox.css` | 0,6 KB | Beitrag mit aktiver StarBox oder `[starbox`/`abh_` im Inhalt |
@@ -286,7 +286,7 @@ Test ohne WordPress: `php theme/pruefung/test-bausteine-und-altes-css.php`.
 `inc/updater.php` (nur im Backend, im WordPress-Hintergrundlauf und mit WP-CLI geladen, nie im Frontend):
 - liest höchstens alle 12 Stunden (oder bei „Erneut prüfen“) `update-tierhilfe.json` aus dem Repo, nur für angemeldete Leute mit dem Recht
   „Themes aktualisieren“. Der Hintergrundlauf fragt nie selbst, er nutzt das gemerkte Ergebnis.
-- Format: `{"version":"1.0.0-beta.3","zip":"https://github.com/Aleeeb/schlanke-amazon-box-/raw/theme-tierhilfe/theme/tierhilfe-1.0.0-beta.3.zip","sha256":"…"}`.
+- Format: `{"version":"1.0.0-beta.4","zip":"https://github.com/Aleeeb/schlanke-amazon-box-/raw/theme-tierhilfe/theme/tierhilfe-1.0.0-beta.4.zip","sha256":"…"}`.
   Das ZIP muss aus diesem Repo kommen, die Summe muss da sein (64 Hex-Zeichen), sonst wird nichts gemeldet.
 - prüft das heruntergeladene ZIP mit SHA-256, bevor WordPress es auspackt; stimmt die Summe nicht, wird nichts installiert.
 - Beta: Die JSON-Datei liegt im Branch `theme-tierhilfe`. Nach dem Zusammenführen in `main` in wp-config.php
