@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: 1AB Speed
- * Description: Schlankes Lazy Load für Bilder, Hintergrundbilder, Videos und Iframes (ersetzt a3 Lazy Load; YouTube-Klickvorschau ohne Datenabfrage vor dem Klick), Inline-CSS als Datei, Hauptbild vorladen, WebP, Testmodus, Auswertung mit Bilder-Check.
- * Version: 0.8.0
+ * Description: Schlankes Lazy Load für Bilder, Hintergrundbilder, Videos und Iframes (ersetzt a3 Lazy Load; YouTube-Klickvorschau ohne Datenabfrage vor dem Klick), Inline-CSS als Datei, Hauptbild vorladen, Bilder als WebP/AVIF (Reiter Bilder), Testmodus, Übersicht, Aufräumen, Auswertung mit Bilder-Check.
+ * Version: 0.9.0
  * Requires at least: 5.0
  * Requires PHP: 7.4
  * Author: 1AB
@@ -11,7 +11,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'ABSPEED_VER', '0.8.0' );
+define( 'ABSPEED_VER', '0.9.0' );
 define( 'ABSPEED_REPO', 'https://github.com/Aleeeb/schlanke-amazon-box-/' );
 define( 'ABSPEED_JSON', 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-1ab-speed.json' );
 
@@ -48,12 +48,18 @@ function abspeed_defaults() {
 		'srcset_old'  => 0, // alte Bilder ohne srcset (direkt eingefügte Mediathek-Adresse) bekommen srcset/sizes
 		'webp'        => 0, // neue Uploads: Zwischengrößen als WebP erzeugen (Original bleibt JPEG/PNG)
 		'webp_old'    => 0, // vorhandene Bilder im Hintergrund nach WebP umwandeln und ausliefern
+		'avif'        => 0, // (0.9) zusätzlich AVIF erzeugen (nur mit picture)
+		'picture'     => 0, // (0.9) Auslieferung per <picture> mit AVIF/WebP-Quellen, <img> bleibt als Rückfall
+		'png_webp'    => 0, // (0.9) PNG-Grafiken als verlustfreies WebP
+		'img_q'       => 82, // (0.9) Qualität WebP
+		'avif_q'      => 55, // (0.9) Qualität AVIF
+		'shrink_px'   => 1920, // (0.9) Ziel beim Verkleinern der Originale (Knopf im Reiter Bilder)
 		'vgw_css'     => 0, // VG-Wort-METIS-Editor-Stylesheet (vgw-metis-sidebar.css) nicht für Besucher laden
 	);
 }
 /** Funktionen, die im Testmodus nur für Admins wirken (alles Neue und alles, was das Aussehen/Verhalten ändern kann) */
 function abspeed_testable() {
-	return array( 'page', 'bg', 'css_file', 'jq_migrate', 'preload', 'spec', 'embeds', 'srcset_old', 'webp_old', 'vgw_css' );
+	return array( 'page', 'bg', 'css_file', 'jq_migrate', 'preload', 'spec', 'embeds', 'srcset_old', 'webp_old', 'picture', 'vgw_css' );
 }
 function abspeed_opt( $k ) {
 	$o = get_option( 'abspeed_options', array() );
@@ -61,7 +67,7 @@ function abspeed_opt( $k ) {
 	if ( ! is_array( $o ) ) { $o = array(); }
 	$v = array_key_exists( $k, $o ) ? $o[ $k ] : ( array_key_exists( $k, $d ) ? $d[ $k ] : 0 );
 	/* Nur im Frontend: Vergleichsansicht (?abspeed=off) und Testmodus */
-	if ( isset( $d[ $k ] ) && is_int( $d[ $k ] ) && $k !== 'testmode' && $k !== 'max_px' && function_exists( 'abspeed_view_mode' ) ) {
+	if ( isset( $d[ $k ] ) && is_int( $d[ $k ] ) && ! in_array( $k, array( 'testmode', 'max_px', 'img_q', 'avif_q', 'shrink_px' ), true ) && function_exists( 'abspeed_view_mode' ) ) {
 		$m = abspeed_view_mode();
 		if ( $m === 'off' ) { return 0; }
 		if ( $m === 'visitor' && in_array( $k, abspeed_testable(), true ) && ! empty( $o['testmode'] ) ) { return 0; }
@@ -299,23 +305,29 @@ add_action( 'admin_init', function () {
 } );
 function abspeed_sanitize( $in ) {
 	$out = array();
-	foreach ( array( 'images', 'skip_first', 'iframes', 'youtube', 'yt_thumb', 'video', 'dims', 'emojis', 'page', 'avatars', 'bg', 'css_file', 'jq_migrate', 'testmode', 'preload', 'spec', 'xmlrpc', 'embeds', 'head_clean', 'heartbeat', 'srcset_old', 'webp', 'webp_old', 'vgw_css' ) as $k ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
-	$px = isset( $in['max_px'] ) ? (int) $in['max_px'] : 0;
-	$out['max_px'] = $px <= 0 ? 0 : max( 800, min( 8000, $px ) );
+	foreach ( array( 'images', 'skip_first', 'iframes', 'youtube', 'yt_thumb', 'video', 'dims', 'emojis', 'page', 'avatars', 'bg', 'css_file', 'jq_migrate', 'testmode', 'preload', 'spec', 'xmlrpc', 'embeds', 'head_clean', 'heartbeat', 'vgw_css' ) as $k ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
+	/* Bild-Einstellungen (Reiter Bilder): fehlen sie im Formular, bleiben die gespeicherten Werte */
+	$old = get_option( 'abspeed_options', array() );
+	if ( function_exists( 'abspeed_img_sanitize' ) ) { $out = array_merge( $out, abspeed_img_sanitize( $in, $old ) ); }
+	elseif ( is_array( $old ) ) { foreach ( array( 'webp', 'webp_old', 'avif', 'picture', 'png_webp', 'srcset_old', 'max_px', 'img_q', 'avif_q', 'shrink_px' ) as $k ) { if ( array_key_exists( $k, $old ) ) { $out[ $k ] = $old[ $k ]; } } }
 	foreach ( array( 'exclude', 'exclude_src', 'css_skip', 'jq_need' ) as $k ) { $out[ $k ] = isset( $in[ $k ] ) ? sanitize_text_field( $in[ $k ] ) : ''; }
 	$out['exclude_urls'] = isset( $in['exclude_urls'] ) ? sanitize_textarea_field( $in['exclude_urls'] ) : '';
 	delete_transient( 'abspeed_css_test' );
 	delete_transient( 'abspeed_report' );
 	delete_transient( 'abspeed_webp_ok' );
+	delete_transient( 'abspeed_avif_ok' );
 	/* WebP für vorhandene Bilder eingeschaltet: zuerst prüfen, ob der Server .webp-Dateien richtig ausliefert */
-	if ( $out['webp_old'] && function_exists( 'abspeed_webp_selftest' ) && empty( $GLOBALS['abspeed_webp_tested'] ) ) { $GLOBALS['abspeed_webp_tested'] = 1; abspeed_webp_selftest(); }
+	if ( ! empty( $out['webp_old'] ) && function_exists( 'abspeed_webp_selftest' ) && empty( $GLOBALS['abspeed_webp_tested'] ) ) { $GLOBALS['abspeed_webp_tested'] = 1; abspeed_webp_selftest(); }
 	return $out;
 }
 
 function abspeed_page() {
 	if ( ! current_user_can( 'manage_options' ) ) { return; }
-	$tab = 'settings';
-	if ( isset( $_GET['tab'] ) && in_array( $_GET['tab'], array( 'report', 'updates' ), true ) ) { $tab = $_GET['tab']; }
+	$has_dash = function_exists( 'abdash_render' );
+	$tab = $has_dash ? 'dashboard' : 'settings';
+	if ( isset( $_GET['tab'] ) && in_array( $_GET['tab'], array( 'settings', 'images', 'report', 'updates', 'cleanup' ), true ) ) { $tab = $_GET['tab']; }
+	if ( $tab === 'cleanup' && ! function_exists( 'abdb_render' ) ) { $tab = 'settings'; }
+	if ( $tab === 'images' && ! function_exists( 'abspeed_images_page' ) ) { $tab = 'settings'; }
 	if ( ! empty( $_GET['abspeed_update_now'] ) && check_admin_referer( 'abspeed_update_now' ) ) { abspeed_update_check( true ); }
 	if ( ! empty( $_POST['abspeed_install_now'] ) && check_admin_referer( 'abspeed_install_now' ) ) {
 		$r = abspeed_install_now();
@@ -331,12 +343,16 @@ function abspeed_page() {
 		if ( $mo !== 'off' ) { wp_schedule_single_event( time() + 60, 'abspeed_update_cron' ); }
 	}
 	echo '<div class="wrap"><h1>1AB Speed <small>v' . esc_html( ABSPEED_VER ) . '</small></h1><h2 class="nav-tab-wrapper">';
-	echo '<a class="nav-tab ' . ( $tab === 'settings' ? 'nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=abspeed' ) ) . '">Einstellungen</a>';
+	if ( $has_dash ) { echo '<a class="nav-tab ' . ( $tab === 'dashboard' ? 'nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=abspeed' ) ) . '">Übersicht</a>'; }
+	echo '<a class="nav-tab ' . ( $tab === 'settings' ? 'nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=abspeed&tab=settings' ) ) . '">Einstellungen</a>';
+	if ( function_exists( 'abspeed_images_page' ) ) { echo '<a class="nav-tab ' . ( $tab === 'images' ? 'nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=abspeed&tab=images' ) ) . '">Bilder</a>'; }
 	echo '<a class="nav-tab ' . ( $tab === 'report' ? 'nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=abspeed&tab=report' ) ) . '">Auswertung</a>';
-	echo '<a class="nav-tab ' . ( $tab === 'updates' ? 'nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=abspeed&tab=updates' ) ) . '">Updates</a></h2>';
+	echo '<a class="nav-tab ' . ( $tab === 'updates' ? 'nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=abspeed&tab=updates' ) ) . '">Updates</a>';
+	if ( function_exists( 'abdb_render' ) ) { echo '<a class="nav-tab ' . ( $tab === 'cleanup' ? 'nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=abspeed&tab=cleanup' ) ) . '">Aufräumen</a>'; }
+	echo '</h2>';
 	abspeed_update_box();
 	if ( defined( 'ABSPEED_OFF' ) && ABSPEED_OFF ) { echo '<div class="notice notice-warning"><p>Notaus aktiv (ABSPEED_OFF in wp-config.php). Das Plugin verändert nichts.</p></div>'; }
-	if ( $tab === 'report' ) { abspeed_report_page(); } elseif ( $tab === 'updates' ) { abspeed_updates_page(); } else { abspeed_settings_page(); }
+	if ( $tab === 'dashboard' ) { abdash_render(); } elseif ( $tab === 'cleanup' ) { abdb_render(); } elseif ( $tab === 'images' ) { abspeed_images_page(); } elseif ( $tab === 'report' ) { abspeed_report_page(); } elseif ( $tab === 'updates' ) { abspeed_updates_page(); } else { abspeed_settings_page(); }
 	echo '</div>';
 }
 
@@ -378,21 +394,13 @@ function abspeed_settings_page() {
 		'xmlrpc'     => 'XML-RPC abschalten (Schutz vor Angriffen; nur nötig für Jetpack oder die alte WordPress-App)',
 		'head_clean' => 'Überflüssige Zeilen im Seitenkopf entfernen (RSD, wlwmanifest, Shortlink, WordPress-Versionsnummer)',
 		'heartbeat'  => 'WordPress-Heartbeat auf 60 Sekunden verlangsamen (weniger Serverlast, Autospeichern bleibt)',
-		'srcset_old' => '⚗ Alte Bilder ohne srcset (direkt eingefügte Mediathek-Adresse) bekommen srcset/sizes – Handys laden kleinere Fassungen',
-		'webp'       => 'Neue Uploads: Zwischengrößen als WebP erzeugen (nur JPEG-Fotos; Original bleibt JPEG)' . ( function_exists( 'abspeed_webp_supported' ) && ! abspeed_webp_supported() ? ' <em>– dieser Server kann kein WebP schreiben</em>' : '' ),
-		'webp_old'   => '⚗ Vorhandene Bilder im Hintergrund zusätzlich als WebP ablegen und ausliefern (Originale bleiben; pausiert bei wenig Speicher und während einer Sicherung)',
 	);
 	echo '<h2>Neu in 0.8</h2><table class="form-table">';
 	foreach ( $rows2 as $k => $label ) {
 		echo '<tr><th>' . wp_kses( $label, array( 'strong' => array(), 'em' => array() ) ) . '</th><td><input type="checkbox" name="abspeed_options[' . esc_attr( $k ) . ']" value="1" ' . checked( 1, (int) abspeed_opt( $k ), false ) . '></td></tr>';
 	}
-	echo '<tr><th>Höchstgröße neuer Uploads (Pixel, längste Seite; leer = WordPress-Standard 2560)</th><td><input type="number" min="0" max="8000" step="10" style="width:100px" name="abspeed_options[max_px]" value="' . ( (int) abspeed_opt( 'max_px' ) ? (int) abspeed_opt( 'max_px' ) : '' ) . '" placeholder="1920"> <span class="description">Größere Fotos werden beim Hochladen verkleinert; das Original wird trotzdem aufbewahrt.</span></td></tr>';
+	echo '<tr><th>Bilder (WebP, AVIF, Höchstgröße, Originale verkleinern)</th><td>Alle Bild-Einstellungen stehen jetzt im Reiter <a href="' . esc_url( admin_url( 'admin.php?page=abspeed&tab=images' ) ) . '">Bilder</a>.</td></tr>';
 	echo '</table>';
-	if ( function_exists( 'abspeed_webp_state' ) && ( abspeed_opt( 'webp_old' ) || get_option( 'abspeed_webp_state' ) ) ) {
-		$st = abspeed_webp_state();
-		$b  = get_option( 'abspeed_webp_broken' );
-		echo '<p class="description">WebP vorhandene Bilder: ' . (int) $st['files'] . ' Dateien erzeugt, ' . esc_html( size_format( (int) $st['saved'] ) ) . ' kleiner' . ( $st['errors'] ? ', ' . (int) $st['errors'] . ' Fehler' : '' ) . ( $st['done'] ? ' – fertig.' : ' – läuft alle 5 Minuten weiter.' ) . ( $st['msg'] ? ' ' . esc_html( $st['msg'] ) : '' ) . ( $b ? ' <strong style="color:#b32d2e">' . esc_html( $b ) . '</strong>' : '' ) . '</p>';
-	}
 	submit_button();
 	echo '</form>';
 	if ( abspeed_a3_active() ) { echo '<p><strong>Hinweis:</strong> a3 Lazy Load ist noch aktiv. Bilder, Iframes und Hintergründe überlässt 1AB Speed solange a3 (kein doppeltes Verzögern); YouTube-Klickvorschau und Hauptbild-Priorität arbeiten zusätzlich. a3 Lazy Load kann jetzt deaktiviert werden – danach übernimmt 1AB Speed automatisch.</p>'; }
@@ -737,9 +745,14 @@ add_action( 'init', function () {
 } );
 
 if ( file_exists( __DIR__ . '/modules/monitor.php' ) ) { require_once __DIR__ . '/modules/monitor.php'; }
+/* Modul Übersicht (Messwerte und Verlauf; nur lesend) und Aufräumen (Datenbank-Scan; löscht nur einzeln auf Klick, gesperrt ohne frische Sicherung) */
+foreach ( array( 'dashboard', 'dbscan' ) as $abspeed_m ) {
+	if ( file_exists( __DIR__ . '/modules/' . $abspeed_m . '.php' ) ) { require_once __DIR__ . '/modules/' . $abspeed_m . '.php'; }
+}
+unset( $abspeed_m );
 
 /* Module: Lazy-Load-Ergänzungen (a3-Ersatz), Inline-CSS als Datei, jQuery Migrate bei Bedarf */
-foreach ( array( 'testmodus', 'lazy-extra', 'css-file', 'jquery-migrate', 'schlank', 'bilder' ) as $abspeed_m ) {
+foreach ( array( 'testmodus', 'lazy-extra', 'css-file', 'jquery-migrate', 'schlank', 'bilder', 'bilder-admin' ) as $abspeed_m ) {
 	if ( file_exists( __DIR__ . '/modules/' . $abspeed_m . '.php' ) ) { require_once __DIR__ . '/modules/' . $abspeed_m . '.php'; }
 }
 unset( $abspeed_m );

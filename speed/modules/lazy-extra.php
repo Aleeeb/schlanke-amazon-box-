@@ -92,7 +92,7 @@ function abspeed_bg_footer() {
 add_action( 'template_redirect', 'abspeed_page_start', 9999 );
 function abspeed_page_start() {
 	$lazy    = abspeed_opt( 'page' ) && abspeed_lazy_here();
-	$preload = ( abspeed_opt( 'preload' ) || abspeed_opt( 'webp_old' ) ) && abspeed_active() && ! abspeed_url_excluded();
+	$preload = ( abspeed_opt( 'preload' ) || ( function_exists( 'abspeed_img_active' ) && abspeed_img_active() ) ) && abspeed_active() && ! abspeed_url_excluded();
 	if ( ! $lazy && ! $preload ) { return; }
 	if ( ( function_exists( 'is_customize_preview' ) && is_customize_preview() ) || ( function_exists( 'amp_is_request' ) && amp_is_request() ) ) { return; }
 	ob_start( 'abspeed_page_pass' );
@@ -122,7 +122,7 @@ function abspeed_page_pass( $html ) {
 
 /** Zum Schluss: WebP-Adressen einsetzen (nur außerhalb von <script>/<style>), dann Hauptbild vorladen (mit den WebP-Adressen) */
 function abspeed_final_pass( $html ) {
-	if ( function_exists( 'abspeed_webp_html' ) && abspeed_opt( 'webp_old' ) ) { $html = abspeed_protected( $html, 'abspeed_webp_html' ); }
+	if ( function_exists( 'abspeed_img_html' ) && abspeed_img_active() ) { $html = abspeed_protected( $html, 'abspeed_img_html' ); }
 	return abspeed_preload_pass( $html );
 }
 
@@ -140,7 +140,12 @@ function abspeed_preload_pass( $html ) {
 	$t = $m[0];
 	if ( preg_match( '/\sloading=["\']?lazy/i', $t ) || ! preg_match( '/\ssrc=(["\'])(.*?)\1/is', $t, $src ) || stripos( $src[2], 'data:' ) === 0 ) { return $html; }
 	$link = '<link rel="preload" as="image" href="' . esc_attr( html_entity_decode( $src[2] ) ) . '"';
-	if ( preg_match( '/\ssrcset=(["\'])(.*?)\1/is', $t, $ss ) && trim( $ss[2] ) !== '' ) {
+	/* Steckt das Bild in einem von uns gebauten <picture>? Dann die erste Quelle (AVIF/WebP) vorladen – mit Typ, damit Browser ohne das Format nichts doppelt laden */
+	if ( preg_match( '#<picture class="abspeed-pic">((?:<source\b[^>]*>)+)\s*' . preg_quote( $t, '#' ) . '#', $body, $pm ) && preg_match( '#<source\b[^>]*\stype="([^"]+)"[^>]*\ssrcset="([^"]*)"([^>]*)>#i', $pm[1], $ps ) ) {
+		$first = trim( preg_split( '/[\s,]+/', html_entity_decode( $ps[2] ) )[0] );
+		$link = '<link rel="preload" as="image" type="' . esc_attr( $ps[1] ) . '" href="' . esc_attr( $first ) . '" imagesrcset="' . esc_attr( html_entity_decode( $ps[2] ) ) . '"';
+		if ( preg_match( '/\ssizes="([^"]*)"/i', $ps[3], $pz ) && trim( $pz[1] ) !== '' ) { $link .= ' imagesizes="' . esc_attr( html_entity_decode( $pz[1] ) ) . '"'; }
+	} elseif ( preg_match( '/\ssrcset=(["\'])(.*?)\1/is', $t, $ss ) && trim( $ss[2] ) !== '' ) {
 		$link .= ' imagesrcset="' . esc_attr( html_entity_decode( $ss[2] ) ) . '"';
 		if ( preg_match( '/\ssizes=(["\'])(.*?)\1/is', $t, $sz ) && stripos( trim( $sz[2] ), 'auto' ) !== 0 ) { $link .= ' imagesizes="' . esc_attr( html_entity_decode( $sz[2] ) ) . '"'; }
 	}

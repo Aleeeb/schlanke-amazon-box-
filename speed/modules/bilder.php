@@ -1,6 +1,6 @@
 <?php
 /**
- * 1AB Speed – Bilder: Höchstgröße, srcset für alte Bilder, WebP, Bilder-Check (alles standardmäßig aus)
+ * 1AB Speed – Bilder: Höchstgröße, srcset für alte Bilder, WebP, AVIF, <picture>-Rückfall, PNG verlustfrei, Bilder-Check (alles standardmäßig aus)
  *
  * - max_px:     Höchstgröße neuer Uploads (WordPress verkleinert größere Originale beim Hochladen; Standard 2560 px).
  * - srcset_old: Bilder in alten Beiträgen, die ohne srcset direkt mit einer Mediathek-Adresse eingefügt sind, bekommen
@@ -11,6 +11,11 @@
  *               „datei.jpg.webp“ abgelegt und im HTML ausgeliefert – nur wo die WebP-Datei wirklich existiert und kleiner ist.
  *               Das Original bleibt unverändert. Pausiert bei wenig Speicherplatz und während einer Sicherung.
  *               Beim Löschen eines Bildes aus der Mediathek werden die WebP-Dateien mit gelöscht.
+ * - avif:       (Neu 0.9) Zusätzlich „datei.jpg.avif“ für JPEG-Fotos; wird nur zusammen mit <picture> ausgeliefert.
+ * - picture:    (Neu 0.9) Auslieferung per <picture>: das <img> bleibt unverändert, davor stehen <source>-Zeilen mit AVIF/WebP.
+ *               Browser ohne AVIF/WebP nehmen das <img>. Ohne diesen Schalter werden nur Adressen auf .webp umgestellt.
+ * - png_webp:   (Neu 0.9) PNG-Grafiken als verlustfreies WebP (Schrift bleibt scharf), nur wenn mind. 10 % kleiner.
+ * Die Bild-Einstellungen und Knöpfe stehen im Reiter „Bilder“ (modules/bilder-admin.php).
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
@@ -23,23 +28,96 @@ add_filter( 'big_image_size_threshold', function ( $t ) {
 	return $px > 0 ? $px : $t;
 }, 20 );
 
-/* ---------- Kann der Server WebP schreiben? (1 Tag gemerkt) ---------- */
-function abspeed_webp_supported() {
-	$c = get_transient( 'abspeed_webp_ok' );
+
+/* ---------- Bildformate: kann der Server sie schreiben? (1 Tag gemerkt, mit echter Probe) ---------- */
+/** $fmt = 'webp' | 'avif'. Es wird wirklich ein winziges Bild kodiert, nicht nur nach Erweiterungen gefragt. */
+function abspeed_fmt_supported( $fmt ) {
+	$fmt = $fmt === 'avif' ? 'avif' : 'webp';
+	$key = 'abspeed_' . $fmt . '_ok';
+	$c   = get_transient( $key );
 	if ( $c === 'yes' || $c === 'no' ) { return $c === 'yes'; }
-	if ( ! function_exists( 'wp_image_editor_supports' ) ) { require_once ABSPATH . WPINC . '/media.php'; }
-	$ok = function_exists( 'wp_image_editor_supports' ) && wp_image_editor_supports( array( 'mime_type' => 'image/webp' ) );
-	set_transient( 'abspeed_webp_ok', $ok ? 'yes' : 'no', DAY_IN_SECONDS );
+	$ok = false;
+	$dir = function_exists( 'get_temp_dir' ) ? get_temp_dir() : sys_get_temp_dir();
+	$src = rtrim( $dir, '/\\' ) . '/abspeed-probe-' . wp_generate_password( 8, false ) . '.png';
+	$dst = $src . '.' . $fmt;
+	if ( function_exists( 'imagecreatetruecolor' ) && function_exists( 'imagepng' ) ) {
+		$im = @imagecreatetruecolor( 16, 16 );
+		if ( $im ) { @imagepng( $im, $src ); if ( function_exists( 'imagedestroy' ) && PHP_VERSION_ID < 80000 ) { @imagedestroy( $im ); } }
+	}
+	if ( is_file( $src ) ) {
+		$ok = abspeed_encode( $src, $dst, $fmt, 70, false ) && is_file( $dst ) && abspeed_fmt_valid( $dst, $fmt );
+	}
+	@unlink( $src ); @unlink( $dst );
+	set_transient( $key, $ok ? 'yes' : 'no', DAY_IN_SECONDS );
 	return $ok;
 }
+function abspeed_webp_supported() { return abspeed_fmt_supported( 'webp' ); }
+function abspeed_avif_supported() { return abspeed_fmt_supported( 'avif' ); }
 
-/* ---------- Neue Uploads: Zwischengrößen als WebP ---------- */
+/** Ist die Datei wirklich ein WebP/AVIF? (Kopfbytes prüfen, damit nie eine kaputte Datei ausgeliefert wird) */
+function abspeed_fmt_valid( $file, $fmt ) {
+	$fh = @fopen( $file, 'rb' );
+	if ( ! $fh ) { return false; }
+	$h = (string) fread( $fh, 16 );
+	fclose( $fh );
+	if ( strlen( $h ) < 12 ) { return false; }
+	if ( $fmt === 'webp' ) { return substr( $h, 0, 4 ) === 'RIFF' && substr( $h, 8, 4 ) === 'WEBP'; }
+	return substr( $h, 4, 4 ) === 'ftyp' && ( substr( $h, 8, 4 ) === 'avif' || substr( $h, 8, 4 ) === 'avis' || substr( $h, 8, 4 ) === 'mif1' );
+}
+
+/* ---------- Einstellungen (roh, ohne Testmodus-Filter – für Cron und Verwaltung) ---------- */
+function abspeed_raw( $k ) {
+	$o = get_option( 'abspeed_options', array() );
+	$d = abspeed_defaults();
+	if ( is_array( $o ) && array_key_exists( $k, $o ) ) { return $o[ $k ]; }
+	return array_key_exists( $k, $d ) ? $d[ $k ] : 0;
+}
+/** Welche Formate sollen im Hintergrund erzeugt werden? */
+function abspeed_targets() {
+	$t = array();
+	if ( abspeed_raw( 'webp_old' ) ) { $t[] = 'webp'; }
+	if ( abspeed_raw( 'avif' ) && abspeed_raw( 'picture' ) ) { $t[] = 'avif'; } // AVIF nur mit <picture>-Rückfall (nicht jeder Browser kann es)
+	return $t;
+}
+function abspeed_img_keys() {
+	return array( 'webp', 'webp_old', 'avif', 'picture', 'png_webp', 'srcset_old', 'max_px', 'img_q', 'avif_q', 'shrink_px' );
+}
+/** Bild-Einstellungen aus $in (oder, wenn nicht enthalten, aus $old) säubern. */
+function abspeed_img_sanitize( $in, $old ) {
+	$d   = abspeed_defaults();
+	$out = array();
+	foreach ( array( 'webp', 'webp_old', 'avif', 'picture', 'png_webp', 'srcset_old' ) as $k ) {
+		if ( is_array( $in ) && array_key_exists( $k, $in ) ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
+		elseif ( is_array( $old ) && array_key_exists( $k, $old ) ) { $out[ $k ] = $old[ $k ]; }
+		else { $out[ $k ] = $d[ $k ]; }
+	}
+	$num = array( 'max_px' => array( 0, 800, 8000 ), 'img_q' => array( 82, 40, 100 ), 'avif_q' => array( 55, 20, 90 ), 'shrink_px' => array( 1920, 800, 6000 ) );
+	foreach ( $num as $k => $r ) {
+		if ( is_array( $in ) && array_key_exists( $k, $in ) ) {
+			$v = (int) $in[ $k ];
+			$out[ $k ] = ( $k === 'max_px' && $v <= 0 ) ? 0 : max( $r[1], min( $r[2], $v > 0 ? $v : $r[0] ) );
+		} elseif ( is_array( $old ) && array_key_exists( $k, $old ) ) { $out[ $k ] = $old[ $k ]; }
+		else { $out[ $k ] = $r[0]; }
+	}
+	return $out;
+}
+function abspeed_quality( $fmt ) {
+	$k = $fmt === 'avif' ? 'avif_q' : 'img_q';
+	$v = (int) abspeed_raw( $k );
+	return $v > 0 ? $v : ( $fmt === 'avif' ? 55 : 82 );
+}
+
+/* ---------- Neue Uploads: Zwischengrößen als WebP (über den WordPress-Filter) ---------- */
 add_filter( 'image_editor_output_format', 'abspeed_webp_output_format', 20 );
 function abspeed_webp_output_format( $formats ) {
 	if ( ! abspeed_opt( 'webp' ) || ! is_array( $formats ) || ! abspeed_webp_supported() ) { return $formats; }
 	if ( empty( $formats['image/jpeg'] ) ) { $formats['image/jpeg'] = 'image/webp'; } // nur JPEG (Fotos); PNG-Grafiken mit Schrift bleiben PNG
 	return $formats;
 }
+add_filter( 'wp_editor_set_quality', function ( $q, $mime ) {
+	if ( $mime === 'image/webp' && abspeed_raw( 'webp' ) ) { return abspeed_quality( 'webp' ); }
+	return $q;
+}, 20, 2 );
 
 /* ---------- srcset für alte Bilder ---------- */
 /** Mediathek-ID zu einer Upload-Adresse (auch für Zwischengrößen „-300x200“ und „-scaled“). Ergebnisse werden gemerkt. */
@@ -84,15 +162,84 @@ function abspeed_srcset_old( $tag ) {
 	return ( is_string( $new ) && $new !== '' ) ? $new : $tag;
 }
 
-/* ---------- Vorhandene Bilder als WebP: Umwandlung im Hintergrund ---------- */
+
+/* ---------- Kodieren: eigener Encoder (Imagick, sonst GD) – unabhängig von der WordPress-Version ---------- */
+/**
+ * $src (JPEG/PNG) → $dest im Format $fmt ('webp'|'avif').
+ * $lossless: nur für WebP (PNG-Grafiken bleiben Pixel für Pixel gleich, auch Schrift).
+ * Handyfotos werden nach EXIF gedreht, das Farbprofil bleibt erhalten. Gibt true/false zurück.
+ */
+function abspeed_encode( $src, $dest, $fmt, $quality, $lossless = false ) {
+	$fmt = $fmt === 'avif' ? 'avif' : 'webp';
+	if ( class_exists( 'Imagick' ) ) {
+		try {
+			if ( Imagick::queryFormats( strtoupper( $fmt ) ) ) {
+				$im = new Imagick();
+				$im->readImage( $src . '[0]' ); // nur das erste Einzelbild
+				$o = (int) $im->getImageOrientation();
+				$deg = array( 3 => 180, 6 => 90, 8 => 270 );
+				if ( isset( $deg[ $o ] ) ) { $im->rotateImage( new ImagickPixel( 'none' ), $deg[ $o ] ); }
+				$im->setImageOrientation( Imagick::ORIENTATION_TOPLEFT );
+				$icc = '';
+				try { $icc = (string) $im->getImageProfile( 'icc' ); } catch ( Throwable $e ) { $icc = ''; }
+				$im->stripImage();
+				if ( $icc !== '' ) { try { $im->profileImage( 'icc', $icc ); } catch ( Throwable $e ) { } }
+				$im->setImageFormat( $fmt );
+				/* verlustfrei heißt bei Imagick: Qualität 100 (bei weniger rechnet es „fast verlustfrei“ mit leichten Abweichungen) */
+				$im->setImageCompressionQuality( ( $fmt === 'webp' && $lossless ) ? 100 : max( 1, min( 100, (int) $quality ) ) );
+				if ( $fmt === 'webp' ) {
+					$im->setOption( 'webp:lossless', $lossless ? 'true' : 'false' );
+					$im->setOption( 'webp:method', '4' );
+				} else {
+					$im->setOption( 'heic:speed', '6' ); // schneller kodieren (Server-Last)
+				}
+				$ok = $im->writeImage( $dest );
+				$im->clear();
+				if ( $ok && is_file( $dest ) && filesize( $dest ) > 0 ) { return true; }
+				@unlink( $dest );
+			}
+		} catch ( Throwable $e ) { @unlink( $dest ); }
+	}
+	/* GD */
+	$mime = function_exists( 'getimagesize' ) ? (string) ( @getimagesize( $src )['mime'] ?? '' ) : '';
+	if ( $mime === 'image/jpeg' && function_exists( 'imagecreatefromjpeg' ) ) { $im = @imagecreatefromjpeg( $src ); }
+	elseif ( $mime === 'image/png' && function_exists( 'imagecreatefrompng' ) ) { $im = @imagecreatefrompng( $src ); }
+	else { return false; }
+	if ( ! $im ) { return false; }
+	if ( function_exists( 'imagepalettetotruecolor' ) ) { @imagepalettetotruecolor( $im ); }
+	if ( $mime === 'image/jpeg' && function_exists( 'exif_read_data' ) ) {
+		$ex  = @exif_read_data( $src );
+		$ang = array( 3 => 180, 6 => -90, 8 => 90 );
+		if ( ! empty( $ex['Orientation'] ) && isset( $ang[ (int) $ex['Orientation'] ] ) ) {
+			$rot = @imagerotate( $im, $ang[ (int) $ex['Orientation'] ], 0 );
+			if ( $rot ) { $im = $rot; }
+		}
+	}
+	@imagealphablending( $im, false );
+	@imagesavealpha( $im, true );
+	$ok = false;
+	if ( $fmt === 'webp' && function_exists( 'imagewebp' ) ) {
+		if ( $lossless ) {
+			if ( ! defined( 'IMG_WEBP_LOSSLESS' ) ) { $im = null; return false; } // ohne verlustfrei lieber gar nicht
+			$ok = @imagewebp( $im, $dest, IMG_WEBP_LOSSLESS );
+		} else { $ok = @imagewebp( $im, $dest, max( 1, min( 100, (int) $quality ) ) ); }
+	} elseif ( $fmt === 'avif' && function_exists( 'imageavif' ) ) {
+		$ok = @imageavif( $im, $dest, max( 1, min( 100, (int) $quality ) ), 6 );
+	}
+	$im = null;
+	if ( $ok && is_file( $dest ) && filesize( $dest ) > 0 ) { return true; }
+	@unlink( $dest );
+	return false;
+}
+
+/* ---------- Vorhandene Bilder: Umwandlung im Hintergrund (WebP, AVIF) ---------- */
 add_filter( 'cron_schedules', function ( $s ) {
 	$s['abspeed_5min'] = array( 'interval' => 300, 'display' => '1AB Speed alle 5 Minuten' );
 	return $s;
 } );
 add_action( 'abspeed_webp_cron', 'abspeed_webp_batch' );
 add_action( 'admin_init', function () {
-	$o = get_option( 'abspeed_options', array() );
-	$on = is_array( $o ) && ! empty( $o['webp_old'] );
+	$on   = (bool) abspeed_targets();
 	$next = wp_next_scheduled( 'abspeed_webp_cron' );
 	if ( $on && ! $next ) { wp_schedule_event( time() + 120, 'abspeed_5min', 'abspeed_webp_cron' ); }
 	if ( ! $on && $next ) { wp_clear_scheduled_hook( 'abspeed_webp_cron' ); }
@@ -114,45 +261,58 @@ function abspeed_attachment_files( $id ) {
 	return array_values( array_unique( $files ) );
 }
 
-/** Eine Datei umwandeln. Gibt eingesparte Bytes zurück (0 = übersprungen, -1 = Fehler). */
-function abspeed_webp_convert_file( $src ) {
-	if ( ! preg_match( '/\.(jpe?g|png)$/i', $src ) || ! is_file( $src ) || is_file( $src . '.webp' ) ) { return 0; }
+/** Eine Datei in ein Format umwandeln. Gibt eingesparte Bytes zurück (0 = übersprungen, -1 = Fehler). */
+function abspeed_convert_file( $src, $fmt ) {
+	$ext = strtolower( pathinfo( $src, PATHINFO_EXTENSION ) );
+	if ( ! in_array( $ext, array( 'jpg', 'jpeg', 'png' ), true ) || ! is_file( $src ) ) { return 0; }
+	$png = $ext === 'png';
+	if ( $png && ( $fmt !== 'webp' || ! abspeed_raw( 'png_webp' ) ) ) { return 0; } // PNG nur als verlustfreies WebP
+	$dest = $src . '.' . $fmt;
+	if ( is_file( $dest ) ) { return 0; }
 	$size = @getimagesize( $src );
-	if ( ! $size || $size[0] * $size[1] > ABSPEED_WEBP_MAX_PIXELS ) { return 0; }
-	$ed = wp_get_image_editor( $src );
-	if ( is_wp_error( $ed ) ) { return -1; }
-	if ( method_exists( $ed, 'maybe_exif_rotate' ) ) { $ed->maybe_exif_rotate(); } // Handyfotos: WebP kennt keine EXIF-Drehung
-	$tmp = $src . '.abspeed-tmp.webp';
-	$res = $ed->save( $tmp, 'image/webp' );
-	if ( is_wp_error( $res ) || empty( $res['path'] ) || ! is_file( $res['path'] ) ) { @unlink( $tmp ); return -1; }
-	$new = (int) filesize( $res['path'] );
+	$maxp = $fmt === 'avif' ? 12000000 : ABSPEED_WEBP_MAX_PIXELS;
+	if ( ! $size || $size[0] * $size[1] > $maxp ) { return 0; }
+	if ( function_exists( 'wp_raise_memory_limit' ) ) { wp_raise_memory_limit( 'image' ); }
+	$tmp = $src . '.abspeed-tmp.' . $fmt;
+	$ok  = abspeed_encode( $src, $tmp, $fmt, abspeed_quality( $fmt ), $png );
+	if ( ! $ok || ! is_file( $tmp ) || ! abspeed_fmt_valid( $tmp, $fmt ) ) { @unlink( $tmp ); return -1; }
+	$new = (int) filesize( $tmp );
 	$old = (int) filesize( $src );
-	if ( $new <= 0 || $new >= $old ) { @unlink( $res['path'] ); return 0; } // größer als das Original: nicht verwenden
-	if ( ! @rename( $res['path'], $src . '.webp' ) ) { @unlink( $res['path'] ); return -1; }
+	/* PNG: erst ab 10 % kleiner lohnt es sich; sonst: nur wenn kleiner */
+	if ( $new <= 0 || $new >= ( $png ? (int) ( $old * 0.9 ) : $old ) ) { @unlink( $tmp ); return 0; }
+	if ( ! @rename( $tmp, $dest ) ) { @unlink( $tmp ); return -1; }
 	return $old - $new;
 }
 
-/** Eine Portion umwandeln (höchstens ~20 Sekunden). Fortschritt in Option abspeed_webp_state. */
+/** Eine Portion umwandeln (höchstens ~$budget Sekunden). Fortschritt in Option abspeed_webp_state. */
 function abspeed_webp_batch( $budget = 20 ) {
 	global $wpdb;
-	$o = get_option( 'abspeed_options', array() );
-	if ( ! is_array( $o ) || empty( $o['webp_old'] ) || ( defined( 'ABSPEED_OFF' ) && ABSPEED_OFF ) ) { return 'aus'; }
+	$targets = abspeed_targets();
+	if ( ! $targets || ( defined( 'ABSPEED_OFF' ) && ABSPEED_OFF ) ) { return 'aus'; }
 	if ( function_exists( 'abspeed_busy' ) && abspeed_busy() ) { return 'Sicherung läuft'; }
-	if ( ! abspeed_webp_supported() ) { abspeed_webp_state( array( 'msg' => 'Server kann kein WebP schreiben.' ) ); return 'kein WebP'; }
-	$up = wp_upload_dir( null, false );
+	$sup = array();
+	foreach ( $targets as $f ) { if ( abspeed_fmt_supported( $f ) ) { $sup[] = $f; } }
+	if ( ! $sup ) { abspeed_webp_state( array( 'msg' => 'Server kann ' . strtoupper( implode( '/', $targets ) ) . ' nicht schreiben.' ) ); return 'kein Format'; }
+	$up   = wp_upload_dir( null, false );
 	$free = function_exists( 'disk_free_space' ) ? @disk_free_space( $up['basedir'] ) : false;
 	if ( $free !== false && $free < ABSPEED_WEBP_MIN_FREE ) { abspeed_webp_state( array( 'msg' => 'Pause: weniger als 1 GB Speicher frei.' ) ); return 'wenig Platz'; }
 	if ( get_transient( 'abspeed_webp_lock' ) ) { return 'läuft schon'; }
 	set_transient( 'abspeed_webp_lock', 1, 120 );
-	if ( ! function_exists( 'wp_get_image_editor' ) ) { require_once ABSPATH . WPINC . '/media.php'; }
+	if ( function_exists( 'set_time_limit' ) ) { @set_time_limit( 90 ); }
 	$st  = abspeed_webp_state();
+	$sig = implode( ',', $sup ) . ( abspeed_raw( 'png_webp' ) ? '+png' : '' );
+	if ( $st['sig'] !== $sig ) { $st['sig'] = $sig; $st['last'] = 0; $st['done'] = 0; } // anderes Format/PNG dazugeschaltet: von vorn prüfen (Vorhandenes wird übersprungen)
 	$t0  = microtime( true );
 	$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type='attachment' AND post_mime_type IN ('image/jpeg','image/png') AND ID > %d ORDER BY ID ASC LIMIT 25", (int) $st['last'] ) );
 	foreach ( $ids as $id ) {
 		foreach ( abspeed_attachment_files( (int) $id ) as $f ) {
-			$r = abspeed_webp_convert_file( $f );
-			if ( $r > 0 ) { $st['files']++; $st['saved'] += $r; } elseif ( $r < 0 ) { $st['errors']++; }
-			if ( microtime( true ) - $t0 > $budget ) { break 2; }
+			foreach ( $sup as $fmt ) {
+				$r = abspeed_convert_file( $f, $fmt );
+				if ( $r > 0 ) {
+					if ( $fmt === 'avif' ) { $st['avif_files']++; $st['avif_saved'] += $r; } else { $st['files']++; $st['saved'] += $r; }
+				} elseif ( $r < 0 ) { $st['errors']++; }
+				if ( microtime( true ) - $t0 > $budget ) { break 3; }
+			}
 		}
 		$st['last'] = (int) $id; // Bild fertig
 	}
@@ -164,38 +324,136 @@ function abspeed_webp_batch( $budget = 20 ) {
 }
 function abspeed_webp_state( $set = null ) {
 	$st = get_option( 'abspeed_webp_state', array() );
-	$st = array_merge( array( 'last' => 0, 'files' => 0, 'saved' => 0, 'errors' => 0, 'done' => 0, 'ts' => 0, 'msg' => '' ), is_array( $st ) ? $st : array() );
+	$st = array_merge( array( 'last' => 0, 'files' => 0, 'saved' => 0, 'avif_files' => 0, 'avif_saved' => 0, 'errors' => 0, 'done' => 0, 'ts' => 0, 'msg' => '', 'sig' => '' ), is_array( $st ) ? $st : array() );
 	if ( is_array( $set ) ) { $st = array_merge( $st, $set ); update_option( 'abspeed_webp_state', $st, false ); }
 	return $st;
 }
-/* Bild gelöscht: WebP-Geschwister mit löschen */
-add_action( 'delete_attachment', function ( $id ) {
-	foreach ( abspeed_attachment_files( (int) $id ) as $f ) { if ( is_file( $f . '.webp' ) ) { @unlink( $f . '.webp' ); } }
-} );
+/** Alle erzeugten Geschwister (.webp/.avif) einer Mediathek-Datei löschen */
+function abspeed_drop_siblings( $id ) {
+	$n = 0;
+	foreach ( abspeed_attachment_files( (int) $id ) as $f ) {
+		foreach ( array( 'webp', 'avif' ) as $x ) { if ( is_file( $f . '.' . $x ) && @unlink( $f . '.' . $x ) ) { $n++; } }
+	}
+	return $n;
+}
+/* Bild gelöscht: Geschwister mit löschen */
+add_action( 'delete_attachment', function ( $id ) { abspeed_drop_siblings( (int) $id ); } );
+/* Bild neu berechnet oder bearbeitet (gleiche Dateinamen werden überschrieben): alte Geschwister wären veraltet */
+add_filter( 'wp_generate_attachment_metadata', function ( $meta, $id ) {
+	abspeed_drop_siblings( (int) $id );
+	return $meta;
+}, 99, 2 );
 
-/* ---------- WebP ausliefern ---------- */
-/** In einem HTML-Stück Upload-Adressen (.jpg/.png) durch .jpg.webp ersetzen, wo die Datei existiert. */
-function abspeed_webp_html( $html ) {
-	if ( ! abspeed_opt( 'webp_old' ) || ! is_string( $html ) || get_option( 'abspeed_webp_broken' ) ) { return $html; }
+/* ---------- Ausliefern: WebP-Adressen einsetzen oder <picture> mit AVIF/WebP ---------- */
+/** Wird bei WebP- oder AVIF-Auslieferung gebraucht? */
+function abspeed_img_active() {
+	return abspeed_opt( 'webp_old' ) || ( abspeed_opt( 'picture' ) && abspeed_opt( 'avif' ) );
+}
+/** Gibt es zu dieser Datei ein (nicht veraltetes) Geschwister im Format $fmt? Ergebnis wird je Anfrage gemerkt. */
+function abspeed_has_sibling( $file, $fmt ) {
+	static $memo = array();
+	$s = $file . '.' . $fmt;
+	if ( isset( $memo[ $s ] ) ) { return $memo[ $s ]; }
+	$ok = is_file( $s ) && @filemtime( $s ) >= (int) @filemtime( $file ) - 2; // nach einer Bildänderung nie das alte Geschwister
+	return $memo[ $s ] = $ok;
+}
+/** Upload-Adresse (ohne Schema) → Dateipfad oder '' */
+function abspeed_url_to_file( $u, $base, $dir ) {
+	$u = preg_replace( '#^https?:#i', '', preg_replace( '/[?#].*$/', '', html_entity_decode( $u ) ) );
+	if ( strpos( $u, $base . '/' ) !== 0 ) { return ''; }
+	$rel = rawurldecode( substr( $u, strlen( $base ) ) );
+	if ( strpos( $rel, '..' ) !== false || ! preg_match( '/\.(jpe?g|png)$/i', $rel ) ) { return ''; }
+	return $dir . $rel;
+}
+
+function abspeed_img_html( $html ) {
+	if ( ! is_string( $html ) ) { return $html; }
+	$wo  = abspeed_opt( 'webp_old' ) && ! get_option( 'abspeed_webp_broken' );
+	$pic = (bool) abspeed_opt( 'picture' );
+	$av  = $pic && abspeed_opt( 'avif' ) && ! get_option( 'abspeed_avif_broken' );
+	if ( ! $wo && ! $av ) { return $html; }
 	$up = wp_upload_dir( null, false );
 	if ( empty( $up['baseurl'] ) || empty( $up['basedir'] ) ) { return $html; }
 	$base = preg_replace( '#^https?:#i', '', $up['baseurl'] );
 	if ( strpos( $html, $base ) === false ) { return $html; }
-	$q   = preg_quote( $base, '#' );
 	$dir = $up['basedir'];
-	$cb  = function ( $m ) use ( $dir, $base ) {
-		$rel = rawurldecode( substr( $m[2], strlen( $base ) ) );
-		if ( strpos( $rel, '..' ) !== false ) { return $m[0]; }
-		return is_file( $dir . $rel . '.webp' ) ? $m[1] . $m[2] . '.webp' : $m[0];
-	};
-	/* nur in <img> und <source> (src, srcset, data-src …) – Links (<a href>) auf das Original bleiben */
-	$r = preg_replace_callback( '#<(?:img|source)\b[^>]*>#i', function ( $t ) use ( $q, $cb ) {
-		$x = preg_replace_callback( '#(?:https?:)?(' . $q . '/[^"\'\s,]+?\.(?:jpe?g|png))(?=[\s"\',])#i', function ( $m ) use ( $cb ) {
-			return $cb( array( $m[0], '', $m[1] ) ) === $m[0] ? $m[0] : $m[0] . '.webp';
+	if ( ! $pic ) { return abspeed_img_swap( $html, $base, $dir ); }
+	return abspeed_img_picture( $html, $base, $dir, $av, $wo );
+}
+/** Alias für ältere Aufrufer */
+function abspeed_webp_html( $html ) { return abspeed_img_html( $html ); }
+
+/** Ohne <picture>: Adressen in <img>/<source> (src, srcset …) durch .webp ersetzen, wo die Datei existiert. Links (<a href>) bleiben. */
+function abspeed_img_swap( $html, $base, $dir ) {
+	$q = preg_quote( $base, '#' );
+	$r = preg_replace_callback( '#<(?:img|source)\b[^>]*>#i', function ( $t ) use ( $q, $base, $dir ) {
+		$x = preg_replace_callback( '#(?:https?:)?(' . $q . '/[^"\'\s,]+?\.(?:jpe?g|png))(?=[\s"\',])#i', function ( $m ) use ( $base, $dir ) {
+			$f = abspeed_url_to_file( $m[1], $base, $dir );
+			return ( $f !== '' && abspeed_has_sibling( $f, 'webp' ) ) ? $m[0] . '.webp' : $m[0];
 		}, $t[0] );
 		return is_string( $x ) ? $x : $t[0];
 	}, $html );
 	return is_string( $r ) ? $r : $html;
+}
+
+/** Mit <picture>: <img> bleibt unverändert, davor kommen <source>-Zeilen für AVIF und WebP. Ältere Browser nehmen das <img>. */
+function abspeed_img_picture( $html, $base, $dir, $av, $wo ) {
+	$keep = array();
+	/* schon vorhandene <picture>-Blöcke und <noscript> nicht anfassen */
+	$m = preg_replace_callback( '#<(picture|noscript)\b[^>]*>.*?</\1\s*>#is', function ( $x ) use ( &$keep ) { $keep[] = $x[0]; return "\x01ABSPIC" . ( count( $keep ) - 1 ) . "\x01"; }, $html );
+	if ( ! is_string( $m ) ) { return $html; }
+	$made = 0;
+	$out = preg_replace_callback( '#<img\b[^>]*>#i', function ( $t ) use ( $base, $dir, $av, $wo, &$made ) {
+		$tag = $t[0];
+		if ( function_exists( 'abspeed_excluded' ) && abspeed_excluded( $tag ) ) { return $tag; }
+		if ( stripos( $tag, 'data-no-picture' ) !== false ) { return $tag; }
+		if ( ! preg_match( '/\ssrc=(["\'])(.*?)\1/is', $tag, $s ) ) { return $tag; }
+		/* Kandidaten: src + alle srcset-Einträge */
+		$cands = array();
+		$has_set = preg_match( '/\ssrcset=(["\'])(.*?)\1/is', $tag, $ss ) && trim( $ss[2] ) !== '';
+		if ( $has_set ) {
+			foreach ( explode( ',', html_entity_decode( $ss[2] ) ) as $part ) {
+				$part = trim( $part );
+				if ( $part === '' ) { continue; }
+				$bits = preg_split( '/\s+/', $part, 2 );
+				$cands[] = array( $bits[0], isset( $bits[1] ) ? $bits[1] : '' );
+			}
+		} else {
+			$cands[] = array( html_entity_decode( $s[2] ), '' );
+		}
+		if ( ! $cands ) { return $tag; }
+		$srcs = array();
+		foreach ( array( 'avif' => $av, 'webp' => $wo ) as $fmt => $on ) {
+			if ( ! $on ) { continue; }
+			$list = array();
+			foreach ( $cands as $c ) {
+				$f = abspeed_url_to_file( $c[0], $base, $dir );
+				if ( $f === '' || ! abspeed_has_sibling( $f, $fmt ) ) { $list = array(); break; } // lückenlos oder gar nicht (sonst läge die Auswahl der Größen falsch)
+				$list[] = $c[0] . '.' . $fmt . ( $c[1] !== '' ? ' ' . $c[1] : '' );
+			}
+			if ( $list ) { $srcs[ $fmt ] = implode( ', ', $list ); }
+		}
+		if ( ! $srcs ) { return $tag; }
+		$sizes = '';
+		if ( $has_set && preg_match( '/\ssizes=(["\'])(.*?)\1/is', $tag, $sz ) ) {
+			$sizes = trim( preg_replace( '/^\s*auto\s*,?\s*/i', '', html_entity_decode( $sz[2] ) ) ); // „auto“ gilt nur für <img>
+		}
+		$h = '<picture class="abspeed-pic">';
+		foreach ( $srcs as $fmt => $set ) {
+			$h .= '<source type="image/' . $fmt . '" srcset="' . esc_attr( $set ) . '"' . ( $sizes !== '' ? ' sizes="' . esc_attr( $sizes ) . '"' : '' ) . '>';
+		}
+		$made++;
+		return $h . $tag . '</picture>';
+	}, $m );
+	if ( ! is_string( $out ) ) { return $html; }
+	if ( $made && stripos( $out, '</head>' ) !== false ) {
+		$out = preg_replace( '#</head>#i', '<style id="abspeed-pic-css">picture.abspeed-pic{display:contents}</style></head>', $out, 1 );
+	}
+	if ( $keep ) {
+		$r = preg_replace_callback( '/\x01ABSPIC(\d+)\x01/', function ( $x ) use ( $keep ) { return $keep[ (int) $x[1] ]; }, $out );
+		$out = is_string( $r ) ? $r : $html;
+	}
+	return $out;
 }
 
 /* Selbsttest beim Einschalten: wird eine .webp-Datei aus uploads mit dem richtigen Typ ausgeliefert? */
@@ -219,6 +477,25 @@ function abspeed_webp_selftest() {
 	delete_option( 'abspeed_webp_broken' );
 	return 'ok';
 }
+/** Selbsttest AVIF: gibt der Server .avif mit dem richtigen Typ aus? (Ohne richtigen Typ zeigen manche Browser nichts an.) */
+function abspeed_avif_selftest() {
+	$up = wp_upload_dir( null, false );
+	if ( empty( $up['basedir'] ) ) { return 'Uploads-Ordner nicht gefunden.'; }
+	$dir = $up['basedir'] . '/1ab-speed-css';
+	wp_mkdir_p( $dir );
+	@file_put_contents( $dir . '/probe.avif', "\0\0\0\x1c" . 'ftypavif' . "\0\0\0\0avifmif1miaf" );
+	$r = wp_remote_get( $up['baseurl'] . '/1ab-speed-css/probe.avif?t=' . time(), array( 'timeout' => 10 ) );
+	if ( is_wp_error( $r ) ) { delete_option( 'abspeed_avif_broken' ); return 'ok (Server erreicht sich selbst nicht, kein Beweis für einen Fehler)'; }
+	$code = (int) wp_remote_retrieve_response_code( $r );
+	$ct   = (string) wp_remote_retrieve_header( $r, 'content-type' );
+	if ( $code !== 200 || ( $ct !== '' && stripos( $ct, 'avif' ) === false ) ) {
+		$msg = 'AVIF-Datei nicht richtig ausgeliefert (Antwort ' . $code . ', Typ ' . ( $ct ? $ct : '–' ) . '). Beim Hoster den Typ image/avif für .avif eintragen lassen.';
+		update_option( 'abspeed_avif_broken', $msg, false );
+		return $msg;
+	}
+	delete_option( 'abspeed_avif_broken' );
+	return 'ok';
+}
 
 /* ---------- Bilder-Check für die Auswertung ---------- */
 /** Gibt Zeilen im Format von abspeed_check() zurück. $body = HTML der Startseite (oder ''). */
@@ -226,8 +503,8 @@ function abspeed_image_report( $body = '' ) {
 	global $wpdb;
 	$r = array();
 	$webp = abspeed_webp_supported();
-	$avif = function_exists( 'wp_image_editor_supports' ) && wp_image_editor_supports( array( 'mime_type' => 'image/avif' ) );
-	$r[] = abspeed_check( 'Server kann WebP / AVIF erzeugen', $webp ? 'ok' : 'warn', ( $webp ? 'WebP ja' : 'WebP nein' ) . ', ' . ( $avif ? 'AVIF ja' : 'AVIF nein' ), $webp ? ( abspeed_opt( 'webp' ) ? '' : 'Einstellung „Neue Uploads als WebP“ einschalten.' ) : 'Beim Hoster Imagick oder GD mit WebP-Unterstützung erfragen.' );
+	$avif = abspeed_avif_supported();
+	$r[] = abspeed_check( 'Server kann WebP / AVIF erzeugen', $webp ? 'ok' : 'warn', ( $webp ? 'WebP ja' : 'WebP nein' ) . ', ' . ( $avif ? 'AVIF ja' : 'AVIF nein' ), $webp ? ( abspeed_opt( 'webp' ) ? '' : 'Einstellung „Neue Uploads als WebP“ einschalten (Reiter Bilder).' ) : 'Beim Hoster Imagick oder GD mit WebP-Unterstützung erfragen.' );
 	$thr = (int) apply_filters( 'big_image_size_threshold', 2560, array( 0, 0 ), '', 0 );
 	$r[] = abspeed_check( 'Höchstgröße neuer Uploads', $thr && $thr <= 2560 ? 'ok' : 'info', $thr ? $thr . ' px' : 'keine Begrenzung', $thr > 2000 ? 'Für Blogbilder reichen meist 1920 px (Einstellung „Höchstgröße neuer Uploads“).' : '' );
 	/* Größte Bilder in der Mediathek (die neuesten 3000 Bilder) */
@@ -245,11 +522,11 @@ function abspeed_image_report( $body = '' ) {
 	foreach ( array_slice( $top, 0, 5, true ) as $f => $sz ) { $list[] = basename( $f ) . ' (' . size_format( $sz ) . ')'; }
 	$r[] = abspeed_check( 'Mediathek: Bilddateien über 500 KB', $big === 0 ? 'ok' : ( $big < 20 ? 'info' : 'warn' ), $big . ' von ' . $n . ( $list ? ': ' . implode( ', ', $list ) : '' ), $big ? 'Große Originale werden nur geladen, wenn sie direkt eingebunden sind; „srcset für alte Bilder“ und WebP helfen.' : '' );
 	$st = abspeed_webp_state();
-	if ( abspeed_opt( 'webp_old' ) || $st['files'] ) {
+	if ( abspeed_raw( 'webp_old' ) || abspeed_raw( 'avif' ) || $st['files'] || $st['avif_files'] ) {
 		$tot = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='attachment' AND post_mime_type IN ('image/jpeg','image/png')" );
 		$doneN = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='attachment' AND post_mime_type IN ('image/jpeg','image/png') AND ID <= %d", (int) $st['last'] ) );
 		$broken = get_option( 'abspeed_webp_broken' );
-		$r[] = abspeed_check( 'WebP für vorhandene Bilder', $broken ? 'bad' : ( $st['done'] ? 'ok' : 'info' ), $doneN . ' von ' . $tot . ' Bildern geprüft, ' . (int) $st['files'] . ' WebP-Dateien, ' . size_format( (int) $st['saved'] ) . ' kleiner' . ( $st['errors'] ? ', ' . (int) $st['errors'] . ' Fehler' : '' ), $broken ? $broken : (string) $st['msg'] );
+		$r[] = abspeed_check( 'WebP für vorhandene Bilder', ( $broken || get_option( 'abspeed_avif_broken' ) ) ? 'bad' : ( $st['done'] ? 'ok' : 'info' ), $doneN . ' von ' . $tot . ' Bildern geprüft, ' . (int) $st['files'] . ' WebP-Dateien (' . size_format( (int) $st['saved'] ) . ' gespart)' . ( $st['avif_files'] ? ', ' . (int) $st['avif_files'] . ' AVIF-Dateien (' . size_format( (int) $st['avif_saved'] ) . ' gespart)' : '' ) . ( $st['errors'] ? ', ' . (int) $st['errors'] . ' Fehler' : '' ), $broken ? $broken : ( get_option( 'abspeed_avif_broken' ) ? (string) get_option( 'abspeed_avif_broken' ) : (string) $st['msg'] ) );
 	}
 	if ( $body !== '' ) {
 		$base = preg_replace( '#^https?:#i', '', (string) $up['baseurl'] );
