@@ -104,6 +104,7 @@ function tierhilfe_bausteine() {
 	$bausteine = array(
 		'hero'            => tierhilfe_hat_hero() || $finde( '/\bth-hero\b/' ),
 		'start'           => $theme && ( tierhilfe_wert( 'start_kacheln' ) || tierhilfe_wert( 'start_schritte' ) ),
+		'titelbild'       => $einzeln && $id && has_post_thumbnail( $id ),
 		'karten'          => ! $einzeln || $theme,
 		'kommentare'      => $einzeln && $id && ( comments_open( $id ) || get_comments_number( $id ) > 0 ),
 		'tabelle'         => $finde( '/<table|wp:table/i' ),

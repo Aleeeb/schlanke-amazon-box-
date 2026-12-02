@@ -2,7 +2,7 @@
 /**
  * Tierhilfe – Inhalt einer Seite (für page.php und die Vorlagen „Volle Breite“ und „Video-Kopf“).
  *
- * Aufgabe: Titel (H1; nicht bei „Video-Kopf“, dort steht er im Hero), Inhalt, Seiten-Links, Kommentare.
+ * Aufgabe: Titel (H1; nicht bei „Video-Kopf“, dort steht er im Hero), Inhalt, Titelbild (abschaltbar), Seiten-Links, Kommentare.
  *
  * @package Tierhilfe
  */
@@ -18,6 +18,20 @@ while ( have_posts() ) :
 			<header class="th-artikel__kopf">
 				<?php the_title( '<h1 class="th-titel">', '</h1>' ); ?>
 			</header>
+		<?php endif; ?>
+		<?php if ( empty( $args['ohne_titel'] ) && tierhilfe_wert( 'seite_titelbild' ) && has_post_thumbnail() ) : ?>
+			<figure class="th-artikel__bild">
+				<?php
+				the_post_thumbnail(
+					'large',
+					array(
+						'loading'       => 'eager',
+						'fetchpriority' => 'high',
+						'sizes'         => '(min-width: 1200px) 800px, 100vw',
+					)
+				);
+				?>
+			</figure>
 		<?php endif; ?>
 		<div class="th-inhalt entry-content">
 			<?php

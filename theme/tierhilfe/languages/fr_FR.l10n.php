@@ -129,6 +129,7 @@ return array(
 		'Short, friendly notice about affiliate links.'    => 'Mention courte et aimable sur les liens affiliés.',
 		'Show date on posts'                               => 'Afficher la date des articles',
 		'Show featured image on posts'                     => 'Afficher l’image mise en avant des articles',
+		'Show featured image on pages'                     => 'Afficher l’image mise en avant des pages',
 		'Show hero on the theme front page'                => 'Afficher la bannière sur la page d’accueil du thème',
 		'Show latest posts as cards'                       => 'Afficher les derniers articles en cartes',
 		'Show search in the header'                        => 'Afficher la recherche dans l’en-tête',

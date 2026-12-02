@@ -129,6 +129,7 @@ return array(
 		'Short, friendly notice about affiliate links.'    => 'Aviso breve y amable sobre enlaces de afiliado.',
 		'Show date on posts'                               => 'Mostrar la fecha en las entradas',
 		'Show featured image on posts'                     => 'Mostrar la imagen destacada en las entradas',
+		'Show featured image on pages'                     => 'Mostrar la imagen destacada en las páginas',
 		'Show hero on the theme front page'                => 'Mostrar la cabecera en la portada del tema',
 		'Show latest posts as cards'                       => 'Mostrar las últimas entradas como tarjetas',
 		'Show search in the header'                        => 'Mostrar la búsqueda en la cabecera',

@@ -1,4 +1,4 @@
-# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.10
+# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.11
 
 Diese Datei beschreibt alle Design-Werte, CSS-Klassen, Vorlagen und Einstellungen des Themes.
 Sie ist für Menschen und für Claude gedacht: Wer etwas ändern will, findet hier, **wo** es steht.
@@ -154,6 +154,7 @@ Automatisch nimmt maulwurfhilfe.de Variante 1; jede Variante ist im Customizer m
 | `th_nach_oben` | janein | an | layout | Kleiner „Nach oben“-Knopf unten rechts (erscheint nur beim Hochscrollen) |
 | `th_bausteine_immer` | janein | aus | layout | Sicherheitsschalter: alle Bausteine auf jeder Seite laden |
 | `th_beitrag_titelbild` | janein | an | layout | Titelbild bei Beiträgen zeigen |
+| `th_seite_titelbild` | janein | an | layout | Titelbild bei Seiten zeigen (oben, unter der Überschrift) |
 | `th_beitrag_datum` | janein | an | layout | Datum bei Beiträgen zeigen |
 | `th_archiv_stil` | raster, liste | raster | layout | Archive und Suche |
 | `th_sl_handy` | unten, auswahl, aus | unten | handy | Seitenleiste am Handy |
