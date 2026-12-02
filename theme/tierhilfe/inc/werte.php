@@ -698,6 +698,12 @@ function tierhilfe_optionen() {
 			'bereich'  => 'layout',
 			'label'    => __( 'Show categories on posts', 'tierhilfe' ),
 		),
+		'autorenbox'       => array(
+			'typ'      => 'janein',
+			'standard' => true,
+			'bereich'  => 'layout',
+			'label'    => __( 'Show author box below posts', 'tierhilfe' ),
+		),
 		'toc_aktiv'         => array(
 			'typ'      => 'janein',
 			'standard' => true,

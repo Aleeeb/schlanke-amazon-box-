@@ -1,4 +1,4 @@
-# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.16
+# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.17
 
 Diese Datei beschreibt alle Design-Werte, CSS-Klassen, Vorlagen und Einstellungen des Themes.
 Sie ist für Menschen und für Claude gedacht: Wer etwas ändern will, findet hier, **wo** es steht.
@@ -158,6 +158,7 @@ Automatisch nimmt maulwurfhilfe.de Variante 1; jede Variante ist im Customizer m
 | `th_toc_seiten` | janein | an | layout | Auch auf Seiten (nicht nur bei Beiträgen) |
 | `th_toc_min` | zahl 2–10 | 4 | layout | Ab so vielen Überschriften |
 | `th_toc_ebenen` | 2, 3, 4 | 3 | layout | Tiefste Überschriftenebene (h2, h2–h3, h2–h4) |
+| `th_autorenbox` | janein | an | layout | Autorenbox unter Beiträgen (nur mit Profiltext des Autors; ersetzt StarBox, bei laufender StarBox still) |
 | `th_toc_titel` | text | leer | layout | Titel des Verzeichnisses (leer = „Contents“ übersetzt) |
 | `th_bausteine_immer` | janein | aus | layout | Sicherheitsschalter: alle Bausteine auf jeder Seite laden |
 | `th_beitrag_titelbild` | janein | an | layout | Titelbild bei Beiträgen zeigen |
@@ -210,6 +211,7 @@ Alle Klassen des Themes beginnen mit `th-`. Aufbau nach BEM-Art: `th-block`, `th
 | Hero-Blöcke | `fh-hero`, `mh-hero`, `al-hero`, `*-kachel*`, Links mit `btn`/`button` im Klassennamen | Fläche, Ecken, Pillen-Knöpfe, nie breiter als der Bildschirm |
 | Dank-Karte alt | `sh-danke` | wie `th-dank` |
 | Table of Contents Plus | `#toc_container`, `toc_title`, `toc_list`, `toc_number`, `toc_widget`, `toc_widget_list`, `toc_toggle` | Fläche, Leitfarbe, Tippflächen |
+| Autorenbox (Theme) | `th-autor`, `th-autor__bild`, `th-autor__label`, `th-autor__name`, `th-autor__bio`, `th-autor__mehr` | Karte mit rundem Foto, Name, Profiltext, Link „alle Beiträge“ |
 | StarBox | `abh_box`, `abh_tabs`, `abh_image`, `abh_name`, `abh_job`, `abh_description` | Fläche, runde Bilder, Tippflächen |
 | WordPress-Blöcke | `is-layout-flex|grid|flow|constrained`, `is-content-justification-*`, `has-text-align-*`, `has-*-font-size` | Ersatz für das Inline-CSS „global-styles“ (Abschnitt 8) |
 | WordPress-Palette | `has-<slug>-color`, `has-<slug>-background-color` (black, white, vivid-red, pale-cyan-blue … alle 12), Variablen `--wp--preset--color|spacing|font-size--*` | `css/farbklassen.css`: Originalfarben, Abstände und Größen wie bei WordPress |
@@ -275,7 +277,8 @@ Filter `tierhilfe_bausteine` (einzelne erzwingen) und `tierhilfe_bausteine_buend
 | `hero-bloecke.css` | 0,9 KB | Klassen `fh-`, `mh-`, `al-` im Inhalt |
 | `toc.css` | 1,7 KB | Wikipedia-artiges Verzeichnis (hängende Nummern). Einzelseite mit aktivem Table of Contents Plus, TOC-Widget aktiv oder `[toc`/`toc_` im Inhalt |
 | `verzeichnis.css` | 2,4 KB | Das Theme-Inhaltsverzeichnis `th-toc` (Wikipedia-Stil, aufklappbar ohne Skript) und das Widget; Beitrag mit Einstellung „im Text“ oder aktives Widget. Ersetzt `toc.css`, sobald das Plugin aus ist |
-| `starbox.css` | 0,6 KB | Beitrag mit aktiver StarBox oder `[starbox`/`abh_` im Inhalt |
+| `autorenbox.css` | 2,2 KB | Die Theme-Autorenbox `th-autor` (Karte, Foto mit Ring, Akzentstrich; mobil mittig) bei Beiträgen mit Einstellung „Autorenbox“ |
+| `starbox.css` | 0,6 KB | Beitrag mit aktiver StarBox oder `[starbox`/`abh_` im Inhalt. Fällt weg, sobald StarBox überall aus ist |
 | `fuss-wunsch.css` | 0,4 KB | Im Customizer (Footer) ist ein Schlusswunsch eingetragen: mittig, kursiv, unter dem Fußmenü |
 | `beitragsnav.css` | 1,4 KB | Einzelner Beitrag: „Entrada anterior / siguiente“ (`th-weiter`) als zwei helle Karten mit Pfeilen |
 | `fuss.css` | 0,9 KB | Immer (der Fuß steht überall): Links im Fuß einheitlich dezent unterstrichen, beim Zeigen weiß mit goldener Linie |

@@ -3,7 +3,7 @@
  * Tierhilfe – einzelner Beitrag.
  *
  * Aufgabe: Titel (das eine H1), Datum und Kategorien (abschaltbar), Titelbild (abschaltbar),
- * Inhalt in der Lesespalte (Plugins wie StarBox, TOC+, 1AB-Karten hängen sich hier selbst ein),
+ * Inhalt in der Lesespalte (1AB-Karten hängen sich hier selbst ein), Autorenbox,
  * Seiten-Links, Vor/Zurück, Kommentare. Seitenleiste nach Einstellung „Beiträge“.
  *
  * @package Tierhilfe
@@ -51,6 +51,7 @@ tierhilfe_rahmen_auf();
 				?>
 			</div>
 			<?php
+			tierhilfe_autorenbox();
 			the_post_navigation(
 				array(
 					'class'              => 'th-weiter',

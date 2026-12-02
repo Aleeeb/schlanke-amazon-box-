@@ -216,3 +216,32 @@ function tierhilfe_rahmen_zu() {
 	}
 	echo '</div>';
 }
+
+/**
+ * Autorenbox unter dem Beitrag: Foto, Name, Kurztext aus dem Profil, Link auf alle Beiträge. Ersetzt StarBox.
+ * Erscheint nur bei Beiträgen, wenn der Autor einen Profiltext hat. Läuft StarBox noch, bleibt das Theme still.
+ */
+function tierhilfe_autorenbox() {
+	if ( ! tierhilfe_wert( 'autorenbox' ) || ! is_singular( 'post' ) || class_exists( 'ABH_Classes_ObjController' ) || defined( 'ABH_VERSION' ) ) {
+		return;
+	}
+	$id   = (int) get_post_field( 'post_author', get_the_ID() );
+	$text = trim( (string) get_the_author_meta( 'description', $id ) );
+	if ( ! $id || '' === $text || ! apply_filters( 'tierhilfe_autorenbox_aktiv', true, $id ) ) {
+		return;
+	}
+	$name  = get_the_author_meta( 'display_name', $id );
+	$link  = get_author_posts_url( $id );
+	$foto  = get_avatar_url( $id, array( 'size' => 176 ) );
+	echo '<aside class="th-autor" aria-label="' . esc_attr__( 'About the author', 'tierhilfe' ) . '">';
+	if ( $foto ) {
+		echo '<img class="th-autor__bild" src="' . esc_url( $foto ) . '" width="88" height="88" alt="" loading="lazy" decoding="async">';
+	}
+	echo '<div class="th-autor__text">';
+	echo '<p class="th-autor__label">' . esc_html__( 'About the author', 'tierhilfe' ) . '</p>';
+	echo '<p class="th-autor__name"><a href="' . esc_url( $link ) . '" rel="author">' . esc_html( $name ) . '</a></p>';
+	echo '<div class="th-autor__bio">' . wp_kses_post( wpautop( $text ) ) . '</div>';
+	/* translators: %s: author name */
+	echo '<a class="th-autor__mehr" href="' . esc_url( $link ) . '">' . esc_html( sprintf( __( 'All posts by %s', 'tierhilfe' ), $name ) ) . ' <span aria-hidden="true">→</span></a>';
+	echo '</div></aside>';
+}

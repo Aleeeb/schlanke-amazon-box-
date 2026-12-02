@@ -127,6 +127,7 @@ function tierhilfe_bausteine() {
 		'fuss'            => true,
 		'oben'            => (bool) tierhilfe_wert( 'nach_oben' ),
 		'fuss-wunsch'     => '' !== trim( (string) tierhilfe_wert( 'fuss_wunsch' ) ),
+		'autorenbox'      => $einzeln && is_singular( 'post' ) && tierhilfe_wert( 'autorenbox' ),
 		'starbox'         => ( is_singular( 'post' ) && ( class_exists( 'ABH_Classes_ObjController' ) || defined( 'ABH_VERSION' ) ) ) || $finde( '/\[starbox|\babh_/' ),
 	);
 	// Knöpfe zuletzt: gelten für Hinweis-Widget, Produktknöpfe und Theme-Knöpfe und überschreiben deren Grundform.
