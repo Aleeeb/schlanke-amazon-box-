@@ -1,0 +1,28 @@
+/* Tierhilfe – Baustein verzeichnis.css: das vom Theme gebaute Inhaltsverzeichnis (inc/inhaltsverzeichnis.php), nach dem Vorbild von Wikipedia:
+   hellgraues Kästchen, zentrierter Titel mit [hide], hängende Nummern (umbrochene Zeilen beginnen unter dem Text), blaue Links; aufklappbar ohne Skript
+   (details). Dazu das Widget „Inhaltsverzeichnis“ in der Seitenleiste. Geladen von inc/bausteine.php auf Beiträgen und Seiten mit Verzeichnis oder bei aktivem Widget. */
+
+.th-toc{--toc-link:#0645ad;--toc-besucht:#54479b;display:table;max-width:100%;box-sizing:border-box;margin:0 0 1.6em;padding:.85rem 1.4rem 1rem 1.1rem;background:#f8f9fa;border:1px solid #c8ccd1;border-radius:8px;font-size:.93em;line-height:1.45}
+.th-toc__kopf{display:block;margin:0 0 .35rem;font-size:1.05em;font-weight:700;text-align:center;cursor:pointer;list-style:none}
+.th-toc__kopf::-webkit-details-marker{display:none}
+.th-toc__kopf:focus-visible{outline:2px solid var(--toc-link);outline-offset:3px;border-radius:2px}
+.th-toc__schalter{font-size:.84em;font-weight:400;color:var(--toc-link)}
+.th-toc__an,.th-toc details:not([open]) .th-toc__aus{display:none}
+.th-toc details:not([open]) .th-toc__an{display:inline}
+.th-toc details:not([open]) .th-toc__kopf{margin:0}
+.th-toc__liste{list-style:none;margin:0;padding:0}
+.th-toc__liste .th-toc__liste{padding-left:1.3rem}
+.th-toc__liste li{margin:0}
+.th-toc__liste a{display:block;padding:.18rem 0 .18rem 2.25em;text-indent:-2.25em;color:var(--toc-link);text-decoration:none}
+.th-toc__liste a:visited{color:var(--toc-besucht)}
+.th-toc__liste a:hover{text-decoration:underline}
+.th-toc__liste a:focus-visible{outline:2px solid var(--toc-link);outline-offset:1px;border-radius:2px}
+.th-toc__nr{display:inline-block;min-width:2em;text-indent:0;color:#202122}
+.th-inhalt :is(h2,h3,h4)[id]{scroll-margin-top:6rem}
+@media (pointer:coarse){.th-toc__liste a{padding-block:.5rem}}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+.th-toc-widget{--toc-link:var(--th-leit-dunkel);--toc-besucht:var(--th-leit-dunkel)}
+.th-seitenleiste .th-toc-widget .th-toc__liste li{border:0}
+.th-seitenleiste .th-toc-widget .th-toc__liste li>a{display:block;min-height:0;padding:.28rem 0 .28rem 2.25em;font-size:.92rem;color:var(--toc-link)}
+.th-seitenleiste .th-toc-widget .th-toc__liste li>a::after{content:none}
+.th-seitenleiste .th-toc-widget .th-toc__nr{color:var(--th-text-leise)}

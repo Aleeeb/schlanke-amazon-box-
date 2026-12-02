@@ -1,4 +1,4 @@
-# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.14
+# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.15
 
 Diese Datei beschreibt alle Design-Werte, CSS-Klassen, Vorlagen und Einstellungen des Themes.
 Sie ist für Menschen und für Claude gedacht: Wer etwas ändern will, findet hier, **wo** es steht.
@@ -15,6 +15,7 @@ Alles Sichtbare hängt an den Design-Werten unten. Wer sie ändert (Customizer, 
 | `functions.php` | Lädt nur die Teile aus `inc/` |
 | `inc/werte.php` | **Die eine Quelle:** Design-Werte, Farbpakete, Optionen, Prüffunktionen, CSS-Variablen |
 | `inc/widget-favoriten.php` | Widget „Tierhilfe: Lieblingsartikel“ (bis zu vier gewählte Artikel mit kleinem Bild, für den Fuß) |
+| `inc/inhaltsverzeichnis.php` | Inhaltsverzeichnis vom Theme (Ersatz für Table of Contents Plus): Sprungmarken, Kasten vor der ersten Überschrift, `[no_toc]`, Widget „Tierhilfe: Inhaltsverzeichnis“ |
 | `inc/einrichtung.php` | Theme-Funktionen, Menüpositionen, Widget-Bereiche, Körper-Klassen, Seitenleisten-Position |
 | `inc/laden.php` | CSS/JS einbinden, CSS-Variablen + @font-face inline (einziges Inline-CSS), Emoji/oEmbed/jquery-migrate aus, Block-CSS nur für genutzte Blöcke |
 | `inc/bausteine.php` | Entscheidet je Seite, welche Bausteine aus `css/` nötig sind, und liefert Kern + Bausteine als eine gecachte Datei aus |
@@ -153,6 +154,11 @@ Automatisch nimmt maulwurfhilfe.de Variante 1; jede Variante ist im Customizer m
 | `th_sl_mitlaufend` | janein | an | layout | Widgets in „Seitenleiste, mitlaufend“ bleiben beim Scrollen sichtbar |
 | `th_nach_oben` | janein | an | layout | Kleiner „Nach oben“-Knopf unten rechts (erscheint nur beim Hochscrollen) |
 | `th_beitrag_kategorien` | janein | aus | layout | Kategorien unter dem Beitragstitel (Datum: `th_beitrag_datum`, jetzt ebenfalls aus) |
+| `th_toc_aktiv` | janein | an | layout | Inhaltsverzeichnis im Text zeigen |
+| `th_toc_seiten` | janein | an | layout | Auch auf Seiten (nicht nur bei Beiträgen) |
+| `th_toc_min` | zahl 2–10 | 4 | layout | Ab so vielen Überschriften |
+| `th_toc_ebenen` | 2, 3, 4 | 3 | layout | Tiefste Überschriftenebene (h2, h2–h3, h2–h4) |
+| `th_toc_titel` | text | leer | layout | Titel des Verzeichnisses (leer = „Contents“ übersetzt) |
 | `th_bausteine_immer` | janein | aus | layout | Sicherheitsschalter: alle Bausteine auf jeder Seite laden |
 | `th_beitrag_titelbild` | janein | an | layout | Titelbild bei Beiträgen zeigen |
 | `th_seite_titelbild` | janein | an | layout | Titelbild bei Seiten zeigen (oben, unter der Überschrift) |
@@ -186,6 +192,7 @@ Alle Klassen des Themes beginnen mit `th-`. Aufbau nach BEM-Art: `th-block`, `th
 | Leinwand | `th-leinwand` (Inhalt ohne Breitenbegrenzung) |
 | Seitenleiste | `th-seitenleiste`, `th-widget`, `th-widget__titel`, `th-seitenleiste__fest` (+ `ist-mitlaufend`), `th-handy` (selbst an Widgets vergeben: am Handy sichtbar bei „Nur Widgets mit th-handy“) |
 | Lieblingsartikel | `th-favoriten`, `th-fav`, `th-fav__bild` (+ `th-fav__bild--leer`), `th-fav__titel` |
+| Inhaltsverzeichnis | `th-toc` (Kasten, `<details>`), `th-toc__kopf`, `th-toc__titel`, `th-toc__schalter`, `th-toc__liste`, `th-toc__nr`; Widget `th-toc-widget` |
 | Nach oben | `th-oben` (+ `ist-sichtbar`; ein Link `#top` aus `tierhilfe_nach_oben_knopf()` in `inc/laden.php`) |
 | Suche | `th-suche`, `th-suche__feld`, `th-suche__knopf` |
 | Footer | `th-fuss`, `th-fuss__spalten`, `th-fuss__spalten--1…4`, `th-fuss__spalte`, `th-fuss__ersatz`, `th-fuss__name`, `th-fuss__leiste`, `th-fuss__nav`, `th-fuss__menue`, `th-fuss__copyright` |
@@ -267,6 +274,7 @@ Filter `tierhilfe_bausteine` (einzelne erzwingen) und `tierhilfe_bausteine_buend
 | `hinweis.css` | 3,7 KB | Hinweis-Widget `uh-box` (Seitenleiste) oder Beitragsliste `sh-pop` (Footer) in einem sichtbaren Widget; dazu die Überschrift `h2.widget-title` von Hand gebauter HTML-Widgets |
 | `hero-bloecke.css` | 0,9 KB | Klassen `fh-`, `mh-`, `al-` im Inhalt |
 | `toc.css` | 1,7 KB | Wikipedia-artiges Verzeichnis (hängende Nummern). Einzelseite mit aktivem Table of Contents Plus, TOC-Widget aktiv oder `[toc`/`toc_` im Inhalt |
+| `verzeichnis.css` | 2,4 KB | Das Theme-Inhaltsverzeichnis `th-toc` (Wikipedia-Stil, aufklappbar ohne Skript) und das Widget; Beitrag mit Einstellung „im Text“ oder aktives Widget. Ersetzt `toc.css`, sobald das Plugin aus ist |
 | `starbox.css` | 0,6 KB | Beitrag mit aktiver StarBox oder `[starbox`/`abh_` im Inhalt |
 | `fuss-wunsch.css` | 0,4 KB | Im Customizer (Footer) ist ein Schlusswunsch eingetragen: mittig, kursiv, unter dem Fußmenü |
 | `beitragsnav.css` | 1,4 KB | Einzelner Beitrag: „Entrada anterior / siguiente“ (`th-weiter`) als zwei helle Karten mit Pfeilen |
@@ -311,3 +319,14 @@ Test ohne WordPress: `php theme/pruefung/test-bausteine-und-altes-css.php`.
   setzen (oder die Adresse in `inc/updater.php` ändern). Abschalten: `define( 'TIERHILFE_UPDATE_AUS', true );`.
 - Neue Version veröffentlichen: Version in `style.css` erhöhen, `bash theme/pruefung/zip-bauen.sh` (baut ZIP und schreibt
   `update-tierhilfe.json` mit Summe), beides committen und pushen.
+
+### Inhaltsverzeichnis vom Theme (seit 1.0.0-beta.15)
+
+`inc/inhaltsverzeichnis.php` hängt sich mit Priorität 200 an `the_content` (nach Kurzcodes und nach dem Weiterlesen-Kasten). Es liest `h2` bis `h4` (Standard `h2`/`h3`), setzt `id`-Sprungmarken an die Überschriften und fügt das Verzeichnis vor der ersten Überschrift ein, wenn mindestens `th_toc_min` (4) da sind.
+
+- **Sprungmarken wie beim Plugin:** Akzente und Satzzeichen weg, Leerzeichen zu `_`, Groß-/Kleinschreibung bleibt (`¿Cómo puedes…?` → `Como_puedes…`), doppelte bekommen `_2`. Alte Links `#Anker` gehen weiter. Hat eine Überschrift schon eine `id`, bleibt sie.
+- **Für Suchmaschinen:** `<div role="navigation" data-nosnippet>` mit echten Links `#sprungmarke`, genau wie das Plugin. Die Abschnitte können weiter als „Sprung zu“-Links erscheinen.
+- **Ohne Skript:** Auf- und Zuklappen macht `<details open>`; „[hide]“/„[show]“ sind zwei Spans, die per CSS wechseln.
+- **`[no_toc]`** im Text schaltet das Verzeichnis ab (wie beim Plugin). Läuft das Plugin noch (der Text enthält schon `id="toc_container"`), bleibt das Theme stumm.
+- **Widget** „Tierhilfe: Inhaltsverzeichnis“ zeigt dieselben Einträge in der Seitenleiste (leer, wenn die Seite keins hat).
+- Test: `php theme/pruefung/test-inhaltsverzeichnis.php`.

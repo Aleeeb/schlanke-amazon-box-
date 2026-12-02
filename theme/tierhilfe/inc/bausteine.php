@@ -105,6 +105,7 @@ function tierhilfe_bausteine() {
 		'hero'            => tierhilfe_hat_hero() || $finde( '/\bth-hero\b/' ),
 		'start'           => $theme && ( tierhilfe_wert( 'start_kacheln' ) || tierhilfe_wert( 'start_schritte' ) ),
 		'titelbild'       => $einzeln && $id && has_post_thumbnail( $id ),
+		'verzeichnis'     => ( $einzeln && tierhilfe_wert( 'toc_aktiv' ) ) || is_active_widget( false, false, 'tierhilfe_toc', true ),
 		'beitragsnav'     => $einzeln && is_singular( 'post' ),
 		'karten'          => ! $einzeln || $theme,
 		'kommentare'      => $einzeln && $id && ( comments_open( $id ) || get_comments_number( $id ) > 0 ),
