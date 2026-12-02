@@ -1,4 +1,4 @@
-# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.9
+# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.10
 
 Diese Datei beschreibt alle Design-Werte, CSS-Klassen, Vorlagen und Einstellungen des Themes.
 Sie ist für Menschen und für Claude gedacht: Wer etwas ändern will, findet hier, **wo** es steht.
@@ -151,6 +151,7 @@ Automatisch nimmt maulwurfhilfe.de Variante 1; jede Variante ist im Customizer m
 | `th_sl_seite` | rechts, links, aus | rechts | layout | Seitenleiste bei Seiten |
 | `th_sl_archiv` | rechts, links, aus | rechts | layout | Seitenleiste bei Archiven und Suche |
 | `th_sl_mitlaufend` | janein | an | layout | Widgets in „Seitenleiste, mitlaufend“ bleiben beim Scrollen sichtbar |
+| `th_nach_oben` | janein | an | layout | Kleiner „Nach oben“-Knopf unten rechts (erscheint nur beim Hochscrollen) |
 | `th_bausteine_immer` | janein | aus | layout | Sicherheitsschalter: alle Bausteine auf jeder Seite laden |
 | `th_beitrag_titelbild` | janein | an | layout | Titelbild bei Beiträgen zeigen |
 | `th_beitrag_datum` | janein | an | layout | Datum bei Beiträgen zeigen |
@@ -183,6 +184,7 @@ Alle Klassen des Themes beginnen mit `th-`. Aufbau nach BEM-Art: `th-block`, `th
 | Leinwand | `th-leinwand` (Inhalt ohne Breitenbegrenzung) |
 | Seitenleiste | `th-seitenleiste`, `th-widget`, `th-widget__titel`, `th-seitenleiste__fest` (+ `ist-mitlaufend`), `th-handy` (selbst an Widgets vergeben: am Handy sichtbar bei „Nur Widgets mit th-handy“) |
 | Lieblingsartikel | `th-favoriten`, `th-fav`, `th-fav__bild` (+ `th-fav__bild--leer`), `th-fav__titel` |
+| Nach oben | `th-oben` (+ `ist-sichtbar`; ein Link `#top` aus `tierhilfe_nach_oben_knopf()` in `inc/laden.php`) |
 | Suche | `th-suche`, `th-suche__feld`, `th-suche__knopf` |
 | Footer | `th-fuss`, `th-fuss__spalten`, `th-fuss__spalten--1…4`, `th-fuss__spalte`, `th-fuss__ersatz`, `th-fuss__name`, `th-fuss__leiste`, `th-fuss__nav`, `th-fuss__menue`, `th-fuss__copyright` |
 | Kommentare | `th-kommentare`, `th-kommentare__titel`, `th-kommentare__zu`, `th-kommentarliste` |
@@ -264,6 +266,8 @@ Filter `tierhilfe_bausteine` (einzelne erzwingen) und `tierhilfe_bausteine_buend
 | `hero-bloecke.css` | 0,9 KB | Klassen `fh-`, `mh-`, `al-` im Inhalt |
 | `toc.css` | 0,9 KB | Einzelseite mit aktivem Table of Contents Plus, TOC-Widget aktiv oder `[toc`/`toc_` im Inhalt |
 | `starbox.css` | 0,6 KB | Beitrag mit aktiver StarBox oder `[starbox`/`abh_` im Inhalt |
+| `fuss-wunsch.css` | 0,4 KB | Im Customizer (Footer) ist ein Schlusswunsch eingetragen: mittig, kursiv, unter dem Fußmenü |
+| `oben.css` | 1,0 KB | Einstellung „Nach oben“-Knopf an (Standard): der Knopf `th-oben` (44 px, halbtransparent, unten rechts); Skript `js/th-oben.js` (eigene kleine Datei, nur wenn an) |
 | `seitenleiste.css` | 2,7 KB | Seitenleiste ist an: Aufbau der Spalte, mitlaufende Widgets und Handy-Auswahl (früher im Kern, dort Platz gespart), dazu weiße Karten mit weichem Schatten, Widget-Titel mit Farbstreifen, Pfeil-Listen, runde Suche (Farben aus `--th-leit`/`--th-akzent`) |
 | `favoriten.css` | 1,2 KB | Widget „Tierhilfe: Lieblingsartikel“ (`th-favoriten`) ist aktiv: kleine Vorschaubilder neben dem Titel |
 | `knoepfe.css` | 2,6 KB | zuletzt geladen, sobald Hinweis-Widget, Produktkarten, Endblock, Kommentare oder die Seitenleiste vorkommen: einheitliche Knöpfe (`uh-btn`, `sab-karte-btn`, `th-knopf`), Farben der Produktknöpfe bleiben |

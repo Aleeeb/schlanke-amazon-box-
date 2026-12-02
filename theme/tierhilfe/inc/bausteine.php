@@ -121,6 +121,8 @@ function tierhilfe_bausteine() {
 		'toc'             => ( $einzeln && class_exists( 'toc' ) ) || is_active_widget( false, false, 'toc-widget' ) || $finde( '/\[toc|\btoc_/' ),
 		'seitenleiste'    => 'aus' !== tierhilfe_seitenleiste_position(),
 		'favoriten'       => is_active_widget( false, false, 'tierhilfe_favoriten', true ),
+		'oben'            => (bool) tierhilfe_wert( 'nach_oben' ),
+		'fuss-wunsch'     => '' !== trim( (string) tierhilfe_wert( 'fuss_wunsch' ) ),
 		'starbox'         => ( is_singular( 'post' ) && ( class_exists( 'ABH_Classes_ObjController' ) || defined( 'ABH_VERSION' ) ) ) || $finde( '/\[starbox|\babh_/' ),
 	);
 	// Knöpfe zuletzt: gelten für Hinweis-Widget, Produktknöpfe und Theme-Knöpfe und überschreiben deren Grundform.

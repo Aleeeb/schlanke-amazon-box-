@@ -145,3 +145,25 @@ function tierhilfe_ohne_jquery_migrate( $skripte ) {
 	$jquery->deps = array_values( array_diff( (array) $jquery->deps, array( 'jquery-migrate' ) ) );
 }
 add_action( 'wp_default_scripts', 'tierhilfe_ohne_jquery_migrate' );
+
+/**
+ * Kleiner „Nach oben“-Link (unten rechts, a href="#top": springt auch ohne Skript nach oben). Er bleibt unsichtbar,
+ * bis js/th-oben.js ihn beim Hochscrollen einblendet. Abschaltbar im Customizer (Layout).
+ */
+function tierhilfe_nach_oben_knopf() {
+	if ( ! tierhilfe_wert( 'nach_oben' ) || is_customize_preview() ) {
+		return;
+	}
+	wp_enqueue_script(
+		'tierhilfe-oben',
+		get_template_directory_uri() . '/js/th-oben.js',
+		array(),
+		tierhilfe_version(),
+		array(
+			'strategy'  => 'defer',
+			'in_footer' => true,
+		)
+	);
+	echo '<a class="th-oben" href="#top" aria-label="' . esc_attr__( 'Back to top', 'tierhilfe' ) . '"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5 15l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>';
+}
+add_action( 'wp_footer', 'tierhilfe_nach_oben_knopf', 5 );

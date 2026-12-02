@@ -662,6 +662,12 @@ function tierhilfe_optionen() {
 			'bereich'  => 'layout',
 			'label'    => __( 'Widgets in “Sidebar, sticky” stay visible when scrolling', 'tierhilfe' ),
 		),
+		'nach_oben'         => array(
+			'typ'      => 'janein',
+			'standard' => true,
+			'bereich'  => 'layout',
+			'label'    => __( 'Show a small “back to top” button', 'tierhilfe' ),
+		),
 		'bausteine_immer'   => array(
 			'typ'      => 'janein',
 			'standard' => false,

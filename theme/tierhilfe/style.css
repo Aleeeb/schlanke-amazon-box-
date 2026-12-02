@@ -3,7 +3,7 @@ Theme Name: Tierhilfe
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schlankes,klassisches Theme für die acht Tierhilfe-Seiten. Leitfarbe je Seite,Design-Werte als CSS-Variablen,ohne jQuery.
-Version: 1.0.0-beta.9
+Version: 1.0.0-beta.10
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -252,8 +252,6 @@ mark{background:color-mix(in srgb,var(--th-akzent) 45%, #fff);color:inherit}
 .th-fuss__leiste{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1.5rem;margin-top:calc(var(--th-abstand) * 1.25);padding-top:1rem;border-top:1px solid rgb(255 255 255 / .16)}
 .th-fuss__menue{display:flex;flex-wrap:wrap;gap:0 1.1rem;list-style:none;margin:0;padding:0}
 .th-fuss__copyright{margin:0;opacity:.9}
-.th-fuss__wunsch{flex:1 0 100%;order:5;margin:.4rem 0;max-width:none;padding-inline:max(0px,calc((100% - 46rem) / 2));box-sizing:border-box;text-align:center;font-style:italic;font-size:1.02rem;line-height:1.6;opacity:.95}
-.th-fuss__copyright{order:6}
 
 /* ===== 11 Formulare (Kommentare: css/kommentare.css) ===== */
 input[type="text"],input[type="email"],input[type="url"],input[type="password"],input[type="search"],input[type="number"],textarea,select{width:100%;max-width:100%;min-height:var(--th-tipp);padding:.55rem .85rem;border:2px solid var(--th-linie);border-radius:var(--th-radius-klein);background:#fff;color:var(--th-text);font:inherit}

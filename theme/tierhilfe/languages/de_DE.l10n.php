@@ -192,5 +192,8 @@ return array(
 		'Title' => 'Titel',
 		'Article %d' => 'Artikel %d',
 		'— none —' => '— keiner —',
+		'Show a small “back to top” button' => 'Kleinen „Nach oben“-Knopf zeigen',
+		'Back to top' => 'Nach oben',
+		'Closing wish (centered, italic, below the footer menu; empty = none)' => 'Schlusswunsch (mittig, kursiv, unter dem Fußmenü; leer = keiner)',
 	),
 );
