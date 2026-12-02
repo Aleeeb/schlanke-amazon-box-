@@ -1,0 +1,9 @@
+/* Tierhilfe – Baustein fuss.css: Links im Fuß einheitlich (Menü, Widget-Listen, Lieblingsartikel): dezent unterstrichen, beim Zeigen weiß mit goldener Linie.
+   Geladen von inc/bausteine.php auf jeder Seite (der Fuß ist überall). Übersicht: DESIGN.md, Abschnitt 5. */
+
+.th-fuss a{text-decoration:underline;text-decoration-color:rgb(255 255 255 / .32);text-decoration-thickness:1px;text-underline-offset:.22em;transition:color var(--th-uebergang),text-decoration-color var(--th-uebergang)}
+.th-fuss a:hover,.th-fuss a:focus-visible{color:#fff;text-decoration-color:var(--th-akzent);text-decoration-thickness:2px}
+.th-fuss .th-widget li a{display:block;padding:.4rem 0}
+.th-fuss .th-widget ul.th-fav li > a{display:flex;padding:.3rem 0}
+.th-fuss .th-widget .th-suche a,.th-fuss .th-suche__knopf{text-decoration:none}
+.th-fuss .th-widget .widget_categories li,.th-fuss .widget_categories li{border-color:rgb(255 255 255 / .14)}

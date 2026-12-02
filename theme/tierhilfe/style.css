@@ -3,7 +3,7 @@ Theme Name: Tierhilfe
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schlankes,klassisches Theme für die acht Tierhilfe-Seiten. Leitfarbe je Seite,Design-Werte als CSS-Variablen,ohne jQuery.
-Version: 1.0.0-beta.12
+Version: 1.0.0-beta.13
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -187,12 +187,6 @@ blockquote cite{display:block;margin-top:.5rem;font-size:.85em;font-style:normal
 pre{overflow-x:auto}
 mark{background:color-mix(in srgb,var(--th-akzent) 45%, #fff);color:inherit}
 .th-seitenlinks{margin:1.5rem 0;display:flex;gap:.4rem;align-items:center}
-.th-weiter{margin-top:calc(var(--th-abstand) * 2)}
-.th-weiter .nav-links{display:grid;gap:var(--th-abstand)}
-@media (min-width: 700px){.th-weiter .nav-links{grid-template-columns:1fr 1fr} .th-weiter .nav-next{text-align:right}}
-.th-weiter a{display:block;height:100%;padding:1rem 1.2rem;background:var(--th-flaeche);border-radius:var(--th-radius);color:var(--th-text);font-weight:600;text-decoration:none;transition:box-shadow var(--th-uebergang)}
-.th-weiter a:hover{box-shadow:var(--th-schatten)}
-.th-weiter__hinweis{display:block;font-size:.8em;font-weight:400;color:var(--th-text-leise)}
 
 /* ===== 8 Block-Grundlagen (Ersatz für das Inline-CSS „global-styles“) ===== */
 .is-layout-flex{display:flex;flex-wrap:wrap;align-items:center;gap:.75em}

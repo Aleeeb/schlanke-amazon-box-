@@ -1,4 +1,4 @@
-# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.12
+# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.13
 
 Diese Datei beschreibt alle Design-Werte, CSS-Klassen, Vorlagen und Einstellungen des Themes.
 Sie ist für Menschen und für Claude gedacht: Wer etwas ändern will, findet hier, **wo** es steht.
@@ -269,6 +269,8 @@ Filter `tierhilfe_bausteine` (einzelne erzwingen) und `tierhilfe_bausteine_buend
 | `toc.css` | 1,7 KB | Wikipedia-artiges Verzeichnis (hängende Nummern). Einzelseite mit aktivem Table of Contents Plus, TOC-Widget aktiv oder `[toc`/`toc_` im Inhalt |
 | `starbox.css` | 0,6 KB | Beitrag mit aktiver StarBox oder `[starbox`/`abh_` im Inhalt |
 | `fuss-wunsch.css` | 0,4 KB | Im Customizer (Footer) ist ein Schlusswunsch eingetragen: mittig, kursiv, unter dem Fußmenü |
+| `beitragsnav.css` | 1,4 KB | Einzelner Beitrag: „Entrada anterior / siguiente“ (`th-weiter`) als zwei helle Karten mit Pfeilen |
+| `fuss.css` | 0,9 KB | Immer (der Fuß steht überall): Links im Fuß einheitlich dezent unterstrichen, beim Zeigen weiß mit goldener Linie |
 | `oben.css` | 1,0 KB | Einstellung „Nach oben“-Knopf an (Standard): der Knopf `th-oben` (44 px, halbtransparent, unten rechts); Skript `js/th-oben.js` (eigene kleine Datei, nur wenn an) |
 | `seitenleiste.css` | 2,7 KB | Seitenleiste ist an: Aufbau der Spalte, mitlaufende Widgets und Handy-Auswahl (früher im Kern, dort Platz gespart), dazu weiße Karten mit weichem Schatten, Widget-Titel mit Farbstreifen, Pfeil-Listen, runde Suche (Farben aus `--th-leit`/`--th-akzent`) |
 | `favoriten.css` | 1,2 KB | Widget „Tierhilfe: Lieblingsartikel“ (`th-favoriten`) ist aktiv: kleine Vorschaubilder neben dem Titel |

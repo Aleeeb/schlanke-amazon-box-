@@ -9,3 +9,5 @@
 .sab-karte-ebay, .sab-karte-rez{padding:0 8px !important}
 .sab-hinweis{font-size:.85em;color:var(--th-text-leise)}
 @media (max-width:480px){.sab-karten{grid-template-columns:minmax(0, 1fr) !important}}
+.sab-karte-einzel a.sab-bild img{width:auto !important;max-width:100% !important;height:300px !important}
+@media (max-width:600px){.sab-karte-einzel a.sab-bild img{height:240px !important}}
