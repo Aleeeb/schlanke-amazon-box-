@@ -260,3 +260,33 @@ function tierhilfe_autorenbox() {
 	echo '<a class="th-autor__mehr" href="' . esc_url( $link ) . '">' . esc_html( sprintf( __( 'All posts by %s', 'tierhilfe' ), $name ) ) . ' <span aria-hidden="true">→</span></a>';
 	echo '</div></aside>';
 }
+
+/**
+ * Kopf eines Beitrags oder einer Seite: Titelbild und Titel (bei Beiträgen mit Datum/Kategorien). Standard: Bild oben,
+ * darunter der Titel; umschaltbar im Customizer (Layout).
+ *
+ * @param bool $beitrag true bei einem Beitrag, false bei einer Seite.
+ */
+function tierhilfe_artikel_kopf( $beitrag ) {
+	$bild = '';
+	if ( tierhilfe_wert( $beitrag ? 'beitrag_titelbild' : 'seite_titelbild' ) && has_post_thumbnail() ) {
+		$bild = '<figure class="th-artikel__bild' . ( tierhilfe_wert( 'titel_unter_bild' ) ? ' th-artikel__bild--oben' : '' ) . '">'
+			. get_the_post_thumbnail(
+				null,
+				'large',
+				array(
+					'loading'       => 'eager',
+					'fetchpriority' => 'high',
+					'sizes'         => '(min-width: 1200px) 800px, 100vw',
+				)
+			)
+			. '</figure>';
+	}
+	ob_start();
+	the_title( '<h1 class="th-titel">', '</h1>' );
+	if ( $beitrag ) {
+		tierhilfe_beitrag_infos();
+	}
+	$kopf = '<header class="th-artikel__kopf">' . ob_get_clean() . '</header>';
+	echo tierhilfe_wert( 'titel_unter_bild' ) ? $bild . $kopf : $kopf . $bild; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Teile stammen aus WordPress-Funktionen.
+}

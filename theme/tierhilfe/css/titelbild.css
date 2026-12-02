@@ -2,3 +2,4 @@
 .th-artikel__bild{margin:0 0 2rem;position:relative}
 .th-artikel__bild img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:calc(var(--th-radius) * 1.5);box-shadow:0 14px 34px -16px rgba(40,60,45,.45),0 0 0 1px rgba(40,60,45,.08)}
 @media (max-width:600px){.th-artikel__bild{margin-inline:-.25rem;margin-bottom:1.5rem}.th-artikel__bild img{border-radius:var(--th-radius)}}
+.th-artikel__bild--oben{margin-bottom:1.35rem}

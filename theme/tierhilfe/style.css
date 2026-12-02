@@ -3,7 +3,7 @@ Theme Name: Tierhilfe
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schlankes,klassisches Theme für die acht Tierhilfe-Seiten. Leitfarbe je Seite,Design-Werte als CSS-Variablen,ohne jQuery.
-Version: 1.0.0-beta.19
+Version: 1.0.0-beta.20
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -82,7 +82,7 @@ hr,.wp-block-separator{border:0;height:2px;background:var(--th-linie);margin:2.2
 }
 .th-sl-aus .th-spalte > *{margin-inline:auto}
 .th-sl-aus .th-artikel{max-width:calc(var(--th-lesebreite) + 2rem);margin-inline:auto}
-.th-titel{margin:0 0 .4em}
+.th-titel{margin:0 0 .4em;font-size:clamp(1.6rem,4.4vw,2.25rem);line-height:1.2}
 
 /* ===== 4 Kopf und Menü ===== */
 .th-kopf{position:relative;z-index:40;background:var(--th-hintergrund);border-bottom:1px solid var(--th-linie);transition:box-shadow var(--th-uebergang)}

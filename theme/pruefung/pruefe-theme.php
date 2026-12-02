@@ -134,6 +134,7 @@ $k = $kontrast( '#ffffff', $grau );
 $zeile( $k >= 4.5, sprintf( 'Hero: weiß auf hellstem Bild mit %d %% Abdunklung: %s : 1', $d * 100, number_format( $k, 2, ',', '' ) ) );
 
 echo "Fremder Code\n";
+// Einzige Ausnahme: youtube-nocookie.com/embed/ in js/th-youtube.js – das Video lädt erst, wenn der Leser auf den Abspielknopf klickt.
 $dateien = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $theme, FilesystemIterator::SKIP_DOTS ) );
 $fremd = array(); $jquery = array(); $ohne_kopf = array();
 foreach ( $dateien as $datei ) {
@@ -143,7 +144,7 @@ foreach ( $dateien as $datei ) {
 	$text = file_get_contents( $datei->getPathname() );
 	if ( preg_match_all( '#https?://[^\s\'")]+#', $text, $m ) ) {
 		foreach ( $m[0] as $u ) {
-			if ( ! preg_match( '#^https?://(www\.w3\.org/2000/svg|github\.com/Aleeeb/schlanke-amazon-box-|raw\.githubusercontent\.com/Aleeeb/schlanke-amazon-box-/|www\.gnu\.org/licenses)#', $u ) ) { $fremd[] = "$pfad: $u"; }
+			if ( ! preg_match( '#^https?://(www\.w3\.org/2000/svg|github\.com/Aleeeb/schlanke-amazon-box-|raw\.githubusercontent\.com/Aleeeb/schlanke-amazon-box-/|www\.gnu\.org/licenses|www\.youtube-nocookie\.com/embed/)#', $u ) ) { $fremd[] = "$pfad: $u"; }
 		}
 	}
 	if ( preg_match( '/jQuery\s*[(.]|\$\(\s*[\'"document]/', $text ) && 'js' === $ext ) { $jquery[] = $pfad; }

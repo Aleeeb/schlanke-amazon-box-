@@ -14,25 +14,11 @@ while ( have_posts() ) :
 	the_post();
 	?>
 	<article id="post-<?php the_ID(); ?>" <?php post_class( 'th-artikel' ); ?>>
-		<?php if ( empty( $args['ohne_titel'] ) ) : ?>
-			<header class="th-artikel__kopf">
-				<?php the_title( '<h1 class="th-titel">', '</h1>' ); ?>
-			</header>
-		<?php endif; ?>
-		<?php if ( empty( $args['ohne_titel'] ) && tierhilfe_wert( 'seite_titelbild' ) && has_post_thumbnail() ) : ?>
-			<figure class="th-artikel__bild">
-				<?php
-				the_post_thumbnail(
-					'large',
-					array(
-						'loading'       => 'eager',
-						'fetchpriority' => 'high',
-						'sizes'         => '(min-width: 1200px) 800px, 100vw',
-					)
-				);
-				?>
-			</figure>
-		<?php endif; ?>
+		<?php
+		if ( empty( $args['ohne_titel'] ) ) {
+			tierhilfe_artikel_kopf( false );
+		}
+		?>
 		<div class="th-inhalt entry-content">
 			<?php
 			the_content();

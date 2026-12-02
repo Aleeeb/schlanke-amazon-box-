@@ -109,6 +109,7 @@ function tierhilfe_bausteine() {
 		'beitragsnav'     => $einzeln && is_singular( 'post' ),
 		'karten'          => ! $einzeln || $theme,
 		'kommentare'      => $einzeln && $id && ( comments_open( $id ) || get_comments_number( $id ) > 0 ),
+		'video'           => $finde( '/\brh-yt\b/' ),
 		'tabelle'         => $finde( '/<table|wp:table/i' ),
 		'muster'          => $finde( '/\b(th-hinweis|th-dank|sh-danke)\b/' ),
 		'farbklassen'     => $finde( '/has-[a-z0-9-]+-(background-|border-)?color|var\(--(wp--preset--|contrast|base|accent|nv-)|var:preset\|/' ),

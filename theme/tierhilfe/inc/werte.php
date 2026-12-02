@@ -686,6 +686,12 @@ function tierhilfe_optionen() {
 			'bereich'  => 'layout',
 			'label'    => __( 'Show featured image on pages', 'tierhilfe' ),
 		),
+		'titel_unter_bild' => array(
+			'typ'      => 'janein',
+			'standard' => true,
+			'bereich'  => 'layout',
+			'label'    => __( 'Show the image above the title', 'tierhilfe' ),
+		),
 		'beitrag_datum'     => array(
 			'typ'      => 'janein',
 			'standard' => false,
