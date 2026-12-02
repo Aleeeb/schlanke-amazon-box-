@@ -29,8 +29,9 @@ class Tierhilfe_Favoriten_Widget extends WP_Widget {
 			'tierhilfe_favoriten',
 			__( 'Tierhilfe: Favorite articles', 'tierhilfe' ),
 			array(
-				'classname'   => 'th-favoriten',
-				'description' => __( 'Up to four articles you find especially valuable, shown with small pictures.', 'tierhilfe' ),
+				'classname'             => 'th-favoriten',
+				'show_instance_in_rest' => true,
+				'description'           => __( 'Up to four articles you find especially valuable, shown with small pictures.', 'tierhilfe' ),
 			)
 		);
 	}

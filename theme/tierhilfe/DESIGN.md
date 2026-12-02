@@ -1,4 +1,4 @@
-# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.6
+# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.7
 
 Diese Datei beschreibt alle Design-Werte, CSS-Klassen, Vorlagen und Einstellungen des Themes.
 Sie ist für Menschen und für Claude gedacht: Wer etwas ändern will, findet hier, **wo** es steht.
@@ -271,7 +271,7 @@ Filter `tierhilfe_bausteine` (einzelne erzwingen) und `tierhilfe_bausteine_buend
 Widgets zählen nur aus Bereichen, die auf der Seite sichtbar sind (Footer immer, Seitenleiste nur, wenn sie an ist).
 Im Block-Editor sind alle Bausteine geladen, damit dort alles wie im Frontend aussieht.
 
-### Lieblingsartikel im Fuß (seit 1.0.0-beta.6)
+### Lieblingsartikel im Fuß (seit 1.0.0-beta.7)
 
 Das Widget „Tierhilfe: Lieblingsartikel“ (`inc/widget-favoriten.php`, Klasse `th-favoriten`, Liste `th-fav`) zeigt bis zu vier gewählte Beiträge oder Seiten mit 60-px-Vorschaubild und Titel. Titel und Artikel stellt man im Widget aus einer Liste ein; fehlt das Beitragsbild, erscheint ein ruhiges Feld (`th-fav__bild--leer`). Gedacht für den Fuß (statt langer Linklisten, ohne Spendenaufruf: der steht einmal in der Seitenleiste und auf der Seite „Transparenz und Unterstützung“).
 
@@ -295,7 +295,7 @@ Test ohne WordPress: `php theme/pruefung/test-bausteine-und-altes-css.php`.
 `inc/updater.php` (nur im Backend, im WordPress-Hintergrundlauf und mit WP-CLI geladen, nie im Frontend):
 - liest höchstens alle 12 Stunden (oder bei „Erneut prüfen“) `update-tierhilfe.json` aus dem Repo, nur für angemeldete Leute mit dem Recht
   „Themes aktualisieren“. Der Hintergrundlauf fragt nie selbst, er nutzt das gemerkte Ergebnis.
-- Format: `{"version":"1.0.0-beta.6","zip":"https://github.com/Aleeeb/schlanke-amazon-box-/raw/theme-tierhilfe/theme/tierhilfe-1.0.0-beta.6.zip","sha256":"…"}`.
+- Format: `{"version":"1.0.0-beta.7","zip":"https://github.com/Aleeeb/schlanke-amazon-box-/raw/theme-tierhilfe/theme/tierhilfe-1.0.0-beta.7.zip","sha256":"…"}`.
   Das ZIP muss aus diesem Repo kommen, die Summe muss da sein (64 Hex-Zeichen), sonst wird nichts gemeldet.
 - prüft das heruntergeladene ZIP mit SHA-256, bevor WordPress es auspackt; stimmt die Summe nicht, wird nichts installiert.
 - Beta: Die JSON-Datei liegt im Branch `theme-tierhilfe`. Nach dem Zusammenführen in `main` in wp-config.php
