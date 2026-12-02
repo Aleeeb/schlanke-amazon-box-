@@ -41,3 +41,10 @@ Die Handfassung unterschied sich von 0.6.10 nur durch dashboard.php (Übersicht)
 1. 0.9.0 ins Repo, update.json auf 0.9.0. Auf Schneckenhilfe prüfen, ob Übersicht und Aufräumen noch da sind.
 2. Schneckenhilfe: Testmodus an, „Auslieferung prüfen“, WebP für vorhandene Bilder, Fortschritt beobachten.
 3. Als Admin vergleichen (?abspeed=off / ?abspeed=test), dann <picture> und AVIF testen, Testmodus aus, Varnish leeren.
+
+## 0.9.1 (2026-12-02) – Fund aus dem Livetest auf ayuda-babosas.com
+- Fehler: Bei `<picture>` wurde `sizes="auto, …"` an der `<source>` entfernt. Der Browser wählte dann nach Fensterbreite statt nach echter Bildbreite, im Test 17 von 36 Bildern mehr als 1,5-fach zu breit (bis 4,2-fach).
+- Korrektur: `auto, …` bleibt an der `<source>` stehen (Chrome nutzt die echte Breite, andere Browser lesen den Rest der Liste wie beim `<img>`).
+- Ergebnis Ayuda, Beitrag „pintura-disuasoria“: zu breite Bilder 17 → 1; WebP-Übertragung für 45 Dateien 3753 KB → 1574 KB; keine kaputten Bilder; Bildgrößen im Layout unverändert.
+- Logo-Größe im Kopf schwankt beim Scrollen (Theme), nicht wegen `<picture>`.
+- Beobachtung: TTFB-Messwert 4,1 s liegt an Cloudflare „DYNAMIC“ (HTML nicht gecacht), Server selbst 0,4–1,1 s.
