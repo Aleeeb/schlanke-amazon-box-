@@ -436,7 +436,7 @@ function abspeed_img_picture( $html, $base, $dir, $av, $wo ) {
 		if ( ! $srcs ) { return $tag; }
 		$sizes = '';
 		if ( $has_set && preg_match( '/\ssizes=(["\'])(.*?)\1/is', $tag, $sz ) ) {
-			$sizes = trim( preg_replace( '/^\s*auto\s*,?\s*/i', '', html_entity_decode( $sz[2] ) ) ); // „auto“ gilt nur für <img>
+			$sizes = trim( html_entity_decode( $sz[2] ) ); // „auto, …“ bleibt: Chrome wählt auch bei <source> nach der echten Breite im Layout, andere Browser nehmen den Rest der Liste (wie beim <img>)
 		}
 		$h = '<picture class="abspeed-pic">';
 		foreach ( $srcs as $fmt => $set ) {
