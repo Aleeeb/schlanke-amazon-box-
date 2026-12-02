@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.93.4
+ * Version: 0.94.0
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.93.4';
+    const VERSION = '0.94.0';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -2670,7 +2670,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         if (self::statistik_symbol()) {
             $bar->add_node(['id' => 'sab-statistik', 'title' => '<span class="ab-icon" aria-hidden="true"></span><span class="screen-reader-text">Statistik</span>', 'href' => admin_url('tools.php?page=mini-statistik'), 'meta' => ['title' => 'Statistik']]);
         }
-        if (!is_admin() && get_option('sab_heat', '1') !== '0') {   // Heatmap der gerade offenen Seite ein-/ausblenden
+        if (!is_admin() && get_option('sab_heat', '1') !== '0' && !self::heat_bei_statistik()) {   // Heatmap der gerade offenen Seite ein-/ausblenden (übernimmt die 1AB-Test-Statistik ab 0.63)
             $an = isset($_GET['sab_heat']);
             $url = $an ? remove_query_arg('sab_heat') : add_query_arg('sab_heat', '1');
             $bar->add_node(['id' => 'sab-heat', 'parent' => 'sab-leiste', 'title' => $an ? 'Heatmap ausblenden' : 'Heatmap dieser Seite zeigen', 'href' => $url]);
@@ -2684,8 +2684,19 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         return stripos((string) home_url(), 'schneckenhilfe') !== false;
     }
 
+    /**
+     * Heatmap umgezogen (ab 0.94): Ist die 1AB-Test-Statistik ab 0.63 aktiv und erfasst sie die Heatmap, macht sie Erfassung und Anzeige.
+     * Dann erfasst dieses Plugin nichts mehr und blendet seine Heatmap-Ansicht aus. Sonst bleibt alles wie bisher.
+     * Beide nutzen dieselbe Tabelle ({prefix}sab_heat) und denselben Schalter (sab_heat): es gehen keine Daten verloren.
+     * Die Prüfung läuft erst beim Seitenaufbau (nach dem Laden aller Plugins), daher ist die Ladereihenfolge egal.
+     */
+    public static function heat_bei_statistik(): bool {
+        return class_exists('Mini_Statistik_Heatmap') && method_exists('Mini_Statistik_Heatmap', 'aktiv') && (bool) Mini_Statistik_Heatmap::aktiv();
+    }
+
     /** Heatmap-Ansicht (nur Redaktion, nur mit ?sab_heat=1): färbt die Seite in 20 Streifen nach Verweildauer, setzt rote Punkte auf Klickstellen, Leiste mit Lesetiefe. */
     public static function heat_overlay(): void {
+        if (self::heat_bei_statistik()) { return; }   // Anzeige macht die Statistik (versteht ?sab_heat=1 ebenfalls)
         if (!isset($_GET['sab_heat']) || !function_exists('is_user_logged_in') || !is_user_logged_in() || !current_user_can('edit_posts')) { return; }
         $u = esc_url_raw(rest_url('sab/v1/heat')); $nonce = wp_create_nonce('wp_rest');
         echo '<script>(function(){var U=' . wp_json_encode($u) . ',N=' . wp_json_encode($nonce) . ',P=location.pathname,dev="",box=null,pan=null;'
@@ -5016,16 +5027,22 @@ JS;
            . 'var id=Math.random().toString(36).slice(2,10),c=a.classList;'
            . 'S({id:id,asin:a.getAttribute("data-sab-asin"),slot:a.getAttribute("data-sab-slot")||"",var:a.getAttribute("data-sab-var")||"",typ:(e.target.closest&&e.target.closest(".sab-karte-btn,.sab-karte-titel,.sab-karte-cta"))?"text":c.contains("sab-bild")?"bild":c.contains("sab-link")?"box":"text",pfad:location.pathname,anker:H(a),z:a.getAttribute("data-sab-z")||"",h:L(),zl:(a.href.match(/amazon\.(co\.uk|com\.au|com|ca|de|fr|it|es)\//i)||[0,""])[1].toLowerCase(),za:((a.href.match(/\/(?:dp|gp\/product)\/([A-Za-z0-9]{10})/)||[0,""])[1]).toUpperCase()});'
            . 'p={id:id,t:Date.now(),h:false}},true);'
+           . (self::heat_bei_statistik() ? '' : self::heat_skript())   // Heatmap nur, wenn die Statistik sie nicht übernommen hat (keine doppelte Erfassung)
+           . 'document.addEventListener("visibilitychange",function(){if(!p)return;'
+           . 'if(document.visibilityState==="hidden"){p.h=true;return}'
+           . 'if(p.h){S({id:p.id,s:Math.round((Date.now()-p.t)/1000)});p=null}});})();</script>';
+    }
+
+    /** Heatmap-Teil des Messskripts (unverändert seit 0.93): Lesetiefe, Verweilsekunden je Zwanzigstel, Klickpunkte. */
+    private static function heat_skript(): string {
+        return ''
            . 'var D=document.documentElement,hz={},hk=[],hm=0,hs=0,hf=1,dv=innerWidth<768?"m":"d",hid=Math.random().toString(36).slice(2,10);'
            . 'function dh(){return Math.max(D.scrollHeight,document.body?document.body.scrollHeight:0,1)}'
            . 'function bd(y){return Math.max(0,Math.min(19,Math.floor(y/dh()*20)))}'
            . 'setInterval(function(){if(document.visibilityState!=="visible"||hs>=900)return;hs++;var b=bd(scrollY+innerHeight/2);hz[b]=(hz[b]||0)+1;hm=Math.max(hm,bd(scrollY+innerHeight-1))},1000);'
            . 'document.addEventListener("click",function(e){if(hk.length<20)hk.push([Math.min(19,Math.floor(e.pageX/Math.max(D.clientWidth,1)*20)),Math.min(49,Math.floor(e.pageY/dh()*50))])},true);'
            . 'function HS(){if(!hs&&!hk.length)return;var o={id:hid,hm:1,pfad:location.pathname,dev:dv,z:hz,k:hk};if(hf){o.f=1;o.r=hm;hf=0}S(o);hz={};hk=[];hs=0}'
-           . 'addEventListener("pagehide",HS);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")HS()});'
-           . 'document.addEventListener("visibilitychange",function(){if(!p)return;'
-           . 'if(document.visibilityState==="hidden"){p.h=true;return}'
-           . 'if(p.h){S({id:p.id,s:Math.round((Date.now()-p.t)/1000)});p=null}});})();</script>';
+           . 'addEventListener("pagehide",HS);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")HS()});';
     }
 
     /** Kennzahlen je ASIN: Klicks gesamt, Bild/Text, Rückkehr, mittlere Zeit bis zur Rückkehr. */
