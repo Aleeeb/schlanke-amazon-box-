@@ -1,4 +1,4 @@
-# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.11
+# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.12
 
 Diese Datei beschreibt alle Design-Werte, CSS-Klassen, Vorlagen und Einstellungen des Themes.
 Sie ist für Menschen und für Claude gedacht: Wer etwas ändern will, findet hier, **wo** es steht.
@@ -152,10 +152,11 @@ Automatisch nimmt maulwurfhilfe.de Variante 1; jede Variante ist im Customizer m
 | `th_sl_archiv` | rechts, links, aus | rechts | layout | Seitenleiste bei Archiven und Suche |
 | `th_sl_mitlaufend` | janein | an | layout | Widgets in „Seitenleiste, mitlaufend“ bleiben beim Scrollen sichtbar |
 | `th_nach_oben` | janein | an | layout | Kleiner „Nach oben“-Knopf unten rechts (erscheint nur beim Hochscrollen) |
+| `th_beitrag_kategorien` | janein | aus | layout | Kategorien unter dem Beitragstitel (Datum: `th_beitrag_datum`, jetzt ebenfalls aus) |
 | `th_bausteine_immer` | janein | aus | layout | Sicherheitsschalter: alle Bausteine auf jeder Seite laden |
 | `th_beitrag_titelbild` | janein | an | layout | Titelbild bei Beiträgen zeigen |
 | `th_seite_titelbild` | janein | an | layout | Titelbild bei Seiten zeigen (oben, unter der Überschrift) |
-| `th_beitrag_datum` | janein | an | layout | Datum bei Beiträgen zeigen |
+| `th_beitrag_datum` | janein | aus | layout | Datum bei Beiträgen zeigen |
 | `th_archiv_stil` | raster, liste | raster | layout | Archive und Suche |
 | `th_sl_handy` | unten, auswahl, aus | unten | handy | Seitenleiste am Handy |
 | `th_fuss_spalten` | zahl | 3 | fuss | Widget-Spalten im Footer |
@@ -265,7 +266,7 @@ Filter `tierhilfe_bausteine` (einzelne erzwingen) und `tierhilfe_bausteine_buend
 | `endblock-tiere2.css` | 6,0 KB | wie `endblock-tiere.css`: die Laufwege der fünf Tiere (zwei Dateien nur wegen der 8-KB-Grenze) |
 | `hinweis.css` | 3,7 KB | Hinweis-Widget `uh-box` (Seitenleiste) oder Beitragsliste `sh-pop` (Footer) in einem sichtbaren Widget; dazu die Überschrift `h2.widget-title` von Hand gebauter HTML-Widgets |
 | `hero-bloecke.css` | 0,9 KB | Klassen `fh-`, `mh-`, `al-` im Inhalt |
-| `toc.css` | 0,9 KB | Einzelseite mit aktivem Table of Contents Plus, TOC-Widget aktiv oder `[toc`/`toc_` im Inhalt |
+| `toc.css` | 1,7 KB | Wikipedia-artiges Verzeichnis (hängende Nummern). Einzelseite mit aktivem Table of Contents Plus, TOC-Widget aktiv oder `[toc`/`toc_` im Inhalt |
 | `starbox.css` | 0,6 KB | Beitrag mit aktiver StarBox oder `[starbox`/`abh_` im Inhalt |
 | `fuss-wunsch.css` | 0,4 KB | Im Customizer (Footer) ist ein Schlusswunsch eingetragen: mittig, kursiv, unter dem Fußmenü |
 | `oben.css` | 1,0 KB | Einstellung „Nach oben“-Knopf an (Standard): der Knopf `th-oben` (44 px, halbtransparent, unten rechts); Skript `js/th-oben.js` (eigene kleine Datei, nur wenn an) |

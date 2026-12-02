@@ -196,5 +196,6 @@ return array(
 		'Show a small “back to top” button' => 'Kleinen „Nach oben“-Knopf zeigen',
 		'Back to top' => 'Nach oben',
 		'Closing wish (centered, italic, below the footer menu; empty = none)' => 'Schlusswunsch (mittig, kursiv, unter dem Fußmenü; leer = keiner)',
+		'Show categories on posts' => 'Kategorien bei Beiträgen anzeigen',
 	),
 );

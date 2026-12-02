@@ -196,5 +196,6 @@ return array(
 		'Show a small “back to top” button' => 'Afficher un petit bouton « Haut de page »',
 		'Back to top' => 'Haut de page',
 		'Closing wish (centered, italic, below the footer menu; empty = none)' => 'Vœu final (centré, en italique, sous le menu du pied de page ; vide = aucun)',
+		'Show categories on posts' => 'Afficher les catégories sur les articles',
 	),
 );

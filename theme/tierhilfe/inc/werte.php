@@ -688,9 +688,15 @@ function tierhilfe_optionen() {
 		),
 		'beitrag_datum'     => array(
 			'typ'      => 'janein',
-			'standard' => true,
+			'standard' => false,
 			'bereich'  => 'layout',
 			'label'    => __( 'Show date on posts', 'tierhilfe' ),
+		),
+		'beitrag_kategorien' => array(
+			'typ'      => 'janein',
+			'standard' => false,
+			'bereich'  => 'layout',
+			'label'    => __( 'Show categories on posts', 'tierhilfe' ),
 		),
 		'archiv_stil'       => array(
 			'typ'      => 'auswahl',

@@ -1,10 +1,17 @@
-/* Tierhilfe – Baustein toc.css: Inhaltsverzeichnis von Table of Contents Plus (toc_*).
-   Geladen von inc/bausteine.php nur, wenn der Baustein auf der Seite vorkommt. Übersicht: DESIGN.md, Abschnitt 5. */
+/* Tierhilfe – Baustein toc.css: Inhaltsverzeichnis von Table of Contents Plus (toc_*), nach dem Vorbild von Wikipedia: hellgraues Kästchen, zentrierter Titel mit [hide],
+   hängende Nummern (umbrochene Zeilen beginnen unter dem Text, nicht unter der Nummer), blaue Links. Geladen von inc/bausteine.php nur, wenn der Baustein vorkommt. Übersicht: DESIGN.md, Abschnitt 5. */
 
-#toc_container a,.toc_widget_list a,.toc_toggle a{display:inline-flex;align-items:center;min-height:var(--th-tipp)}
-#toc_container, .toc_widget{width:auto !important;margin:0 0 1.6em;padding:1rem 1.25rem;background:var(--th-flaeche) !important;border:0 !important;border-radius:var(--th-radius);font-size:.94em}
-.toc_title{margin:0 0 .4rem;font-weight:700;text-align:left !important}
-#toc_container ul, .toc_widget_list{list-style:none;margin:0;padding:0}
-#toc_container ul ul{padding-left:1rem}
-.toc_number{margin-right:.4em;color:var(--th-leit)}
-#toc_container a, .toc_widget_list a, .toc_toggle a{color:var(--th-text);text-decoration:none}
+#toc_container,.toc_widget{--toc-link:#0645ad;--toc-besucht:#54479b;display:table;width:auto !important;max-width:100%;box-sizing:border-box;margin:0 0 1.6em;padding:.85rem 1.4rem 1rem 1.1rem;background:#f8f9fa !important;border:1px solid #c8ccd1 !important;border-radius:8px;font-size:.93em;line-height:1.45}
+.toc_widget{display:block;width:100% !important}
+.toc_title{margin:0 0 .35rem;font-size:1.05em;font-weight:700;text-align:center !important}
+.toc_toggle{font-size:.88em;font-weight:400}
+#toc_container ul,.toc_widget_list{list-style:none;margin:0;padding:0}
+#toc_container ul ul{padding-left:1.3rem}
+#toc_container li,.toc_widget_list li{margin:0}
+#toc_container a,.toc_widget_list a{display:block;padding:.18rem 0 .18rem 2.25em;text-indent:-2.25em;color:var(--toc-link);text-decoration:none}
+#toc_container a:visited,.toc_widget_list a:visited{color:var(--toc-besucht)}
+#toc_container a:hover,.toc_widget_list a:hover{text-decoration:underline}
+#toc_container a:focus-visible,.toc_widget_list a:focus-visible{outline:2px solid var(--toc-link);outline-offset:1px;border-radius:2px}
+.toc_number{display:inline-block;min-width:2em;margin:0;text-indent:0;color:#202122}
+#toc_container .toc_toggle a{display:inline;padding:.5rem .1rem;text-indent:0;color:var(--toc-link)}
+@media (pointer:coarse){#toc_container a,.toc_widget_list a{padding-block:.5rem}}

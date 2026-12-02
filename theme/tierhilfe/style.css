@@ -3,7 +3,7 @@ Theme Name: Tierhilfe
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schlankes,klassisches Theme für die acht Tierhilfe-Seiten. Leitfarbe je Seite,Design-Werte als CSS-Variablen,ohne jQuery.
-Version: 1.0.0-beta.11
+Version: 1.0.0-beta.12
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -69,9 +69,7 @@ hr,.wp-block-separator{border:0;height:2px;background:var(--th-linie);margin:2.2
 .page-numbers,
 .tagcloud a,.wp-block-tag-cloud a,
 .th-suche__knopf,.wp-block-search__button,
-.th-fuss__menue a,
-.th-infos a{display:inline-flex;align-items:center;min-height:var(--th-tipp)}
-.th-infos a{min-width:var(--th-tipp);justify-content:center}
+.th-fuss__menue a{display:inline-flex;align-items:center;min-height:var(--th-tipp)}
 
 /* ===== 3 Rahmen (Breite, Spalten, Seitenleiste) ===== */
 .th-breit{width:100%;max-width:var(--th-breite-seite);margin-inline:auto;padding-inline:var(--th-rand)}
@@ -164,8 +162,8 @@ a.page-numbers:hover{background:var(--th-leit-hell)}
 
 /* ===== 7 Inhalt (Lesespalte, breite Blöcke) ===== */
 .th-artikel__kopf{max-width:var(--th-lesebreite);margin-bottom:1.25rem}
-.th-infos{display:flex;flex-wrap:wrap;gap:.3rem .6rem;margin:0;color:var(--th-text-leise);font-size:.9em}
-.th-infos a{color:inherit}
+.th-infos{display:flex;flex-wrap:wrap;align-items:center;gap:0 .6rem;margin:0;color:var(--th-text-leise);font-size:.9em}
+.th-infos a{display:inline-block;padding:.7rem .15rem;color:inherit}
 .th-inhalt > *{max-width:var(--th-lesebreite)}
 .th-inhalt > .alignwide{max-width:none}
 .th-sl-aus .th-inhalt > .alignwide{width:min(100vw - 2 * var(--th-rand), var(--th-breite-seite) - 2 * var(--th-rand));margin-left:50%;transform:translateX(-50%)}

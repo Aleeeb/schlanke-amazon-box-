@@ -164,7 +164,7 @@ function tierhilfe_beitrag_infos() {
 		);
 	}
 	$kategorien = get_the_category_list( ', ' );
-	if ( $kategorien && 'post' === get_post_type() ) {
+	if ( $kategorien && tierhilfe_wert( 'beitrag_kategorien' ) && 'post' === get_post_type() ) {
 		$teile[] = '<span class="th-infos__kat">' . $kategorien . '</span>';
 	}
 	if ( ! $teile ) {

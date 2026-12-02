@@ -196,5 +196,6 @@ return array(
 		'Show a small “back to top” button' => 'Mostrar un pequeño botón «Volver arriba»',
 		'Back to top' => 'Volver arriba',
 		'Closing wish (centered, italic, below the footer menu; empty = none)' => 'Deseo final (centrado, en cursiva, bajo el menú del pie; vacío = ninguno)',
+		'Show categories on posts' => 'Mostrar categorías en las entradas',
 	),
 );

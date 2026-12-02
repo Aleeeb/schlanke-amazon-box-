@@ -33,6 +33,7 @@ function is_singular() { return true; }
 function get_queried_object() { $p = new WP_Post(); $p->post_content = $GLOBALS['t']['inhalt']; return $p; }
 class WP_Post { public $post_content = ''; }
 function get_queried_object_id() { return 1; }
+function has_post_thumbnail( $id = 0 ) { return true; }
 function is_front_page() { return false; }
 function is_paged() { return false; }
 function is_page_template() { return false; }
