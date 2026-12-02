@@ -119,8 +119,12 @@ function tierhilfe_bausteine() {
 		'hinweis'         => $finde( '/\b(uh-box|sh-pop)\b/' ),
 		'hero-bloecke'    => $finde( '/class="[^"]*\b(fh|mh|al)-[a-z]/' ),
 		'toc'             => ( $einzeln && class_exists( 'toc' ) ) || is_active_widget( false, false, 'toc-widget' ) || $finde( '/\[toc|\btoc_/' ),
+		'seitenleiste'    => 'aus' !== tierhilfe_seitenleiste_position(),
+		'favoriten'       => is_active_widget( false, false, 'tierhilfe_favoriten', true ),
 		'starbox'         => ( is_singular( 'post' ) && ( class_exists( 'ABH_Classes_ObjController' ) || defined( 'ABH_VERSION' ) ) ) || $finde( '/\[starbox|\babh_/' ),
 	);
+	// Knöpfe zuletzt: gelten für Hinweis-Widget, Produktknöpfe und Theme-Knöpfe und überschreiben deren Grundform.
+	$bausteine['knoepfe'] = $bausteine['hinweis'] || $bausteine['sab'] || $bausteine['sm'] || $bausteine['kommentare'] || $bausteine['seitenleiste'];
 	if ( tierhilfe_wert( 'bausteine_immer' ) ) {
 		$bausteine = array_fill_keys( array_keys( $bausteine ), true );
 	}

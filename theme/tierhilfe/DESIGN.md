@@ -1,4 +1,4 @@
-# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.4
+# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.6
 
 Diese Datei beschreibt alle Design-Werte, CSS-Klassen, Vorlagen und Einstellungen des Themes.
 Sie ist für Menschen und für Claude gedacht: Wer etwas ändern will, findet hier, **wo** es steht.
@@ -14,6 +14,7 @@ Alles Sichtbare hängt an den Design-Werten unten. Wer sie ändert (Customizer, 
 | `css/*.css` | Baustein-CSS: nur geladen, wenn der Baustein vorkommt (Tabelle in Abschnitt 9) |
 | `functions.php` | Lädt nur die Teile aus `inc/` |
 | `inc/werte.php` | **Die eine Quelle:** Design-Werte, Farbpakete, Optionen, Prüffunktionen, CSS-Variablen |
+| `inc/widget-favoriten.php` | Widget „Tierhilfe: Lieblingsartikel“ (bis zu vier gewählte Artikel mit kleinem Bild, für den Fuß) |
 | `inc/einrichtung.php` | Theme-Funktionen, Menüpositionen, Widget-Bereiche, Körper-Klassen, Seitenleisten-Position |
 | `inc/laden.php` | CSS/JS einbinden, CSS-Variablen + @font-face inline (einziges Inline-CSS), Emoji/oEmbed/jquery-migrate aus, Block-CSS nur für genutzte Blöcke |
 | `inc/bausteine.php` | Entscheidet je Seite, welche Bausteine aus `css/` nötig sind, und liefert Kern + Bausteine als eine gecachte Datei aus |
@@ -181,6 +182,7 @@ Alle Klassen des Themes beginnen mit `th-`. Aufbau nach BEM-Art: `th-block`, `th
 | Beitrag | `th-artikel`, `th-artikel__kopf`, `th-artikel__bild`, `th-infos`, `th-infos__kat`, `th-infos__trenner`, `th-inhalt` (Lesespalte; `alignwide`/`alignfull` laufen breiter), `th-seitenlinks`, `th-weiter`, `th-weiter__hinweis`, `th-weiter__titel`, `th-seitenzahlen` |
 | Leinwand | `th-leinwand` (Inhalt ohne Breitenbegrenzung) |
 | Seitenleiste | `th-seitenleiste`, `th-widget`, `th-widget__titel`, `th-seitenleiste__fest` (+ `ist-mitlaufend`), `th-handy` (selbst an Widgets vergeben: am Handy sichtbar bei „Nur Widgets mit th-handy“) |
+| Lieblingsartikel | `th-favoriten`, `th-fav`, `th-fav__bild` (+ `th-fav__bild--leer`), `th-fav__titel` |
 | Suche | `th-suche`, `th-suche__feld`, `th-suche__knopf` |
 | Footer | `th-fuss`, `th-fuss__spalten`, `th-fuss__spalten--1…4`, `th-fuss__spalte`, `th-fuss__ersatz`, `th-fuss__name`, `th-fuss__leiste`, `th-fuss__nav`, `th-fuss__menue`, `th-fuss__copyright` |
 | Kommentare | `th-kommentare`, `th-kommentare__titel`, `th-kommentare__zu`, `th-kommentarliste` |
@@ -262,9 +264,16 @@ Filter `tierhilfe_bausteine` (einzelne erzwingen) und `tierhilfe_bausteine_buend
 | `hero-bloecke.css` | 0,9 KB | Klassen `fh-`, `mh-`, `al-` im Inhalt |
 | `toc.css` | 0,9 KB | Einzelseite mit aktivem Table of Contents Plus, TOC-Widget aktiv oder `[toc`/`toc_` im Inhalt |
 | `starbox.css` | 0,6 KB | Beitrag mit aktiver StarBox oder `[starbox`/`abh_` im Inhalt |
+| `seitenleiste.css` | 2,7 KB | Seitenleiste ist an: Aufbau der Spalte, mitlaufende Widgets und Handy-Auswahl (früher im Kern, dort Platz gespart), dazu weiße Karten mit weichem Schatten, Widget-Titel mit Farbstreifen, Pfeil-Listen, runde Suche (Farben aus `--th-leit`/`--th-akzent`) |
+| `favoriten.css` | 1,2 KB | Widget „Tierhilfe: Lieblingsartikel“ (`th-favoriten`) ist aktiv: kleine Vorschaubilder neben dem Titel |
+| `knoepfe.css` | 2,6 KB | zuletzt geladen, sobald Hinweis-Widget, Produktkarten, Endblock, Kommentare oder die Seitenleiste vorkommen: einheitliche Knöpfe (`uh-btn`, `sab-karte-btn`, `th-knopf`), Farben der Produktknöpfe bleiben |
 
 Widgets zählen nur aus Bereichen, die auf der Seite sichtbar sind (Footer immer, Seitenleiste nur, wenn sie an ist).
 Im Block-Editor sind alle Bausteine geladen, damit dort alles wie im Frontend aussieht.
+
+### Lieblingsartikel im Fuß (seit 1.0.0-beta.6)
+
+Das Widget „Tierhilfe: Lieblingsartikel“ (`inc/widget-favoriten.php`, Klasse `th-favoriten`, Liste `th-fav`) zeigt bis zu vier gewählte Beiträge oder Seiten mit 60-px-Vorschaubild und Titel. Titel und Artikel stellt man im Widget aus einer Liste ein; fehlt das Beitragsbild, erscheint ein ruhiges Feld (`th-fav__bild--leer`). Gedacht für den Fuß (statt langer Linklisten, ohne Spendenaufruf: der steht einmal in der Seitenleiste und auf der Seite „Transparenz und Unterstützung“).
 
 ### Zusätzliches CSS des vorigen Themes (seit 1.0.0-beta.3)
 
@@ -286,7 +295,7 @@ Test ohne WordPress: `php theme/pruefung/test-bausteine-und-altes-css.php`.
 `inc/updater.php` (nur im Backend, im WordPress-Hintergrundlauf und mit WP-CLI geladen, nie im Frontend):
 - liest höchstens alle 12 Stunden (oder bei „Erneut prüfen“) `update-tierhilfe.json` aus dem Repo, nur für angemeldete Leute mit dem Recht
   „Themes aktualisieren“. Der Hintergrundlauf fragt nie selbst, er nutzt das gemerkte Ergebnis.
-- Format: `{"version":"1.0.0-beta.4","zip":"https://github.com/Aleeeb/schlanke-amazon-box-/raw/theme-tierhilfe/theme/tierhilfe-1.0.0-beta.4.zip","sha256":"…"}`.
+- Format: `{"version":"1.0.0-beta.6","zip":"https://github.com/Aleeeb/schlanke-amazon-box-/raw/theme-tierhilfe/theme/tierhilfe-1.0.0-beta.6.zip","sha256":"…"}`.
   Das ZIP muss aus diesem Repo kommen, die Summe muss da sein (64 Hex-Zeichen), sonst wird nichts gemeldet.
 - prüft das heruntergeladene ZIP mit SHA-256, bevor WordPress es auspackt; stimmt die Summe nicht, wird nichts installiert.
 - Beta: Die JSON-Datei liegt im Branch `theme-tierhilfe`. Nach dem Zusammenführen in `main` in wp-config.php

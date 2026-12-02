@@ -187,5 +187,10 @@ return array(
 		'Hide this notice' => 'Masquer cet avis',
 		'Sorry, you are not allowed to do that.' => 'Vous n’avez pas l’autorisation de faire cela.',
 		'The CSS could not be copied.' => 'Le CSS n’a pas pu être copié.',
+		'Tierhilfe: Favorite articles' => 'Tierhilfe : Articles favoris',
+		'Up to four articles you find especially valuable, shown with small pictures.' => 'Jusqu’à quatre articles particulièrement précieux, avec de petites images.',
+		'Title' => 'Titre',
+		'Article %d' => 'Article %d',
+		'— none —' => '— aucun —',
 	),
 );

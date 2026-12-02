@@ -40,7 +40,7 @@ function tierhilfe_seitenleiste_position() { return 'rechts'; }
 function tierhilfe_wert( $k ) { return false; }
 function comments_open() { return false; }
 function get_comments_number() { return 0; }
-function is_active_widget() { return false; }
+function is_active_widget( $a = false, $b = false, $id = '' ) { return ! empty( $GLOBALS['t']['aktiv'][ $id ] ); }
 function is_singular_post() { return true; }
 function wp_get_sidebars_widgets() { return $GLOBALS['t']['widgets']; }
 function get_option( $k, $d = false ) { return array_key_exists( $k, $GLOBALS['t']['optionen'] ) ? $GLOBALS['t']['optionen'][ $k ] : $d; }
@@ -81,11 +81,15 @@ $faelle = array(
 	'streifen' => array( '<div class="sm-world"><div class="sm-strip"></div></div>', array() ),
 	'hinweis' => array( '<p>Text</p>', array( 'sidebar-1' => '<div class="uh-box"><h3 class="uh-title">x</h3></div>' ) ),
 	'footer'  => array( '<p>Text</p>', array( 'footer-1' => '<ul class="sh-pop"><li>x</li></ul>' ) ),
+	'favoriten' => array( '<p>Text</p>', array(), 'tierhilfe_favoriten' ),
 	'aehnlich' => array( '<p class="uh-boxen">Text</p><span class="xsm-world">y</span>', array() ),
 );
 if ( isset( $argv[1] ) && 0 === strpos( $argv[1], '--fall=' ) ) {
 	$fall                      = $faelle[ substr( $argv[1], 7 ) ];
 	$GLOBALS['t']['inhalt']    = $fall[0];
+	if ( isset( $fall[2] ) ) {
+		$GLOBALS['t']['aktiv'][ $fall[2] ] = true;
+	}
 	foreach ( $fall[1] as $bereich => $html ) {
 		$GLOBALS['t']['widgets'][ $bereich ]               = array( 'custom_html-2' );
 		$GLOBALS['t']['optionen']['widget_custom_html'][2] = array( 'content' => $html );
@@ -128,6 +132,21 @@ $namen = array_keys( tierhilfe_bausteine() );
 $zeile( array_search( 'endblock', $namen, true ) > array_search( 'sm', $namen, true ), 'Reihenfolge: endblock steht nach sm (gleiche Rangfolge wie im alten Zusätzlichen CSS)' );
 foreach ( $neue as $b ) {
 	$zeile( is_readable( $theme . '/css/' . $b . '.css' ), "css/$b.css ist vorhanden" );
+}
+
+// Neu in 1.0.0-beta.5: Seitenleiste im Kartenlook, schöne Knöpfe, Widget „Lieblingsartikel“.
+$g = $an( 'text' );
+$zeile( in_array( 'seitenleiste', $g, true ), 'Seitenleiste an: Baustein seitenleiste wird geladen' );
+$zeile( in_array( 'knoepfe', $g, true ), 'Seitenleiste an: Baustein knoepfe wird geladen' );
+$zeile( ! in_array( 'favoriten', $g, true ), 'Ohne Widget „Lieblingsartikel“: kein Baustein favoriten' );
+$g = $an( 'favoriten' );
+$zeile( in_array( 'favoriten', $g, true ), 'Widget „Lieblingsartikel“ aktiv: Baustein favoriten' );
+$namen = array_keys( tierhilfe_bausteine() );
+$zeile( array_search( 'knoepfe', $namen, true ) > array_search( 'hinweis', $namen, true ) && array_search( 'knoepfe', $namen, true ) > array_search( 'sab', $namen, true ), 'Reihenfolge: knoepfe steht nach hinweis und sab (überschreibt deren Grundform)' );
+$zeile( array_search( 'favoriten', $namen, true ) > array_search( 'seitenleiste', $namen, true ), 'Reihenfolge: favoriten steht nach seitenleiste (Pfeil und Abstände der Liste werden überschrieben)' );
+foreach ( array( 'seitenleiste', 'knoepfe', 'favoriten' ) as $b ) {
+	$pfad = $theme . '/css/' . $b . '.css';
+	$zeile( is_readable( $pfad ) && filesize( $pfad ) <= 8192, "css/$b.css vorhanden und höchstens 8.192 Byte" );
 }
 
 // ---- 2. Zusätzliches CSS des vorigen Themes -------------------------------------------------------------------------

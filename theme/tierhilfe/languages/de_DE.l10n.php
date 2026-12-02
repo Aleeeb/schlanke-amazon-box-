@@ -187,5 +187,10 @@ return array(
 		'Hide this notice' => 'Hinweis ausblenden',
 		'Sorry, you are not allowed to do that.' => 'Dazu fehlt die Berechtigung.',
 		'The CSS could not be copied.' => 'Das CSS konnte nicht übernommen werden.',
+		'Tierhilfe: Favorite articles' => 'Tierhilfe: Lieblingsartikel',
+		'Up to four articles you find especially valuable, shown with small pictures.' => 'Bis zu vier Artikel, die inhaltlich besonders wertvoll sind, mit kleinen Bildern.',
+		'Title' => 'Titel',
+		'Article %d' => 'Artikel %d',
+		'— none —' => '— keiner —',
 	),
 );

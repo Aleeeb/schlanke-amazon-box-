@@ -1,0 +1,14 @@
+/* Tierhilfe – Baustein favoriten.css: Widget „Lieblingsartikel“ (th-favoriten): kleine runde Vorschaubilder neben dem Titel, wie in den Fußzeilen der Schwesterseiten.
+   Geladen von inc/bausteine.php nur, wenn das Widget aktiv ist. Übersicht: DESIGN.md, Abschnitt 9. */
+
+.th-fav{list-style:none;margin:0;padding:0}
+.th-widget .th-fav li{border:0}
+.th-widget .th-fav li + li{margin-top:.2rem}
+.th-widget .th-fav a{display:flex;align-items:center;gap:.85rem;min-height:var(--th-tipp);padding:.35rem 0;line-height:1.35;text-decoration:none}
+.th-widget ul.th-fav li > a::after{content:none}
+.th-fav__bild{flex:0 0 60px;width:60px;height:60px;object-fit:cover;border-radius:10px;background:color-mix(in srgb,var(--th-leit) 18%,var(--th-hintergrund))}
+.th-widget .th-fav img.th-fav__bild{border-radius:10px}
+.th-fav__titel{min-width:0;font-size:.97rem;font-weight:500;transition:color var(--th-uebergang)}
+.th-fav a:hover .th-fav__titel,.th-fav a:focus-visible .th-fav__titel{text-decoration:underline;text-underline-offset:3px}
+.th-fav a:hover .th-fav__bild{filter:brightness(1.06)}
+@media (prefers-reduced-motion:reduce){.th-fav__titel{transition:none}}

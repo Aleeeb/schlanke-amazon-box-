@@ -3,7 +3,7 @@ Theme Name: Tierhilfe
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schlankes,klassisches Theme für die acht Tierhilfe-Seiten. Leitfarbe je Seite,Design-Werte als CSS-Variablen,ohne jQuery.
-Version: 1.0.0-beta.5
+Version: 1.0.0-beta.6
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -12,9 +12,7 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: tierhilfe
 */
 
-/* Tierhilfe – Kern-CSS des Themes (Ziel ≤ 20 KB), Abschnitte (===== Nr).
-   Bausteine,die nicht jede Seite braucht,liegen in css/ und werden nur geladen,wenn sie vorkommen
-   (inc/bausteine.php). Klassen des Themes beginnen mit th-. Alle Werte,Klassen und Dateien: DESIGN.md. */
+/* Tierhilfe – Kern-CSS (Ziel ≤ 20 KB). Bausteine (nur bei Bedarf geladen) liegen in css/, siehe inc/bausteine.php und DESIGN.md. Klassen beginnen mit th-. */
 
 /* ===== 1 Werte (Standard; der Customizer überschreibt sie inline in :root) ===== */
 :root {
@@ -216,7 +214,6 @@ mark{background:color-mix(in srgb,var(--th-akzent) 45%, #fff);color:inherit}
 .has-small-font-size{font-size:.85em} .has-medium-font-size{font-size:1.15em} .has-large-font-size{font-size:1.45em} .has-x-large-font-size{font-size:1.9em}
 
 /* ===== 9 Seitenleiste und Widgets ===== */
-.th-seitenleiste{display:flex;flex-direction:column;gap:var(--th-abstand);min-width:0;font-size:.94em}
 .th-widget{padding:1.15rem 1.25rem;background:var(--th-flaeche);border-radius:var(--th-radius)}
 .th-widget > :last-child,.th-widget .wp-block-group > :last-child{margin-bottom:0}
 .th-widget__titel,.th-widget .wp-block-heading{margin:0 0 .6rem;font-size:1.1rem;color:var(--th-leit-dunkel)}
@@ -231,13 +228,6 @@ mark{background:color-mix(in srgb,var(--th-akzent) 45%, #fff);color:inherit}
 .widget_search,.widget_block:has(.wp-block-search){padding:.6rem}
 .tagcloud,.wp-block-tag-cloud{display:flex;flex-wrap:wrap;gap:.4rem}
 .tagcloud a,.wp-block-tag-cloud a{padding:0 .9rem;border-radius:999px;background:var(--th-hintergrund);color:var(--th-text);font-size:.9rem !important;text-decoration:none}
-.th-seitenleiste__fest{display:flex;flex-direction:column;gap:var(--th-abstand)}
-@media (min-width: 960px){.th-seitenleiste__fest.ist-mitlaufend{position:sticky;top:calc(5.5rem + var(--wp-admin--admin-bar--height,0px))}}
-/* Handy: Seitenleiste unter dem Text, nur Auswahl oder aus */
-@media (max-width: 959px) {
-	.th-sl-handy-aus .th-seitenleiste{display:none}
-	.th-sl-handy-auswahl .th-seitenleiste .widget:not(.th-handy):not(:has(.th-handy)){display:none}
-}
 
 /* Suche */
 .th-suche,.wp-block-search__inside-wrapper{display:flex;align-items:stretch;background:var(--th-hintergrund);border:2px solid var(--th-linie);border-radius:999px;overflow:hidden;transition:border-color var(--th-uebergang)}
