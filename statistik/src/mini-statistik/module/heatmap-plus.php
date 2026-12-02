@@ -133,22 +133,24 @@ class Mini_Statistik_Heatmap_Plus {
             . 'if(b)return"Knopf · "+tx_(b.textContent||b.value||b.getAttribute("aria-label"));if(i)return"Bild · "+tx_(i.alt||(i.currentSrc||i.src||"").split("/").pop().split("?")[0]);'
             . 'if(/^(INPUT|TEXTAREA|SELECT|LABEL)$/.test(e.tagName))return"";return""}'
             // Überschriften im Inhalt
-            . 'function heads(){var r=document.querySelector("article .entry-content,.entry-content,article,main")||document.body;HD=[].slice.call(r.querySelectorAll("h2,h3")).filter(function(h){return tx_(h.textContent)}).slice(0,40)}'
-            . 'function sec(){var y=innerHeight*0.4,k=-1,i;for(i=0;i<HD.length;i++){if(HD[i].getBoundingClientRect().top<=y)k=i;else break}return k}'
-            . 'setInterval(function(){if(document.hidden)return;var i,t;for(i=0;i<HD.length;i++){t=HD[i].getBoundingClientRect().top;if(t<innerHeight&&!HS[i])HS[i]={s:0,n:1}}cur=sec();if(cur>=0){HS[cur]=HS[cur]||{s:0,n:1};HS[cur].s++}},1000);'
+            // 0.64.3: Positionen der Überschriften werden einmal gemerkt (und alle 20 Sekunden sowie beim Verändern der Fenstergröße aufgefrischt); der Sekundentakt liest dann nur noch scrollY, keine Layout-Daten
+            . 'var PS=[],tk=0;function pos(){var y=scrollY;PS=HD.map(function(h){return h.getBoundingClientRect().top+y})}'
+            . 'function heads(){var r=document.querySelector("article .entry-content,.entry-content,article,main")||document.body;HD=[].slice.call(r.querySelectorAll("h2,h3")).filter(function(h){return tx_(h.textContent)}).slice(0,40);pos()}'
+            . 'function sec(){var y=scrollY+innerHeight*0.4,k=-1,i;for(i=0;i<PS.length;i++){if(PS[i]<=y)k=i;else break}return k}'
+            . 'var rz=0;addEventListener("resize",function(){clearTimeout(rz);rz=setTimeout(pos,400)},{passive:true});'
+            . 'setInterval(function(){if(document.hidden||!HD.length)return;if(++tk%20===0)pos();var i,b=scrollY+innerHeight;for(i=0;i<PS.length;i++){if(PS[i]<b&&!HS[i])HS[i]={s:0,n:1}}cur=sec();if(cur>=0){HS[cur]=HS[cur]||{s:0,n:1};HS[cur].s++}},1000);'
             // Produktstellen: sichtbar (mind. 50 %) mind. 1 Sekunde
             . 'var PL=[],PK=[];function prods(){var seen={};[].slice.call(document.querySelectorAll("a[href]")).forEach(function(a){if(!shop(a)&&!a.hasAttribute("data-sab-asin"))return;'
             . 'var box=a.closest(".sab-karte,.sab-box,.sab-karten,figure,.wp-block-image,td")||a,id=asin(a)||("Link "+tx_(a.textContent).slice(0,40));if(PL.indexOf(box)>-1)return;seen[id]=(seen[id]||0)+1;'
             . 'var nm=tx_((box.querySelector&&box.querySelector("img")&&box.querySelector("img").alt)||a.textContent).slice(0,50);PL.push(box);PK.push(id+(seen[id]>1?" #"+seen[id]:"")+(nm&&nm!==id?" · "+nm:""))});'
             . 'if(!window.IntersectionObserver)return;var io=new IntersectionObserver(function(es){es.forEach(function(x){var i=PL.indexOf(x.target);if(i<0)return;if(x.isIntersecting){BV[i]=BV[i]||setTimeout(function(){BS[PK[i]]=1;io.unobserve(x.target)},1000)}else if(BV[i]&&!BS[PK[i]]){clearTimeout(BV[i]);BV[i]=0}})},{threshold:0.5});PL.forEach(function(b){io.observe(b)})}'
             // Klicks: Element, Produktstelle, Frust, tot
-            . 'var MO=0;try{new MutationObserver(function(){MO=Date.now()}).observe(document.documentElement,{subtree:true,childList:true,attributes:true})}catch(x){}'
             . 'document.addEventListener("click",function(e){var el=e.target,d=desc(el),now=Date.now(),a=el.closest&&el.closest("a[href]");'
             . 'for(var i=0;i<PL.length;i++)if(PL[i].contains(el)&&a){if(BC.indexOf(PK[i])<0)BC.push(PK[i]);if(!BS[PK[i]])BS[PK[i]]=1;break}'
             . 'if(d&&E.length<30)E.push(d);'
             . 'LC=LC.filter(function(c){return now-c[0]<1000&&Math.abs(c[1]-e.clientX)<30&&Math.abs(c[2]-e.clientY)<30});LC.push([now,e.clientX,e.clientY]);if(LC.length===3&&R.length<10)R.push(d||("Stelle bei "+Math.round(100*(e.pageY/Math.max(document.documentElement.scrollHeight,1)))+" % der Seite"));'
             . 'var ia=el.closest&&el.closest("a,button,input,select,textarea,label,summary,[onclick],[role=button],[tabindex],video,audio,iframe");'
-            . 'if(!ia){var pt=false;try{pt=getComputedStyle(el).cursor==="pointer"}catch(x){}if(el.tagName==="IMG"||pt){var t0=now;setTimeout(function(){if(MO<t0&&T.length<10)T.push(el.tagName==="IMG"?"Bild ohne Link · "+tx_(el.alt||(el.currentSrc||el.src||"").split("/").pop().split("?")[0]):"Sieht klickbar aus · "+tx_(el.textContent).slice(0,60))},700)}}},true);'
+            . 'if(!ia){var pt=false;try{pt=getComputedStyle(el).cursor==="pointer"}catch(x){}if(el.tagName==="IMG"||pt){var mo=0,ob=null;try{ob=new MutationObserver(function(){mo=1});ob.observe(document.documentElement,{subtree:true,childList:true,attributes:true})}catch(x){}setTimeout(function(){if(ob)ob.disconnect();if(!mo&&T.length<10)T.push(el.tagName==="IMG"?"Bild ohne Link · "+tx_(el.alt||(el.currentSrc||el.src||"").split("/").pop().split("?")[0]):"Sieht klickbar aus · "+tx_(el.textContent).slice(0,60))},700)}}},true);'
             . 'function S(){var h=[],k;for(k in HS)h.push([+k,tx_(HD[k]&&HD[k].textContent),HS[k].s,HS[k].x?1:0]);var b=Object.keys(BS).filter(function(x){return BS[x]===1});'
             . 'if(!F&&!h.length&&!b.length&&!BC.length&&!E.length&&!R.length&&!T.length)return;var o={p:location.pathname,dev:G,q:Q,h:h,b:b,c:BC,e:E,r:R,t:T};if(F){o.f=1;F=0}'
             . 'try{tx(c.hp,new Blob([JSON.stringify(o)],{type:"text/plain"}))}catch(x){}for(k in HS){HS[k].s=0;HS[k].x=1}b.forEach(function(x){BS[x]=2});BC=[];E=[];R=[];T=[]}'
@@ -182,12 +184,15 @@ class Mini_Statistik_Heatmap_Plus {
         global $wpdb;
         if (!isset($wpdb) || !self::tabelle_da()) return [];
         $von = $von ?: gmdate('Y-m-d', time() - Mini_Statistik_Heatmap::TAGE * DAY_IN_SECONDS);
+        $ck = $pfad === '' ? 'ms_klick_' . (in_array($dev, ['d', 'm'], true) ? $dev : 'x') . '_' . (int)$limit . '_' . $von : ''; // ganze Website: 10 Minuten zwischenspeichern, die Abfrage läuft über alle Seiten
+        if ($ck !== '' && ($c = get_transient($ck)) !== false) return (array)$c;
         $w = $wpdb->prepare('art = %s AND tag >= %s', 'e', $von);
         if ($pfad !== '') $w .= $wpdb->prepare(' AND pfad = %s', $pfad);
         if (in_array($dev, ['d', 'm'], true)) $w .= $wpdb->prepare(' AND dev = %s', $dev);
         $rows = (array)$wpdb->get_results('SELECT MAX(el) el, SUM(n) n, COUNT(DISTINCT pfad) seiten FROM ' . self::tabelle() . " WHERE $w GROUP BY eh ORDER BY n DESC LIMIT " . max(1, (int)$limit), ARRAY_A);
         $o = [];
         foreach ($rows as $r) $o[] = [(string)$r['el'], (int)$r['n'], (int)$r['seiten']];
+        if ($ck !== '') set_transient($ck, $o, 10 * MINUTE_IN_SECONDS);
         return $o;
     }
 

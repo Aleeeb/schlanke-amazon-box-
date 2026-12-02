@@ -16,7 +16,7 @@ function js_ok($js) { // Skript mit Node auf Syntaxfehler prüfen
     return [$rc === 0, implode("\n", $o)];
 }
 
-ok(Mini_Statistik::VERSION === '0.64.3' && Mini_Statistik::DB_VERSION === '22', 'Version 0.64.3, Datenbank-Stand 22');
+ok(Mini_Statistik::VERSION === '0.64.4' && Mini_Statistik::DB_VERSION === '22', 'Version 0.64.4, Datenbank-Stand 22');
 
 // ---------- Klickliste ----------
 $L = 'Mini_Statistik_Heatmap_Plus';
@@ -119,5 +119,15 @@ ok(empty(Mini_Statistik_Replay::opts()['an']) && !Mini_Statistik_Replay::aktiv()
 ok(strpos(Mini_Statistik::datenschutz_text(), 'Sitzungs-Wiedergabe') === false, 'Datenschutz-Textbaustein der Statistik nennt die Wiedergabe nicht, solange sie aus ist');
 $GLOBALS['opt']['ms_replay'] = ['an' => 1, 'anteil' => 10, 'tage' => 30]; $GLOBALS['filter']['ms_pro_an'] = true; $GLOBALS['opt']['ms_pro'] = $GLOBALS['opt']['ms_pro'] ?? [];
 if (Mini_Statistik_Replay::aktiv()) ok(strpos(Mini_Statistik::datenschutz_text(), '[ms_wiedergabe_widerspruch]') !== false, 'Datenschutz-Textbaustein der Statistik enthält den Widerspruch, sobald die Wiedergabe läuft');
+
+// ---------- Geschwindigkeit der Besucherseite (0.64.4) ----------
+$pl = Mini_Statistik_Heatmap_Plus::skript();
+ok(strpos($pl, 'MO=Date.now') === false && substr_count($pl, 'new MutationObserver') === 1 && strpos($pl, 'ob.disconnect()') !== false, 'Besucherseite: Änderungsbeobachter läuft nur kurz nach einem Klick auf etwas Unklickbares, nicht dauerhaft');
+$iv = substr($pl, strpos($pl, 'setInterval(function(){if(document.hidden||!HD.length)'), 400); $iv = substr($iv, 0, strpos($iv, '},1000);'));
+ok(strpos($iv, 'getBoundingClientRect') === false && strpos($iv, 'scrollY') !== false, 'Besucherseite: Sekundentakt liest keine Layout-Daten (Positionen der Überschriften werden gemerkt)');
+$all = Mini_Statistik_Heatmap::skript() . $pl; ok(substr_count($all, 'setInterval(') === 2, 'Besucherseite: höchstens zwei Sekundentakte, beide nur bei sichtbarem Tab');
+$wpdb->regeln = ['/SHOW TABLES/' => ['x'], '/GROUP BY eh/' => [['el' => 'Knopf · A', 'n' => '3', 'seiten' => '1']]]; $GLOBALS['tr'] = [];
+Mini_Statistik_Heatmap_Plus::klick_rohdaten('', '', 15); $wpdb->q = []; $zw = Mini_Statistik_Heatmap_Plus::klick_rohdaten('', '', 15);
+ok($zw === [['Knopf · A', 3, 1]] && !array_filter($wpdb->q, function ($q) { return strpos($q, 'GROUP BY eh') !== false; }), 'Backend: Klickliste der ganzen Website wird 10 Minuten zwischengespeichert (zweiter Aufruf ohne Abfrage)');
 
 ende();
