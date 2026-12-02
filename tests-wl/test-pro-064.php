@@ -9,7 +9,7 @@ if (!function_exists('sanitize_textarea_field')) { function sanitize_textarea_fi
 require $argv[1] ?? dirname(__DIR__) . '/statistik/src/mini-statistik/mini-statistik.php';
 global $wpdb;
 
-ok(version_compare(Mini_Statistik::VERSION, '0.64.0', '>=') && Mini_Statistik::DB_VERSION === '21', 'Version 0.64.0, Datenbank-Stand 21');
+ok(version_compare(Mini_Statistik::VERSION, '0.64.0', '>=') && Mini_Statistik::DB_VERSION === '22', 'Version ab 0.64.0, Datenbank-Stand 22');
 ok(class_exists('Mini_Statistik_Heatmap_Plus') && class_exists('Mini_Statistik_Pro') && class_exists('Mini_Statistik_Replay'), 'Neue Module geladen (Heatmap Plus, Pro, Sitzungen)');
 Mini_Statistik_Heatmap_Plus::tabelle_anlegen(); Mini_Statistik_Replay::tabelle_anlegen();
 $sql = implode("\n", $GLOBALS['dbdelta']);
@@ -110,7 +110,8 @@ $wpdb->q = []; $req->b = json_encode(['rid' => 'abcdef0123456783', 'seq' => 0, '
 $GLOBALS['filter']['ms_pro_an'] = false; $GLOBALS['tr'] = []; $req->b = json_encode(['rid' => 'abcdef0123456784', 'seq' => 0, 'p' => '/a/', 'ev' => [[0, 'm', 1, 1]]]); Mini_Statistik_Replay::rest_speichern($req); ok(!$wpdb->q, 'Pro abgelaufen: nichts mehr gespeichert');
 $GLOBALS['filter']['ms_pro_an'] = true;
 $rs = Mini_Statistik_Replay::skript();
-ok(!preg_match('/keydown|keyup|keypress|\.value|cookie|localStorage|sessionStorage|innerHTML|outerHTML/i', $rs), 'Aufnahme: keine Tastatur, keine Eingaben, kein Seiteninhalt, kein Speicher im Browser');
+$rs0 = str_replace('localStorage.getItem("ms_rp_off")', '', $rs); // erlaubt: nur den Widerspruch LESEN (0.64.3), nie etwas speichern
+ok(!preg_match('/keydown|keyup|keypress|\.value|cookie|localStorage|sessionStorage|innerHTML|outerHTML/i', $rs0) && strpos($rs, 'ms_rp_off') !== false, 'Aufnahme: keine Tastatur, keine Eingaben, kein Seiteninhalt, nichts im Browser gespeichert (nur der Widerspruch wird gelesen)');
 ok(strpos($rs, 'msReplayOk') !== false && strpos($rs, 'Math.random()*100>=R.a') !== false, 'Aufnahme: Einwilligung und Anteil werden beachtet');
 // Zählskript: Teile nur, wenn eingeschaltet
 $GLOBALS['opt']['mini_statistik'] = ['mode' => 'hub', 'site_key' => 'k']; $GLOBALS['opt']['ms_replay']['einwilligung'] = 0;

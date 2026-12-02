@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.64.2
+ * Version: 0.64.3
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -18,8 +18,8 @@ require_once __DIR__ . '/module/replay.php';       // 0.64: Sitzungs-Wiedergabe 
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.64.2';
-    const DB_VERSION = '21'; // 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
+    const VERSION = '0.64.3';
+    const DB_VERSION = '22'; // 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
     // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
     const UPDATE_REPO = 'https://github.com/Aleeeb/schlanke-amazon-box-/';
@@ -265,6 +265,14 @@ class Mini_Statistik {
         if (!wp_next_scheduled('ms_status_alarm')) wp_schedule_event(time() + 1800, 'hourly', 'ms_status_alarm');
     }
 
+    /** 0.64.3: gespeicherte Popup-Sperre von 7 Tagen (alter Standard) auf 30 Tage heben; eigene andere Werte bleiben. Gibt zurück, ob geändert wurde. */
+    static function popup_tage_migrieren() {
+        $wl = get_option('ab1_wl_opt');
+        if (!is_array($wl) || !isset($wl['pop_tage']) || (int)$wl['pop_tage'] !== 7) return false;
+        $wl['pop_tage'] = 30; update_option('ab1_wl_opt', $wl);
+        return true;
+    }
+
     static function maybe_upgrade() {
         if (get_option('mini_statistik_db') !== self::DB_VERSION) {
             self::activate();
@@ -275,6 +283,8 @@ class Mini_Statistik {
             // 0.61: Zusatz „(nicht in der Liste)“ aus Roboter-Namen entfernen
             $wpdb->query("UPDATE $t SET label=REPLACE(label,' (nicht in der Liste)','') WHERE kind='robot' AND label LIKE '% (nicht in der Liste)'");
             $b_ = self::table_bs(); if ($wpdb->get_var("SHOW TABLES LIKE '" . esc_sql($b_) . "'")) $wpdb->query("UPDATE $b_ SET label=REPLACE(label,' (nicht in der Liste)','') WHERE label LIKE '% (nicht in der Liste)'");
+            // 0.64.3: Popup-Sperre war 7 Tage (alter Standard) -> 30 Tage. Eigene, andere Werte bleiben.
+            self::popup_tage_migrieren();
             update_option('mini_statistik_db', self::DB_VERSION, false);
         }
     }
@@ -1457,7 +1467,7 @@ if(j.data.done){b.textContent='Übernahme fertig: '+j.data.n+' Zeilen. Seite neu
         $hf = ['hdev' => $dev, 'hq' => isset(Mini_Statistik_Heatmap_Plus::QUELLEN[$_GET['hq'] ?? '']) ? (string)$_GET['hq'] : '', 'hvgl' => in_array($_GET['hvgl'] ?? '', ['geraet', 'zeit'], true) ? (string)$_GET['hvgl'] : ''];
         $hu = function ($q) use ($mk, $pfad, $hf) { return $mk($q + ['ms_v' => $pfad] + $hf); };
         if ($pfad !== '') return $o . Mini_Statistik_Heatmap_Plus::css() . Mini_Statistik_Heatmap::detail($pfad, $dev, $hu, $mk([])) . Mini_Statistik_Heatmap_Plus::detail($pfad, $hu, $hf);
-        return $o . Mini_Statistik_Heatmap::liste(function ($p) use ($mk) { return $mk(['ms_v' => $p]); });
+        return $o . Mini_Statistik_Heatmap_Plus::css() . Mini_Statistik_Heatmap_Plus::top_karte() . Mini_Statistik_Heatmap::liste(function ($p) use ($mk) { return $mk(['ms_v' => $p]); });
     }
 
     static function weiterlesen_seite() {
@@ -2556,7 +2566,7 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
         echo '<details class="ms-card ms-pure-an" open><summary><b>Was fällt in Pure weg, was bleibt?</b></summary><div class="ms-grid2" style="margin-top:10px"><div><h3 style="margin:0 0 6px;font-size:13px">Bleibt (reine Zähler)</h3><ul style="margin:0 0 0 18px;list-style:disc">'
             . '<li>Seitenaufrufe je Tag, Seite, Herkunft, Kampagne</li><li>Gerät, Browser, System, Sprache, Land (grob), Bildschirmklasse, Wochentag, Uhrzeit</li><li>Ø Verweildauer und Scrolltiefe je Aufruf</li><li>Klicks auf Amazon, eBay und andere Links, meistgeklickte Produkte und Links</li><li>Rückkehr in denselben Tab nach einem Klick (Zeit bis zurück)</li><li>Qualität, Ladezeit, Fehler, Speed, Ampel und Mails</li><li>Interne Suche und 404, benannte Roboter, Vergleich mit Google (Aufrufe)</li><li>Echtzeit als Aufrufe (statt Personen)</li></ul></div>'
             . '<div><h3 style="margin:0 0 6px;font-size:13px">Fällt weg (braucht Wiedererkennung)</h3><ul style="margin:0 0 0 18px;list-style:disc">'
-            . '<li>Besucher, Wiederkehrer, Verweildauer je Besucher</li><li>Besuche, Pfade, Einstiegs- und Ausstiegsseiten, Absprungrate</li><li>Anteil der Besucher mit Klick (Ersatz: Klicks je 100 Aufrufe)</li><li>„Kam später wieder“ und Rückkehr je Produkt</li><li>Filter „Nur Besucher mit …“</li><li>Live: Besucher A, B, C und Klicks je Besucher</li><li>Menschen-Erkennung je Aufruf: Aufrufe ohne Bewegung lassen sich nicht mehr herausrechnen, nur als Anteil schätzen. Die Zahlen sind deshalb etwas höher.</li><li>Popup-Sperre „7 Tage nicht mehr zeigen“ (Weiterlesen & Popup)</li></ul></div></div>'
+            . '<li>Besucher, Wiederkehrer, Verweildauer je Besucher</li><li>Besuche, Pfade, Einstiegs- und Ausstiegsseiten, Absprungrate</li><li>Anteil der Besucher mit Klick (Ersatz: Klicks je 100 Aufrufe)</li><li>„Kam später wieder“ und Rückkehr je Produkt</li><li>Filter „Nur Besucher mit …“</li><li>Live: Besucher A, B, C und Klicks je Besucher</li><li>Menschen-Erkennung je Aufruf: Aufrufe ohne Bewegung lassen sich nicht mehr herausrechnen, nur als Anteil schätzen. Die Zahlen sind deshalb etwas höher.</li><li>Popup-Sperre „nicht mehr zeigen“ für 30 Tage (einstellbar, Weiterlesen & Popup)</li></ul></div></div>'
             . '<p class="ms-note">Idee für später: Eine Kennung nur für den einzelnen Seitenaufruf (zufällig, nur im Arbeitsspeicher der Seite, nicht gespeichert und nicht wiedererkennbar) könnte Menschen und Roboter auch in Pure je Aufruf trennen und Rückkehr je Produkt zeigen.</p></details>';
     }
 
@@ -2726,7 +2736,7 @@ b.innerHTML=h;ex(b);
             . "Zur Erkennung wiederkehrender Besucher wird aus Ihren technischen Angaben ein Kurzwert gebildet, der sich nach " . ($z > 1 ? $z . ' Tagen' : 'einem Tag') . " ändert und sich danach nicht mehr einer Person zuordnen lässt. " . $keep . "\n\n"
             . "Rechtsgrundlage ist unser berechtigtes Interesse an einer sicheren, schnellen und nutzerfreundlichen Website (Art. 6 Abs. 1 lit. f DSGVO). Sie können der Messung widersprechen, indem Sie in Ihrem Browser „Do Not Track“ aktivieren; dann wird nicht gemessen.\n\n"
             . "Für eine Heatmap zählen wir je Seite ohne Bezug zu einer Person, wie weit gelesen wird (auch je Zwischenüberschrift), welche Produktstellen sichtbar waren und welche Links, Knöpfe und Bilder angeklickt werden.\n\n"
-            . (class_exists('Mini_Statistik_Replay') && Mini_Statistik_Replay::aktiv() ? "Sitzungs-Wiedergabe: Bei einem Teil der Seitenaufrufe" . (!empty(Mini_Statistik_Replay::opts()['einwilligung']) ? " (nur mit Ihrer Einwilligung)" : "") . " zeichnen wir für diese eine Seite auf, wie gescrollt, wohin die Maus bewegt und wo geklickt wird (Position, Linktext), dazu die Fenstergröße. Tastatureingaben, Formularinhalte und Ihre IP-Adresse werden nicht erfasst, es gibt keine Kennung über die Seite hinaus. Die Aufzeichnungen werden nach " . (int)Mini_Statistik_Replay::opts()['tage'] . " Tagen gelöscht.\n\n" : "")
+            . (class_exists('Mini_Statistik_Replay') && Mini_Statistik_Replay::aktiv() ? Mini_Statistik_Replay::datenschutz_absatz(!empty(Mini_Statistik_Replay::opts()['einwilligung']), (int)Mini_Statistik_Replay::opts()['tage']) . "\n\n" : "")
             . "Die Daten bleiben auf unseren eigenen Servern und werden nicht an Dritte weitergegeben.";
     }
 
@@ -3424,7 +3434,7 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
         $sec['x'] = $lz('x') ? sprintf($ph, 'x') : self::speed_report($w, ($sel ? $wpdb->prepare('site = %s', $sel) : '1=1') . $hw);
         $sec['s'] = $lz('s') ? sprintf($ph, 's') : self::search_report($w, !$sel, $pure ? $views : $visitors);
         $sec['r'] = $lz('r') ? sprintf($ph, 'r') : ($robot_top ?? '') . self::suspect_card($w_all) . self::robot_report($w_all);
-        if (self::$remote === null) { ob_start(); AB1_Weiterlesen::tab(); $sec['w'] = ($pure ? self::pure_karte('Weiterlesen & Popup (gehört nicht zu Pure)', 'Das Popup merkt sich 7 Tage lang, wem es schon gezeigt wurde, und die Auswertung je Variante nutzt eine eigene Kennung. Das ist Wiedererkennung und gehört deshalb in die Premium-Version. Die Einstellungen unten funktionieren unverändert.') : '') . ob_get_clean(); }
+        if (self::$remote === null) { ob_start(); AB1_Weiterlesen::tab(); $sec['w'] = ($pure ? self::pure_karte('Weiterlesen & Popup (gehört nicht zu Pure)', 'Das Popup merkt sich so viele Tage lang (Standard 30), wem es schon gezeigt wurde, und die Auswertung je Variante nutzt eine eigene Kennung. Das ist Wiedererkennung und gehört deshalb in die Premium-Version. Die Einstellungen unten funktionieren unverändert.') : '') . ob_get_clean(); }
         $sortjs = self::sortier_js();
         if ($pane !== '') { ob_end_clean(); echo ($sec[$pane] ?? '') . $sortjs; return; }
         $sec['e'] = self::$remote !== null ? '<!--MS_SETTINGS-->' : self::$settings_html;

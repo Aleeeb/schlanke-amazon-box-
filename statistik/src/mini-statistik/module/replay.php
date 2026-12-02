@@ -22,6 +22,7 @@ class Mini_Statistik_Replay {
     static function init() {
         add_action('rest_api_init', [__CLASS__, 'routes']);
         add_action('mini_statistik_cleanup', [__CLASS__, 'aufraeumen']);
+        add_shortcode('ms_wiedergabe_widerspruch', [__CLASS__, 'widerspruch_shortcode']);
         add_filter('show_admin_bar', function ($zeigen) { return isset($_GET['ms_rf']) ? false : $zeigen; }, 99); // Seite im Abspiel-Rahmen ohne obere Leiste
     }
 
@@ -136,7 +137,7 @@ class Mini_Statistik_Replay {
 
     /** Aufnahme im Browser. Nutzt c (Daten) und tx (Senden) aus dem Zählskript. Keine Tastatur, keine Eingaben, nichts im Browser gespeichert. */
     static function skript() {
-        return 'if(c.rp)(function(){var R=c.rp;if(Math.random()*100>=R.a)return;var id="",i,b=new Uint8Array(8);try{crypto.getRandomValues(b)}catch(x){for(i=0;i<8;i++)b[i]=Math.random()*256}for(i=0;i<8;i++)id+=("0"+b[i].toString(16)).slice(-2);'
+        return 'if(c.rp)(function(){var R=c.rp;try{if(localStorage.getItem("ms_rp_off")==="1")return}catch(x){}if(Math.random()*100>=R.a)return;var id="",i,b=new Uint8Array(8);try{crypto.getRandomValues(b)}catch(x){for(i=0;i<8;i++)b[i]=Math.random()*256}for(i=0;i<8;i++)id+=("0"+b[i].toString(16)).slice(-2);'
             . 'var t0=0,EV=[],seq=0,n=0,on=0,lm=0,ls=0,LC=[],G=innerWidth<768?"m":"d",Q=(function(){var r="";try{r=new URL(document.referrer).hostname}catch(x){}if(!r)return"d";if(r===location.hostname)return"i";if(/google\\.|bing\\.|duckduckgo|ecosia|yahoo\\.|startpage|qwant|brave\\.com/.test(r))return"g";if(/facebook|instagram|pinterest|youtube|reddit|tiktok|whatsapp|linkedin|(^|\\.)x\\.com$|t\\.co$/.test(r))return"s";if(/chatgpt|openai|perplexity|gemini|claude\\.ai|copilot/.test(r))return"k";return"a"})();'
             . 'function T(){return Math.round((Date.now()-t0)/100)}function P(e){if(n<6000){EV.push(e);n++}}function DH(){return Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0)}'
             . 'function L(e){var a=e.closest&&e.closest("a[href],button,[role=button],summary,img");if(!a)return"";if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName))return"Eingabefeld";var s=a.tagName==="IMG"?(a.alt||"Bild"):(a.textContent||a.getAttribute("aria-label")||(a.querySelector("img")&&a.querySelector("img").alt)||"");return(a.tagName==="A"?"Link: ":a.tagName==="IMG"?"Bild: ":"Knopf: ")+s.replace(/\\s+/g," ").trim().slice(0,60)}'
@@ -149,6 +150,48 @@ class Mini_Statistik_Replay {
             . 'addEventListener("resize",function(){P([T(),"z",innerWidth,innerHeight])});addEventListener("focusin",function(e){if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))P([T(),"f",e.target.tagName])});'
             . 'document.addEventListener("visibilitychange",function(){P([T(),"h",document.hidden?1:0]);if(document.hidden)snd()});addEventListener("pagehide",snd);setInterval(function(){if(T()>18000){on=0;return}snd()},15000)}'
             . 'if(R.c)addEventListener("ms-replay-ok",function(){window.msReplayOk=true;go()});if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go();})();' . "\n";
+    }
+
+    // ---------- Widerspruch und Datenschutztext (vorbereitet, solange die Wiedergabe aus ist) ----------
+
+    /** Sprache der Texte für Besucher: de, en, fr, es (alles andere englisch). */
+    static function sprache() {
+        $l = strtolower(substr((string)(function_exists('determine_locale') ? determine_locale() : get_locale()), 0, 2));
+        return in_array($l, ['de', 'en', 'fr', 'es'], true) ? $l : 'en';
+    }
+
+    static function widerspruch_texte($sp) {
+        $t = [
+            'de' => ['aus' => 'Aufzeichnung in diesem Browser ausschalten', 'an' => 'Aufzeichnung in diesem Browser wieder erlauben', 'ist_aus' => 'Die Aufzeichnung ist in diesem Browser ausgeschaltet. Ihr Widerspruch wird in diesem Browser gespeichert (nur dieser eine Eintrag, keine Kennung).', 'ist_an' => 'In diesem Browser ist die Aufzeichnung nicht ausgeschaltet.'],
+            'en' => ['aus' => 'Turn off recording in this browser', 'an' => 'Allow recording in this browser again', 'ist_aus' => 'Recording is turned off in this browser. Your objection is stored in this browser only (a single entry, no identifier).', 'ist_an' => 'Recording is not turned off in this browser.'],
+            'fr' => ['aus' => 'Désactiver l’enregistrement dans ce navigateur', 'an' => 'Autoriser de nouveau l’enregistrement dans ce navigateur', 'ist_aus' => 'L’enregistrement est désactivé dans ce navigateur. Votre opposition est conservée dans ce navigateur uniquement (une seule entrée, sans identifiant).', 'ist_an' => 'L’enregistrement n’est pas désactivé dans ce navigateur.'],
+            'es' => ['aus' => 'Desactivar la grabación en este navegador', 'an' => 'Permitir de nuevo la grabación en este navegador', 'ist_aus' => 'La grabación está desactivada en este navegador. Su oposición se guarda solo en este navegador (una única entrada, sin identificador).', 'ist_an' => 'La grabación no está desactivada en este navegador.'],
+        ];
+        return $t[$sp] ?? $t['en'];
+    }
+
+    /** Shortcode [ms_wiedergabe_widerspruch]: Schalter für die Datenschutzerklärung. Speichert nur „ms_rp_off“ im Browser, nichts auf dem Server. */
+    static function widerspruch_shortcode() {
+        $x = self::widerspruch_texte(self::sprache());
+        $id = 'ms-rpw-' . substr(md5(uniqid('', true)), 0, 6);
+        return '<div id="' . esc_attr($id) . '" class="ms-rpw"><p class="ms-rpw-s"></p><p><button type="button" class="ms-rpw-b wp-element-button"></button></p></div>'
+            . '<script>(function(){var d=document.getElementById(' . wp_json_encode($id) . '),T=' . wp_json_encode($x) . ',s=d.querySelector(".ms-rpw-s"),b=d.querySelector(".ms-rpw-b");'
+            . 'function aus(){try{return localStorage.getItem("ms_rp_off")==="1"}catch(e){return false}}'
+            . 'function z(){var a=aus();s.textContent=a?T.ist_aus:T.ist_an;b.textContent=a?T.an:T.aus}'
+            . 'b.onclick=function(){try{if(aus())localStorage.removeItem("ms_rp_off");else localStorage.setItem("ms_rp_off","1")}catch(e){}z()};z()})();</script>';
+    }
+
+    /** Absatz für die Datenschutzerklärung (Deutsch). Wird auch vom Textbaustein der Statistik benutzt. Reine Funktion (getestet). */
+    static function datenschutz_absatz($einwilligung, $tage, $anteil = 0) {
+        return 'Sitzungs-Wiedergabe: Bei einem Teil der Seitenaufrufe' . ($anteil > 0 ? ' (etwa ' . (int)$anteil . ' %)' : '') . ($einwilligung ? ' (nur mit Ihrer Einwilligung)' : '')
+            . ' zeichnen wir für diese eine Seite auf, wie gescrollt, wohin die Maus bewegt und wo geklickt wird (Position, Linktext), dazu die Fenstergröße. Tastatureingaben, Formularinhalte und Ihre IP-Adresse werden nicht erfasst, es gibt keine Kennung über die Seite hinaus und es wird kein Cookie gesetzt. '
+            . 'Die Aufzeichnungen werden nach ' . (int)$tage . ' Tagen gelöscht. Sie können der Aufzeichnung jederzeit widersprechen: Aktivieren Sie „Do Not Track“ in Ihrem Browser oder nutzen Sie diesen Schalter:' . "\n\n[ms_wiedergabe_widerspruch]";
+    }
+
+    static function datenschutz_absatz_en($einwilligung, $tage, $anteil = 0) {
+        return 'Session replay: for a share of page views' . ($anteil > 0 ? ' (about ' . (int)$anteil . ' %)' : '') . ($einwilligung ? ' (only with your consent)' : '')
+            . ' we record, for that one page, how it is scrolled, where the mouse moves and where clicks happen (position, link text), plus the window size. Keyboard input, form contents and your IP address are not recorded, there is no identifier beyond the page and no cookie is set. '
+            . 'Recordings are deleted after ' . (int)$tage . ' days. You can object to the recording at any time: turn on “Do Not Track” in your browser or use this switch:' . "\n\n[ms_wiedergabe_widerspruch]";
     }
 
     // ---------- Einstellungen (Teil der Karte „Pro“) ----------
@@ -172,7 +215,12 @@ class Mini_Statistik_Replay {
             . '<p><label><input type="checkbox" name="ms_rp_einw" value="1"' . checked(!empty($o['einwilligung']), true, false) . $dis . '> Nur nach Einwilligung aufzeichnen</label> <span class="ms-note">(das Cookie-Banner setzt <code>window.msReplayOk = true</code> oder löst das Ereignis <code>ms-replay-ok</code> aus)</span></p>'
             . '<p>Nie aufzeichnen auf (eine Zeile je Adressanfang):<br><textarea name="ms_rp_aus" rows="3" cols="50" placeholder="/konto/&#10;/kasse/"' . $dis . '>' . esc_textarea((string)$o['ausschluss']) . '</textarea></p>'
             . '<p class="ms-note"><b>Was gespeichert wird:</b> Fenstergröße, Scrollen, Position von Maus oder Finger, Klicks mit Linktext. <b>Nicht:</b> Tastatur, Formularinhalte, Seiteninhalt, IP, Cookie. Abgespielt wird über der heutigen Fassung der Seite. '
-            . '<b>Rechtlich</b> (keine Rechtsberatung): Mausbewegungen aufzuzeichnen geht über reine Zähler hinaus. Ob das ohne Einwilligung zulässig ist, ist umstritten. Wer ohne Cookie-Banner auskommen will, sollte die Wiedergabe nur mit Einwilligung nutzen oder rechtlich prüfen lassen und sie in der Datenschutzerklärung nennen.</p>';
+            . '<b>Rechtlich</b> (keine Rechtsberatung): Mausbewegungen aufzuzeichnen geht über reine Zähler hinaus. Ob das ohne Einwilligung zulässig ist, ist umstritten. Wer ohne Cookie-Banner auskommen will, sollte die Wiedergabe nur mit Einwilligung nutzen oder rechtlich prüfen lassen und sie in der Datenschutzerklärung nennen.</p>'
+            . '<details style="margin:8px 0"><summary><b>Widerspruch und Textbaustein für die Datenschutzerklärung</b> <span class="ms-note">(vorbereitet, auch wenn die Aufzeichnung aus ist)</span></summary>'
+            . '<p class="ms-note">Schalter für Besucher: Den Kurzcode <code>[ms_wiedergabe_widerspruch]</code> in die Datenschutzerklärung einfügen. Er zeigt einen Knopf „Aufzeichnung in diesem Browser ausschalten“ (Deutsch, Englisch, Französisch, Spanisch je nach Sprache der Seite). Gespeichert wird nur ein Eintrag im Browser des Besuchers, nichts auf dem Server. „Do Not Track“ im Browser wird ebenfalls beachtet. Wirkt nur bei Seiten, die nach dem Widerspruch neu geladen werden.</p>'
+            . '<p><b>Deutsch</b><br><textarea readonly rows="7" style="width:100%;max-width:720px" onclick="this.select()">' . esc_textarea(self::datenschutz_absatz(!empty($o['einwilligung']), (int)$o['tage'], (int)$o['anteil'])) . '</textarea></p>'
+            . '<p><b>English</b><br><textarea readonly rows="7" style="width:100%;max-width:720px" onclick="this.select()">' . esc_textarea(self::datenschutz_absatz_en(!empty($o['einwilligung']), (int)$o['tage'], (int)$o['anteil'])) . '</textarea></p>'
+            . '<p class="ms-note">Vor dem Einschalten bitte rechtlich prüfen lassen (Datenschutzbeauftragte/r oder Anwalt). Das ist keine Rechtsberatung.</p></details>';
     }
 
     // ---------- Backend: Liste und Abspieler ----------

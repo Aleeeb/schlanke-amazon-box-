@@ -181,7 +181,10 @@ class Mini_Statistik_Heatmap {
 
     static function rest_lesen($req) {
         $pfad = substr((string)wp_parse_url((string)$req->get_param('pfad'), PHP_URL_PATH), 0, 190);
-        return new WP_REST_Response(self::daten($pfad, (string)$req->get_param('dev')), 200);
+        $dev = (string)$req->get_param('dev'); $d = self::daten($pfad, $dev);
+        $d['e'] = []; // ab 0.64.3: meistgeklickte Elemente [Schlüssel, Klicks, lesbarer Name] für die Zahlen an den Links
+        if (class_exists('Mini_Statistik_Heatmap_Plus')) foreach (Mini_Statistik_Heatmap_Plus::klick_rohdaten($pfad, in_array($dev, ['d', 'm'], true) ? $dev : '', 80) as $x) $d['e'][] = [$x[0], $x[1], Mini_Statistik_Heatmap_Plus::lesbar_text($x[0])];
+        return new WP_REST_Response($d, 200);
     }
 
     /** Teil des Zählskripts (wird in Mini_Statistik::print_script eingefügt, nur wenn aktiv). Gleiches Messverfahren wie bisher. */
@@ -211,19 +214,34 @@ class Mini_Statistik_Heatmap {
         if ((!isset($_GET['ms_heat']) && !isset($_GET['sab_heat'])) || !self::zeigt_an() || !function_exists('is_user_logged_in') || !is_user_logged_in() || !current_user_can('edit_posts')) return;
         $u = esc_url_raw(rest_url('mini-statistik/v1/heat-daten')); $nonce = wp_create_nonce('wp_rest');
         $back = admin_url('admin.php?page=mini-statistik-heatmap');
-        echo '<script>(function(){var U=' . wp_json_encode($u) . ',N=' . wp_json_encode($nonce) . ',BK=' . wp_json_encode($back) . ',P=location.pathname,dev="",box=null,pan=null;'
+        echo '<script>(function(){var U=' . wp_json_encode($u) . ',N=' . wp_json_encode($nonce) . ',BK=' . wp_json_encode($back) . ',P=location.pathname,dev="",box=null,pan=null,dots=null;'
            . 'function dh(){return Math.max(document.documentElement.scrollHeight,document.body.scrollHeight)}'
            . 'function go(){fetch(U+(U.indexOf("?")<0?"?":"&")+"pfad="+encodeURIComponent(P)+(dev?"&dev="+dev:""),{headers:{"X-WP-Nonce":N},credentials:"same-origin"}).then(function(r){return r.json()}).then(draw)}'
-           . 'function draw(d){if(box)box.remove();var H=dh(),W=document.documentElement.clientWidth,mx=Math.max.apply(null,d.z.concat([1]));'
+           // Elementbeschreibung wie im Zählskript (gleiche Schlüssel), nie Eingaben aus Formularen
+           . 'function tx_(s){return(s||"").replace(/\\s+/g," ").trim().slice(0,90)}'
+           . 'function desc(e){var a=e.closest("a[href]"),b=e.closest("button,[role=button],input[type=submit],summary"),i=e.closest("img");'
+           . 'if(a){var h="";try{h=a.hostname===location.hostname?a.pathname:a.hostname}catch(x){}return"Link "+h+" · "+tx_(a.textContent||(a.querySelector("img")&&a.querySelector("img").alt)||a.title)}'
+           . 'if(b)return"Knopf · "+tx_(b.textContent||b.value||b.getAttribute("aria-label"));if(i)return"Bild · "+tx_(i.alt||(i.currentSrc||i.src||"").split("/").pop().split("?")[0]);return""}'
+           . 'function draw(d){if(box)box.remove();var H=dh(),W=document.documentElement.clientWidth,mx=Math.max.apply(null,d.z.concat([1])),E=d.e||[];if(dots===null)dots=!E.length;'
            . 'box=document.createElement("div");box.style.cssText="position:absolute;left:0;top:0;width:"+W+"px;height:"+H+"px;pointer-events:none;z-index:99990";'
            . 'd.z.forEach(function(z,i){var t=z/mx,b=document.createElement("div");b.style.cssText="position:absolute;left:0;right:0;top:"+(i*5)+"%;height:5%;background:hsla("+Math.round(220-t*220)+",90%,50%,"+(0.10+t*0.28)+");border-top:1px dashed rgba(0,0,0,.12)";'
            . 'b.innerHTML="<span style=\"position:absolute;right:6px;top:2px;background:rgba(0,0,0,.7);color:#fff;font:12px/1.3 sans-serif;padding:2px 6px;border-radius:4px\">"+Math.round((d.r[i]||0)*100)+" % erreichen · Ø "+z.toFixed(1).replace(".",",")+" s</span>";box.appendChild(b)});'
-           . 'var km=Math.max.apply(null,d.k.map(function(k){return k[2]}).concat([1]));'
-           . 'd.k.forEach(function(k){var s=10+Math.round(24*k[2]/km),c=document.createElement("div");c.style.cssText="position:absolute;border-radius:50%;background:rgba(220,0,0,.45);box-shadow:0 0 8px rgba(220,0,0,.6);width:"+s+"px;height:"+s+"px;left:calc("+(k[0]*5+2.5)+"% - "+s/2+"px);top:calc("+(k[1]*2+1)+"% - "+s/2+"px)";c.title=k[2]+" Klick(s)";box.appendChild(c)});'
+           . 'if(dots){var km=Math.max.apply(null,d.k.map(function(k){return k[2]}).concat([1]));'
+           . 'd.k.forEach(function(k){var s=10+Math.round(24*k[2]/km),c=document.createElement("div");c.style.cssText="position:absolute;border-radius:50%;background:rgba(220,0,0,.45);box-shadow:0 0 8px rgba(220,0,0,.6);width:"+s+"px;height:"+s+"px;left:calc("+(k[0]*5+2.5)+"% - "+s/2+"px);top:calc("+(k[1]*2+1)+"% - "+s/2+"px)";c.title=k[2]+" Klick(s) in diesem Rasterfeld";box.appendChild(c)})}'
+           // Zahlen direkt an den Links, Knöpfen und Bildern
+           . 'var em={},emx=1,shown=0;E.forEach(function(x){em[x[0]]=x[1];if(x[1]>emx)emx=x[1]});'
+           . 'if(E.length)[].slice.call(document.querySelectorAll("a[href],button,[role=button],input[type=submit],summary,img")).forEach(function(el){'
+           . 'if(el.closest("#wpadminbar"))return;if(el.tagName==="IMG"&&el.closest("a[href],button,[role=button],summary"))return;var k=desc(el).slice(0,100);if(!k||!em[k])return;var r=el.getBoundingClientRect();if(r.width<4||r.height<4)return;'
+           . 'var n=em[k],b=document.createElement("div");b.textContent=n;b.title=n+" Klick(s) (90 Tage): "+k;b.style.cssText="position:absolute;left:"+Math.round(r.right+scrollX)+"px;top:"+Math.round(r.top+scrollY)+"px;transform:translate(-100%,-40%);min-width:22px;text-align:center;box-sizing:border-box;background:hsl("+Math.round(50-40*n/emx)+",95%,"+(n/emx>.5?"42%":"52%")+");color:"+(n/emx>.5?"#fff":"#111")+";font:700 12px/1 sans-serif;padding:4px 7px;border-radius:999px;border:2px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45);pointer-events:auto";box.appendChild(b);shown++});'
            . 'document.body.appendChild(box);'
-           . 'if(!pan){pan=document.createElement("div");pan.style.cssText="position:fixed;right:12px;bottom:12px;z-index:99991;background:#fff;color:#111;font:13px/1.45 sans-serif;padding:10px 12px;border-radius:10px;box-shadow:0 2px 14px rgba(0,0,0,.25);max-width:270px";document.body.appendChild(pan)}'
-           . 'pan.innerHTML="<b>Heatmap</b> · "+d.v+" Aufrufe (90 Tage)<br>Streifen: blau = kurz, rot = lange gelesen. Punkte: Klicks.<br>"+["","d","m"].map(function(x,i){return "<a href=\"#\" data-d=\""+x+"\" style=\"margin-right:8px;"+(dev===x?"font-weight:700":"")+"\">"+["Alle","Computer","Handy"][i]+"</a>"}).join("")+(d.v<30?"<br><i>Noch wenige Daten.</i>":"")+"<br><a href=\""+BK+"&ms_v="+encodeURIComponent(P)+"\">Einzelheiten im Backend</a>";'
-           . 'pan.querySelectorAll("a[data-d]").forEach(function(a){a.onclick=function(e){e.preventDefault();dev=a.getAttribute("data-d");go()}})}'
+           . 'if(!pan){pan=document.createElement("div");pan.style.cssText="position:fixed;right:12px;bottom:12px;z-index:99991;background:#fff;color:#111;font:13px/1.45 sans-serif;padding:10px 12px;border-radius:10px;box-shadow:0 2px 14px rgba(0,0,0,.25);max-width:300px;max-height:70vh;overflow:auto";document.body.appendChild(pan)}'
+           . 'var top5=E.slice(0,5).map(function(x){return "<div style=\"display:flex;gap:8px\"><b style=\"min-width:24px;text-align:right\">"+x[1]+"</b><span>"+String(x[2]).replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})+"</span></div>"}).join("");'
+           . 'pan.innerHTML="<b>Heatmap</b> · "+d.v+" Aufrufe (90 Tage)<br>Streifen: blau = kurz, rot = lange gelesen."+(E.length?"<br>Zahl am Link = Klicks darauf.":"")+"<br>"+["","d","m"].map(function(x,i){return "<a href=\"#\" data-d=\""+x+"\" style=\"margin-right:8px;"+(dev===x?"font-weight:700":"")+"\">"+["Alle","Computer","Handy"][i]+"</a>"}).join("")'
+           . '+"<br><label style=\"cursor:pointer\"><input type=\"checkbox\" id=\"ms-hm-dots\""+(dots?" checked":"")+"> Klickpunkte (grobes Raster)</label>"'
+           . '+(top5?"<div style=\"margin-top:6px;padding-top:6px;border-top:1px solid #dcdcde\"><b>Am meisten angeklickt</b>"+top5+"</div>":"")'
+           . '+(d.v<30?"<br><i>Noch wenige Daten.</i>":"")+"<br><a href=\""+BK+"&ms_v="+encodeURIComponent(P)+"\">Einzelheiten im Backend</a>";'
+           . 'pan.querySelectorAll("a[data-d]").forEach(function(a){a.onclick=function(e){e.preventDefault();dev=a.getAttribute("data-d");go()}});'
+           . 'var cb=pan.querySelector("#ms-hm-dots");if(cb)cb.onchange=function(){dots=cb.checked;draw(d)}}'
            . 'if(document.readyState==="complete")go();else addEventListener("load",go);})();</script>';
     }
 
@@ -273,7 +291,7 @@ class Mini_Statistik_Heatmap {
     static function svg(array $d) {
         $W = 200; $Hh = 500; $sh = $Hh / self::ABSCHNITTE;
         $mx = max(array_merge($d['z'], [1]));
-        $o = '<svg viewBox="0 0 ' . ($W + 60) . ' ' . $Hh . '" role="img" aria-label="Heatmap: Lesezeit je Abschnitt und Klickstellen">';
+        $o = '<svg viewBox="0 0 ' . ($W + 60) . ' ' . $Hh . '" role="img" aria-label="Heatmap: Lesezeit je Abschnitt und Klickstellen"><defs><radialGradient id="msglut"><stop offset="0" stop-color="#d00000" stop-opacity=".75"/><stop offset="55%" stop-color="#d00000" stop-opacity=".35"/><stop offset="100%" stop-color="#d00000" stop-opacity="0"/></radialGradient></defs>';
         foreach ($d['z'] as $i => $z) {
             $t = $z / $mx; $hue = (int)round(220 - $t * 220);
             $o .= '<rect x="0" y="' . round($i * $sh, 1) . '" width="' . $W . '" height="' . round($sh, 1) . '" fill="hsl(' . $hue . ',85%,' . (int)round(92 - $t * 40) . '%)"><title>Abschnitt ' . ($i * 5) . '–' . ($i * 5 + 5) . ' %: ' . round(100 * ($d['r'][$i] ?? 0)) . ' % erreichen, Ø ' . number_format_i18n($z, 1) . ' s</title></rect>';
@@ -281,8 +299,8 @@ class Mini_Statistik_Heatmap {
         }
         $km = 1; foreach ($d['k'] as $k) $km = max($km, (int)$k[2]);
         foreach ($d['k'] as $k) {
-            $rad = 3 + 7 * (int)$k[2] / $km;
-            $o .= '<circle cx="' . round(($k[0] + .5) * $W / self::SPALTEN, 1) . '" cy="' . round(($k[1] + .5) * $Hh / self::ZEILEN, 1) . '" r="' . round($rad, 1) . '" fill="rgba(200,0,0,.5)" stroke="rgba(150,0,0,.6)"><title>' . (int)$k[2] . ' Klick(s)</title></circle>';
+            $rad = 6 + 12 * (int)$k[2] / $km; // weicher Fleck: nahe Felder verschmelzen, statt wie Perlen auf einer Schnur zu wirken
+            $o .= '<circle cx="' . round(($k[0] + .5) * $W / self::SPALTEN, 1) . '" cy="' . round(($k[1] + .5) * $Hh / self::ZEILEN, 1) . '" r="' . round($rad, 1) . '" fill="url(#msglut)"><title>' . (int)$k[2] . ' Klick(s) in diesem Rasterfeld</title></circle>';
         }
         return $o . '</svg>';
     }
@@ -308,8 +326,9 @@ class Mini_Statistik_Heatmap {
         $kl = 0; foreach ($d['k'] as $k) $kl += (int)$k[2];
         $o .= Mini_Statistik_UI::kpis([[number_format_i18n($d['v']), 'Aufrufe (90 Tage)'], [$d['v'] ? $tiefe . ' %' : '–', 'Ø Lesetiefe'], [$d['v'] ? Mini_Statistik::fmt_time($sek) : '–', 'Ø Lesezeit je Aufruf'], [number_format_i18n($kl), 'Klicks auf der Seite']]);
         if (!$d['v'] && !$d['k']) return $o . '<div class="ms-card"><p class="ms-leer">Für diese Seite gibt es in den letzten 90 Tagen noch keine Heatmap-Daten.</p></div>';
+        if (class_exists('Mini_Statistik_Heatmap_Plus')) $o .= Mini_Statistik_Heatmap_Plus::klick_karte('Das wurde am meisten angeklickt', Mini_Statistik_Heatmap_Plus::klick_rohdaten($pfad, $dev, 15), 'Noch keine Klicks auf Links, Knöpfe oder Bilder gemessen.');
         $o .= Mini_Statistik_UI::verlauf('Zeitverlauf (Aufrufe und Klicks je Tag)', Mini_Statistik_UI::reihe(self::tage($pfad, $dev), gmdate('Y-m-d', time() - (self::TAGE - 1) * DAY_IN_SECONDS), gmdate('Y-m-d')));
-        $o .= '<div class="ms-card"><h2>Wo wird gelesen und geklickt?</h2><div class="ms-hm"><div>' . self::svg($d) . '<p class="ms-note">Oben = Seitenanfang. Blau = kurz, rot = lange gelesen. Rote Punkte = Klicks. Rechts: Anteil der Aufrufe, die so weit kommen.</p></div>';
+        $o .= '<div class="ms-card"><h2>Wo wird gelesen und geklickt? <small>(grobe Übersicht)</small></h2><div class="ms-hm"><div>' . self::svg($d) . '<p class="ms-note">Oben = Seitenanfang. Blau = kurz, rot = lange gelesen (Streifen). Rote Flecken = Klicks: Die Seite ist in ein grobes Raster geteilt (20 Spalten, 50 Zeilen), jeder Fleck steht für ein Rasterfeld und ist umso größer, je mehr Klicks dort waren. Was genau geklickt wurde, steht in der Liste oben. Rechts: Anteil der Aufrufe, die so weit kommen.</p></div>';
         $o .= '<table class="ms-tbl ms-fit ms-hm-tab ms-nostack"><thead><tr><th>Abschnitt</th><th class="num">erreichen</th><th class="num">Ø Sek.</th></tr></thead><tbody>';
         foreach ($d['z'] as $i => $z) $o .= '<tr><td>' . ($i * 5) . '–' . ($i * 5 + 5) . ' %</td><td class="num">' . round(100 * ($d['r'][$i] ?? 0)) . ' %</td><td class="num">' . number_format_i18n($z, 1) . ' s</td></tr>';
         $o .= '</tbody></table></div>';

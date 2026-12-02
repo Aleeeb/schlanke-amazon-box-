@@ -158,9 +158,9 @@ class AB1_Weiterlesen {
         return array(max(0, $m - $h), min(1, $m + $h));
     }
 
-    /** Wöchentlich wechselnde Kennung aus IP und Browser, nicht umkehrbar. */
-    public static function kennung($ip, $ua, $geheim, $zeit) {
-        $salz = hash_hmac('sha256', (string) floor($zeit / 604800), $geheim);
+    /** Kennung aus IP und Browser, nicht umkehrbar. Wechselt alle $tage Tage (Standard 7); so lange hält auch die Popup-Sperre. */
+    public static function kennung($ip, $ua, $geheim, $zeit, $tage = 7) {
+        $salz = hash_hmac('sha256', (string) floor($zeit / (86400 * max(1, min(90, (int) $tage)))), $geheim);
         return hash_hmac('sha256', $ip . '|' . $ua, $salz);
     }
 
@@ -185,7 +185,7 @@ class AB1_Weiterlesen {
             'push' => array(), 'push_thema' => array(), 'push_sperre' => '', 'themen' => '',
             'push_themenfrei' => 1, 'ab' => 1,
             'teaser_oben' => 0, 'teaser_absatz' => 3,
-            'pop_sek' => 12, 'pop_tage' => 7, 'pop_titel' => 'Bevor du gehst',
+            'pop_sek' => 12, 'pop_tage' => 30, 'pop_titel' => 'Bevor du gehst',
             'pop_knopf' => 'Jetzt lesen', 'pop_nein' => 'Nicht mehr anzeigen', 'pop_top3' => 1,
             'ueberschrift_frage' => 'Willst du mehr erfahren?', 'kartenzahlen' => '3,4,5,6',
             'test_optik' => 0, 'test_frage' => 0, 'test_kartenzahl' => 0, 'qualitaet' => 1,
@@ -272,7 +272,7 @@ class AB1_Weiterlesen {
 
     public static function aufraeumen() {
         global $wpdb;
-        $wpdb->query("DELETE FROM {$wpdb->prefix}ab1_wl_kennung WHERE zeit < (UTC_TIMESTAMP() - INTERVAL 8 DAY)");
+        $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}ab1_wl_kennung WHERE zeit < (UTC_TIMESTAMP() - INTERVAL %d DAY)", max(8, (int) self::opt('pop_tage') + 1)));
         $wpdb->query("DELETE FROM {$wpdb->prefix}ab1_wl_zaehler WHERE tag < (CURDATE() - INTERVAL 400 DAY)");
     }
 
@@ -628,7 +628,7 @@ JS;
     private static function meine_kennung() {
         $ip = apply_filters('ab1_wl_ip', isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '');
         $ua = isset($_SERVER['HTTP_USER_AGENT']) ? substr((string) $_SERVER['HTTP_USER_AGENT'], 0, 300) : '';
-        return self::kennung($ip, $ua, wp_salt('auth'), time());
+        return self::kennung($ip, $ua, wp_salt('auth'), time(), (int) self::opt('pop_tage'));
     }
 
     public static function rest() {
@@ -1028,7 +1028,7 @@ JS;
         foreach ($vor as $r) echo '<button type="button" data-id="' . (int) $r['id'] . '" data-t="' . esc_attr(self::titel($r['id'])) . '" data-b="' . esc_url(get_the_post_thumbnail_url($r['id'], 'medium')) . '">' . esc_html(self::titel($r['id'])) . ($r['aufrufe'] ? ' · ' . (int) $r['aufrufe'] : '') . '</button>';
         echo '</div></div>';
         echo '<div class="ab1-karte"><h3>Einstellungen</h3>' . $f('ueberschrift', 'Überschrift der Box (Aussage)') . $f('ueberschrift_frage', 'Überschrift der Box (Frage)') . $f('kartenzahlen', 'Kartenzahlen für den Test, kommagetrennt, bis zu vier', 'regular-text') . $f('bio_woerter', 'Stichwörter für Biodiversität', 'large-text') . '<label class="ab1-f">Themengruppen dieser Seite (optional). Eine Zeile je Gruppe: <code>Name: Wort1, Wort2</code>. Artikel verschiedener Gruppen werden nie gegenseitig empfohlen, und Push-Plätze lassen sich auf eine Gruppe begrenzen. Beispiel: <code>Maulwurf: maulwurf, maulwürf</code> und <code>Wühlmaus: wühlmaus, wühlmäus, schermaus</code>.<textarea name="themen" rows="4" class="large-text" placeholder="Name: Wort1, Wort2">' . esc_textarea($o['themen']) . '</textarea></label>' . $f('push_sperre', 'Sperrwörter im Titel: solche Artikel werden nie gepusht', 'regular-text') . $f('anzahl', 'Anzahl Karten (1–6)', 'small-text') . $f('teaser_absatz', 'Teaser nach Absatz Nr.', 'small-text')
-            . $f('pop_sek', 'Popup frühestens nach … Sekunden', 'small-text') . $f('pop_tage', 'Popup höchstens alle … Tage je Besucher', 'small-text')
+            . $f('pop_sek', 'Popup frühestens nach … Sekunden', 'small-text') . $f('pop_tage', 'Popup höchstens alle … Tage je Besucher (so lange gilt auch „Nicht mehr anzeigen“)', 'small-text')
             . '<label class="ab1-f">Sprache der Texte für Besucher <select name="sprache">' . implode('', array_map(function ($k, $l) use ($o) { return '<option value="' . $k . '"' . selected($o['sprache'], $k, false) . '>' . esc_html($l) . '</option>'; }, array('auto', 'de', 'en', 'fr', 'es'), array('automatisch (WordPress-Sprache der Seite: jetzt ' . self::sprache() . ')', 'Deutsch', 'Englisch', 'Französisch', 'Spanisch'))) . '</select></label>'
             . $f('pop_titel', 'Popup-Titel') . $f('pop_knopf', 'Popup-Knopftext') . $f('pop_nein', 'Text „Nicht mehr anzeigen“') . '</div>';
         echo '<p><button class="button button-primary button-hero">Speichern</button></p></form>';

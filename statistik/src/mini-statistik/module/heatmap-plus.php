@@ -156,6 +156,69 @@ class Mini_Statistik_Heatmap_Plus {
             . 'addEventListener("pagehide",S);document.addEventListener("visibilitychange",function(){if(document.hidden)S()});})();' . "\n";
     }
 
+    // ---------- Klickliste (ab 0.64.3): „Das wurde am meisten angeklickt“ ----------
+
+    /** Gespeicherten Elementnamen („Link amazon.de · Text“, „Bild · alt“, „Knopf · Text“) lesbar machen. Reine Funktion (getestet). */
+    static function lesbar($k) {
+        $k = trim((string)$k);
+        // gespeicherte Namen sind getrimmt: „Link amazon.de ·“ (ohne Text) hat kein Leerzeichen am Ende
+        if (preg_match('/^Link(?: (\S+))? ·(?: (.*))?$/su', $k, $m)) {
+            $ziel = $m[1] ?? ''; $tx = trim($m[2] ?? '');
+            return ['art' => 'Link', 'ziel' => $ziel, 'text' => $tx !== '' ? $tx : ($ziel !== '' ? $ziel : 'Link ohne Text')];
+        }
+        if (preg_match('/^Bild ohne Link ·(?: (.*))?$/su', $k, $m)) return ['art' => 'Bild', 'ziel' => '', 'text' => trim($m[1] ?? '') !== '' ? trim($m[1]) : 'Bild ohne Link'];
+        if (preg_match('/^(Knopf|Bild) ·(?: (.*))?$/su', $k, $m)) return ['art' => $m[1], 'ziel' => '', 'text' => trim($m[2] ?? '') !== '' ? trim($m[2]) : $m[1] . ' ohne Text'];
+        return ['art' => 'Stelle', 'ziel' => '', 'text' => $k];
+    }
+
+    /** Einfache Zeile: „Link: Text (amazon.de)“ für die Anzeige im Rahmen auf der Seite. */
+    static function lesbar_text($k) {
+        $l = self::lesbar($k);
+        return $l['art'] . ': ' . self::kurz($l['text']) . ($l['ziel'] !== '' ? ' (' . $l['ziel'] . ')' : '');
+    }
+
+    /** Meistgeklickte Elemente einer Seite (oder $pfad = '' für die ganze Website) als [[Schlüssel, n], …], absteigend. */
+    static function klick_rohdaten($pfad, $dev = '', $limit = 15, $von = null) {
+        global $wpdb;
+        if (!isset($wpdb) || !self::tabelle_da()) return [];
+        $von = $von ?: gmdate('Y-m-d', time() - Mini_Statistik_Heatmap::TAGE * DAY_IN_SECONDS);
+        $w = $wpdb->prepare('art = %s AND tag >= %s', 'e', $von);
+        if ($pfad !== '') $w .= $wpdb->prepare(' AND pfad = %s', $pfad);
+        if (in_array($dev, ['d', 'm'], true)) $w .= $wpdb->prepare(' AND dev = %s', $dev);
+        $rows = (array)$wpdb->get_results('SELECT MAX(el) el, SUM(n) n, COUNT(DISTINCT pfad) seiten FROM ' . self::tabelle() . " WHERE $w GROUP BY eh ORDER BY n DESC LIMIT " . max(1, (int)$limit), ARRAY_A);
+        $o = [];
+        foreach ($rows as $r) $o[] = [(string)$r['el'], (int)$r['n'], (int)$r['seiten']];
+        return $o;
+    }
+
+    static function tabelle_da() {
+        global $wpdb;
+        static $da = null;
+        if ($da === null) $da = isset($wpdb) && (bool)$wpdb->get_var("SHOW TABLES LIKE '" . esc_sql(self::tabelle()) . "'");
+        return $da;
+    }
+
+    /** Karte „Das wurde am meisten angeklickt“. $liste = [[Schlüssel, n, Seiten], …]; $alle = Anteil bezogen auf Summe der Liste. Reine Funktion. */
+    static function klick_karte($titel, array $liste, $leer, $mit_seiten = false) {
+        $o = '<div class="ms-card ms-klickliste"><h2>' . esc_html($titel) . '</h2>';
+        if (!$liste) return $o . '<p class="ms-leer">' . esc_html($leer) . '</p></div>';
+        $mx = max(1, max(array_column($liste, 1))); $sum = max(1, array_sum(array_column($liste, 1)));
+        $o .= '<table class="ms-tbl ms-fit ms-stack"><thead><tr><th class="num">#</th><th>Was wurde angeklickt?</th><th>Wohin</th><th class="num">Klicks</th>' . ($mit_seiten ? '<th class="num">Seiten</th>' : '') . '</tr></thead><tbody>';
+        foreach (array_values($liste) as $i => $x) {
+            $l = self::lesbar($x[0]);
+            $o .= '<tr><td class="num" data-l="#">' . ($i + 1) . '</td><td data-l="Was"><span class="ms-chip ms-art">' . esc_html($l['art']) . '</span> ' . esc_html(self::kurz($l['text'])) . '</td>'
+                . '<td data-l="Wohin">' . esc_html($l['ziel']) . '</td>'
+                . '<td class="num" data-l="Klicks"><span class="ms-hp-bar"><i style="width:' . round(100 * $x[1] / $mx) . '%"></i></span> <b>' . (int)$x[1] . '</b></td>'
+                . ($mit_seiten ? '<td class="num" data-l="Seiten">' . (int)($x[2] ?? 0) . '</td>' : '') . '</tr>';
+        }
+        return $o . '</tbody></table><p class="ms-note">Klicks auf Links, Knöpfe und Bilder, letzte ' . Mini_Statistik_Heatmap::TAGE . ' Tage (Messung ab Version 0.64). Gleiche Links zählen zusammen. Klicks daneben stehen nur in der Punkte-Übersicht.</p></div>';
+    }
+
+    /** Karte für die Übersicht aller Seiten. */
+    static function top_karte() {
+        return self::klick_karte('Das wird auf dieser Website am meisten angeklickt', self::klick_rohdaten('', '', 15), 'Noch keine Klicks auf Links, Knöpfe oder Bilder gemessen.', true);
+    }
+
     // ---------- Auswertung ----------
 
     /** Zeilen einer Seite lesen: $von/$bis Datum, $dev '', 'd' oder 'm', $q '' oder Herkunftsart */
@@ -301,7 +364,7 @@ class Mini_Statistik_Heatmap_Plus {
         return '<style id="ms-hp-064">.ms-chip{display:inline-block;margin:2px 4px 2px 0;padding:3px 11px;border-radius:999px;border:1px solid #c3c8cf;background:#fff;text-decoration:none;font-size:13px;color:#135e96}.ms-chip.ms-on{background:#2271b1;border-color:#2271b1;color:#fff;font-weight:600}
 .ms-hp-filter{line-height:2.1}.ms-hinweise{margin:0;padding:0;list-style:none}.ms-hinweise li{padding:8px 12px;border-radius:8px;margin:6px 0;background:#f6f7f9;border-left:4px solid #8c8f94}
 .ms-hinweise .ms-hw-warn{border-left-color:#d98200;background:#fdf6ea}.ms-hinweise .ms-hw-tipp{border-left-color:#2271b1;background:#eef5fb}.ms-hinweise .ms-hw-ok{border-left-color:#1a7f37;background:#edf7ef}
-.ms-hp-bar{display:inline-block;width:70px;height:8px;border-radius:4px;background:#eef0f2;vertical-align:middle;overflow:hidden}.ms-hp-bar i{display:block;height:100%;background:#2271b1}
+.ms-art{margin:0 6px 0 0;padding:1px 9px;font-size:12px;color:#50575e;background:#f0f2f4;border-color:#dcdcde}.ms-klickliste td{vertical-align:middle}.ms-hp-bar{display:inline-block;width:70px;height:8px;border-radius:4px;background:#eef0f2;vertical-align:middle;overflow:hidden}.ms-hp-bar i{display:block;height:100%;background:#2271b1}
 @media(max-width:782px){.ms-chip{padding:7px 13px;font-size:15px}.ms-hp-bar{width:44px}}</style>';
     }
 }
