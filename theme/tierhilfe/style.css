@@ -3,7 +3,7 @@ Theme Name: Tierhilfe
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schlankes,klassisches Theme für die acht Tierhilfe-Seiten. Leitfarbe je Seite,Design-Werte als CSS-Variablen,ohne jQuery.
-Version: 1.0.0-beta.4
+Version: 1.0.0-beta.5
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -112,7 +112,7 @@ hr,.wp-block-separator{border:0;height:2px;background:var(--th-linie);margin:2.2
 .th-js .th-unter-knopf{display:inline-flex}
 
 /* Handy und Tablet: ausfahrbare Leiste. Ohne JavaScript steht das Menü offen. */
-@media (max-width: 959px) {
+@media (max-width: 1099px) {
 	.th-js .th-menue-knopf{display:inline-flex}
 	.th-nav{flex-basis:100%;padding-bottom:.75rem}
 	.th-js .th-nav{display:none}
@@ -129,9 +129,19 @@ hr,.wp-block-separator{border:0;height:2px;background:var(--th-linie);margin:2.2
 @keyframes th-ausfahren{from{opacity:0;transform:translateY(-8px)}}
 
 /* Desktop: Menü in einer Zeile, Untermenü als Klappliste (Zeigen, Tab-Fokus oder Knopf) */
-@media (min-width: 960px) {
+@media (min-width: 1100px) {
+	.th-kopf__innen{flex-wrap:nowrap}
 	.th-nav{display:flex;flex:1 1 0;min-width:0;justify-content:flex-end;align-items:center;gap:.5rem 1rem;flex-wrap:wrap}
-	.th-kopf__suche .th-suche{width:11rem}
+	.th-nav{flex-wrap:nowrap}
+	.th-menue{flex-wrap:nowrap}
+	.th-menue a{white-space:nowrap;font-size:.95rem;padding:.35rem .6rem}
+	.th-menue > li > .th-unter-knopf{width:1.5rem;margin-left:-.5rem}
+	.th-marke .custom-logo{width:min(var(--th-logo-breite),250px)}
+	.th-kopf__suche{position:relative;flex:none;width:2.9rem;height:var(--th-tipp)}
+	.th-kopf__suche .th-suche{position:absolute;right:0;top:0;width:2.9rem;z-index:45;transition:width var(--th-uebergang)}
+	.th-kopf__suche .th-suche:hover,.th-kopf__suche .th-suche:focus-within{width:14rem}
+	.th-kopf__suche .th-suche__feld{padding-inline:0;min-width:0}
+	.th-kopf__suche .th-suche:hover .th-suche__feld,.th-kopf__suche .th-suche:focus-within .th-suche__feld{padding-inline:1rem}
 	.th-kopf-unten .th-nav{flex-basis:100%;justify-content:flex-start;padding-bottom:.4rem}
 	.th-kopf-unten .th-kopf__suche{margin-left:auto}
 	.th-menue{display:flex;flex-wrap:wrap;align-items:center;gap:.15rem}
