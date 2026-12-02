@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.64.4
+ * Version: 0.66.0
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -18,7 +18,7 @@ require_once __DIR__ . '/module/replay.php';       // 0.64: Sitzungs-Wiedergabe 
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.64.4';
+    const VERSION = '0.66.0';
     const DB_VERSION = '22'; // 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
     // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
@@ -852,12 +852,12 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
 
     static function live_box() {
         $url = admin_url('admin-ajax.php?action=mini_statistik_live');
-        echo '<div class="ms-card ms-live-card"><h2>Was gerade passiert <small>(<a href="#" id="ms-s30" class="ms-on">30 Min.</a> · <a href="#" id="ms-s60">1 Std.</a> · <a href="#" id="ms-s180">3 Std.</a> · <a href="#" id="ms-s360">6 Std.</a> · <a href="#" id="ms-s720">12 Std.</a> · <a href="#" id="ms-s1440">24 Std.</a>) &nbsp; <label style="font-weight:400"><input type="checkbox" id="ms-bots"> Roboter anzeigen</label> &nbsp; <a href="#" id="ms-tg">ausblenden</a></small></h2><div id="ms-live"><p>Lade …</p></div></div>';
+        echo '<div class="ms-card ms-live-card"><h2>Was gerade passiert <small><a href="#" id="ms-s30" class="ms-on">30 Min.</a><a href="#" id="ms-s60">1 Std.</a><a href="#" id="ms-s180">3 Std.</a><a href="#" id="ms-s360">6 Std.</a><a href="#" id="ms-s720">12 Std.</a><a href="#" id="ms-s1440">24 Std.</a> &nbsp; <label style="font-weight:400"><input type="checkbox" id="ms-bots"> Roboter anzeigen</label> &nbsp; <a href="#" id="ms-tg">ausblenden</a></small></h2><div id="ms-live"><p>Lade …</p></div></div>';
         ?>
 <script>
 (function(){var box=document.getElementById('ms-live'),u=<?php echo wp_json_encode($url); ?>,span=<?php echo (int)self::live_span(self::opts()['live_span']); ?>,more=false,off=false,bots=false,tg=document.getElementById('ms-tg');
 try{bots=localStorage.getItem('ms_live_bots')==='1';off=localStorage.getItem('ms_live_off')==='1';var sv=parseInt(localStorage.getItem('ms_live_span'),10);if([30,60,180,360,720,1440].indexOf(sv)>=0)span=sv;}catch(e){}
-function vis(){box.style.display=off?'none':'';tg.textContent=off?'einblenden':'ausblenden';}
+function vis(){box.style.display=off?'none':'';tg.textContent=off?'einblenden':'ausblenden';box.parentNode.classList.toggle('ms-off',off);}
 var bx=document.getElementById('ms-bots');bx.checked=bots;bx.onchange=function(){bots=bx.checked;try{localStorage.setItem('ms_live_bots',bots?'1':'0');}catch(x){}load();};
 tg.onclick=function(e){e.preventDefault();off=!off;try{localStorage.setItem('ms_live_off',off?'1':'0');}catch(x){}vis();if(!off)load();};vis();
 function flg(o){if(!o.flag)return '';if(o.fu&&/^https?:\/\//.test(o.fu))return '<img class="ms-fl" src="'+esc(o.fu).replace(/"/g,'&quot;')+'" alt="'+esc(o.flag)+'" title="'+esc(o.flag)+'" width="20" height="15" loading="lazy"> ';return '<span class="ms-cc">'+esc(o.flag)+'</span> ';}
@@ -870,23 +870,30 @@ var RK={'Google':'G','Google KI':'G','Bing':'B','DuckDuckGo':'D','OpenAI (ChatGP
 function rk(k){return RK[k]||'';}
 function rsum(x){var t=0,k;if(x.r)for(k in x.r)t+=x.r[k].n;return t;}
 function zeit(i,n,bm){var a=(n-1-i)*bm;return a<1?'gerade eben':(bm>1&&a>=60?hm(new Date(Date.now()-(a+bm)*60000))+'–'+hm(new Date(Date.now()-a*60000))+' Uhr':'vor '+a+(bm>1?'–'+(a+bm):'')+' min');}
-function chart(b,sp,bm,rc){bm=bm||1;rc=rc||{};var n=b.length,mx=1,i,w=1000/n,h='',rs={},Y=(window.innerWidth<600?2.4:1),B=100*Y,M=90*Y;for(i=0;i<n;i++)mx=Math.max(mx,b[i].v+rsum(b[i]),b[i].c);
-h='<svg viewBox="0 0 1000 '+(B+30)+'" width="100%" role="img" aria-label="Aufrufe und Klicks pro Minute"><line x1="0" y1="'+B+'" x2="1000" y2="'+B+'" stroke="#dcdcde"/>';
-for(i=0;i<n;i++){var vh=Math.round(M*b[i].v/mx),ch=Math.round(M*b[i].c/mx),x=i*w;
-var tip=zeit(i,n,bm)+': '+b[i].v+(b[i].v===1?' Aufruf':' Aufrufe')+' von Menschen'+(b[i].c?', '+b[i].c+' Klicks zu Amazon / eBay':'')+(b[i].p&&b[i].p.length?' – '+b[i].p.map(function(q){return q[0]+(q[1]>1?' ('+q[1]+')':'');}).join(', ')+(b[i].m?' und '+b[i].m+' weitere':''):'');
-if(vh)h+='<rect class="ms-bar-v" data-tip="'+esc(tip).replace(/"/g,'&quot;')+'" x="'+(x+w*0.12).toFixed(1)+'" y="'+(B-vh)+'" width="'+(w*0.76).toFixed(1)+'" height="'+vh+'" rx="3" fill="#2271b1" style="animation-delay:'+(i*12)+'ms"><title>'+esc(tip)+'</title></rect>';
-var y0=B-vh,k_;if(b[i].r)for(k_ in b[i].r){var e=b[i].r[k_],rh=Math.max(3,Math.round(M*e.n/mx));y0-=rh;rs[k_]=(rs[k_]||0)+e.n;
-var rt=zeit(i,n,bm)+': '+(k_==='ohne Bewegung'?'ohne Bewegung (vermutlich Roboter)':'Roboter '+k_)+(e.b&&e.b.length?' (Besuch #'+e.b.join(', #')+')':'')+', '+e.n+(e.n>1?' Abrufe':' Abruf')+(e.p&&e.p.length?' – '+e.p.join(', '):'');
-h+='<rect class="ms-bar-r" data-tip="'+esc(rt).replace(/"/g,'&quot;')+'" x="'+(x+w*0.12).toFixed(1)+'" y="'+y0+'" width="'+(w*0.76).toFixed(1)+'" height="'+(rh-1)+'" rx="2" fill="'+esc(rc[k_]||'#8c8f94')+'" fill-opacity=".85"><title>'+esc(rt)+'</title></rect>';
-var kb=rk(k_),sc=(box.clientWidth||600)/1000;if(kb&&w*0.76*sc>=(kb.length>1?15:10)&&(rh-1)*sc>=11){h+='<text class="ms-rk" x="'+(x+w/2).toFixed(1)+'" y="'+(y0+(rh-1)/2).toFixed(1)+'" dy=".35em" text-anchor="middle" font-size="'+(10.5/sc).toFixed(1)+'" font-weight="700" fill="#fff" pointer-events="none">'+kb+'</text>';}}
-if(b[i].c)h+='<circle cx="'+(x+w/2).toFixed(1)+'" cy="'+(B-ch-8)+'" r="'+Math.min(9,5+b[i].c)+'" fill="#d98200" stroke="#fff" stroke-width="2"><title>'+b[i].c+' Klick(s) zu Amazon/eBay</title></circle>';}
+function chart(b,sp,bm,rc){bm=bm||1;rc=rc||{};var n=b.length,mx=1,i,w=1000/n,h='',rs={},Y=(window.innerWidth<600?2.4:1),B=110*Y,M=92*Y,k_;for(i=0;i<n;i++)mx=Math.max(mx,b[i].v+rsum(b[i]),b[i].c);
+h='<svg class="ms-lc" viewBox="0 0 1000 '+(B+30)+'" width="100%" role="img" aria-label="Aufrufe und Klicks pro Minute"><defs><linearGradient id="msg-v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa5e6"/><stop offset="1" stop-color="#2271b1"/></linearGradient></defs>';
+[0.5,1].forEach(function(f){var y=B-M*f,v=mx*f;if(v!==Math.floor(v))return;h+='<line x1="0" x2="1000" y1="'+y+'" y2="'+y+'" stroke="#e6e8eb" stroke-dasharray="3 5"/><text x="0" y="'+(y-4)+'" font-size="11" fill="#a0a5ab">'+v+'</text>';});
+h+='<line x1="0" y1="'+B+'" x2="1000" y2="'+B+'" stroke="#c3c4c7"/>';
+var sc=(box.clientWidth||600)/1000;
+for(i=0;i<n;i++){var vh=Math.round(M*b[i].v/mx),ch=b[i].c,x=i*w,bx=(x+w*0.14).toFixed(1),bw=(w*0.72).toFixed(1),t='<b>'+esc(zeit(i,n,bm))+'</b>',seg='',y0=B-vh,e,rh,kb;
+t+='<div><span class="ms-td" style="background:#2271b1"></span>'+b[i].v+(b[i].v===1?' Aufruf':' Aufrufe')+' von Menschen</div>';
+if(b[i].p&&b[i].p.length)t+='<div class="ms-tp">'+b[i].p.map(function(q){return esc(q[0])+(q[1]>1?' ('+q[1]+')':'');}).join(', ')+(b[i].m?' und '+b[i].m+' weitere':'')+'</div>';
+if(ch)t+='<div><span class="ms-td" style="background:#d98200"></span>'+ch+(ch===1?' Klick':' Klicks')+' zu Amazon / eBay</div>';
+if(vh)seg+='<rect class="ms-bar-v" x="'+bx+'" y="'+(B-vh)+'" width="'+bw+'" height="'+vh+'" rx="3" fill="url(#msg-v)" style="animation-delay:'+(i*12)+'ms"/>';
+else if(!b[i].r&&!ch)seg+='<rect x="'+bx+'" y="'+(B-2)+'" width="'+bw+'" height="2" rx="1" fill="#e3e5e8"/>';
+if(b[i].r)for(k_ in b[i].r){e=b[i].r[k_];rh=Math.max(3,Math.round(M*e.n/mx));y0-=rh;rs[k_]=(rs[k_]||0)+e.n;
+t+='<div><span class="ms-td" style="background:'+esc(rc[k_]||'#8c8f94')+'"></span>'+(k_==='ohne Bewegung'?'ohne Bewegung (vermutlich Roboter)':'Roboter '+esc(k_))+' <b>'+e.n+'</b>'+(e.b&&e.b.length?' <span class="ms-tp2">(Besuch #'+e.b.join(', #')+')</span>':'')+'</div>'+(e.p&&e.p.length?'<div class="ms-tp">'+e.p.map(esc).join(', ')+'</div>':'');
+seg+='<rect class="ms-bar-r" x="'+bx+'" y="'+y0+'" width="'+bw+'" height="'+(rh-1)+'" rx="2" fill="'+esc(rc[k_]||'#8c8f94')+'" fill-opacity=".88"/>';
+kb=rk(k_);if(kb&&w*0.72*sc>=(kb.length>1?15:10)&&(rh-1)*sc>=11)seg+='<text class="ms-rk" x="'+(x+w/2).toFixed(1)+'" y="'+(y0+(rh-1)/2).toFixed(1)+'" dy=".35em" text-anchor="middle" font-size="'+(10.5/sc).toFixed(1)+'" font-weight="700" fill="#fff" pointer-events="none">'+kb+'</text>';}
+if(ch){var cy=Math.max(11,y0-13),cr=Math.min(11,6+ch*0.8);seg+='<circle cx="'+(x+w/2).toFixed(1)+'" cy="'+cy+'" r="'+cr+'" fill="#d98200" stroke="#fff" stroke-width="2"/>'+(ch>1&&cr>=8?'<text x="'+(x+w/2).toFixed(1)+'" y="'+cy+'" dy=".35em" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" pointer-events="none">'+ch+'</text>':'');}
+h+='<g class="ms-col" data-t="'+esc(t).replace(/"/g,'&quot;')+'"><rect class="ms-band" x="'+x.toFixed(1)+'" y="'+(B-M-14)+'" width="'+w.toFixed(1)+'" height="'+(M+14)+'"/>'+seg+'</g>';}
 var nt=4,ti;for(ti=1;ti<nt;ti++){var mm=Math.round(sp*ti/nt),tx=(1000*(1-mm/sp)).toFixed(1),tl=sp<=60?'vor '+mm+' min':hm(new Date(Date.now()-mm*60000));h+='<line x1="'+tx+'" x2="'+tx+'" y1="'+B+'" y2="'+(B+5)+'" stroke="#c3c4c7"/><text x="'+tx+'" y="'+(B+22)+'" font-size="13" text-anchor="middle" fill="#646970">'+tl+'</text>';}
-h+='<text x="0" y="'+(B+22)+'" font-size="13" fill="#646970">'+(sp<=60?'vor '+lbl(sp):hm(new Date(Date.now()-sp*60000)))+'</text><text x="1000" y="'+(B+22)+'" font-size="13" text-anchor="end" fill="#646970">jetzt</text></svg>';
-h+='<p class="ms-note"><span style="color:#2271b1">▮</span> Aufrufe pro '+(bm>1?bm+' Min.':'Minute')+' &nbsp; <span style="color:#d98200">●</span> Klicks zu Amazon / eBay';
-Object.keys(rs).sort(function(a,c){return rs[c]-rs[a];}).forEach(function(k){var kb=rk(k);h+=' &nbsp; '+(kb?'<span class="ms-rkl" style="background:'+esc(rc[k]||'#8c8f94')+'">'+kb+'</span>':'<span style="color:'+esc(rc[k]||'#8c8f94')+'">▮</span>')+' '+esc(k==='ohne Bewegung'?'ohne Bewegung (vermutlich Roboter)':k)+' ('+rs[k]+')';});
-h+='</p><p class="ms-tip ms-note" aria-live="polite">'+(Object.keys(rs).length?'Balken antippen oder mit der Maus darauf zeigen: Roboter, Besuch und Seiten.':'Balken antippen oder mit der Maus darauf zeigen: welche Seiten besucht wurden.')+'</p>';return h;}
+h+='<text x="0" y="'+(B+22)+'" font-size="13" fill="#646970">'+(sp<=60?'vor '+lbl(sp):hm(new Date(Date.now()-sp*60000)))+'</text><text x="1000" y="'+(B+22)+'" font-size="13" font-weight="600" text-anchor="end" fill="#2271b1">jetzt</text></svg>';
+h+='<p class="ms-note ms-lgd"><span class="ms-leg"><i style="background:#2271b1"></i>Aufrufe pro '+(bm>1?bm+' Min.':'Minute')+'</span><span class="ms-leg"><i style="background:#d98200;border-radius:50%"></i>Klicks zu Amazon / eBay</span>';
+Object.keys(rs).sort(function(a,c){return rs[c]-rs[a];}).forEach(function(k){var kb=rk(k);h+='<span class="ms-leg">'+(kb?'<span class="ms-rkl" style="background:'+esc(rc[k]||'#8c8f94')+'">'+kb+'</span>':'<i style="background:'+esc(rc[k]||'#8c8f94')+'"></i>')+esc(k==='ohne Bewegung'?'ohne Bewegung (vermutlich Roboter)':k)+' ('+rs[k]+')</span>';});
+h+='</p><p class="ms-note ms-hint">'+(Object.keys(rs).length?'Mit der Maus über eine Spalte fahren (am Handy antippen): Menschen, Roboter, Besuch und Seiten.':'Mit der Maus über eine Spalte fahren (am Handy antippen): welche Seiten besucht wurden.')+'</p>';return h;}
 function load(){if(off)return;fetch(u+'&min='+span+(bots?'&bots=1':''),{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(j){
-if(!j.success){box.innerHTML='<p>Keine Berechtigung.</p>';return;}var d=j.data;d0=d;d.multi=(d.sites||[]).length>1||[].concat(d.last||[]).some(function(r,i,a){return a[0]&&r.site!==a[0].site;});
+if(!j.success){box.innerHTML='<p>Keine Berechtigung.</p>';return;}if(box.querySelector('.ms-col.on'))return;var d=j.data;d0=d;d.multi=(d.sites||[]).length>1||[].concat(d.last||[]).some(function(r,i,a){return a[0]&&r.site!==a[0].site;});
 var pu=!!d.pure,h='<div class="ms-now"><span class="ms-big">'+d.now+'</span> '+(pu?'Aufrufe':'Besucher')+' in den letzten 30 Min.<span class="ms-dot"></span>'+(pu?' <span class="ms-pill ms-pure-pill">Pure-Ansicht</span>':'')+'</div>';
 h+='<p class="ms-sub">'+(d.span>30?'In den letzten '+lbl(d.span)+': ':'')+(d.sites.map(function(s){return esc(s.site)+': <b>'+s.n+'</b>';}).join(' &nbsp;·&nbsp; ')||'Gerade niemand.')+'</p>';
 h+=chart(d.buckets,d.span,d.bm,d.rcol);
@@ -902,7 +909,7 @@ if(r.kind==='back')return '<tr><td class="ms-w">'+w+'</td><td>'+pg(r)+uc+'</td><
 var nm=(r.partner==='Sonstige'||r.partner==='Eigene Seiten')?esc(r.target)+(r.label?' · „'+esc(r.label)+'“':' (Bild)'):esc(r.partner)+(r.pn?': '+esc(r.pn.slice(0,50)):(r.item?' '+esc(r.item):''));
 return r.kind==='click'?'<tr><td class="ms-w">'+w+'</td><td>'+pg(r)+uc+'</td><td colspan="2"><span class="ms-pill ms-p-'+esc(r.partner)+'">Klick ('+esc(r.how)+') → '+(r.href?'<a href="'+esc(r.href).replace(/"/g,'&quot;')+'" target="_blank" rel="noopener noreferrer">'+nm+'</a>':nm)+'</span>'+(r.uc>1?' <b style="color:'+cc+'">'+r.uc+' Klicks von Besucher '+esc(r.u)+'</b>':'')+'</td></tr>'
 :'<tr><td class="ms-w">'+w+'</td><td>'+pg(r)+uc+'</td><td>'+fl+esc(r.ref||'direkt')+'</td><td>'+esc({desktop:'Computer',mobil:'Handy',tablet:'Tablet'}[r.device]||r.device||'')+'</td></tr>';});h+='<table class="ms-tbl ms-fit ms-live"><tbody>'+rs.slice(0,more?rs.length:3).join('')+'</tbody></table>';if(rs.length>3)h+='<p><a href="#" id="ms-more">'+(more?'weniger anzeigen':(rs.length-3)+' weitere anzeigen')+'</a></p>';
-box.innerHTML=h;var tp=box.querySelector('.ms-tip');if(tp){var dft=tp.textContent,sh=function(e){var t=e.target.closest&&e.target.closest('[data-tip]');if(t){tp.textContent=t.getAttribute('data-tip');tp.classList.add('on');}};box.querySelector('svg').addEventListener('pointerover',sh);box.querySelector('svg').addEventListener('click',sh);box.querySelector('svg').addEventListener('pointerleave',function(){tp.textContent=dft;tp.classList.remove('on');});}var mo=document.getElementById('ms-more');if(mo)mo.onclick=function(e){e.preventDefault();more=!more;load();};}).catch(function(){});}
+box.innerHTML=h;var sv=box.querySelector('svg');if(sv&&window.msFtip)msFtip(box,sv,function(c){return c.getAttribute('data-t')||'';});var mo=document.getElementById('ms-more');if(mo)mo.onclick=function(e){e.preventDefault();more=!more;load();};}).catch(function(){});}
 function mk(){[30,60,180,360,720,1440].forEach(function(n){document.getElementById('ms-s'+n).className=n===span?'ms-on':'';});}
 function sw(n,e){e.preventDefault();span=n;try{localStorage.setItem('ms_live_span',String(n));}catch(x){}mk();load();}
 [30,60,180,360,720,1440].forEach(function(n){document.getElementById('ms-s'+n).onclick=function(e){sw(n,e);};});mk();
@@ -1695,8 +1702,42 @@ f.addEventListener("change",function(){var fl=f.files&&f.files[0];if(!fl||!fl.sl
 .ms [style*="font-size:10px"],.ms [style*="font-size:11px"],.ms [style*="font-size:12px"],.ms [style*="font-size:12.5px"],.ms [style*="font-size:13px"]{font-size:14.5px!important}
 .ms-card:has(.ms-tbl:not(.ms-fit))::after{font-size:13px}
 }
+
+/* 0.66 kompakter Kopf: Reiter zuerst, dann schmale Leisten */
+.ms .ms-live-card.ms-off{padding:5px 12px;margin:6px 0 8px}.ms .ms-live-card.ms-off h2{margin:0;font-size:13px}.ms .ms-live-card.ms-off h2 small a:not(#ms-tg),.ms .ms-live-card.ms-off h2 small label{display:none}
+.ms .ms-tabs{margin:8px 0 8px}
+.ms .ms-kb{padding:6px 12px;margin:6px 0;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.ms .ms-kb a{white-space:nowrap}.ms .ms-kb input[type=date],.ms .ms-kb select{min-height:28px;height:28px;padding:0 8px;line-height:1;font-size:13px;width:auto!important}.ms .ms-kb input[type=date]{width:132px!important}.ms .ms-kb form{margin:0!important}
+.ms .ms-meta{padding:5px 12px;margin:6px 0;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}.ms .ms-meta .ms-zr{line-height:1.4}.ms .ms-kurz{color:#8a5a00}
+.ms .ms-sw{display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:#50575e;font-weight:600;cursor:pointer}
+.ms .ms-sw i{position:relative;width:34px;height:18px;border-radius:999px;background:#c3c4c7;transition:background .15s}
+.ms .ms-sw i:after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s}
+.ms .ms-sw.on i{background:#2271b1}.ms .ms-sw.on i:after{left:18px}.ms .ms-sw:focus-visible{outline:2px solid #2271b1;outline-offset:2px;border-radius:4px}
+.ms details.ms-fdet,.ms details.ms-stat{display:block;padding:6px 12px;margin:6px 0}.ms details>summary{cursor:pointer;list-style:none}.ms details>summary::-webkit-details-marker{display:none}
+.ms details.ms-fdet>summary:after,.ms details.ms-stat>summary:after{content:"▾";float:right;color:#787c82}.ms details[open].ms-fdet>summary:after,.ms details[open].ms-stat>summary:after{content:"▴"}
+.ms .ms-fdet .ms-nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ms .ms-card.ms-pure-an{padding:8px 12px;margin:6px 0}
+/* 0.65 Pillen nie umbrechen, Echtzeit-Karte (Zeitfenster als Schalter, Grafik), Tabellen unter Klicks */
+.ms-pill{white-space:nowrap}.ms-live .ms-pill{white-space:normal}
+#ms-live{position:relative}
+.ms .ms-live-card h2 small{font-size:13px}.ms .ms-live-card h2 small a{display:inline-block;padding:2px 10px;margin:0 1px;border-radius:999px;font-weight:500;color:#50575e;text-decoration:none}
+.ms .ms-live-card h2 small a:hover{background:#f0f6fc;color:#135e96}.ms .ms-live-card h2 small a.ms-on{background:#2271b1;color:#fff;font-weight:600}
+.ms .ms-live-card h2 small a#ms-tg{border:1px solid #dcdcde;color:#646970}
+.ms-lc{display:block;margin-top:6px}.ms-lc text{font-family:inherit}
+.ms-lgd{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin:8px 0 2px}.ms-lgd .ms-leg{margin-right:0}.ms-hint{margin:2px 0 10px}
+#ms-t-k .ms-tbl th{white-space:normal;vertical-align:bottom;line-height:1.25}
+.ms-klick th,.ms-klick td{padding-left:8px;padding-right:8px}.ms-klick td:first-child{white-space:nowrap}
+.ms-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ms-clamp1{-webkit-line-clamp:1}
+@media(min-width:783px){
+#ms-produkte .ms-tbl td{vertical-align:middle}
+#ms-produkte .ms-tbl td,#ms-produkte .ms-tbl th{padding-left:6px;padding-right:6px}
+#ms-produkte .ms-tbl td:nth-child(2){min-width:210px}
+#ms-produkte .ms-tbl td:nth-child(3),#ms-produkte .ms-tbl td:nth-child(10){white-space:nowrap}
+#ms-produkte .ms-tbl td:nth-child(9){min-width:120px;max-width:170px}
+#ms-produkte .ms-tbl th.num{min-width:3em}
+}
 </style>';
-        echo Mini_Statistik_UI::css(); // 0.63: ruhigere Gestaltung, Drill-down
+        echo Mini_Statistik_UI::css() . Mini_Statistik_UI::tip_js(); // 0.63: ruhigere Gestaltung, Drill-down
         // 0.60 Handy-Feinschliff: Tabellen ab 3 Spalten werden Karten, Diagrammbeschriftungen bleiben lesbar, Reiterleiste zeigt „mehr“
         echo '<script>(function(){
 function poli(){if(window.innerWidth>782)return;var R=document.querySelector(".ms");if(!R)return;
@@ -2476,14 +2517,32 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
                 if ($v > $d[3]) $up(3, $d[1] . ' schlecht: ' . $d[4]($v) . ' (75. Prozentwert)', self::TIP[$d[0]]); elseif ($v > $d[2]) $up(2, $d[1] . ' verbesserungswürdig: ' . $d[4]($v), self::TIP[$d[0]]);
             }
         }
-        $er = $wpdb->get_results($wpdb->prepare("SELECT site, via, hr, COUNT(*) n, COUNT(DISTINCT visitor) vis FROM $t WHERE kind='error' AND NOT (via='js' AND hr LIKE '%% @ %%:0') AND day >= %s", $from) . $sq . ' GROUP BY site, via, hr ORDER BY n DESC LIMIT 200');
-        $js = $rf = 0; $topjs = null; $toprf = null;
-        $jsv = 0;
-        foreach ($er as $e) { if ($e->via === 'res') { $rf += (int)$e->n; $toprf = $toprf ?: $e; } else { $js += (int)$e->n; $jsv += (int)$e->vis; $topjs = $topjs ?: $e; } }
-        if ($js) { $share = $n ? 100 * $js / $n : 100; $up($js >= 20 && $jsv >= 3 && $share >= 5 ? 3 : 2, number_format_i18n($js) . ' JavaScript-Fehler in ' . $days . ' Tagen, häufigster auf ' . $topjs->site . ': ' . $topjs->hr . ' (' . (int)$topjs->n . ' mal bei ' . (int)$topjs->vis . ' Besuchern)', self::TIP['js']); }
-        if ($rf) $up($rf >= 20 ? 3 : 2, number_format_i18n($rf) . ' Dateien laden nicht (Bilder, Skripte), häufigste auf ' . $toprf->site . ': ' . $toprf->hr . ' (' . (int)$toprf->n . ' mal)', self::TIP['rf']);
+        $er = $wpdb->get_results($wpdb->prepare("SELECT site, via, hr, COUNT(*) n, COUNT(DISTINCT visitor) vis FROM $t WHERE kind='error' AND NOT (via='js' AND hr LIKE '%% @ %%:0') AND day >= %s", $from) . $sq . ' GROUP BY site, via, hr ORDER BY n DESC LIMIT 400');
+        // Nur Meldungen, bei denen man etwas tun kann: eigene Dateien, bei mindestens 3 verschiedenen Besuchern. Fremddienste (Werbeblocker blockieren Google, Cloudflare, VG Wort …), Einzelfälle (Browser-Erweiterungen) und Fehler ohne Ortsangabe werden gezählt, aber nicht als Problem gewertet.
+        $ign = 0; $rfl = []; $jsl = []; $rfn = $jsn = $jsv = 0;
+        foreach ($er as $e) {
+            $nn = (int)$e->n; $vv = (int)$e->vis;
+            if ($e->via === 'res') {
+                $own = (bool)preg_match('~^\S+\s+/~', (string)$e->hr);
+                if (!$own || $vv < 3) { $ign += $nn; continue; }
+                $rfl[] = $e; $rfn += $nn;
+            } else {
+                if (strpos((string)$e->hr, ' @ ') === false || $vv < 3) { $ign += $nn; continue; }
+                $jsl[] = $e; $jsn += $nn; $jsv += $vv;
+            }
+        }
+        foreach (array_slice($rfl, 0, 3) as $e) {
+            $dat = trim(substr((string)$e->hr, (int)strpos((string)$e->hr, ' ')));
+            $up((int)$e->vis >= 10 && (int)$e->n >= 20 ? 3 : 2, 'Auf ' . $e->site . ' lädt ' . ($e->hr !== '' && strpos($e->hr, 'img ') === 0 ? 'das Bild ' : 'die Datei ') . $dat . ' nicht (' . (int)$e->n . ' mal, ' . (int)$e->vis . ' Besucher)', self::TIP['rf']);
+        }
+        if (count($rfl) > 3) $up(2, 'Weitere ' . (count($rfl) - 3) . ' eigene Dateien laden bei mehreren Besuchern nicht (Liste im Reiter „Qualität“)');
+        foreach (array_slice($jsl, 0, 2) as $e) {
+            $share = $n ? 100 * (int)$e->n / $n : 100;
+            $up((int)$e->vis >= 10 && $share >= 5 ? 3 : 2, 'JavaScript-Fehler auf ' . $e->site . ': ' . $e->hr . ' (' . (int)$e->n . ' mal bei ' . (int)$e->vis . ' Besuchern)', self::TIP['js']);
+        }
+        if ($ign) $why[] = [1, number_format_i18n($ign) . ' weitere Meldungen in ' . $days . ' Tagen sind nicht zu beheben und zählen nicht als Problem: blockierte Fremddienste (Google, Cloudflare, VG Wort durch Werbeblocker), Einzelfälle und Fehler ohne Ortsangabe.', ''];
         if ($n < 10 && !$er) return [0, [[0, 'Noch zu wenige Messwerte (' . $n . ' in ' . $days . ' Tagen).']], $n];
-        if ($lvl === 1) $why[] = [1, 'Keine Fehler gemeldet, Ladewerte im grünen Bereich (' . number_format_i18n($n) . ' Messungen in ' . $days . ' Tagen).'];
+        if ($lvl === 1) array_unshift($why, [1, 'Nichts zu tun: keine behebbaren Fehler, Ladewerte im grünen Bereich (' . number_format_i18n($n) . ' Messungen in ' . $days . ' Tagen).']);
         usort($why, fn($a, $b) => $b[0] <=> $a[0]);
         return [$lvl, $why, $n];
     }
@@ -2492,14 +2551,18 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
         if (self::opts()['mode'] !== 'hub') return '';
         [$l, $why, $n] = self::status_calc($site);
         $col = [0 => '#787c82', 1 => '#00a32a', 2 => '#d98200', 3 => '#c0392b'][$l];
-        $head = [0 => 'Status: noch keine Aussage', 1 => 'Status: alles in Ordnung', 2 => 'Status: Achtung, es gibt Hinweise', 3 => 'Status: Problem'][$l];
-        $o = '<div class="ms-card" style="border-left:6px solid ' . $col . '"><h2 style="margin:0 0 6px"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:' . $col . ';margin-right:8px"></span>' . esc_html($head) . ' <small>(letzte 7 Tage, ' . ($site ? esc_html($site) : 'alle Seiten') . ')</small></h2><ul style="margin:6px 0 0 18px;list-style:disc">';
-        foreach (array_slice($why, 0, 4) as $w) $o .= '<li>' . esc_html($w[1]) . '</li>';
-        foreach ((array)get_option('ms_stille_ruhig', []) as $sn => $ru) if ((!$site || $sn === $site) && time() - (int)($ru[1] ?? 0) < 4 * 3600) $o .= '<li>' . esc_html($sn . ': ruhig seit ' . (int)$ru[0] . ' Stunden, die Seite ist erreichbar und zählt (meist Nachtpause).') . '</li>';
-        $o .= '</ul>';
+        $head = [0 => 'Noch keine Aussage', 1 => 'Alles in Ordnung', 2 => 'Achtung: es gibt Hinweise', 3 => 'Problem'][$l];
+        $dot = '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' . $col . ';margin-right:7px"></span>';
+        $anz = 0; foreach ($why as $w) if ($w[0] >= 2) $anz++;
+        $ruhig = '';
+        foreach ((array)get_option('ms_stille_ruhig', []) as $sn => $ru) if ((!$site || $sn === $site) && time() - (int)($ru[1] ?? 0) < 4 * 3600) $ruhig .= '<li>' . esc_html($sn . ': ruhig seit ' . (int)$ru[0] . ' Stunden, die Seite ist erreichbar und zählt (meist Nachtpause).') . '</li>';
+        $kurz = $l >= 2 ? esc_html($why[0][1]) : esc_html($why[0][1] ?? '');
+        $o = '<details class="ms-card ms-stat" style="border-left:5px solid ' . $col . '"' . ($l >= 3 ? ' open' : '') . '><summary>' . $dot . '<b>Status: ' . esc_html($head) . '</b> <span class="ms-note">(7 Tage, ' . ($site ? esc_html($site) : 'alle Seiten') . ')' . ($l >= 2 ? ' · ' . $anz . ' ' . ($anz === 1 ? 'Hinweis' : 'Hinweise') . ', zum Lesen anklicken' : ' · ' . $kurz) . '</span></summary><ul style="margin:8px 0 0 18px;list-style:disc">';
+        foreach (array_slice($why, 0, 6) as $w) $o .= '<li>' . esc_html($w[1]) . '</li>';
+        $o .= $ruhig . '</ul>';
         $tips = []; foreach ($why as $w) if ($w[0] >= 2 && !empty($w[2])) $tips[$w[2]] = 1;
         if ($tips) { $o .= '<p style="margin:10px 0 0"><b>Was jetzt tun?</b></p><ul style="margin:4px 0 0 18px;list-style:disc">'; foreach (array_slice(array_keys($tips), 0, 4) as $tp) $o .= '<li>' . esc_html($tp) . '</li>'; $o .= '</ul>'; }
-        $o .= '' . ($l >= 2 ? '<p style="margin:8px 0 0"><a href="#ms-t-q" onclick="var b=document.querySelector(\'.ms-tabs a[data-t=q]\');if(b){b.click();return false}">Details im Reiter „Qualität“</a></p>' : '') . '</div>';
+        $o .= ($l >= 2 ? '<p style="margin:8px 0 0"><a href="#ms-t-q" onclick="var b=document.querySelector(\'.ms-tabs a[data-t=q]\');if(b){b.click();return false}">Alle Details im Reiter „Qualität“</a></p>' : '') . '</details>';
         return $o;
     }
 
@@ -2559,15 +2622,15 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
     static function pure_leiste($base) {
         $an = self::$pure;
         $url = add_query_arg('ms_pure', $an ? '0' : '1', $base);
-        echo '<div class="ms-card ' . ($an ? 'ms-pure-an' : '') . '" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><a class="button' . ($an ? ' button-primary' : '') . '" href="' . esc_url($url) . '">' . ($an ? '✓ Pure-Ansicht an (zurück zur vollen Ansicht)' : 'Pure-Ansicht zeigen') . '</a><span class="ms-note">' . ($an
-            ? '<b>So sähe die Statistik ohne jede Besucherkennung aus</b> (kein Hash, kein Salz, kein Pseudonym, kein Cookie): das ist die geplante Gratis-Version „1AB Pure Statistics“. Die Erfassung im Hintergrund läuft unverändert weiter, es geht nichts verloren.'
-            : 'Zeigt dieselben Daten so, wie sie ohne Besucherkennung aussähen (geplante Gratis-Version). Nur Anzeige, ändert nichts an der Erfassung.') . '</span></div>';
-        if (!$an) return;
-        echo '<details class="ms-card ms-pure-an" open><summary><b>Was fällt in Pure weg, was bleibt?</b></summary><div class="ms-grid2" style="margin-top:10px"><div><h3 style="margin:0 0 6px;font-size:13px">Bleibt (reine Zähler)</h3><ul style="margin:0 0 0 18px;list-style:disc">'
+        $sw = '<a class="ms-sw' . ($an ? ' on' : '') . '" href="' . esc_url($url) . '" role="switch" aria-checked="' . ($an ? 'true' : 'false') . '" title="' . esc_attr($an ? 'Pure-Ansicht ist an: so sähe die Statistik ohne jede Besucherkennung aus (kein Hash, kein Salz, kein Pseudonym, kein Cookie). Die Erfassung läuft unverändert weiter. Klick: zurück zur vollen Ansicht.' : 'Pure-Ansicht: zeigt dieselben Daten so, wie sie ohne Besucherkennung aussähen (geplante Gratis-Version „1AB Pure Statistics“). Nur Anzeige, ändert nichts an der Erfassung.') . '"><i></i>Pure</a>';
+        if (!$an) return [$sw, ''];
+        ob_start();
+        echo '<details class="ms-card ms-pure-an"><summary><b>Pure ist an: was fällt weg, was bleibt?</b></summary><div class="ms-grid2" style="margin-top:10px"><div><h3 style="margin:0 0 6px;font-size:13px">Bleibt (reine Zähler)</h3><ul style="margin:0 0 0 18px;list-style:disc">'
             . '<li>Seitenaufrufe je Tag, Seite, Herkunft, Kampagne</li><li>Gerät, Browser, System, Sprache, Land (grob), Bildschirmklasse, Wochentag, Uhrzeit</li><li>Ø Verweildauer und Scrolltiefe je Aufruf</li><li>Klicks auf Amazon, eBay und andere Links, meistgeklickte Produkte und Links</li><li>Rückkehr in denselben Tab nach einem Klick (Zeit bis zurück)</li><li>Qualität, Ladezeit, Fehler, Speed, Ampel und Mails</li><li>Interne Suche und 404, benannte Roboter, Vergleich mit Google (Aufrufe)</li><li>Echtzeit als Aufrufe (statt Personen)</li></ul></div>'
             . '<div><h3 style="margin:0 0 6px;font-size:13px">Fällt weg (braucht Wiedererkennung)</h3><ul style="margin:0 0 0 18px;list-style:disc">'
             . '<li>Besucher, Wiederkehrer, Verweildauer je Besucher</li><li>Besuche, Pfade, Einstiegs- und Ausstiegsseiten, Absprungrate</li><li>Anteil der Besucher mit Klick (Ersatz: Klicks je 100 Aufrufe)</li><li>„Kam später wieder“ und Rückkehr je Produkt</li><li>Filter „Nur Besucher mit …“</li><li>Live: Besucher A, B, C und Klicks je Besucher</li><li>Menschen-Erkennung je Aufruf: Aufrufe ohne Bewegung lassen sich nicht mehr herausrechnen, nur als Anteil schätzen. Die Zahlen sind deshalb etwas höher.</li><li>Popup-Sperre „nicht mehr zeigen“ für 30 Tage (einstellbar, Weiterlesen & Popup)</li></ul></div></div>'
             . '<p class="ms-note">Idee für später: Eine Kennung nur für den einzelnen Seitenaufruf (zufällig, nur im Arbeitsspeicher der Seite, nicht gespeichert und nicht wiedererkennbar) könnte Menschen und Roboter auch in Pure je Aufruf trennen und Rückkehr je Produkt zeigen.</p></details>';
+        return [$sw, ob_get_clean()];
     }
 
     /** Zentrale: liefert den fertigen Bericht nur für die anfragende Seite (Seitenschlüssel nötig, 60 Sekunden zwischengespeichert) */
@@ -2923,14 +2986,15 @@ bau();})();</script>';
         $t = self::table();
         $f = function ($d) { return esc_html(date_i18n('j.n.Y', strtotime($d . ' 12:00:00'))); };
         $rows = $wpdb->get_results($wpdb->prepare("SELECT site, MIN(day) von, COUNT(DISTINCT CASE WHEN day >= %s AND day <= %s THEN day END) tage FROM $t WHERE kind='view'" . ($sel ? $wpdb->prepare(' AND site = %s', $sel) : '') . ' GROUP BY site ORDER BY von LIMIT 12', $from, $to));
-        $h = '<div class="ms-card ms-note" style="margin:8px 0"><b>Zeitraum:</b> ' . ($from === $to ? $f($from) : $f($from) . ' bis ' . $f($to)) . ' (' . (int)$days . ' ' . ($days === 1 ? 'Tag' : 'Tage') . '). Verglichen wird, wo Pfeile oder Trends stehen, mit dem Zeitraum davor gleicher Länge.';
+        $h = '<span class="ms-zr ms-note" title="Wo Pfeile oder Trends stehen, wird mit dem Zeitraum davor gleicher Länge verglichen."><b>' . ($from === $to ? $f($from) : $f($from) . ' bis ' . $f($to)) . '</b> (' . (int)$days . ' ' . ($days === 1 ? 'Tag' : 'Tage') . ')';
         if ($rows) {
             $first = $rows[0]->von; $short = [];
             foreach ($rows as $r) { $need = (int)min($days, max(0, round((strtotime($to) - max(strtotime($from), strtotime($r->von))) / 86400) + 1)); if ((int)$r->tage < $need) $short[] = $r; }
-            $h .= ' Daten seit <b>' . $f($first) . '</b> (' . ((int)round((time() - strtotime($first . ' 00:00:00 UTC')) / 86400) + 1) . ' Tage).';
-            foreach ($rows as $r) if ($r->von > $from) $h .= '<br>' . esc_html($r->site) . ': erst seit ' . $f($r->von) . ' gezählt, nur ' . (int)$r->tage . ' von ' . (int)$days . ' Tagen im Zeitraum vorhanden.';
-        } else $h .= ' Noch keine Daten im Zeitraum.';
-        return $h . '</div>';
+            $h .= ' · Daten seit ' . $f($first) . ' (' . ((int)round((time() - strtotime($first . ' 00:00:00 UTC')) / 86400) + 1) . ' Tage)';
+            $kurz = []; foreach ($rows as $r) if ($r->von > $from) $kurz[] = esc_html($r->site) . ' erst seit ' . $f($r->von) . ' (' . (int)$r->tage . ' von ' . (int)$days . ' Tagen)';
+            if ($kurz) $h .= ' · <span class="ms-kurz" title="Für diese Seiten liegen im gewählten Zeitraum nicht alle Tage vor.">nicht alle Tage da: ' . implode('; ', array_slice($kurz, 0, 3)) . (count($kurz) > 3 ? ' …' : '') . '</span>';
+        } else $h .= ' · noch keine Daten im Zeitraum';
+        return $h . '</span>';
     }
 
     /** Tabellen-Sortierung (unverändert aus 0.62.1: Einheiten wie KB/MB, ms/s und Datum werden richtig sortiert). Eigene Funktion seit 0.63, damit auch Heatmap und Einzelansichten sie nutzen. */
@@ -2994,7 +3058,8 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
             echo Mini_Statistik_Drilldown::zeigen($dd, ['w_all' => $w_all, 'hw' => $hw, 'from' => $from, 'to' => $to, 'pure' => $pure]) . self::sortier_js();
             return;
         }
-        echo '<div class="ms-card ms-nav"><b>Auswertung</b> &nbsp; ';
+        ob_start(); // Kopfbereich (Zeitraum, Pure, Filter) wird gepuffert und erst unter den Reitern ausgegeben
+        echo '<div class="ms-card ms-nav ms-kb"><b>Zeitraum</b> ';
         foreach (['1' => 'Heute', 'gestern' => 'Gestern', '7' => '7 Tage', '30' => '30 Tage', '90' => '90 Tage', '365' => '1 Jahr', '3650' => 'Alles'] as $n => $nl) {
             $on = !$custom && (($n === 'gestern') ? $yday : (!$yday && (int)$n === $days));
             echo '<a href="' . esc_url(add_query_arg(['tage' => $n, 'seite' => $sel, 'bots' => $incl ? 1 : null], $base)) . '">' . ($on ? '<b>' . $nl . '</b>' : $nl) . '</a>';
@@ -3002,9 +3067,9 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
         echo '<form method="get" style="display:inline-block;margin-right:10px"><input type="hidden" name="page" value="mini-statistik"><input type="hidden" name="seite" value="' . esc_attr($sel) . '">' . ($incl ? '<input type="hidden" name="bots" value="1">' : '') . '<input type="date" name="von" value="' . esc_attr($custom ? $from : '') . '" style="width:140px"> – <input type="date" name="bis" value="' . esc_attr($custom ? $to : '') . '" style="width:140px"> <button class="button button-small">Zeitraum</button></form>';
         echo '<form method="get" style="display:inline"><input type="hidden" name="page" value="mini-statistik"><input type="hidden" name="tage" value="' . ($yday ? 'gestern' : (int)$days) . '">' . ($incl ? '<input type="hidden" name="bots" value="1">' : '') . '' . ($custom ? '<input type="hidden" name="von" value="' . esc_attr($from) . '"><input type="hidden" name="bis" value="' . esc_attr($to) . '">' : '') . '<select name="seite" onchange="this.form.submit()"><option value="">Alle Seiten</option>';
         foreach ($sites as $s) echo '<option' . selected($sel, $s, false) . '>' . esc_html($s) . '</option>';
-        echo '</select></form> &nbsp; <a class="button button-small" href="' . esc_url(add_query_arg(['tage' => $yday ? 'gestern' : $days, 'seite' => $sel, 'von' => $custom ? $from : null, 'bis' => $custom ? $to : null, 'bots' => $incl ? null : 1], $base)) . '">' . ($incl ? 'Nur Menschen zeigen' : 'Roboter einbeziehen') . '</a><span class="ms-note"> &nbsp; Übersicht: ' . ($incl ? 'Menschen und vermutete Roboter zusammen.' : ($pure ? 'ohne als automatisiert erkannte Aufrufe (Menschen lassen sich in Pure nicht je Aufruf erkennen).' : 'nur Menschen (Bewegung von Maus, Touch oder Scrollen erkannt).')) . '</span></div>';
-        self::pure_leiste($base);
-        echo self::zeitraum_hinweis($from, $to, $days, $sel);
+        echo '</select></form> <a class="button button-small" href="' . esc_url(add_query_arg(['tage' => $yday ? 'gestern' : $days, 'seite' => $sel, 'von' => $custom ? $from : null, 'bis' => $custom ? $to : null, 'bots' => $incl ? null : 1], $base)) . '">' . ($incl ? 'Nur Menschen zeigen' : 'Roboter einbeziehen') . '</a><span class="ms-note" title="' . esc_attr($incl ? 'Menschen und vermutete Roboter zusammen.' : ($pure ? 'Ohne als automatisiert erkannte Aufrufe (Menschen lassen sich in Pure nicht je Aufruf erkennen).' : 'Nur Menschen (Bewegung von Maus, Touch oder Scrollen erkannt).')) . '">' . ($incl ? 'mit Robotern' : 'nur Menschen') . '</span></div>';
+        [$pl_sw, $pl_det] = self::pure_leiste($base);
+        echo '<div class="ms-card ms-meta">' . $pl_sw . self::zeitraum_hinweis($from, $to, $days, $sel) . '</div>' . $pl_det;
 
         if ($pure) $fr = [
             'kpi' => self::pure_karte('Besucherfluss (Besuche, Seiten pro Besuch, Weiterklicken)', 'Ein Besuch besteht aus mehreren Aufrufen desselben Browsers. Ohne Kennung lässt sich nicht erkennen, welche Aufrufe zusammengehören.', 'Aufrufe je Seite und Herkunft (Übersicht), Ø Zeit und Scrolltiefe je Seite (Seiten im Detail).'),
@@ -3016,16 +3081,17 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
         else $fr = self::flow_report($w, !$sel);
 
         $fopt = function ($col, $name) use ($wpdb, $t, $w_all) { return $wpdb->get_col("SELECT DISTINCT $col FROM $t WHERE kind='view' AND $col<>'' AND $w_all ORDER BY $col LIMIT 60"); };
-        if ($pure) echo '<div class="ms-card ms-nav ms-pure-weg"><b>Nur Besucher mit: …</b> <span class="ms-pill ms-pure-pill">entfällt in Pure</span> <span class="ms-note">Der Filter zeigt alles, was dieselben Besucher getan haben. Ohne Kennung lassen sich Klicks und Lesezeit keinem gefilterten Aufruf zuordnen.</span></div>';
+        if ($pure) echo '<div class="ms-card ms-nav ms-pure-weg ms-kb"><b>Nur Besucher mit: …</b> <span class="ms-pill ms-pure-pill">entfällt in Pure</span> <span class="ms-note">Der Filter zeigt alles, was dieselben Besucher getan haben. Ohne Kennung lassen sich Klicks und Lesezeit keinem gefilterten Aufruf zuordnen.</span></div>';
         else {
-        echo '<form method="get" class="ms-card ms-nav"><input type="hidden" name="page" value="mini-statistik"><input type="hidden" name="seite" value="' . esc_attr($sel) . '"><input type="hidden" name="tage" value="' . ($yday ? 'gestern' : (int)$days) . '">' . ($custom ? '<input type="hidden" name="von" value="' . esc_attr($from) . '"><input type="hidden" name="bis" value="' . esc_attr($to) . '">' : '') . ($incl ? '<input type="hidden" name="bots" value="1">' : '') . '<b>Nur Besucher mit:</b> ';
+        echo '<details class="ms-card ms-kb ms-fdet"' . ($fq ? ' open' : '') . '><summary><b>Filter</b> <span class="ms-note">Nur Besucher mit bestimmter Herkunft, Gerät, Browser …' . ($fq ? ' &nbsp;<b>aktiv: ' . esc_html(implode(', ', $fq)) . '</b>' : '') . '</span></summary><form method="get" class="ms-nav" style="margin-top:8px"><input type="hidden" name="page" value="mini-statistik"><input type="hidden" name="seite" value="' . esc_attr($sel) . '"><input type="hidden" name="tage" value="' . ($yday ? 'gestern' : (int)$days) . '">' . ($custom ? '<input type="hidden" name="von" value="' . esc_attr($from) . '"><input type="hidden" name="bis" value="' . esc_attr($to) . '">' : '') . ($incl ? '<input type="hidden" name="bots" value="1">' : '') . '';
         foreach (['f_src' => ['Herkunft', ['Suchmaschinen', 'Soziale Netze', 'KI-Assistenten', 'Andere Seiten', 'Direkt / unbekannt']], 'f_dev' => ['Gerät', ['mobil', 'tablet', 'desktop']], 'f_br' => ['Browser', $fopt('br', 'br')], 'f_os' => ['System', $fopt('os', 'os')], 'f_lg' => ['Sprache', $fopt('lg', 'lg')], 'f_cc' => ['Land', $fopt('cc', 'cc')]] as $fk => $fd) {
             echo '<select name="' . $fk . '"><option value="">' . esc_html($fd[0]) . ': alle</option>';
             foreach ($fd[1] as $ov) echo '<option value="' . esc_attr($ov) . '"' . selected($fq[$fk] ?? '', $ov, false) . '>' . esc_html($fk === 'f_cc' ? self::country_name($ov) : $ov) . '</option>';
             echo '</select> ';
         }
-        echo '<button class="button button-small">Filtern</button>' . ($fq ? ' <a class="button button-small" href="' . esc_url(add_query_arg(['tage' => $yday ? 'gestern' : $days, 'seite' => $sel, 'bots' => $incl ? 1 : null], $base)) . '">Filter aufheben</a> <span class="ms-note">Filter aktiv: ' . esc_html(implode(', ', $fq)) . '</span>' : '') . '</form>';
+        echo '<button class="button button-small">Filtern</button>' . ($fq ? ' <a class="button button-small" href="' . esc_url(add_query_arg(['tage' => $yday ? 'gestern' : $days, 'seite' => $sel, 'bots' => $incl ? 1 : null], $base)) . '">Filter aufheben</a> ' : '') . '</form></details>';
         }
+        $kopf = ob_get_clean();
 
         // Aufrufe pro Tag, je Seite farbig gestapelt
         $pal = ['#2271b1', '#d98200', '#00a32a', '#8c3fb5', '#d63638', '#0a9396', '#a0a000', '#e0457b'];
@@ -3279,11 +3345,11 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
                 $srcs[] = 'https://images-na.ssl-images-amazon.com/images/P/' . $q['item'] . '.03._SL160_.jpg';
             }
             $thumb = $srcs
-                ? '<img src="' . esc_url(array_shift($srcs)) . '" data-f="' . esc_attr(implode('|', $srcs)) . '" onerror="' . esc_attr($onerr) . '" onload="' . esc_attr($onload) . '" alt="" width="64" height="64" loading="lazy" referrerpolicy="no-referrer" style="object-fit:contain;border-radius:6px;background:#f6f7f7">'
-                : '<div style="width:64px;height:64px;border-radius:6px;background:#f0f0f1;color:#a7aaad;display:flex;align-items:center;justify-content:center;font-size:11px;text-align:center">kein Bild</div>';
+                ? '<img src="' . esc_url(array_shift($srcs)) . '" data-f="' . esc_attr(implode('|', $srcs)) . '" onerror="' . esc_attr($onerr) . '" onload="' . esc_attr($onload) . '" alt="" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" style="object-fit:contain;border-radius:6px;background:#f6f7f7">'
+                : '<div style="width:56px;height:56px;border-radius:6px;background:#f0f0f1;color:#a7aaad;display:flex;align-items:center;justify-content:center;font-size:11px;text-align:center">kein Bild</div>';
             $id = '';
             $unas = ($q['item'] === '' && $q['img'] === '' && !$q['names']);
-            if ($unas) $thumb = '<div style="width:64px;height:64px;border-radius:6px;background:#fcf0f1;color:#d63638;display:flex;align-items:center;justify-content:center;font-size:11px;text-align:center">nicht zuordenbar</div>';
+            if ($unas) $thumb = '<div style="width:56px;height:56px;border-radius:6px;background:#fcf0f1;color:#d63638;display:flex;align-items:center;justify-content:center;font-size:11px;text-align:center">nicht zuordenbar</div>';
             if ($q['item'] !== '') {
                 $hh = preg_match('/amzn\.|ebay\.us|link\.amazon/', $q['host']) ? ($q['p'] === 'Amazon' ? 'www.amazon.de' : 'www.ebay.de') : $q['host'];
                 $href = $q['p'] === 'Amazon' ? 'https://' . $hh . '/dp/' . $q['item'] : 'https://' . $hh . '/itm/' . $q['item'];
@@ -3295,7 +3361,7 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
             foreach ($pr as $x) if ($x['type'] === 'back' || $x['type'] === 'view') { $rb++; $rd[] = $x['d']; }
             $back_cell = $pure ? '<span class="ms-note">entfällt</span>' : ($pr ? '<b>' . round(100 * $rb / count($pr)) . ' %</b>' : '–');
             $time_cell = $pure ? '<span class="ms-note">entfällt</span>' : ($rd ? self::fmt_time(array_sum($rd) / count($rd)) : '–');
-            echo '<tr><td style="width:72px">' . $thumb . '</td><td><b>' . ($q['item'] !== '' ? Mini_Statistik_Drilldown::link('produkt', $q['item'], esc_html($name)) : esc_html($name)) . '</b>' . ($sub ? '<br><span class="ms-note">' . $sub . '</span>' : '') . '</td><td><span class="ms-pill ms-p-' . esc_attr($q['p']) . '">' . esc_html($q['p']) . '</span></td><td class="num"><b>' . ($q['item'] !== '' ? Mini_Statistik_Drilldown::link('produkt', $q['item'], (string)(int)$q['n']) : (int)$q['n']) . '</b></td><td class="num">' . (int)$q['ni'] . '</td><td class="num">' . (int)$q['nt'] . '</td><td class="num">' . $back_cell . '</td><td class="num">' . $time_cell . '</td><td>' . implode('<br>', array_map(function ($pg, $n_) use ($unas) { return '<a href="' . esc_url('https://' . $pg) . '" target="_blank" rel="noopener noreferrer">' . esc_html($pg) . '</a>' . ($unas ? ' (' . (int)$n_ . ')' : ''); }, array_slice(array_keys($q['pages']), 0, $unas ? 4 : 1), array_slice(array_values($q['pages']), 0, $unas ? 4 : 1))) . '</td><td>' . ($q['lt'] ? esc_html(wp_date('d.m.y H:i', strtotime($q['lt'] . ' UTC'))) : '–') . '</td><td><form method="post">' . wp_nonce_field('ms_hide', '_wpnonce', true, false) . '<input type="hidden" name="pk" value="' . esc_attr($pk) . '"><button class="button button-small" name="ms_hide" value="hide" title="Aus dieser Liste ausblenden (Daten bleiben gespeichert)">ausblenden</button></form></td></tr>';
+            echo '<tr><td style="width:72px">' . $thumb . '</td><td><span class="ms-clamp" title="' . esc_attr($name) . '"><b>' . ($q['item'] !== '' ? Mini_Statistik_Drilldown::link('produkt', $q['item'], esc_html($name)) : esc_html($name)) . '</b></span>' . ($sub ? '<span class="ms-note ms-clamp ms-clamp1" title="' . esc_attr(implode(' | ', array_keys($q['labels']))) . '">' . $sub . '</span>' : '') . '</td><td><span class="ms-pill ms-p-' . esc_attr($q['p']) . '">' . esc_html($q['p']) . '</span></td><td class="num"><b>' . ($q['item'] !== '' ? Mini_Statistik_Drilldown::link('produkt', $q['item'], (string)(int)$q['n']) : (int)$q['n']) . '</b></td><td class="num">' . (int)$q['ni'] . '</td><td class="num">' . (int)$q['nt'] . '</td><td class="num">' . $back_cell . '</td><td class="num">' . $time_cell . '</td><td>' . ($unas ? '' : '<span class="ms-clamp">') . implode('<br>', array_map(function ($pg, $n_) use ($unas) { return '<a href="' . esc_url('https://' . $pg) . '" target="_blank" rel="noopener noreferrer">' . esc_html($pg) . '</a>' . ($unas ? ' (' . (int)$n_ . ')' : ''); }, array_slice(array_keys($q['pages']), 0, $unas ? 4 : 1), array_slice(array_values($q['pages']), 0, $unas ? 4 : 1))) . ($unas ? '' : '</span>') . '</td><td>' . ($q['lt'] ? esc_html(wp_date('d.m.y H:i', strtotime($q['lt'] . ' UTC'))) : '–') . '</td><td><form method="post">' . wp_nonce_field('ms_hide', '_wpnonce', true, false) . '<input type="hidden" name="pk" value="' . esc_attr($pk) . '"><button class="button button-small" name="ms_hide" value="hide" title="Aus dieser Liste ausblenden (Daten bleiben gespeichert)">ausblenden</button></form></td></tr>';
         }
         if (!$products) echo '<tr><td colspan="11">Noch keine Klicks auf Amazon oder eBay.</td></tr>';
         echo '</tbody></table></div>';
@@ -3325,7 +3391,7 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
             }
             echo '<p class="ms-note">Pure: Die Seite meldet selbst, wenn jemand nach einem Klick in denselben Tab zurückkommt, und wie lange er weg war. Es lässt sich aber nicht mehr sagen, zu welchem Ziel oder Produkt die Rückkehr gehört, und „kam später mit neuem Aufruf wieder“ entfällt ganz.</p></div>';
         } else {
-        echo '<div class="ms-card"><h2>Was passiert nach dem Klick auf Amazon / eBay?</h2><table class="ms-tbl"><thead><tr><th>Ziel</th><th class="num">Klicks</th><th class="num">kamen zurück</th><th class="num">davon sofort (Seite aus Speicher)</th><th class="num">davon mit neuem Aufruf</th><th class="num">kamen später wieder (neuer Besuch)</th><th class="num">nicht zurück</th><th class="num">Ø Zeit bis Rückkehr</th><th class="num">mittlere Zeit (Median)</th></tr></thead><tbody>';
+        echo '<div class="ms-card"><h2>Was passiert nach dem Klick auf Amazon / eBay?</h2><table class="ms-tbl ms-fit ms-stack ms-klick"><thead><tr><th>Ziel</th><th class="num" title="Alle Klicks auf dieses Ziel im gewählten Zeitraum">Klicks</th><th class="num" title="Anteil der Klicks, nach denen der Besucher innerhalb von 3 Stunden wieder auf deiner Seite war">Kamen zurück</th><th class="num" title="Die Seite kam beim Zurückgehen sofort aus dem Speicher des Browsers (kein neuer Seitenaufruf)">davon sofort</th><th class="num" title="Der Besucher kam mit einem neuen Seitenaufruf zurück">davon neu geladen</th><th class="num" title="Neuer Besuch desselben Browsers nach mehr als 3 Stunden">später wieder</th><th class="num" title="In dieser Zeit nicht wieder gesehen">nicht zurück</th><th class="num" title="Durchschnittliche Zeit vom Klick bis zur Rückkehr">Ø Zeit</th><th class="num" title="Mittlere Zeit (Median) vom Klick bis zur Rückkehr">Median</th></tr></thead><tbody>';
         $all_d = []; $later_d = [];
         foreach ($ret as $pp => $list) {
             $n = count($list); if (!$n) continue;
@@ -3333,7 +3399,7 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
             foreach ($list as $x) { if ($x['type'] === 'back') { $b++; $ds[] = $x['d']; } elseif ($x['type'] === 'view') { $v++; $ds[] = $x['d']; } elseif ($x['type'] === 'later') { $l++; $later_d[] = $x['d']; } }
             sort($ds); $m = count($ds); $all_d = array_merge($all_d, $ds);
             $med = $m ? ($m % 2 ? $ds[intdiv($m, 2)] : ($ds[$m / 2 - 1] + $ds[$m / 2]) / 2) : 0;
-            echo '<tr><td><span class="ms-pill ms-p-' . esc_attr($pp) . '">' . esc_html($pp) . '</span></td><td class="num">' . $n . '</td><td class="num"><b>' . round(100 * ($b + $v) / $n) . ' %</b></td><td class="num">' . $b . '</td><td class="num">' . $v . '</td><td class="num">' . $l . '</td><td class="num">' . ($n - $b - $v - $l) . '</td><td class="num">' . ($m ? self::fmt_time(array_sum($ds) / $m) : '–') . '</td><td class="num">' . ($m ? self::fmt_time($med) : '–') . '</td></tr>';
+            echo '<tr><td class="ms-c1"><span class="ms-pill ms-p-' . esc_attr($pp) . '">' . esc_html($pp) . '</span></td><td class="num" data-l="Klicks">' . $n . '</td><td class="num" data-l="Kamen zurück"><b>' . round(100 * ($b + $v) / $n) . ' %</b></td><td class="num" data-l="davon sofort">' . $b . '</td><td class="num" data-l="davon neu geladen">' . $v . '</td><td class="num" data-l="später wieder">' . $l . '</td><td class="num" data-l="nicht zurück">' . ($n - $b - $v - $l) . '</td><td class="num" data-l="Ø Zeit">' . ($m ? self::fmt_time(array_sum($ds) / $m) : '–') . '</td><td class="num" data-l="Median">' . ($m ? self::fmt_time($med) : '–') . '</td></tr>';
         }
         if (!array_filter($ret)) echo '<tr><td colspan="9">Noch keine Klicks.</td></tr>';
         echo '</tbody></table>';
@@ -3349,7 +3415,7 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
             $mx = max($lb); echo '<h3 style="margin:14px 0 6px;font-size:13px">Wer später wiederkommt: nach wie langer Zeit?</h3>';
             foreach ($lb as $l2 => $c) echo '<div class="ms-row"><span class="n">' . esc_html($l2) . '</span><div class="ms-bar own"><i style="width:' . round(100 * $c / max(1, $mx)) . '%"></i></div><span class="v">' . $c . '</span></div>';
         }
-        echo '<p class="ms-note">Gemessen wird die Zeit vom Klick bis zur Rückkehr auf deine Seite, nicht das Verhalten bei Amazon oder eBay selbst. „Kamen zurück" = innerhalb von 3 Stunden. „Später wieder" = neuer Besuch desselben Browsers, erkennbar nur innerhalb der eingestellten Wiedererkennungsdauer (' . (int)self::opts()['salt_days'] . ' Tage). „Nicht zurück" = in dieser Zeit nicht wieder gesehen. Ein anderes Gerät oder Browser wird nicht erkannt.</p></div>';
+        echo '<p class="ms-note">Gemessen wird die Zeit vom Klick bis zur Rückkehr auf deine Seite, nicht das Verhalten bei Amazon oder eBay selbst. „Kamen zurück" = innerhalb von 3 Stunden; davon „sofort" = die Seite kam beim Zurückgehen aus dem Speicher des Browsers, „neu geladen" = die Seite wurde neu aufgerufen (der Mauszeiger auf der Spaltenüberschrift erklärt es auch). „Später wieder" = neuer Besuch desselben Browsers, erkennbar nur innerhalb der eingestellten Wiedererkennungsdauer (' . (int)self::opts()['salt_days'] . ' Tage). „Nicht zurück" = in dieser Zeit nicht wieder gesehen. Ein anderes Gerät oder Browser wird nicht erkannt.</p></div>';
         }
 
         $cut('k');
@@ -3424,7 +3490,15 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
         echo '</tbody></table></div>';
 
         $cut('k'); ob_end_clean();
-        $sec['k'] = '<div class="ms-card"><b>Klicks nach:</b> <a href="#" class="button button-primary ms-kvb" data-v="p">Produkt</a> <a href="#" class="button ms-kvb" data-v="s">Seite / Website</a></div><div id="ms-kv-p">' . ($sec['k'] ?? '') . '</div><div id="ms-kv-s" style="display:none">' . self::clicks_by_page($w, !$sel) . '</div><script>(function(){var b=document.querySelectorAll(".ms-kvb");b.forEach(function(x){x.addEventListener("click",function(e){e.preventDefault();var v=x.dataset.v;b.forEach(function(y){y.className="button ms-kvb"+(y===x?" button-primary":"");});document.getElementById("ms-kv-p").style.display=v==="p"?"":"none";document.getElementById("ms-kv-s").style.display=v==="s"?"":"none";});});})();</script>';
+        $tk_ = []; // 0.65: Klicks je Tag, getrennt nach Amazon, eBay und Sonstige (eigene Seiten zählen nicht)
+        foreach ($wpdb->get_results("SELECT day, target, COUNT(*) n FROM $t WHERE kind='click' AND $w GROUP BY day, target") as $r_) {
+            $p_ = self::partner($r_->target);
+            if ($p_ === 'Eigene Seiten') continue;
+            if (!isset($tk_[$r_->day])) $tk_[$r_->day] = ['Amazon' => 0, 'eBay' => 0, 'Sonstige' => 0, 'dom' => []];
+            $tk_[$r_->day][$p_] += (int)$r_->n;
+            if ($p_ === 'Sonstige') { $dm_ = strtolower(preg_replace('/^www\./', '', (string)$r_->target)); $tk_[$r_->day]['dom'][$dm_] = ($tk_[$r_->day]['dom'][$dm_] ?? 0) + (int)$r_->n; }
+        }
+        $sec['k'] = Mini_Statistik_UI::tagesklicks($tk_, $from, $to) . '<div class="ms-card"><b>Klicks nach:</b> <a href="#" class="button button-primary ms-kvb" data-v="p">Produkt</a> <a href="#" class="button ms-kvb" data-v="s">Seite / Website</a></div><div id="ms-kv-p">' . ($sec['k'] ?? '') . '</div><div id="ms-kv-s" style="display:none">' . self::clicks_by_page($w, !$sel) . '</div><script>(function(){var b=document.querySelectorAll(".ms-kvb");b.forEach(function(x){x.addEventListener("click",function(e){e.preventDefault();var v=x.dataset.v;b.forEach(function(y){y.className="button ms-kvb"+(y===x?" button-primary":"");});document.getElementById("ms-kv-p").style.display=v==="p"?"":"none";document.getElementById("ms-kv-s").style.display=v==="s"?"":"none";});});})();</script>';
         $sec['b'] = $lz('b') ? sprintf($ph, 'b') : self::visitors_report($w);
         $has_ga = (int)$wpdb->get_var("SELECT COUNT(*) FROM " . self::table_ga());
         if ($has_ga) $sec['c'] = $lz('c') ? sprintf($ph, 'c') : self::compare_report($sel, $from, $to, self::human_where(), $base, array_filter(['tage' => $yday ? 'gestern' : $days, 'von' => $custom ? $from : null, 'bis' => $custom ? $to : null, 'bots' => $incl ? 1 : null]));
@@ -3444,10 +3518,10 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
         if ($pure && isset($tabs['b'])) $tabs['b'] = 'Merkmale der Aufrufe';
         $hide = self::$remote !== null ? explode(',', (string)($_GET['hide'] ?? '')) : (array)self::opts()['hide_tabs']; // Sende-Seiten melden ihre Auswahl mit
         foreach ($hide as $hk_) if ($hk_ !== 'u' && $hk_ !== 'e') unset($tabs[$hk_]);
-        echo self::status_banner(self::$remote);
         echo '<style>.ms-pane{display:none}.ms-pane.on{display:block}.ms-tabs{padding:8px 12px;position:sticky;top:32px;z-index:5}.ms-tabs a.button{margin-right:6px}</style><div class="ms-card ms-tabs">';
         foreach ($tabs as $tk => $tn) echo '<a href="#ms-t-' . $tk . '" data-t="' . $tk . '" class="button' . ($tk === 'u' ? ' button-primary' : '') . '">' . esc_html($tn) . '</a>';
         echo '</div>';
+        echo self::status_banner(self::$remote) . $kopf;
         foreach ($tabs as $tk => $tn) echo '<div class="ms-pane' . ($tk === 'u' ? ' on' : '') . '" id="ms-t-' . $tk . '">' . ($sec[$tk] ?? '') . '</div>';
         echo '<script>(function(){var a=document.querySelectorAll(".ms-tabs a"),p=document.querySelectorAll(".ms-pane");function show(k){var ok=0;a.forEach(function(x){if(x.dataset.t===k)ok=1;});if(!ok)k="u";a.forEach(function(x){x.className="button"+(x.dataset.t===k?" button-primary":"");});p.forEach(function(x){x.className="ms-pane"+(x.id==="ms-t-"+k?" on":"");});try{localStorage.setItem("ms_tab",k);}catch(e){}var el=document.getElementById("ms-t-"+k),z=el&&el.querySelector(".ms-lazy");if(z&&window.msLz)window.msLz(k,z);}
 a.forEach(function(x){x.addEventListener("click",function(e){e.preventDefault();show(x.dataset.t);});});var k="u";try{k=localStorage.getItem("ms_tab")||"u";}catch(e){}' . (!empty($_GET['ms_einst']) ? 'k="e";' : '') . 'show(k);})();</script>';

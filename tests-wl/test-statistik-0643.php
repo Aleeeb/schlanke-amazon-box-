@@ -16,7 +16,7 @@ function js_ok($js) { // Skript mit Node auf Syntaxfehler prüfen
     return [$rc === 0, implode("\n", $o)];
 }
 
-ok(Mini_Statistik::VERSION === '0.64.4' && Mini_Statistik::DB_VERSION === '22', 'Version 0.64.4, Datenbank-Stand 22');
+ok(version_compare(Mini_Statistik::VERSION, '0.64.4', '>=') && Mini_Statistik::DB_VERSION === '22', 'Version mindestens 0.64.4, Datenbank-Stand 22');
 
 // ---------- Klickliste ----------
 $L = 'Mini_Statistik_Heatmap_Plus';
