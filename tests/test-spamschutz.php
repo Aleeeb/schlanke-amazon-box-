@@ -10,8 +10,8 @@ function ok( $c, $m ) { global $fail; echo ( $c ? 'OK   ' : 'FEHLER ' ) . $m . "
 const SALT = 777;
 /** Eingabe wie von einem echten Besucher: gültiger Browser-Token, Eingaben, genug Zeit, Referer von der eigenen Seite */
 function human( $content, $extra = array() ) {
-	$e = 42000; $k = 35; $p = 40;
-	$tok = '1.' . $e . '.' . $k . '.' . $p . '.' . ABSPAM_Signals::token_checksum( $e, $k, $p, SALT );
+	$e = 42000; $k = 35; $p = 9;
+	$tok = '2.' . $e . '.' . $k . '.' . $p . '.' . ABSPAM_Signals::token_checksum( $e, $k, $p, SALT );
 	return array_merge( array( 'author' => 'Marion', 'email' => 'marion@example.de', 'url' => '', 'content' => $content, 'type' => 'comment', 'hp' => false, 'tok' => $tok, 'api' => false, 'level' => '',
 		'ua' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36', 'lang' => 'de-DE,de;q=0.9', 'ref_host' => 'schneckenhilfe.de', 'site_host' => 'schneckenhilfe.de' ), $extra );
 }
@@ -28,8 +28,9 @@ ok( $sc['cyrillic'] / $sc['total'] > 0.9, 'Kyrillische Schrift wird erkannt' );
 ok( ABSPAM_Text::norm( 'Hallo,  <b>Welt</b>! http://x.de' ) === 'hallo welt', 'Normalisierung für Duplikate' );
 
 /* ---------- Browser-Angabe (Prüfzahl muss zum Skript im Formular passen) ---------- */
-ok( ABSPAM_Signals::parse_token( '1.5000.3.7.' . ABSPAM_Signals::token_checksum( 5000, 3, 7, SALT ), SALT ) === array( 'e' => 5000, 'k' => 3, 'p' => 7 ), 'Gültige Browser-Angabe wird gelesen' );
-ok( ABSPAM_Signals::parse_token( '1.5000.3.7.1', SALT ) === null, 'Falsche Prüfzahl wird abgelehnt' );
+ok( ABSPAM_Signals::parse_token( '2.5000.3.7.' . ABSPAM_Signals::token_checksum( 5000, 3, 7, SALT ), SALT ) === array( 'v' => 2, 'e' => 5000, 'k' => 3, 'p' => 7 ), 'Gültige Browser-Angabe (Version 2) wird gelesen' );
+ok( ABSPAM_Signals::parse_token( '1.5000.3.0.' . ABSPAM_Signals::token_checksum( 5000, 3, 0, SALT ), SALT ) === array( 'v' => 1, 'e' => 5000, 'k' => 3, 'p' => 0 ), 'Alte Browser-Angabe (Version 1, Seite im Zwischenspeicher) wird weiter gelesen' );
+ok( ABSPAM_Signals::parse_token( '2.5000.3.7.1', SALT ) === null, 'Falsche Prüfzahl wird abgelehnt' );
 ok( ABSPAM_Signals::parse_token( '', SALT ) === null && ABSPAM_Signals::parse_token( 'abc', SALT ) === null, 'Leere/kaputte Angabe wird abgelehnt' );
 // Dieselbe Formel wie im Skript des Formulars (JavaScript) – mit node gegenprüfen, falls vorhanden
 $node = trim( (string) @shell_exec( 'command -v node' ) );
@@ -45,7 +46,7 @@ $r = ABSPAM_Engine::run( human( 'Danke!', array( 'hp' => true ) ), $o, $ctx );
 ok( $r['decision'] === 'spam', 'Ausgefülltes Honigtopf-Feld = Spam' );
 $r = ABSPAM_Engine::run( human( 'Ein ganz normaler Kommentar', array( 'tok' => '' ) ), $o, $ctx );
 ok( $r['decision'] === 'hold', 'Fehlende Browser-Angabe allein = verdächtig, nicht Spam (' . $r['score'] . ')' );
-$e = 800; $k = 0; $p = 0; $fast = '1.' . $e . '.' . $k . '.' . $p . '.' . ABSPAM_Signals::token_checksum( $e, $k, $p, SALT );
+$e = 800; $k = 0; $p = 0; $fast = '2.' . $e . '.' . $k . '.' . $p . '.' . ABSPAM_Signals::token_checksum( $e, $k, $p, SALT );
 $r = ABSPAM_Engine::run( human( 'Schöner Beitrag', array( 'tok' => $fast ) ), $o, $ctx );
 ok( $r['decision'] === 'spam', 'Zu schnell und ohne Eingabe = Spam (' . $r['score'] . ')' );
 $r = ABSPAM_Engine::run( human( 'Das ist hilfreich', array( 'type' => 'pingback', 'api' => true ) ), $o, $ctx );
@@ -214,6 +215,57 @@ ok( $r['decision'] === 'ham', 'Echter Kommentar ohne JavaScript landet dank Lern
 $r = ABSPAM_Engine::run( human( 'Cheap viagra casino' ), array_merge( $o, array( 'bayes' => 0 ) ), $ctx, $bs );
 ok( $r['bayes'] === null, 'Lernfilter lässt sich abschalten' );
 ok( strpos( $r['txt'], '+' ) !== false || $r['txt'] !== '', 'Gründe werden als Text ausgegeben' );
+
+
+/* ---------- 0.2.0: Verhalten, Listen, MX, Name = Webadresse ---------- */
+$tokv = function ( $v, $e, $k, $p ) { return $v . '.' . $e . '.' . $k . '.' . $p . '.' . ABSPAM_Signals::token_checksum( $e, $k, $p, SALT ); };
+$base = 'Danke für den Tipp mit dem Bierfalle, hat bei uns gut funktioniert.';
+$r = ABSPAM_Engine::run( human( $base, array( 'tok' => $tokv( 2, 42000, 12, 0 ) ) ), $o, $ctx );
+ok( $r['score'] >= 20 && strpos( $r['txt'], 'Keine Mausbewegung' ) !== false && $r['decision'] === 'ham', 'Eingabe ohne jedes Verhaltenssignal: +20, aber allein nie mehr als „unauffällig“ (' . $r['score'] . ')' );
+$r = ABSPAM_Engine::run( human( $base, array( 'tok' => $tokv( 1, 42000, 12, 0 ) ) ), $o, $ctx );
+ok( strpos( $r['txt'], 'Keine Mausbewegung' ) === false, 'Alte Seite im Zwischenspeicher (Version 1) wird nicht bestraft' );
+$r = ABSPAM_Engine::run( human( $base, array( 'tok' => $tokv( 2, 42000, 12, 8 ) ) ), $o, $ctx );
+ok( strpos( $r['txt'], 'Keine Mausbewegung' ) === false, 'Nur Tastatur (Bit 8) gilt als echtes Verhalten' );
+$r = ABSPAM_Engine::run( human( $base, array( 'tok' => $tokv( 2, 42000, 12, 0 ) ) ), array_merge( $o, array( 'behavior' => 0 ) ), $ctx );
+ok( strpos( $r['txt'], 'Keine Mausbewegung' ) === false, 'Verhaltenssignal lässt sich abschalten' );
+$r = ABSPAM_Engine::run( human( $base, array( 'tok' => $tokv( 2, 900, 0, 0 ) ) ), $o, $ctx );
+ok( $r['decision'] === 'spam' || $r['decision'] === 'hold', 'Bot ohne Eingabe, ohne Verhalten und zu schnell wird nicht durchgelassen (' . $r['score'] . ')' );
+
+$bl = "203.0.113.0/24 # Netz eines Spammers\nspam@example.com\n@billig-pillen.example\nverkauf-seo.example";
+$r = ABSPAM_Engine::run( human( $base, array( 'ip' => '203.0.113.77' ) ), array_merge( $o, array( 'block_list' => $bl ) ), $ctx );
+ok( $r['decision'] === 'spam' && strpos( $r['txt'], 'Sperrliste (203.0.113.0/24)' ) !== false, 'Sperrliste: IP-Netz trifft' );
+$r = ABSPAM_Engine::run( human( $base, array( 'ip' => '203.0.114.1' ) ), array_merge( $o, array( 'block_list' => $bl ) ), $ctx );
+ok( $r['decision'] === 'ham', 'Sperrliste: IP außerhalb des Netzes trifft nicht' );
+$r = ABSPAM_Engine::run( human( $base, array( 'email' => 'SPAM@example.com' ) ), array_merge( $o, array( 'block_list' => $bl ) ), $ctx );
+ok( $r['decision'] === 'spam', 'Sperrliste: E-Mail-Adresse (Groß-/Kleinschreibung egal)' );
+$r = ABSPAM_Engine::run( human( $base, array( 'email' => 'x@mail.billig-pillen.example' ) ), array_merge( $o, array( 'block_list' => $bl ) ), $ctx );
+ok( $r['decision'] === 'spam', 'Sperrliste: @domain trifft auch Unterdomains' );
+$r = ABSPAM_Engine::run( human( $base . ' Mehr unter https://www.verkauf-seo.example/angebot', array() ), array_merge( $o, array( 'block_list' => $bl ) ), $ctx );
+ok( $r['decision'] === 'spam', 'Sperrliste: Domain im Kommentartext' );
+$r = ABSPAM_Engine::run( human( $base, array( 'url' => 'http://verkauf-seo.example' ) ), array_merge( $o, array( 'block_list' => $bl ) ), $ctx );
+ok( $r['decision'] === 'spam', 'Sperrliste: Domain im Website-Feld' );
+$r = ABSPAM_Engine::run( human( $base, array( 'email' => 'x@verkauf-seo-fan.example' ) ), array_merge( $o, array( 'block_list' => $bl ) ), $ctx );
+ok( $r['decision'] === 'ham', 'Sperrliste: ähnlicher Name ist keine Übereinstimmung' );
+$r = ABSPAM_Engine::run( human( $base ), array_merge( $o, array( 'block_list' => "# nur Notiz\n\n   \nkaputt@@\n" ) ), $ctx );
+ok( $r['decision'] === 'ham', 'Sperrliste: Notizen, Leerzeilen und Unsinn werden ignoriert' );
+$bad = human( 'Danke!', array( 'tok' => '', 'ip' => '198.51.100.9' ) );
+$r1 = ABSPAM_Engine::run( $bad, $o, $ctx ); $r2 = ABSPAM_Engine::run( $bad, array_merge( $o, array( 'allow_list' => '198.51.100.9' ) ), $ctx );
+ok( $r2['score'] === $r1['score'] - 60 && strpos( $r2['txt'], 'Erlaubnisliste' ) !== false, 'Erlaubnisliste nimmt genau 60 Punkte ab' );
+$r = ABSPAM_Engine::run( human( 'Danke!', array( 'hp' => true, 'ip' => '198.51.100.9' ) ), array_merge( $o, array( 'allow_list' => '198.51.100.9' ) ), $ctx );
+ok( $r['decision'] !== 'ham' && $r['score'] >= 30, 'Erlaubnisliste lässt ein ausgefülltes Falle-Feld trotzdem nicht als unauffällig durch (' . $r['score'] . ')' );
+$r = ABSPAM_Engine::run( human( $base . ' https://www.verkauf-seo.example/', array( 'url' => 'http://verkauf-seo.example' ) ), array_merge( $o, array( 'allow_list' => 'verkauf-seo.example' ) ), $ctx );
+ok( strpos( $r['txt'], 'Erlaubnisliste' ) === false, 'Erlaubnisliste gilt nur für E-Mail-Domain und IP, nicht für Links im Text oder Website-Feld' );
+$r = ABSPAM_Engine::run( human( $base, array( 'ip' => '2001:db8:abcd::1' ) ), array_merge( $o, array( 'block_list' => '2001:db8::/32' ) ), $ctx );
+ok( $r['decision'] === 'spam', 'Sperrliste: IPv6-Netz' );
+
+$r = ABSPAM_Engine::run( human( $base, array( 'mx' => false ) ), $o, $ctx );
+ok( strpos( $r['txt'], 'keinen Mailserver' ) !== false && $r['decision'] === 'ham', 'E-Mail-Domain ohne Mailserver: +25, allein unauffällig' );
+$r = ABSPAM_Engine::run( human( $base ), $o, $ctx );
+ok( strpos( $r['txt'], 'Mailserver' ) === false, 'Ohne Prüfung (mx nicht gesetzt) gibt es keine Punkte' );
+
+ok( ABSPAM_Text::name_is_ad( 'www.billig-shop.de', 'http://billig-shop.de' ) && ABSPAM_Text::name_is_ad( 'Billig Shop', 'https://www.billig-shop.de/x' ) && ABSPAM_Text::name_is_ad( 'schnecken-profi.de', 'https://schnecken-profi.de' ), 'Name = Webadresse wird erkannt' );
+ok( ! ABSPAM_Text::name_is_ad( 'Marion', 'https://www.garten-blog.de' ) && ! ABSPAM_Text::name_is_ad( 'Jo', 'https://jo-garten.de' ) && ! ABSPAM_Text::name_is_ad( 'Marion', '' ), 'Normale Namen mit fremder oder ohne Webseite bleiben unberührt' );
+ok( ABSPAM_Text::name_is_address( 'www.example.de' ) && ABSPAM_Text::name_is_address( 'https://x.de' ) && ABSPAM_Text::name_is_address( 'example.de' ) && ! ABSPAM_Text::name_is_address( 'Marion S.' ) && ! ABSPAM_Text::name_is_address( 'Dr. Müller' ), 'Name sieht wie Adresse aus: richtig erkannt' );
 
 echo $fail ? "$fail FEHLER\n" : "Alles bestanden\n";
 exit( $fail ? 1 : 0 );

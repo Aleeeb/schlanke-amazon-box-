@@ -25,6 +25,11 @@ function abspam_defaults() {
 		'log_days'      => 90,        // Protokoll so lange aufbewahren
 		'ip_header'     => '',        // '' = REMOTE_ADDR; sonst HTTP_CF_CONNECTING_IP / HTTP_X_FORWARDED_FOR / HTTP_X_REAL_IP
 		'purge'         => 0,         // beim Löschen des Plugins auch Tabellen und Einstellungen entfernen
+		'behavior'      => 1,         // Verhalten im Formular (Maus, Touch, Scrollen, Tasten) mitbewerten – nur als Punkte, nie hart
+		'mx_check'      => 0,         // E-Mail-Domain auf Mailserver prüfen (DNS-Abfrage beim Absenden), Standard aus
+		'url_mode'      => 'keep',    // Website-Angabe im Kommentar: keep | werbung (entfernen, wenn Name = Webadresse) | alle (Feld ausblenden und nie speichern)
+		'block_list'    => '',        // Sperrliste: IP/Netz, E-Mail, @domain, domain – eine je Zeile
+		'allow_list'    => '',        // Erlaubnisliste: IP/Netz, E-Mail, @domain – eine je Zeile
 	);
 }
 
@@ -32,6 +37,23 @@ function abspam_defaults() {
 class ABSPAM_Text {
 	public static function lower( $s ) { return function_exists( 'mb_strtolower' ) ? mb_strtolower( (string) $s, 'UTF-8' ) : strtolower( (string) $s ); }
 	public static function len( $s ) { return function_exists( 'mb_strlen' ) ? mb_strlen( (string) $s, 'UTF-8' ) : strlen( (string) $s ); }
+
+	/** Sieht der Name wie eine Webadresse aus (www.example.de, https://…)? */
+	public static function name_is_address( $a ) {
+		$a = self::lower( trim( (string) $a ) );
+		if ( $a === '' ) { return false; }
+		if ( preg_match( '~https?://|www\.~i', $a ) ) { return true; }
+		return (bool) preg_match( '~^[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+$~u', $a );
+	}
+	/** Wirbt der Name für die angegebene Webseite (Name und Webadresse praktisch identisch)? */
+	public static function name_is_ad( $author, $url ) {
+		$h = self::host( $url );
+		if ( $h === '' || trim( (string) $author ) === '' ) { return false; }
+		if ( self::name_is_address( $author ) ) { return true; }
+		$label = explode( '.', preg_replace( '~^www\.~', '', $h ) );
+		$an = preg_replace( '~[^\p{L}\p{N}]+~u', '', self::lower( $author ) ); $ln = preg_replace( '~[^\p{L}\p{N}]+~u', '', self::lower( $label[0] ) );
+		return self::len( $an ) >= 4 && self::len( $ln ) >= 4 && ( strpos( $ln, $an ) !== false || strpos( $an, $ln ) !== false );
+	}
 
 	public static function host( $u ) {
 		$u = trim( (string) $u );
@@ -172,6 +194,61 @@ class ABSPAM_Bayes {
 	}
 }
 
+/* ------------------------------------------------------------------ Sperr- und Erlaubnisliste */
+class ABSPAM_Lists {
+	/** Text (eine Angabe je Zeile, # = Kommentar) -> array( array( typ, wert, bits, roh ), … ). Typen: ip, email, maildomain, domain */
+	public static function parse( $text ) {
+		$out = array();
+		foreach ( preg_split( '~\R~', (string) $text, -1, PREG_SPLIT_NO_EMPTY ) as $l ) {
+			$parts = explode( '#', $l, 2 );
+			$raw = ABSPAM_Text::lower( trim( $parts[0] ) );
+			if ( $raw === '' ) { continue; }
+			$ipp = explode( '/', $raw, 2 );
+			if ( filter_var( $ipp[0], FILTER_VALIDATE_IP ) ) {
+				$max = strpos( $ipp[0], ':' ) !== false ? 128 : 32;
+				$bits = isset( $ipp[1] ) && ctype_digit( $ipp[1] ) ? min( $max, (int) $ipp[1] ) : $max;
+				$out[] = array( 'ip', $ipp[0], $bits, $raw ); continue;
+			}
+			if ( strpos( $raw, '@' ) !== false ) {
+				$raw2 = ltrim( $raw, '*' );
+				if ( $raw2[0] === '@' ) { if ( strlen( $raw2 ) > 3 ) { $out[] = array( 'maildomain', substr( $raw2, 1 ), 0, $raw ); } }
+				elseif ( filter_var( $raw2, FILTER_VALIDATE_EMAIL ) ) { $out[] = array( 'email', $raw2, 0, $raw ); }
+				continue;
+			}
+			$d = ABSPAM_Text::host( $raw );
+			if ( $d !== '' && strpos( $d, '.' ) !== false ) { $out[] = array( 'domain', preg_replace( '~^www\.~', '', $d ), 0, $raw ); }
+			if ( count( $out ) >= 1000 ) { break; }
+		}
+		return $out;
+	}
+	public static function ip_in( $ip, $net, $bits ) {
+		$a = @inet_pton( $ip ); $b = @inet_pton( $net );
+		if ( $a === false || $b === false || strlen( $a ) !== strlen( $b ) ) { return false; }
+		$full = intdiv( $bits, 8 ); $rest = $bits % 8;
+		if ( $full > 0 && substr( $a, 0, $full ) !== substr( $b, 0, $full ) ) { return false; }
+		if ( $rest > 0 ) { $m = ( 0xFF << ( 8 - $rest ) ) & 0xFF; if ( ( ord( $a[ $full ] ) & $m ) !== ( ord( $b[ $full ] ) & $m ) ) { return false; } }
+		return true;
+	}
+	private static function dom_match( $h, $d ) { return $h !== '' && ( $h === $d || substr( $h, -strlen( $d ) - 1 ) === '.' . $d ); }
+	/** @param bool $links auch Link-Ziele im Text und die Website-Angabe prüfen (nur Sperrliste) @return string Treffer (Eintrag) oder '' */
+	public static function hit( $text, $in, $links ) {
+		$list = self::parse( $text );
+		if ( ! $list ) { return ''; }
+		$email = strtolower( isset( $in['email'] ) ? (string) $in['email'] : '' ); $ip = isset( $in['ip'] ) ? (string) $in['ip'] : '';
+		$ed = ( $email !== '' && strrpos( $email, '@' ) !== false ) ? substr( $email, strrpos( $email, '@' ) + 1 ) : '';
+		$hosts = array();
+		if ( $ed !== '' ) { $hosts[] = $ed; }
+		if ( $links ) { $hosts = array_merge( $hosts, ABSPAM_Text::link_hosts( isset( $in['content'] ) ? (string) $in['content'] : '' ) ); $uh = ABSPAM_Text::host( isset( $in['url'] ) ? $in['url'] : '' ); if ( $uh !== '' ) { $hosts[] = $uh; } }
+		foreach ( $list as $e ) {
+			if ( $e[0] === 'ip' && $ip !== '' && self::ip_in( $ip, $e[1], $e[2] ) ) { return $e[3]; }
+			if ( $e[0] === 'email' && $email === $e[1] ) { return $e[3]; }
+			if ( $e[0] === 'maildomain' && self::dom_match( $ed, $e[1] ) ) { return $e[3]; }
+			if ( $e[0] === 'domain' ) { foreach ( $hosts as $h ) { if ( self::dom_match( preg_replace( '~^www\.~', '', $h ), $e[1] ) ) { return $e[3]; } } }
+		}
+		return '';
+	}
+}
+
 /* ------------------------------------------------------------------ Einzelsignale */
 class ABSPAM_Signals {
 	public static function words() {
@@ -213,16 +290,17 @@ class ABSPAM_Signals {
 		return array_keys( $hits );
 	}
 	public static function token_checksum( $e, $k, $p, $salt ) { return ( ( $e % 9973 ) + $k * 31 + $p * 17 + (int) $salt ) % 65521; }
-	/** Prüft die vom Browser gesetzte Angabe „1.<ms>.<Eingaben>.<Zeigerereignisse>.<Prüfzahl>“. null = fehlt/ungültig */
+	/** Prüft die vom Browser gesetzte Angabe „<Version>.<ms>.<Eingaben>.<Verhalten>.<Prüfzahl>“ (Version 1: alte Seiten im Zwischenspeicher, Verhalten wird dann ignoriert;
+	 *  Version 2: Verhalten = Summe aus 1 Zeigerbewegung, 2 Berührung, 4 Scrollen, 8 Taste, 16 Klick). null = fehlt/ungültig */
 	public static function parse_token( $raw, $salt ) {
-		if ( ! preg_match( '~^1\.(\d{1,12})\.(\d{1,3})\.(\d{1,3})\.(\d{1,6})$~', trim( (string) $raw ), $m ) ) { return null; }
-		$e = (int) $m[1]; $k = (int) $m[2]; $p = (int) $m[3];
-		if ( (int) $m[4] !== self::token_checksum( $e, $k, $p, $salt ) ) { return null; }
-		return array( 'e' => $e, 'k' => $k, 'p' => $p );
+		if ( ! preg_match( '~^([12])\.(\d{1,12})\.(\d{1,3})\.(\d{1,3})\.(\d{1,6})$~', trim( (string) $raw ), $m ) ) { return null; }
+		$e = (int) $m[2]; $k = (int) $m[3]; $p = (int) $m[4];
+		if ( (int) $m[5] !== self::token_checksum( $e, $k, $p, $salt ) ) { return null; }
+		return array( 'v' => (int) $m[1], 'e' => $e, 'k' => $k, 'p' => $p );
 	}
 
 	/**
-	 * @param array $in Eingabe: author, email, url, content, type, hp (bool), tok, api (bool), level ('' | 'user' | 'mod'), ua, lang, ref_host, site_host
+	 * @param array $in Eingabe: author, email, url, content, type, hp (bool), tok, api (bool), level ('' | 'user' | 'mod'), ua, lang, ref_host, site_host, ip (Klartext, nur im Speicher), mx (false = Domain ohne Mailserver)
 	 * @param array $o  Einstellungen
 	 * @param array $c  Umfeld (aus der Datenbank): rate10, rate60, ip_spam, email_spam, email_ham, dup, salt
 	 * @return array( 'points' => int, 'reasons' => array( array( Punkte, Text ), … ) )
@@ -237,6 +315,11 @@ class ABSPAM_Signals {
 		$type = (string) $g( $in, 'type', 'comment' ); $api = ! empty( $in['api'] );
 
 		if ( $level === 'user' ) { $add( -20, 'Angemeldeter Benutzer' ); }
+
+		/* Deine Listen */
+		$bh = ABSPAM_Lists::hit( $g( $o, 'block_list' ), $in, true );
+		if ( $bh !== '' ) { $add( 100, 'Auf deiner Sperrliste (' . $bh . ')' ); }
+		else { $ah = ABSPAM_Lists::hit( $g( $o, 'allow_list' ), $in, false ); if ( $ah !== '' ) { $add( -60, 'Auf deiner Erlaubnisliste (' . $ah . ')' ); } }
 		if ( $type === 'pingback' || $type === 'trackback' ) { if ( empty( $o['pings'] ) ) { $add( 70, 'Pingback/Trackback (nicht erwünscht)' ); } $api = true; }
 
 		/* Falle und Verhalten */
@@ -248,6 +331,7 @@ class ABSPAM_Signals {
 			} else {
 				if ( $t['e'] < (int) $g( $o, 'min_seconds', 3 ) * 1000 ) { $add( 35, 'Zu schnell abgeschickt (' . round( $t['e'] / 1000, 1 ) . ' s)' ); }
 				if ( $t['k'] === 0 ) { $add( 25, 'Keine Eingabe im Formular' ); }
+				if ( $t['v'] === 2 && ! empty( $o['behavior'] ) && $t['p'] === 0 ) { $add( 20, 'Keine Mausbewegung, Berührung, Scrollen oder Tastendruck' ); }
 			}
 		} elseif ( $type === 'comment' ) {
 			$add( 15, 'Über Schnittstelle eingereicht' );
@@ -285,6 +369,7 @@ class ABSPAM_Signals {
 		elseif ( count( preg_split( '~\s+~u', trim( $author ), -1, PREG_SPLIT_NO_EMPTY ) ) >= 5 ) { $add( 10, 'Sehr langer Name' ); }
 		if ( $author !== '' && self::word_hits( $author, $o ) ) { $add( 25, 'Werbewort im Namen' ); }
 		$ed = ( $email !== '' && strrpos( $email, '@' ) !== false ) ? substr( $email, strrpos( $email, '@' ) + 1 ) : '';
+		if ( $ed !== '' && array_key_exists( 'mx', $in ) && $in['mx'] === false ) { $add( 25, 'E-Mail-Domain hat keinen Mailserver (' . $ed . ')' ); }
 		if ( $ed !== '' && in_array( $ed, self::disposable(), true ) ) { $add( 25, 'Wegwerf-E-Mail (' . $ed . ')' ); }
 		if ( $ed !== '' && in_array( ABSPAM_Text::tld( $ed ), self::bad_tlds(), true ) ) { $add( 10, 'E-Mail mit verdächtiger Endung' ); }
 

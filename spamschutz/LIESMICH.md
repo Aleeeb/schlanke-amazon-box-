@@ -1,4 +1,4 @@
-# 1AB Spamschutz 0.1.2
+# 1AB Spamschutz 0.2.0
 
 Eigener Spamschutz für Kommentare als Ersatz für Akismet. Alles läuft auf dem eigenen Server, es gibt keine Verbindung zu externen Diensten.
 
@@ -29,7 +29,19 @@ Jeder Kommentar bekommt Punkte. Ab 30 (einstellbar) kommt er in die Moderation, 
 | Gleicher Text schon gesendet (1 / 3 oder mehr) | +40 / +60 |
 | E-Mail-Absender schon einmal freigegeben | −30 |
 | Lernfilter (nach dem, was er gelernt hat) | −70 … +70 |
+| Keine Mausbewegung, Berührung, Scrollen oder Tastendruck im Formular (nur Skript Version 2; abschaltbar) | +20 |
+| E-Mail-Domain ohne Mailserver (nur wenn eingeschaltet, Standard aus) | +25 |
+| Eintrag auf deiner Sperrliste | +100 |
+| Eintrag auf deiner Erlaubnisliste (IP, E-Mail, @domain) | −60 |
 | Angemeldeter Moderator | nie Spam |
+
+## Neu in 0.2.0
+- **Sperr- und Erlaubnisliste** (eigener Reiter): IP, IP-Netz (`203.0.113.0/24`, auch IPv6), E-Mail-Adresse, `@domain`, Domain (Sperrliste: auch im Kommentartext und im Website-Feld). Die Erlaubnisliste nimmt nur 60 Punkte ab, damit ein gefälschter Absender eindeutigen Spam nicht durchbringt.
+- **Verhalten im Formular**: Das Skript meldet, ob irgendeine Zeigerbewegung, Berührung, Scrollen, Taste oder ein Klick stattfand (jeweils einmal, ohne Dauer-Beobachtung). Fehlt alles, gibt es +20 Punkte – nie mehr, damit niemand ausgesperrt wird (Tastatur, Sprachsteuerung, Screenreader). Seiten im Zwischenspeicher mit dem alten Skript (Version 1) werden nicht bestraft.
+- **Website-Angabe**: wahlweise unverändert (Standard), „entfernen, wenn Name und Webadresse übereinstimmen“ (der Name wird dann nur ersetzt, wenn er selbst eine Webadresse ist: „Gast“ / „Invité“ / „Invitado“ / „Guest“) oder Feld ausblenden und nie speichern. Moderatoren sind ausgenommen. Greift auch im Beobachtungsmodus.
+- **E-Mail-Domain prüfen** (Standard aus): DNS-Abfrage der Domain der Kommentator-Adresse (MX, ersatzweise A/AAAA), Ergebnis wird 7 Tage (negativ 1 Tag) zwischengespeichert. Betrifft nur die Adresse des Kommentators, nicht die eigenen Domains.
+- **Aussortiert** (eigener Reiter): die letzten 30 Tage mit Text, Punkten und Gründen; „Kein Spam – freigeben“ bzw. „Spam“ mit einem Klick, der Lernfilter lernt mit. Dazu ein **Dashboard-Widget**.
+- Bewusst **kein** Sprach- oder Länderfilter: Deutsche im Ausland und Browser-Übersetzung sind normal.
 
 ## Der Lernfilter
 Er erkennt Spam an Wörtern, Wortpaaren, Link-Zielen, Absender-Merkmalen und Mustern (naiver Bayes-Filter, wie bei klassischen Mailfiltern). Er lernt nur auf der jeweiligen Seite. Gespeichert werden nur 16-stellige Kürzel und Zähler, keine Texte. Das Gewicht wächst mit dem Lernstoff und gilt voll ab 50 Spam- und 15 echten Kommentaren. Ein trainiertes Modell lässt sich exportieren und auf einer neuen Seite importieren.
@@ -62,4 +74,4 @@ In `wp-config.php`: `define( 'ABSPAM_OFF', true );`
 - Die Lern-Beispiele im Test sind erfunden. Die Güte auf echten Seiten zeigt erst der Beobachtungsmodus.
 
 ## Tests
-`php tests/test-spamschutz.php` (Kern) und `php tests/test-spamschutz-wp.php` (WordPress-Anbindung mit Attrappen, ohne echte Datenbank). Beide melden „Alles bestanden“.
+`php tests/test-spamschutz.php` (Kern) und `php tests/test-spamschutz-wp.php` (WordPress-Anbindung mit Attrappen, ohne echte Datenbank). Beide melden „Alles bestanden“. Das Formular-Skript prüft `tests/test-spamschutz-form.js` in einem simulierten Browser (jsdom, optional; Aufruf steht im Kopf der Datei).

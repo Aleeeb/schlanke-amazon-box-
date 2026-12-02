@@ -2,7 +2,7 @@
 // Offline-Test der WordPress-Anbindung von 1AB Spamschutz mit Attrappen für WordPress und die Datenbank: php tests/test-spamschutz-wp.php
 // Geprüft wird der Ablauf (Hooks, Modi, Protokoll, Lernen aus Klicks und von Akismet). Echte SQL-Abfragen werden hier NICHT ausgeführt.
 define( 'ABSPATH', dirname( __DIR__ ) . '/' );
-define( 'ABSPAM_VER', '0.1.2' ); define( 'ABSPAM_FILE', dirname( __DIR__ ) . '/spamschutz/1ab-spamschutz.php' );
+define( 'ABSPAM_VER', '0.2.0' ); define( 'ABSPAM_FILE', dirname( __DIR__ ) . '/spamschutz/1ab-spamschutz.php' );
 const DAY_IN_SECONDS = 86400; const HOUR_IN_SECONDS = 3600; const ARRAY_N = 'N'; const ARRAY_A = 'A'; const OBJECT_K = 'K';
 
 $GLOBALS['opt'] = array(); $GLOBALS['cmeta'] = array(); $GLOBALS['hooks'] = array(); $GLOBALS['user'] = ''; $GLOBALS['admin'] = false; $GLOBALS['deleted'] = array();
@@ -54,7 +54,9 @@ function checked( $a, $b = true, $e = true ) { return $a == $b ? ' checked="chec
 function wp_nonce_field( $a = -1, $n = '_wpnonce', $r = true, $e = true ) { return '<input type="hidden" name="' . $n . '" value="n">'; }
 function wp_create_nonce( $a = -1 ) { return 'n'; } function check_admin_referer( $a ) { return true; }
 function wp_date( $f, $t = null ) { return gmdate( $f, $t ); } function wp_trim_words( $t, $n = 55 ) { return implode( ' ', array_slice( explode( ' ', $t ), 0, $n ) ); } function wp_strip_all_tags( $t ) { return strip_tags( $t ); }
-function sanitize_textarea_field( $t ) { return trim( strip_tags( (string) $t ) ); }
+function sanitize_textarea_field( $t ) { return trim( strip_tags( (string) $t ) ); } function sanitize_text_field( $t ) { return trim( strip_tags( (string) $t ) ); }
+function esc_url_raw( $u ) { return (string) $u; } function wp_nonce_url( $u, $a ) { return $u . '&_wpnonce=n'; } function get_locale() { return 'de_DE'; } function clean_comment_cache( $id ) {}
+function wp_set_comment_status( $id, $s ) { $GLOBALS['setstatus'][] = array( $id, $s ); return true; } function wp_add_dashboard_widget( ...$a ) { $GLOBALS['widget'] = $a; }
 function wp_safe_redirect( $u ) { throw new Redirect( $u ); } function wp_die( $m = '' ) { throw new Exception( 'wp_die: ' . $m ); }
 function get_transient( $k ) { return isset( $GLOBALS['tr'][ $k ] ) ? $GLOBALS['tr'][ $k ] : false; } function set_transient( $k, $v, $t = 0 ) { $GLOBALS['tr'][ $k ] = $v; return true; } function delete_transient( $k ) { unset( $GLOBALS['tr'][ $k ] ); return true; }
 require dirname( __DIR__ ) . '/spamschutz/inc/admin.php';
@@ -62,7 +64,7 @@ require dirname( __DIR__ ) . '/spamschutz/inc/admin.php';
 $fail = 0;
 function ok( $c, $m ) { global $fail; echo ( $c ? 'OK   ' : 'FEHLER ' ) . $m . "\n"; if ( ! $c ) { $fail++; } }
 function set_mode( $m ) { $o = abspam_defaults(); $o['mode'] = $m; update_option( 'abspam_options', $o ); }
-function token( $e = 42000, $k = 35, $p = 40 ) { return '1.' . $e . '.' . $k . '.' . $p . '.' . ABSPAM_Signals::token_checksum( $e, $k, $p, abspam_salt() ); }
+function token( $e = 42000, $k = 35, $p = 9 ) { return '2.' . $e . '.' . $k . '.' . $p . '.' . ABSPAM_Signals::token_checksum( $e, $k, $p, abspam_salt() ); }
 function request( $post = array() ) {
 	$_POST = array_merge( array( 'abspam_j' => token() ), $post );
 	$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 Chrome/126'; $_SERVER['HTTP_ACCEPT_LANGUAGE'] = 'de-DE'; $_SERVER['HTTP_REFERER'] = 'https://schneckenhilfe.de/beitrag/'; $_SERVER['REMOTE_ADDR'] = '203.0.113.7';
@@ -82,6 +84,7 @@ set_mode( 'observe' );
 ob_start(); abspam_form_fields(); $html = ob_get_clean();
 ok( strpos( $html, 'name="' . abspam_hp_name() . '"' ) !== false && strpos( $html, 'name="abspam_j"' ) !== false, 'Formular enthält Honigtopf-Feld und Browser-Angabe' );
 ok( strpos( $html, 'tabindex="-1"' ) !== false && strpos( $html, 'aria-hidden="true"' ) !== false, 'Honigtopf ist für Tastatur und Screenreader versteckt' );
+ok( strpos( $html, '"2."+e+"."+k+"."+p+"."' ) !== false && strpos( $html, 'p*17' ) !== false && strpos( $html, 'pointermove' ) !== false && strpos( $html, 'once:true' ) !== false, 'Skript Version 2 meldet Verhalten (Zeiger, Berührung, Scrollen, Taste, Klick) einmalig' );
 ok( strpos( $html, '%65521' ) !== false && strpos( $html, '+' . abspam_salt() . ')' ) !== false, 'Skript enthält die Prüfzahl-Formel mit dem Salz dieser Seite' );
 ob_start(); abspam_form_fields(); ok( ob_get_clean() === '', 'Felder werden nur einmal ausgegeben' );
 if ( getenv( 'ABSPAM_DUMP_FORM' ) ) { file_put_contents( getenv( 'ABSPAM_DUMP_FORM' ), json_encode( array( 'html' => $html, 'salt' => abspam_salt() ) ) ); }
@@ -236,6 +239,94 @@ ok( get_comment_meta( 5, 'abspam_trained' ) === 'spam' && get_comment_meta( 6, '
 $GLOBALS['wpdb']->q = array(); $h = $GLOBALS['hooks']['admin_post_abspam_reset'][0][0];
 try { $h(); } catch ( Redirect $e ) {}
 ok( (int) get_option( 'abspam_ns' ) === 0 && (int) get_option( 'abspam_nh' ) === 0 && count( array_filter( $GLOBALS['wpdb']->q, function ( $q ) { return strpos( $q, 'TRUNCATE' ) !== false; } ) ) === 1, 'Zurücksetzen leert Merkmale und Zähler' );
+
+
+/* ---------- 0.2.0: Website-Angabe, MX, Listen, Aussortiert, Widget ---------- */
+$GLOBALS['user'] = ''; $GLOBALS['wpdb']->updates = array();
+$uo = abspam_defaults(); $uo['url_mode'] = 'werbung'; update_option( 'abspam_options', $uo );
+abspam_url_clean( 300, 1, cd( 'Schöner Beitrag', array( 'comment_author' => 'www.billig-shop.de', 'comment_author_url' => 'http://billig-shop.de' ) ) );
+$u = $GLOBALS['wpdb']->updates;
+ok( count( $u ) === 1 && $u[0][1] === array( 'comment_author_url' => '', 'comment_author' => 'Gast' ) && $u[0][2] === array( 'comment_ID' => 300 ), 'Website-Angabe „werbung“: Name = Webadresse -> Website entfernt, Name wird „Gast“' );
+$GLOBALS['wpdb']->updates = array();
+abspam_url_clean( 301, 1, cd( 'Schöner Beitrag', array( 'comment_author' => 'Billig Shop', 'comment_author_url' => 'https://www.billig-shop.de/x' ) ) );
+$u = $GLOBALS['wpdb']->updates;
+ok( count( $u ) === 1 && $u[0][1] === array( 'comment_author_url' => '', 'comment_author' => 'Gast' ) || ( count( $u ) === 1 && $u[0][1] === array( 'comment_author_url' => '' ) ), 'Website-Angabe „werbung“: Name wirbt für die Seite -> Website entfernt' );
+$GLOBALS['wpdb']->updates = array();
+abspam_url_clean( 302, 1, cd( 'Schöner Beitrag', array( 'comment_author' => 'Marion', 'comment_author_url' => 'https://www.garten-blog.de' ) ) );
+ok( ! $GLOBALS['wpdb']->updates, 'Website-Angabe „werbung“: normaler Name mit eigener Seite bleibt unverändert' );
+$uo['url_mode'] = 'alle'; update_option( 'abspam_options', $uo );
+abspam_url_clean( 303, 1, cd( 'Schöner Beitrag', array( 'comment_author' => 'Marion', 'comment_author_url' => 'https://www.garten-blog.de' ) ) );
+ok( count( $GLOBALS['wpdb']->updates ) === 1 && $GLOBALS['wpdb']->updates[0][1] === array( 'comment_author_url' => '' ), 'Website-Angabe „alle“: Website wird nie gespeichert, Name bleibt' );
+$GLOBALS['wpdb']->updates = array(); $GLOBALS['user'] = 'mod';
+abspam_url_clean( 304, 1, cd( 'Antwort', array( 'comment_author' => 'Redaktion', 'comment_author_url' => 'https://www.garten-blog.de' ) ) );
+ok( ! $GLOBALS['wpdb']->updates, 'Moderatoren sind von der Website-Regel ausgenommen' );
+$GLOBALS['user'] = '';
+$fields = null; foreach ( $GLOBALS['hooks']['comment_form_default_fields'] as $hk ) { $fields = call_user_func( $hk[0], array( 'author' => 'a', 'email' => 'e', 'url' => 'u' ) ); }
+ok( $fields === array( 'author' => 'a', 'email' => 'e' ), 'Website-Angabe „alle“: Feld „Website“ verschwindet aus dem Formular' );
+$uo['url_mode'] = 'keep'; update_option( 'abspam_options', $uo );
+foreach ( $GLOBALS['hooks']['comment_form_default_fields'] as $hk ) { $fields = call_user_func( $hk[0], array( 'author' => 'a', 'url' => 'u' ) ); }
+$GLOBALS['wpdb']->updates = array(); abspam_url_clean( 305, 1, cd( 'x', array( 'comment_author' => 'www.x.de', 'comment_author_url' => 'http://x.de' ) ) );
+ok( isset( $fields['url'] ) && ! $GLOBALS['wpdb']->updates, 'Website-Angabe „unverändert“ (Standard): nichts wird verändert' );
+
+// MX-Prüfung (Ergebnis aus dem Zwischenspeicher, damit der Test ohne Netz läuft)
+$_SERVER['REMOTE_ADDR'] = '203.0.113.7';
+set_transient( 'abspam_mx_' . md5( 'keinmail.invalid' ), 'n' ); set_transient( 'abspam_mx_' . md5( 'gmail.com' ), 'y' );
+ok( abspam_mx_ok( 'keinmail.invalid' ) === false && abspam_mx_ok( 'GMail.com.' ) === true && abspam_mx_ok( 'kaputt' ) === null, 'MX-Prüfung: gemerktes Ergebnis wird benutzt, ungültige Domain = nicht feststellbar' );
+$mo = abspam_defaults(); $mo['mx_check'] = 1; update_option( 'abspam_options', $mo );
+$in = abspam_in_from_cd( cd( 'x', array( 'comment_author_email' => 'a@keinmail.invalid' ) ) );
+ok( array_key_exists( 'mx', $in ) && $in['mx'] === false, 'MX-Prüfung an: Domain ohne Mailserver wird gemeldet' );
+$in = abspam_in_from_cd( cd( 'x', array( 'comment_author_email' => 'a@gmail.com' ) ) );
+ok( ! array_key_exists( 'mx', $in ), 'MX-Prüfung an: Domain mit Mailserver gibt keine Punkte' );
+$mo['mx_check'] = 0; update_option( 'abspam_options', $mo );
+$in = abspam_in_from_cd( cd( 'x', array( 'comment_author_email' => 'a@keinmail.invalid' ) ) );
+ok( ! array_key_exists( 'mx', $in ), 'MX-Prüfung aus (Standard): keine Abfrage, keine Punkte' );
+ok( $in['ip'] === '203.0.113.7', 'Besucher-IP (Klartext) steht nur im Speicher für den Listenabgleich' );
+
+
+// Listen speichern
+$GLOBALS['user'] = 'admin';
+$_POST = array( 'block_list' => "203.0.113.0/24 # Netz\n<b>spam@example.com</b>\n\n", 'allow_list' => "freund@example.de\n" );
+$h = $GLOBALS['hooks']['admin_post_abspam_save_lists'][0][0];
+try { $h(); ok( false, 'Listen speichern leitet weiter' ); } catch ( Redirect $e ) { ok( strpos( $e->getMessage(), 'tab=listen' ) !== false && strpos( $e->getMessage(), 'msg=saved' ) !== false, 'Listen speichern leitet auf den Reiter zurück' ); }
+$o = abspam_options();
+ok( $o['block_list'] === "203.0.113.0/24 # Netz\nspam@example.com" && $o['allow_list'] === 'freund@example.de', 'Listen: Tags und Leerzeilen entfernt, Notizen bleiben' );
+$_POST = array( 'mode' => 'observe', 't_hold' => '30', 't_spam' => '60' ); $h = $GLOBALS['hooks']['admin_post_abspam_save'][0][0];
+try { $h(); } catch ( Redirect $e ) {}
+ok( abspam_options()['block_list'] === "203.0.113.0/24 # Netz\nspam@example.com", 'Einstellungen speichern lässt die Listen unberührt' );
+$GLOBALS['user'] = 'nobody';
+$_POST = array( 'block_list' => 'x.de' );
+try { $GLOBALS['hooks']['admin_post_abspam_save_lists'][0][0](); ok( false, 'Listen ohne Recht' ); } catch ( Exception $e ) { ok( strpos( $e->getMessage(), 'wp_die' ) === 0 && strpos( abspam_options()['block_list'], 'x.de' ) === false, 'Listen: ohne Recht abgewiesen' ); }
+$GLOBALS['user'] = 'admin';
+$h = page( 'abspam_tab_listen' );
+ok( strpos( $h, '203.0.113.0/24' ) !== false && strpos( $h, 'Erlaubnisliste' ) !== false && strpos( $h, 'freund@example.de' ) !== false, 'Reiter „Listen“ zeigt beide Listen' );
+
+// Aussortiert
+$GLOBALS['comments'][400] = (object) array( 'comment_ID' => 400, 'comment_author' => 'Bot', 'comment_author_email' => 'bot@example.org', 'comment_author_url' => '', 'comment_content' => 'Cheap pills <b>here</b>', 'comment_approved' => 'spam' );
+$GLOBALS['comments'][401] = (object) array( 'comment_ID' => 401, 'comment_author' => 'Anna', 'comment_author_email' => 'anna@example.de', 'comment_author_url' => '', 'comment_content' => 'Danke für den Tipp', 'comment_approved' => '1' );
+$GLOBALS['wpdb']->canned = array( '/SELECT COUNT\(\*\) FROM wp_abspam_log/' => 2, '/SELECT \* FROM wp_abspam_log/' => array(
+	array( 'id' => 1, 'ts' => time(), 'comment_id' => '400', 'score' => '95', 'reasons' => '+100 Verstecktes Feld', 'akismet' => '1', 'fin' => 'spam', 'decision' => 'spam' ),
+	array( 'id' => 2, 'ts' => time(), 'comment_id' => '401', 'score' => '62', 'reasons' => '+40 Zu viele Links', 'akismet' => '0', 'fin' => 'approved', 'decision' => 'spam' ),
+	array( 'id' => 3, 'ts' => time(), 'comment_id' => '999', 'score' => '70', 'reasons' => 'x', 'akismet' => null, 'fin' => 'spam', 'decision' => 'spam' ) ) );
+$h = page( 'abspam_tab_aussortiert' );
+ok( strpos( $h, 'Cheap pills here' ) !== false && strpos( $h, 'Danke für den Tipp' ) !== false && strpos( $h, '(gelöscht)' ) !== false, 'Aussortiert: Texte, Autoren und gelöschte Kommentare werden gezeigt' );
+ok( strpos( $h, 'action=abspam_mark&amp;to=approve&amp;c=400' ) !== false && strpos( $h, 'to=spam&amp;c=401' ) !== false && strpos( $h, 'to=spam&amp;c=400' ) === false && strpos( $h, 'to=approve&amp;c=401' ) === false, 'Aussortiert: Knöpfe passen zum aktuellen Stand (Spam -> freigeben, freigegeben -> Spam)' );
+ok( strpos( $h, '<b>here</b>' ) === false, 'Aussortiert: Kommentartext wird nicht als HTML ausgegeben' );
+$GLOBALS['wpdb']->canned = array();
+ok( strpos( page( 'abspam_tab_aussortiert' ), 'Nichts in dieser Ansicht' ) !== false, 'Aussortiert ohne Daten zeigt Hinweis' );
+// Freigeben aus der Ansicht
+$GLOBALS['setstatus'] = array(); $_GET = array( 'c' => '400', 'to' => 'approve', 'back' => 'https://schneckenhilfe.de/wp-admin/admin.php?page=abspam' );
+$GLOBALS['user'] = 'mod'; $h = $GLOBALS['hooks']['admin_post_abspam_mark'][0][0];
+try { $h(); ok( false, 'Markieren leitet weiter' ); } catch ( Redirect $e ) { ok( $GLOBALS['setstatus'] === array( array( 400, 'approve' ) ) && strpos( $e->getMessage(), 'page=abspam' ) !== false, 'Markieren: Kommentar wird freigegeben und zurückgeleitet' ); }
+$GLOBALS['user'] = 'nobody'; $GLOBALS['setstatus'] = array();
+try { $h(); ok( false, 'Markieren ohne Recht' ); } catch ( Exception $e ) { ok( strpos( $e->getMessage(), 'wp_die' ) === 0 && ! $GLOBALS['setstatus'], 'Markieren ohne Recht wird abgewiesen' ); }
+$GLOBALS['user'] = 'admin'; $_GET = array();
+
+// Dashboard-Widget
+$GLOBALS['wpdb']->canned = array( '/GROUP BY decision/' => array( 'ham' => (object) array( 'c' => '20' ), 'spam' => (object) array( 'c' => '5' ), 'hold' => (object) array( 'c' => '1' ) ), '/decision = \'spam\' AND fin = \'approved\'/' => 1 );
+set_mode( 'observe' ); $GLOBALS['user'] = 'mod'; $GLOBALS['hooks']['wp_dashboard_setup'][0][0](); ok( isset( $GLOBALS['widget'] ) && $GLOBALS['widget'][0] === 'abspam_widget', 'Dashboard-Widget wird für Moderatoren angemeldet' );
+$GLOBALS['user'] = 'admin'; ob_start(); abspam_widget(); $h = ob_get_clean();
+ok( strpos( $h, '<strong>26</strong> geprüft' ) !== false && strpos( $h, '<strong>5</strong> Spam' ) !== false && strpos( $h, 'hätte(n) als Spam gegolten' ) !== false, 'Dashboard-Widget zeigt Zahlen und Warnung vor Falschalarm' );
+$GLOBALS['wpdb']->canned = array();
 
 echo $fail ? "$fail FEHLER\n" : "Alles bestanden\n";
 exit( $fail ? 1 : 0 );

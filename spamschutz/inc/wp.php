@@ -19,12 +19,13 @@ function abspam_salt() { return ( hexdec( substr( md5( abspam_secret() ), 0, 4 )
 function abspam_hp_name() { return 'ab' . substr( md5( 'hp' . abspam_secret() ), 0, 6 ); }
 function abspam_table( $n ) { global $wpdb; return $wpdb->prefix . 'abspam_' . $n; }
 
-function abspam_client_ip( $cd = array() ) {
+function abspam_client_ip( $cd = array(), $raw = false ) {
 	$h = (string) abspam_opt( 'ip_header' ); $ip = '';
 	if ( in_array( $h, array( 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP' ), true ) && ! empty( $_SERVER[ $h ] ) ) {
 		$p = explode( ',', (string) $_SERVER[ $h ] ); $ip = trim( $p[0] );
 	}
 	if ( ! filter_var( $ip, FILTER_VALIDATE_IP ) ) { $ip = isset( $cd['comment_author_IP'] ) ? (string) $cd['comment_author_IP'] : ( isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '' ); }
+	if ( $raw ) { return $ip; }
 	if ( strpos( $ip, ':' ) !== false ) { $b = @inet_pton( $ip ); if ( $b !== false ) { $ip = bin2hex( substr( $b, 0, 8 ) ); } } // IPv6: nur das Netz (/64)
 	return $ip;
 }
@@ -125,7 +126,7 @@ function abspam_form_fields() {
 	$done = true;
 	echo '<p class="abspam-hp" aria-hidden="true" style="position:absolute!important;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden"><label>Bitte leer lassen <input type="text" name="' . esc_attr( abspam_hp_name() ) . '" value="" tabindex="-1" autocomplete="off"></label></p>';
 	echo '<input type="hidden" name="abspam_j" value="">';
-	echo '<script data-cfasync="false">(function(){var s=document.currentScript,f=s&&s.closest?s.closest("form"):null;if(!f)return;var t=Date.now(),k=0,j=f.querySelector(\'input[name="abspam_j"]\');f.addEventListener("input",function(){if(k<999)k++},true);f.addEventListener("submit",function(){var e=Math.round(Date.now()-t);if(j)j.value="1."+e+"."+k+".0."+((e%9973+k*31+' . (int) abspam_salt() . ')%65521)},true)})();</script>';
+	echo '<script data-cfasync="false">(function(){var s=document.currentScript,f=s&&s.closest?s.closest("form"):null;if(!f)return;var t=Date.now(),k=0,p=0,d=document,j=f.querySelector(\'input[name="abspam_j"]\'),o={passive:true,capture:true,once:true};[["pointermove",1],["touchstart",2],["scroll",4],["keydown",8],["pointerdown",16]].forEach(function(x){d.addEventListener(x[0],function(){p|=x[1]},o)});f.addEventListener("input",function(){if(k<999)k++},true);f.addEventListener("submit",function(){var e=Math.round(Date.now()-t);if(j)j.value="2."+e+"."+k+"."+p+"."+((e%9973+k*31+p*17+' . (int) abspam_salt() . ')%65521)},true)})();</script>';
 }
 
 /* ---------- Prüfung beim Absenden ---------- */
@@ -135,7 +136,8 @@ function abspam_in_from_cd( $cd, $api = false ) {
 	$level = '';
 	if ( is_user_logged_in() ) { $level = current_user_can( 'moderate_comments' ) ? 'mod' : 'user'; }
 	$ref = isset( $_SERVER['HTTP_REFERER'] ) ? (string) $_SERVER['HTTP_REFERER'] : '';
-	return array(
+	$mail = isset( $cd['comment_author_email'] ) ? strtolower( (string) $cd['comment_author_email'] ) : '';
+	$in = array(
 		'author' => isset( $cd['comment_author'] ) ? (string) $cd['comment_author'] : '',
 		'email'  => isset( $cd['comment_author_email'] ) ? (string) $cd['comment_author_email'] : '',
 		'url'    => isset( $cd['comment_author_url'] ) ? (string) $cd['comment_author_url'] : '',
@@ -149,7 +151,23 @@ function abspam_in_from_cd( $cd, $api = false ) {
 		'lang'   => isset( $_SERVER['HTTP_ACCEPT_LANGUAGE'] ) ? (string) $_SERVER['HTTP_ACCEPT_LANGUAGE'] : '',
 		'ref_host' => ABSPAM_Text::host( $ref ),
 		'site_host' => ABSPAM_Text::host( home_url() ),
+		'ip'     => abspam_client_ip( $cd, true ),
 	);
+	if ( abspam_opt( 'mx_check' ) && $in['level'] !== 'mod' && strrpos( $mail, '@' ) !== false ) {
+		$mx = abspam_mx_ok( substr( $mail, strrpos( $mail, '@' ) + 1 ) );
+		if ( $mx === false ) { $in['mx'] = false; }
+	}
+	return $in;
+}
+/** Hat die Domain einer E-Mail-Adresse einen Mailserver (MX, ersatzweise A-Eintrag)? true/false, null = nicht feststellbar. Ergebnis wird zwischengespeichert. */
+function abspam_mx_ok( $domain ) {
+	$domain = rtrim( strtolower( trim( (string) $domain ) ), '.' );
+	if ( $domain === '' || ! function_exists( 'checkdnsrr' ) || ! preg_match( '~^[a-z0-9.-]+\.[a-z]{2,}$~', $domain ) ) { return null; }
+	$key = 'abspam_mx_' . md5( $domain ); $c = get_transient( $key );
+	if ( $c === 'y' ) { return true; } if ( $c === 'n' ) { return false; }
+	$ok = @checkdnsrr( $domain . '.', 'MX' ) || @checkdnsrr( $domain . '.', 'A' ) || @checkdnsrr( $domain . '.', 'AAAA' );
+	set_transient( $key, $ok ? 'y' : 'n', $ok ? 7 * DAY_IN_SECONDS : DAY_IN_SECONDS );
+	return $ok;
 }
 function abspam_in_from_comment( $c ) {
 	return array( 'author' => (string) $c->comment_author, 'email' => (string) $c->comment_author_email, 'url' => (string) $c->comment_author_url, 'content' => (string) $c->comment_content );
@@ -215,6 +233,26 @@ function abspam_comment_post( $id, $approved, $cd ) {
 	update_comment_meta( $id, 'abspam', (int) $r['score'] . '|' . $r['decision'] . '|' . $r['txt'] );
 	// Von Akismet lernen: nur das Urteil „Spam“ (echte Kommentare lernt der Filter erst, wenn du sie freigibst)
 	if ( $akv === 1 && abspam_opt( 'learn_akismet' ) && $r['ctype'] === 'comment' ) { abspam_learn( $id, abspam_in_from_cd( $cd ), 'spam' ); }
+}
+
+/* ---------- Website-Angabe im Kommentar ---------- */
+add_filter( 'comment_form_default_fields', function ( $f ) { if ( abspam_opt( 'url_mode' ) === 'alle' ) { unset( $f['url'] ); } return $f; }, 20 );
+add_action( 'comment_post', 'abspam_url_clean', 90, 3 );
+function abspam_url_clean( $id, $approved, $cd ) {
+	$m = (string) abspam_opt( 'url_mode' );
+	if ( ( $m !== 'werbung' && $m !== 'alle' ) || ! is_array( $cd ) ) { return; }
+	$url = isset( $cd['comment_author_url'] ) ? (string) $cd['comment_author_url'] : ''; $name = isset( $cd['comment_author'] ) ? (string) $cd['comment_author'] : '';
+	if ( $url === '' || ( isset( $cd['comment_type'] ) && ! in_array( $cd['comment_type'], array( '', 'comment' ), true ) ) ) { return; }
+	if ( ( $m === 'werbung' && ! ABSPAM_Text::name_is_ad( $name, $url ) ) || ( function_exists( 'current_user_can' ) && is_user_logged_in() && current_user_can( 'moderate_comments' ) ) ) { return; }
+	global $wpdb; $set = array( 'comment_author_url' => '' );
+	if ( ABSPAM_Text::name_is_address( $name ) || ( $m === 'werbung' && preg_replace( '~[^\p{L}\p{N}]+~u', '', ABSPAM_Text::lower( $name ) ) === preg_replace( '~[^\p{L}\p{N}]+~u', '', ABSPAM_Text::lower( explode( '.', preg_replace( '~^www\.~', '', ABSPAM_Text::host( $url ) ) )[0] ) ) ) ) { $set['comment_author'] = abspam_guest_name(); }
+	$wpdb->update( $wpdb->comments, $set, array( 'comment_ID' => (int) $id ) );
+	if ( function_exists( 'clean_comment_cache' ) ) { clean_comment_cache( (int) $id ); }
+}
+function abspam_guest_name() {
+	$l = function_exists( 'get_locale' ) ? substr( (string) get_locale(), 0, 2 ) : 'de';
+	$n = array( 'de' => 'Gast', 'fr' => 'Invité', 'es' => 'Invitado', 'en' => 'Guest' );
+	return isset( $n[ $l ] ) ? $n[ $l ] : 'Guest';
 }
 
 /* ---------- Lernen aus deinen Klicks ---------- */
