@@ -1,4 +1,4 @@
-# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.15
+# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.16
 
 Diese Datei beschreibt alle Design-Werte, CSS-Klassen, Vorlagen und Einstellungen des Themes.
 Sie ist für Menschen und für Claude gedacht: Wer etwas ändern will, findet hier, **wo** es steht.
@@ -320,7 +320,7 @@ Test ohne WordPress: `php theme/pruefung/test-bausteine-und-altes-css.php`.
 - Neue Version veröffentlichen: Version in `style.css` erhöhen, `bash theme/pruefung/zip-bauen.sh` (baut ZIP und schreibt
   `update-tierhilfe.json` mit Summe), beides committen und pushen.
 
-### Inhaltsverzeichnis vom Theme (seit 1.0.0-beta.15)
+### Inhaltsverzeichnis vom Theme (seit 1.0.0-beta.15, Anker mit „8211“ für „–“ wie beim Plugin)
 
 `inc/inhaltsverzeichnis.php` hängt sich mit Priorität 200 an `the_content` (nach Kurzcodes und nach dem Weiterlesen-Kasten). Es liest `h2` bis `h4` (Standard `h2`/`h3`), setzt `id`-Sprungmarken an die Überschriften und fügt das Verzeichnis vor der ersten Überschrift ein, wenn mindestens `th_toc_min` (4) da sind.
 

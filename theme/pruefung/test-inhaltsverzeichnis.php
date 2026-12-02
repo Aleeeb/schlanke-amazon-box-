@@ -57,6 +57,7 @@ $paare = array(
 	'Prueba de valla de caracol nro. 1: borde de 90°'   => 'Prueba_de_valla_de_caracol_nro_1_borde_de_90',
 	'Apoya a Ayuda-babosas'                             => 'Apoya_a_Ayuda-babosas',
 	'Muerte de babosas y caracoles benéficos/nativos'   => 'Muerte_de_babosas_y_caracoles_beneficosnativos',
+	'Vallas antibabosas &#8211; Efecto garantizado' => 'Vallas_antibabosas_8211_Efecto_garantizado',
 	'Conclusión'                                        => 'Conclusion',
 );
 foreach ( $paare as $text => $soll ) {

@@ -28,7 +28,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return string
  */
 function tierhilfe_toc_sprungmarke( $text, array &$benutzt ) {
-	$roh   = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' );
+	// Wie das Plugin: WordPress setzt „–“ als &#8211;, im Anker bleibt davon „8211“ stehen (so gehen alte Links weiter).
+	$roh   = html_entity_decode( (string) preg_replace( '/&#(\d+);/', '$1', wp_strip_all_tags( $text, false ) ), ENT_QUOTES, 'UTF-8' );
 	$roh   = remove_accents( $roh );
 	$roh   = preg_replace( '/[^A-Za-z0-9 _\-]+/', '', $roh );
 	$roh   = str_replace( ' ', '_', trim( (string) preg_replace( '/\s+/', ' ', (string) $roh ) ) );
