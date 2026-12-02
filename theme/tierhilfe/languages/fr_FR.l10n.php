@@ -198,6 +198,7 @@ return array(
 		'Closing wish (centered, italic, below the footer menu; empty = none)' => 'Vœu final (centré, en italique, sous le menu du pied de page ; vide = aucun)',
 		'Show categories on posts' => 'Afficher les catégories sur les articles',
 		'Show author box below posts' => 'Afficher la fiche de l’auteur sous les articles',
+		'Author box photo (empty = initial letter)' => 'Photo de la fiche auteur (vide = initiale)',
 		'About the author' => 'À propos de l’auteur',
 		'All posts by %s' => 'Tous les articles de %s',
 		'Contents' => 'Sommaire',

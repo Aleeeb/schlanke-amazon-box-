@@ -198,6 +198,7 @@ return array(
 		'Closing wish (centered, italic, below the footer menu; empty = none)' => 'Schlusswunsch (mittig, kursiv, unter dem Fußmenü; leer = keiner)',
 		'Show categories on posts' => 'Kategorien bei Beiträgen anzeigen',
 		'Show author box below posts' => 'Autorenbox unter Beiträgen anzeigen',
+		'Author box photo (empty = initial letter)' => 'Foto der Autorenbox (leer = Anfangsbuchstabe)',
 		'About the author' => 'Über den Autor',
 		'All posts by %s' => 'Alle Beiträge von %s',
 		'Contents' => 'Inhalt',

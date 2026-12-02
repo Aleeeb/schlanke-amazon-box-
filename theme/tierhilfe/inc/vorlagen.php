@@ -218,7 +218,7 @@ function tierhilfe_rahmen_zu() {
 }
 
 /**
- * Autorenbox unter dem Beitrag: Foto, Name, Kurztext aus dem Profil, Link auf alle Beiträge. Ersetzt StarBox.
+ * Autorenbox unter dem Beitrag: Foto (Customizer, sonst Anfangsbuchstabe – nie von Gravatar), Name, Kurztext aus dem Profil, Link auf alle Beiträge. Ersetzt StarBox.
  * Erscheint nur bei Beiträgen, wenn der Autor einen Profiltext hat. Läuft StarBox noch, bleibt das Theme still.
  */
 function tierhilfe_autorenbox() {
@@ -230,12 +230,27 @@ function tierhilfe_autorenbox() {
 	if ( ! $id || '' === $text || ! apply_filters( 'tierhilfe_autorenbox_aktiv', true, $id ) ) {
 		return;
 	}
-	$name  = get_the_author_meta( 'display_name', $id );
-	$link  = get_author_posts_url( $id );
-	$foto  = get_avatar_url( $id, array( 'size' => 176 ) );
+	$name = get_the_author_meta( 'display_name', $id );
+	$link = get_author_posts_url( $id );
+	$foto = (int) tierhilfe_wert( 'autorenbox_foto' );
 	echo '<aside class="th-autor" aria-label="' . esc_attr__( 'About the author', 'tierhilfe' ) . '">';
-	if ( $foto ) {
-		echo '<img class="th-autor__bild" src="' . esc_url( $foto ) . '" width="88" height="88" alt="" loading="lazy" decoding="async">';
+	if ( $foto && wp_attachment_is_image( $foto ) ) {
+		echo wp_get_attachment_image(
+			$foto,
+			'medium',
+			false,
+			array(
+				'class'    => 'th-autor__bild',
+				'alt'      => '',
+				'width'    => 88,
+				'height'   => 88,
+				'sizes'    => '88px',
+				'loading'  => 'lazy',
+				'decoding' => 'async',
+			)
+		);
+	} else {
+		echo '<span class="th-autor__bild th-autor__bild--buchstabe" aria-hidden="true">' . esc_html( mb_strtoupper( mb_substr( $name, 0, 1 ) ) ) . '</span>';
 	}
 	echo '<div class="th-autor__text">';
 	echo '<p class="th-autor__label">' . esc_html__( 'About the author', 'tierhilfe' ) . '</p>';

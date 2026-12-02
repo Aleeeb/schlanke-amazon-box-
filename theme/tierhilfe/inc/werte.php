@@ -704,6 +704,12 @@ function tierhilfe_optionen() {
 			'bereich'  => 'layout',
 			'label'    => __( 'Show author box below posts', 'tierhilfe' ),
 		),
+		'autorenbox_foto'  => array(
+			'typ'      => 'bild',
+			'standard' => 0,
+			'bereich'  => 'layout',
+			'label'    => __( 'Author box photo (empty = initial letter)', 'tierhilfe' ),
+		),
 		'toc_aktiv'         => array(
 			'typ'      => 'janein',
 			'standard' => true,

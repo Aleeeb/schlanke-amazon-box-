@@ -198,6 +198,7 @@ return array(
 		'Closing wish (centered, italic, below the footer menu; empty = none)' => 'Deseo final (centrado, en cursiva, bajo el menú del pie; vacío = ninguno)',
 		'Show categories on posts' => 'Mostrar categorías en las entradas',
 		'Show author box below posts' => 'Mostrar el cuadro del autor bajo las entradas',
+		'Author box photo (empty = initial letter)' => 'Foto del cuadro del autor (vacío = inicial)',
 		'About the author' => 'Acerca del autor',
 		'All posts by %s' => 'Todas las entradas de %s',
 		'Contents' => 'Contenido',
