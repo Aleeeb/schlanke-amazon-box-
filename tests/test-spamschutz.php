@@ -211,7 +211,12 @@ ok( $r['decision'] === 'spam' && $r['bayes'] !== null && $r['bayes'] > 80, 'Spam
 $r = ABSPAM_Engine::run( human( 'Danke, wir stellen morgen Bierfallen im Garten auf, hoffentlich helfen sie gegen die Schnecken' ), $o, $ctx, $bs );
 ok( $r['decision'] === 'ham' && $r['score'] < 0, 'Echter Kommentar wird vom Lernfilter entlastet (' . $r['score'] . ' Punkte)' );
 $r = ABSPAM_Engine::run( human( 'Danke, wir stellen morgen Bierfallen im Garten auf', array( 'tok' => '' ) ), $o, $ctx, $bs );
-ok( $r['decision'] === 'ham', 'Echter Kommentar ohne JavaScript landet dank Lernfilter nicht in der Moderation (' . $r['score'] . ')' );
+ok( $r['decision'] === 'hold' && strpos( $r['txt'], 'begrenzt' ) !== false, 'Ohne Browser-Angabe kann der Lernfilter höchstens 10 Punkte abziehen: Kommentar kommt in die Moderation (' . $r['score'] . ')' );
+$praise = 'Toller Blogbeitrag! Die DIY-Anleitungen für den Schneckenschutz sind super hilfreich. Besonders gefällt mir die Idee mit dem Kragen – das werde ich auf jeden Fall ausprobieren. Danke für die Tipps!';
+$r = ABSPAM_Engine::run( human( $praise, array( 'tok' => '', 'author' => 'super tv', 'email' => 'webmaster@super-tv.org', 'url' => 'https://supertvapk.com.co' ) ), $o, $ctx, $bs );
+ok( $r['decision'] !== 'ham' && $r['score'] >= 30, 'Echter Fall von schneckenhilfe.de: Lob-Spam ohne Browser-Angabe mit Website wird trotz Lernfilter nicht mehr durchgelassen (' . $r['score'] . ')' );
+$r = ABSPAM_Engine::run( human( $praise, array( 'author' => 'Marion' ) ), $o, $ctx, $bs );
+ok( $r['decision'] === 'ham', 'Dasselbe Lob von einem echten Browser ohne Website bleibt unauffällig (' . $r['score'] . ')' );
 $r = ABSPAM_Engine::run( human( 'Cheap viagra casino' ), array_merge( $o, array( 'bayes' => 0 ) ), $ctx, $bs );
 ok( $r['bayes'] === null, 'Lernfilter lässt sich abschalten' );
 ok( strpos( $r['txt'], '+' ) !== false || $r['txt'] !== '', 'Gründe werden als Text ausgegeben' );

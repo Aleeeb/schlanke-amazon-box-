@@ -1,4 +1,4 @@
-# 1AB Spamschutz 0.2.0
+# 1AB Spamschutz 0.2.1
 
 Eigener Spamschutz für Kommentare als Ersatz für Akismet. Alles läuft auf dem eigenen Server, es gibt keine Verbindung zu externen Diensten.
 
@@ -34,6 +34,10 @@ Jeder Kommentar bekommt Punkte. Ab 30 (einstellbar) kommt er in die Moderation, 
 | Eintrag auf deiner Sperrliste | +100 |
 | Eintrag auf deiner Erlaubnisliste (IP, E-Mail, @domain) | −60 |
 | Angemeldeter Moderator | nie Spam |
+
+## Neu in 0.2.1
+- Fehlt die Browser-Angabe (kein echter Browser, z. B. ein Bot, der direkt abschickt), darf der Lernfilter höchstens 10 Punkte abziehen. Grund: Lob-Spam in gutem Deutsch („Toller Beitrag! … Danke für die Tipps!“) sieht für den Lernfilter wie ein echter Kommentar aus und hatte den Abzug sonst bis −68 getrieben.
+- „Allgemeines Lob mit Link“ gilt jetzt bis 400 Zeichen (vorher 200); mehr Lob-Formulierungen und einige Spam-Wörter (APK-/Glücksspiel-Seiten) in der Liste.
 
 ## Neu in 0.2.0
 - **Sperr- und Erlaubnisliste** (eigener Reiter): IP, IP-Netz (`203.0.113.0/24`, auch IPv6), E-Mail-Adresse, `@domain`, Domain (Sperrliste: auch im Kommentartext und im Website-Feld). Die Erlaubnisliste nimmt nur 60 Punkte ab, damit ein gefälschter Absender eindeutigen Spam nicht durchbringt.

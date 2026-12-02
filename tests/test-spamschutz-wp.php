@@ -2,7 +2,7 @@
 // Offline-Test der WordPress-Anbindung von 1AB Spamschutz mit Attrappen für WordPress und die Datenbank: php tests/test-spamschutz-wp.php
 // Geprüft wird der Ablauf (Hooks, Modi, Protokoll, Lernen aus Klicks und von Akismet). Echte SQL-Abfragen werden hier NICHT ausgeführt.
 define( 'ABSPATH', dirname( __DIR__ ) . '/' );
-define( 'ABSPAM_VER', '0.2.0' ); define( 'ABSPAM_FILE', dirname( __DIR__ ) . '/spamschutz/1ab-spamschutz.php' );
+define( 'ABSPAM_VER', '0.2.1' ); define( 'ABSPAM_FILE', dirname( __DIR__ ) . '/spamschutz/1ab-spamschutz.php' );
 const DAY_IN_SECONDS = 86400; const HOUR_IN_SECONDS = 3600; const ARRAY_N = 'N'; const ARRAY_A = 'A'; const OBJECT_K = 'K';
 
 $GLOBALS['opt'] = array(); $GLOBALS['cmeta'] = array(); $GLOBALS['hooks'] = array(); $GLOBALS['user'] = ''; $GLOBALS['admin'] = false; $GLOBALS['deleted'] = array();
@@ -241,7 +241,7 @@ try { $h(); } catch ( Redirect $e ) {}
 ok( (int) get_option( 'abspam_ns' ) === 0 && (int) get_option( 'abspam_nh' ) === 0 && count( array_filter( $GLOBALS['wpdb']->q, function ( $q ) { return strpos( $q, 'TRUNCATE' ) !== false; } ) ) === 1, 'Zurücksetzen leert Merkmale und Zähler' );
 
 
-/* ---------- 0.2.0: Website-Angabe, MX, Listen, Aussortiert, Widget ---------- */
+/* ---------- 0.2.1: Website-Angabe, MX, Listen, Aussortiert, Widget ---------- */
 $GLOBALS['user'] = ''; $GLOBALS['wpdb']->updates = array();
 $uo = abspam_defaults(); $uo['url_mode'] = 'werbung'; update_option( 'abspam_options', $uo );
 abspam_url_clean( 300, 1, cd( 'Schöner Beitrag', array( 'comment_author' => 'www.billig-shop.de', 'comment_author_url' => 'http://billig-shop.de' ) ) );

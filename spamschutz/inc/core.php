@@ -258,7 +258,7 @@ class ABSPAM_Signals {
 			'seo service', 'seo services', 'backlinks', 'link building', 'guest post', 'sponsored post', 'buy followers', 'buy likes', 'free money', 'make money online', 'earn money online', 'work from home',
 			'weight loss', 'diet pills', 'replica watches', 'rolex', 'louis vuitton', 'handbags outlet', 'essay writing', 'write my essay', 'escort', 'porn', 'xxx', 'click here', 'visit our website', 'visit my website',
 			'limited offer', 'discount code', 'promo code', 'no prescription', 'canadian pharmacy', 'hair loss', 'penis enlargement', 'testosterone', 'keto', 'gambling', 'jackpot', 'free spins', 'casino bonus',
-			'dear friend', 'dear sir', 'digital marketing', 'web design company', 'buy now', 'order now', 'viagra online',
+			'dear friend', 'dear sir', 'mod apk', 'apk download', 'game login', 'daman game', 'jalwa', 'okwin', 'bdg game', 'teen patti', 'colour prediction', 'satta matka', 'digital marketing', 'web design company', 'buy now', 'order now', 'viagra online',
 			// Deutsch
 			'kredit ohne schufa', 'schufa', 'potenzmittel', 'schnell abnehmen', 'online casino', 'glücksspiel', 'sportwetten', 'geld verdienen', 'verdiene geld', 'jetzt kaufen', 'jetzt bestellen',
 			'kostenlos testen', 'rabattcode', 'gutscheincode', 'erotik', 'sexkontakte', 'kaufen sie', 'günstig kaufen', 'schnell geld', 'haarausfall', 'seo dienstleistung', 'backlinks kaufen', 'besuchen sie meine', 'klicken sie hier',
@@ -270,7 +270,7 @@ class ABSPAM_Signals {
 	}
 	public static function praise() {
 		return array( 'great post', 'nice post', 'nice article', 'great article', 'thanks for sharing', 'thank you for sharing', 'very informative', 'good job', 'well written',
-			'toller beitrag', 'schöner beitrag', 'danke fürs teilen', 'danke für die informationen', 'sehr informativ', 'gut geschrieben', 'gran artículo', 'buen artículo', 'gracias por compartir', 'très bon article', 'merci pour le partage' );
+			'toller beitrag', 'toller blogbeitrag', 'toller artikel', 'schöner beitrag', 'vielen dank für die hilfreichen', 'danke für die hilfreiche', 'danke für die tipps', 'sehr hilfreich', 'wirklich hilfreich', 'super hilfreich', 'thanks for the tips', 'very helpful', 'really helpful', 'muchas gracias por', 'très utile', 'danke fürs teilen', 'danke für die informationen', 'sehr informativ', 'gut geschrieben', 'gran artículo', 'buen artículo', 'gracias por compartir', 'très bon article', 'merci pour le partage' );
 	}
 	public static function shorteners() { return array( 'bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'cutt.ly', 'is.gd', 'ow.ly', 'rebrand.ly', 'buff.ly', 'shorturl.at', 'tiny.cc', 'rb.gy', 't.ly', 'lnkd.in', 'soo.gd' ); }
 	public static function bad_tlds() { return array( 'ru', 'su', 'top', 'xyz', 'click', 'loan', 'work', 'icu', 'cn', 'tk', 'ml', 'ga', 'cf', 'gq', 'buzz', 'rest', 'monster', 'cam', 'bid', 'win', 'vip', 'men', 'date', 'party', 'review', 'download', 'stream', 'racing', 'accountant', 'science', 'trade', 'webcam', 'cyou', 'sbs', 'quest' ); }
@@ -306,7 +306,7 @@ class ABSPAM_Signals {
 	 * @return array( 'points' => int, 'reasons' => array( array( Punkte, Text ), … ) )
 	 */
 	public static function evaluate( $in, $o, $c ) {
-		$pts = 0; $why = array();
+		$pts = 0; $why = array(); $notok = false;
 		$add = function ( $p, $t ) use ( &$pts, &$why ) { if ( $p !== 0 ) { $pts += $p; $why[] = array( $p, $t ); } };
 		$g = function ( $a, $k, $d = '' ) { return isset( $a[ $k ] ) ? $a[ $k ] : $d; };
 		$level = $g( $in, 'level' );
@@ -327,6 +327,7 @@ class ABSPAM_Signals {
 		if ( ! $api ) {
 			$t = self::parse_token( $g( $in, 'tok' ), $g( $c, 'salt', 0 ) );
 			if ( $t === null ) {
+				$notok = true;
 				$add( 40, trim( (string) $g( $in, 'tok' ) ) === '' ? 'Browser-Angabe fehlt (kein JavaScript?)' : 'Browser-Angabe ungültig' );
 			} else {
 				if ( $t['e'] < (int) $g( $o, 'min_seconds', 3 ) * 1000 ) { $add( 35, 'Zu schnell abgeschickt (' . round( $t['e'] / 1000, 1 ) . ' s)' ); }
@@ -390,6 +391,7 @@ class ABSPAM_Signals {
 		foreach ( self::praise() as $ph ) { if ( strpos( $plain, $ph ) !== false ) { $praise = true; break; } }
 		if ( $praise ) {
 			if ( ( $n > 0 || $uh !== '' ) && ABSPAM_Text::len( $plain ) < 200 ) { $add( 25, 'Allgemeines Lob mit Link' ); }
+			elseif ( ( $n > 0 || $uh !== '' ) && ABSPAM_Text::len( $plain ) < 400 ) { $add( 20, 'Allgemeines Lob mit Link' ); }
 			elseif ( ABSPAM_Text::len( $plain ) < 80 ) { $add( 8, 'Allgemeines Lob' ); }
 		}
 		if ( $n > 0 && ABSPAM_Text::len( trim( $plain ) ) < 3 ) { $add( 40, 'Nur ein Link, kein Text' ); }
@@ -411,7 +413,7 @@ class ABSPAM_Signals {
 		$dup = (int) $g( $c, 'dup', 0 );
 		if ( $dup >= 3 ) { $add( 60, 'Gleicher Text schon ' . $dup . '× gesendet' ); } elseif ( $dup >= 1 ) { $add( 40, 'Gleicher Text schon gesendet' ); }
 
-		return array( 'points' => $pts, 'reasons' => $why );
+		return array( 'points' => $pts, 'reasons' => $why, 'no_token' => $notok );
 	}
 }
 
@@ -431,10 +433,11 @@ class ABSPAM_Engine {
 			$b = $bayes->classify( ABSPAM_Tokenizer::tokens( $in ) );
 			if ( $b['p'] !== null && $b['conf'] > 0 ) {
 				$bp = (int) round( $b['p'] * 100 );
-				$x  = (int) round( ( $b['p'] - 0.5 ) * 2 * 70 * $b['conf'] );
+				$x  = (int) round( ( $b['p'] - 0.5 ) * 2 * 70 * $b['conf'] ); $capped = false;
+					if ( $x < -10 && ! empty( $r['no_token'] ) ) { $x = -10; $capped = true; } // ohne Browser-Angabe (kein echter Browser) zieht der Lernfilter höchstens 10 Punkte ab: Lob-Spam in guter Sprache sieht für ihn sonst echt aus
 				$tp = array();
 				foreach ( $b['top'] as $w => $f ) { $tp[] = ( strlen( $w ) > 2 && $w[1] === ':' ? substr( $w, 2 ) : $w ) . ' ' . round( $f * 100 ) . '%'; }
-				if ( $x !== 0 ) { $pts += $x; $why[] = array( $x, 'Lernfilter ' . $bp . ' % Spam (' . implode( ', ', array_slice( $tp, 0, 3 ) ) . ')' ); }
+				if ( $x !== 0 ) { $pts += $x; $why[] = array( $x, 'Lernfilter ' . $bp . ' % Spam (' . implode( ', ', array_slice( $tp, 0, 3 ) ) . ')' . ( $capped ? ', begrenzt: Browser-Angabe fehlt' : '' ) ); }
 			}
 		}
 		$parts = array();

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Spamschutz
  * Description: Eigener Spamschutz für Kommentare als Ersatz für Akismet: lernender Filter (lernt aus deinen Klicks und von Akismet), Honeypot, Verhaltens- und Inhaltsprüfung. Alles bleibt auf dem eigenen Server. Beobachtungsmodus mit Vergleich zu Akismet.
- * Version: 0.2.0
+ * Version: 0.2.1
  * Requires at least: 5.5
  * Requires PHP: 7.4
  * Author: 1AB
@@ -11,7 +11,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'ABSPAM_VER', '0.2.0' );
+define( 'ABSPAM_VER', '0.2.1' );
 define( 'ABSPAM_FILE', __FILE__ );
 define( 'ABSPAM_REPO', 'https://github.com/Aleeeb/schlanke-amazon-box-/' );
 define( 'ABSPAM_JSON', 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-1ab-spamschutz.json' );
