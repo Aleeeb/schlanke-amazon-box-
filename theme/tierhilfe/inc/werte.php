@@ -712,6 +712,12 @@ function tierhilfe_optionen() {
 			'bereich'  => 'fuss',
 			'label'    => __( 'Footer widget columns', 'tierhilfe' ),
 		),
+		'fuss_wunsch'       => array(
+			'typ'      => 'text',
+			'standard' => '',
+			'bereich'  => 'fuss',
+			'label'    => __( 'Closing wish (centered, italic, below the footer menu; empty = none)', 'tierhilfe' ),
+		),
 		'fuss_copyright'    => array(
 			'typ'      => 'text',
 			'standard' => '© {jahr} {name}',

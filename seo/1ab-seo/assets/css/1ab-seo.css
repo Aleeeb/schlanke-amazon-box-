@@ -55,6 +55,12 @@
 .ab-quelle:target{background:var(--th-flaeche,#f4efe4);border-radius:10px;outline:2px solid var(--th-akzent,#f2b84b)}
 .ab-quelle__zurueck{text-decoration:none;font-weight:700}
 /* Organisationslogos */
-.ab-org__logobox{display:flex;align-items:center;justify-content:center;height:70px;margin-bottom:.4rem;background:#fff;border-radius:10px;padding:6px}
-.ab-org__logo{max-height:58px;width:auto;max-width:100%;object-fit:contain}
+.ab-org__logobox{display:flex;align-items:center;justify-content:center;height:110px;margin-bottom:.5rem;background:#fff;border-radius:10px;padding:8px}
+.ab-org__logo{max-height:94px;width:auto;max-width:100%;object-fit:contain}
 .ab-hinweis--klein{font-size:.78rem}
+
+/* 0.2.1: Organisationskarten – nur Logo und mittige Knöpfe, Schrift in den Knöpfen luftig */
+.ab-org{text-align:center;justify-items:center}
+.ab-org .ab-btn-reihe{justify-content:center;width:100%;margin-top:.4rem}
+.ab-org .ab-btn{padding:.6em 1.2em;white-space:nowrap;letter-spacing:.01em;text-align:center}
+.ab-org__name{text-align:center}
