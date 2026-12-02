@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB SEO & Social
  * Description: Schlanker Ersatz für Yoast: SEO-Titel und Beschreibung, Open Graph, Schema.org, Sitemap, hreflang, GEO (llms.txt), Social-Profile, Autorenbox, Kommentarfeld, Widgets (Affiliate-Hinweis, Naturschutz-Boxen) und Ersteinrichtung (Logo, Menüs, Seitenleiste, Fußzeile).
- * Version: 0.2.1
+ * Version: 0.2.0
  * Author: Alexander Böckmann
  * License: GPL-2.0-or-later
  * Text Domain: 1ab-seo
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AB_SEO_VERSION', '0.2.1' );
+define( 'AB_SEO_VERSION', '0.2.0' );
 define( 'AB_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AB_SEO_URL', plugin_dir_url( __FILE__ ) );
 
