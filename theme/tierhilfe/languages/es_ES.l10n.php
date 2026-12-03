@@ -212,6 +212,7 @@ return array(
 		'Show a table of contents in the text' => 'Mostrar un índice de contenidos en el texto',
 		'Table of contents also on pages (not only on posts)' => 'Índice también en las páginas (no solo en las entradas)',
 		'Table of contents from this many headings' => 'Índice a partir de este número de títulos',
+		'Table of contents starts collapsed above this many entries (0 = always open)' => 'Índice plegado al inicio a partir de este número de entradas (0 = siempre abierto)',
 		'h2 only' => 'solo h2',
 		'h2 and h3' => 'h2 y h3',
 		'h2 to h4' => 'de h2 a h4',

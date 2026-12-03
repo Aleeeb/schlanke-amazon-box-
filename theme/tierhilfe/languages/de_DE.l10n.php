@@ -212,6 +212,7 @@ return array(
 		'Show a table of contents in the text' => 'Inhaltsverzeichnis im Text zeigen',
 		'Table of contents also on pages (not only on posts)' => 'Inhaltsverzeichnis auch auf Seiten (nicht nur bei Beiträgen)',
 		'Table of contents from this many headings' => 'Inhaltsverzeichnis ab dieser Anzahl Überschriften',
+		'Table of contents starts collapsed above this many entries (0 = always open)' => 'Inhaltsverzeichnis zunächst zugeklappt ab dieser Anzahl Einträge (0 = immer offen)',
 		'h2 only' => 'nur h2',
 		'h2 and h3' => 'h2 und h3',
 		'h2 to h4' => 'h2 bis h4',

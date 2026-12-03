@@ -26,3 +26,8 @@
 .th-seitenleiste .th-toc-widget .th-toc__liste li>a{display:block;min-height:0;padding:.28rem 0 .28rem 2em;font-size:.92rem;color:var(--toc-link)}
 .th-seitenleiste .th-toc-widget .th-toc__liste li>a::after{content:none}
 .th-seitenleiste .th-toc-widget .th-toc__nr{color:var(--th-text-leise)}
+/* Lange Verzeichnisse: nicht höher als ein Fensterausschnitt, innen scrollbar; ab „toc_zu“ Einträgen zunächst zugeklappt. */
+.th-toc>details>.th-toc__liste{max-height:min(24rem,55vh);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:.6rem}
+.th-toc--lang{font-size:.9em}
+.th-toc--lang .th-toc__kopf{margin:0}
+.th-toc--lang details[open] .th-toc__kopf{margin-bottom:.35rem}

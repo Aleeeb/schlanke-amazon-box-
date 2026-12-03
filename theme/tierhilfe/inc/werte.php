@@ -737,6 +737,15 @@ function tierhilfe_optionen() {
 			'bereich'  => 'layout',
 			'label'    => __( 'Table of contents from this many headings', 'tierhilfe' ),
 		),
+		'toc_zu'            => array(
+			'typ'      => 'zahl',
+			'standard' => 10,
+			'min'      => 0,
+			'max'      => 40,
+			'schritt'  => 1,
+			'bereich'  => 'layout',
+			'label'    => __( 'Table of contents starts collapsed above this many entries (0 = always open)', 'tierhilfe' ),
+		),
 		'toc_ebenen'        => array(
 			'typ'      => 'auswahl',
 			'standard' => '3',

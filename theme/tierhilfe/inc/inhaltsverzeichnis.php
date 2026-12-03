@@ -161,14 +161,16 @@ function tierhilfe_toc_titel() {
 }
 
 /**
- * Das fertige Verzeichnis im Text (aufklappbar, offen).
+ * Das fertige Verzeichnis im Text (aufklappbar; ab „toc_zu“ Einträgen zunächst zugeklappt).
  *
  * @param array $eintraege Einträge.
  * @return string
  */
 function tierhilfe_toc_kasten( array $eintraege ) {
 	$titel = tierhilfe_toc_titel();
-	return '<div id="th-toc" class="th-toc" role="navigation" aria-label="' . esc_attr( $titel ) . '" data-nosnippet><details open><summary class="th-toc__kopf"><span class="th-toc__titel">' . esc_html( $titel ) . '</span> <span class="th-toc__schalter" aria-hidden="true">[<span class="th-toc__aus">' . esc_html__( 'hide', 'tierhilfe' ) . '</span><span class="th-toc__an">' . esc_html__( 'show', 'tierhilfe' ) . '</span>]</span></summary>' . tierhilfe_toc_liste( $eintraege ) . '</details></div>';
+	$zu    = (int) tierhilfe_wert( 'toc_zu' );
+	$offen = 0 === $zu || count( $eintraege ) <= $zu;
+	return '<div id="th-toc" class="th-toc' . ( $offen ? '' : ' th-toc--lang' ) . '" role="navigation" aria-label="' . esc_attr( $titel ) . '" data-nosnippet><details' . ( $offen ? ' open' : '' ) . '><summary class="th-toc__kopf"><span class="th-toc__titel">' . esc_html( $titel ) . '</span> <span class="th-toc__schalter" aria-hidden="true">[<span class="th-toc__aus">' . esc_html__( 'hide', 'tierhilfe' ) . '</span><span class="th-toc__an">' . esc_html__( 'show', 'tierhilfe' ) . '</span>]</span></summary>' . tierhilfe_toc_liste( $eintraege ) . '</details></div>';
 }
 
 /**

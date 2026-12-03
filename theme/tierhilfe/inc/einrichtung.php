@@ -169,3 +169,11 @@ function tierhilfe_auszug_ende() {
 	return ' …';
 }
 add_filter( 'excerpt_more', 'tierhilfe_auszug_ende' );
+
+/**
+ * Kurzcodes (z. B. [amz_widget …] aus 1AB Affiliate Help) in Text- und „Eigenes HTML“-Widgets ausführen.
+ * Mehrfaches Ausführen schadet nicht: Nach dem ersten Durchlauf stehen keine Kurzcodes mehr im Text.
+ */
+add_filter( 'widget_custom_html_content', 'do_shortcode', 11 );
+add_filter( 'widget_text', 'do_shortcode', 11 );
+

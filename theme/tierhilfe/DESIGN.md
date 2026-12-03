@@ -1,4 +1,4 @@
-# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.20
+# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.21
 
 Diese Datei beschreibt alle Design-Werte, CSS-Klassen, Vorlagen und Einstellungen des Themes.
 Sie ist für Menschen und für Claude gedacht: Wer etwas ändern will, findet hier, **wo** es steht.
@@ -157,6 +157,7 @@ Automatisch nimmt maulwurfhilfe.de Variante 1; jede Variante ist im Customizer m
 | `th_toc_aktiv` | janein | an | layout | Inhaltsverzeichnis im Text zeigen |
 | `th_toc_seiten` | janein | an | layout | Auch auf Seiten (nicht nur bei Beiträgen) |
 | `th_toc_min` | zahl 2–10 | 4 | layout | Ab so vielen Überschriften |
+| `th_toc_zu` | zahl 0–40 | 10 | layout | Verzeichnis ab so vielen Einträgen zunächst zugeklappt (0 = immer offen); lange Listen scrollen innen |
 | `th_toc_ebenen` | 2, 3, 4 | 3 | layout | Tiefste Überschriftenebene (h2, h2–h3, h2–h4) |
 | `th_titel_unter_bild` | janein | an | layout | Titelbild über dem Titel (aus: Titel zuerst, dann das Bild) |
 | `th_autorenbox` | janein | an | layout | Autorenbox unter Beiträgen (nur mit Profiltext des Autors; ersetzt StarBox, bei laufender StarBox still) |

@@ -212,6 +212,7 @@ return array(
 		'Show a table of contents in the text' => 'Afficher un sommaire dans le texte',
 		'Table of contents also on pages (not only on posts)' => 'Sommaire aussi sur les pages (pas seulement les articles)',
 		'Table of contents from this many headings' => 'Sommaire à partir de ce nombre de titres',
+		'Table of contents starts collapsed above this many entries (0 = always open)' => 'Sommaire replié au départ au-delà de ce nombre d’entrées (0 = toujours ouvert)',
 		'h2 only' => 'h2 seulement',
 		'h2 and h3' => 'h2 et h3',
 		'h2 to h4' => 'de h2 à h4',
