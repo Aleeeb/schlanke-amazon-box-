@@ -39,3 +39,6 @@
 .ab-org .ab-org__logo{max-height:100px}
 .ab-org .ab-btn-reihe{justify-content:center;width:100%;margin-top:.5rem}
 .ab-org .ab-btn{padding:.65em 1.3em;white-space:nowrap;text-align:center;letter-spacing:.01em}
+
+/* Leere Text-/HTML-Widgets (z. B. Kurzcode ohne Treffer) lassen keinen leeren Kasten stehen. */
+.th-widget:has(>.custom-html-widget:empty){display:none}
