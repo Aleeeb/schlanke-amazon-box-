@@ -144,7 +144,7 @@ foreach ( $dateien as $datei ) {
 	$text = file_get_contents( $datei->getPathname() );
 	if ( preg_match_all( '#https?://[^\s\'")]+#', $text, $m ) ) {
 		foreach ( $m[0] as $u ) {
-			if ( ! preg_match( '#^https?://(www\.w3\.org/2000/svg|github\.com/Aleeeb/schlanke-amazon-box-|raw\.githubusercontent\.com/Aleeeb/schlanke-amazon-box-/|www\.gnu\.org/licenses|www\.youtube-nocookie\.com/embed/)#', $u ) ) { $fremd[] = "$pfad: $u"; }
+			if ( ! preg_match( '#^https?://(www\.w3\.org/2000/svg|github\.com/Aleeeb/schlanke-amazon-box-|raw\.githubusercontent\.com/Aleeeb/schlanke-amazon-box-/|www\.gnu\.org/licenses|www\.youtube-nocookie\.com/embed/|i\.ytimg\.com/vi/)#', $u ) ) { $fremd[] = "$pfad: $u"; }
 		}
 	}
 	if ( preg_match( '/jQuery\s*[(.]|\$\(\s*[\'"document]/', $text ) && 'js' === $ext ) { $jquery[] = $pfad; }
