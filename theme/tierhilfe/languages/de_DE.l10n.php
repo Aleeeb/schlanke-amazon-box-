@@ -218,5 +218,6 @@ return array(
 		'h2 to h4' => 'h2 bis h4',
 		'Headings in the table of contents' => 'Überschriften im Inhaltsverzeichnis',
 		'Table of contents title (empty = “Contents”)' => 'Titel des Inhaltsverzeichnisses (leer = „Inhalt“)',
+		'Most read this week' => 'Meistgelesen in dieser Woche',
 	),
 );

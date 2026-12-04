@@ -124,7 +124,7 @@ function tierhilfe_bausteine() {
 		'hero-bloecke'    => $finde( '/class="[^"]*\b(fh|mh|al)-[a-z]/' ),
 		'toc'             => ( $einzeln && class_exists( 'toc' ) ) || is_active_widget( false, false, 'toc-widget' ) || $finde( '/\[toc|\btoc_/' ),
 		'seitenleiste'    => 'aus' !== tierhilfe_seitenleiste_position(),
-		'favoriten'       => is_active_widget( false, false, 'tierhilfe_favoriten', true ),
+		'favoriten'       => is_active_widget( false, false, 'tierhilfe_favoriten', true ) || ( tierhilfe_mix_aktiv() && (bool) tierhilfe_mix_top() ),
 		'fuss'            => true,
 		'oben'            => (bool) tierhilfe_wert( 'nach_oben' ),
 		'fuss-wunsch'     => '' !== trim( (string) tierhilfe_wert( 'fuss_wunsch' ) ),

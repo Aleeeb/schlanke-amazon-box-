@@ -218,5 +218,6 @@ return array(
 		'h2 to h4' => 'de h2 a h4',
 		'Headings in the table of contents' => 'Títulos en el índice de contenidos',
 		'Table of contents title (empty = “Contents”)' => 'Título del índice (vacío = «Contenido»)',
+		'Most read this week' => 'Lo más leído esta semana',
 	),
 );

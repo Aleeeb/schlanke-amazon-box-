@@ -1,4 +1,4 @@
-# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.22
+# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.23
 
 Diese Datei beschreibt alle Design-Werte, CSS-Klassen, Vorlagen und Einstellungen des Themes.
 Sie ist für Menschen und für Claude gedacht: Wer etwas ändern will, findet hier, **wo** es steht.
@@ -337,3 +337,6 @@ Test ohne WordPress: `php theme/pruefung/test-bausteine-und-altes-css.php`.
 - **`[no_toc]`** im Text schaltet das Verzeichnis ab (wie beim Plugin). Läuft das Plugin noch (der Text enthält schon `id="toc_container"`), bleibt das Theme stumm.
 - **Widget** „Tierhilfe: Inhaltsverzeichnis“ zeigt dieselben Einträge in der Seitenleiste (leer, wenn die Seite keins hat).
 - Test: `php theme/pruefung/test-inhaltsverzeichnis.php`.
+
+## Seitenleiste mischen (beta.23)
+`inc/seitenleiste-mix.php`: Das Widget „Naturschutz-Boxen“ (Plugin 1AB SEO) wird in „sidebar-1“ nicht als eine lange Karte gezeigt, sondern je Organisation als eigene Karte (Logo, Knöpfe) gleichmäßig zwischen die anderen Widgets verteilt. Dazu die Karte „Meistgelesen in dieser Woche“ (drei Artikel der letzten 7 Tage aus der Tabelle des Statistik-Plugins, 6 Stunden zwischengespeichert, ohne Daten unsichtbar). Abschalten: Filter `tierhilfe_seitenleiste_mix` bzw. `tierhilfe_meistgelesen` auf false.

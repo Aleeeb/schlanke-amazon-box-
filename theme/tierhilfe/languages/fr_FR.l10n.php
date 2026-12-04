@@ -218,5 +218,6 @@ return array(
 		'h2 to h4' => 'de h2 à h4',
 		'Headings in the table of contents' => 'Titres dans le sommaire',
 		'Table of contents title (empty = “Contents”)' => 'Titre du sommaire (vide = « Sommaire »)',
+		'Most read this week' => 'Les plus lus cette semaine',
 	),
 );
