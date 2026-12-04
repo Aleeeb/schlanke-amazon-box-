@@ -346,3 +346,6 @@ Quellenzahlen (`.ab-fn__link`) haben bei grobem Zeiger eine unsichtbare Tippflä
 
 ## Startseite ohne Inhaltsverzeichnis (beta.25)
 `tierhilfe_toc_gefragt()` gibt auf der Startseite immer false zurück; Beiträge und Seiten behalten ihr Verzeichnis.
+
+## Video-Vorschau und Autorenbox (beta.26)
+YouTube-Platzhalter zeigen ein Vorschaubild, das der Server einmalig nach uploads/rh-yt/ lädt (Besucher fragen vor dem Klick nichts bei YouTube an). Autorenbox des Plugins 1AB SEO: `.ab-autor__medium{flex:none}` verhindert das Quetschen des Fotos.

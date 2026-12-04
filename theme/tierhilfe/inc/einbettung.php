@@ -15,6 +15,35 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * Vorschaubild eines Videos vom EIGENEN Server (einmalig vom Server geholt, nie vom Browser der Besucher).
+ * So geht vor dem Klick keine Anfrage der Besucher an YouTube/Google. Fehlt das Bild, bleibt die Farbfläche.
+ *
+ * @param string $id YouTube-Video-ID (11 Zeichen).
+ * @return string Adresse des Bildes oder leer.
+ */
+function tierhilfe_video_vorschau( $id ) {
+	$up   = wp_upload_dir();
+	$dir  = trailingslashit( $up['basedir'] ) . 'rh-yt/';
+	$file = $dir . $id . '.jpg';
+	$url  = trailingslashit( $up['baseurl'] ) . 'rh-yt/' . $id . '.jpg';
+	if ( is_file( $file ) && filesize( $file ) > 2000 ) {
+		return $url;
+	}
+	if ( get_transient( 'th_yt_fehl_' . $id ) || ! wp_mkdir_p( $dir ) ) {
+		return '';
+	}
+	foreach ( array( 'maxresdefault', 'hqdefault' ) as $name ) {
+		$r = wp_remote_get( 'https://i.ytimg.com/vi/' . $id . '/' . $name . '.jpg', array( 'timeout' => 6 ) );
+		if ( ! is_wp_error( $r ) && 200 === wp_remote_retrieve_response_code( $r ) && 'image/jpeg' === wp_remote_retrieve_header( $r, 'content-type' ) && strlen( wp_remote_retrieve_body( $r ) ) > 2000 ) {
+			file_put_contents( $file, wp_remote_retrieve_body( $r ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			return $url;
+		}
+	}
+	set_transient( 'th_yt_fehl_' . $id, 1, DAY_IN_SECONDS );
+	return '';
+}
+
+/**
  * Ersetzt die rh-yt-Platzhalter durch Vorschaufläche und Knopf.
  *
  * @param string $inhalt Inhalt des Beitrags oder der Seite.
@@ -29,7 +58,9 @@ function tierhilfe_video_ersetzen( $inhalt ) {
 		function ( $t ) {
 			$titel = '' !== $t[2] ? wp_specialchars_decode( $t[2], ENT_QUOTES ) : 'YouTube';
 			$link  = false === strpos( $t[3], 'target=' ) ? preg_replace( '#^<a #', '<a target="_blank" ', $t[3] ) : $t[3];
-			return '<div class="rh-yt" data-id="' . esc_attr( $t[1] ) . '" data-title="' . esc_attr( $titel ) . '">'
+			$bild = tierhilfe_video_vorschau( $t[1] );
+			return '<div class="rh-yt' . ( '' !== $bild ? ' rh-yt--bild' : '' ) . '" data-id="' . esc_attr( $t[1] ) . '" data-title="' . esc_attr( $titel ) . '">'
+				. ( '' !== $bild ? '<img class="rh-yt__vorschau" src="' . esc_url( $bild ) . '" alt="" width="1280" height="720" loading="lazy" decoding="async">' : '' )
 				/* translators: %s: video title */
 				. '<button type="button" class="rh-yt__knopf" aria-label="' . esc_attr( sprintf( __( 'Play video: %s', 'tierhilfe' ), $titel ) ) . '">'
 				. '<span class="rh-yt__play" aria-hidden="true"></span>'
