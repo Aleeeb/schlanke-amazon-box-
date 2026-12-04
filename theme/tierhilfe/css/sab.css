@@ -12,9 +12,8 @@
 .sab-karte-einzel a.sab-bild img{width:auto !important;max-width:100% !important;height:300px !important}
 @media (max-width:600px){.sab-karte-einzel a.sab-bild img{height:240px !important}}
 
-/* beta.30: Kartenblock im Artikel = Überschrift auf einem Querbalken + gerahmter Block, deutlich vom Text abgesetzt.
-   Markup im Artikel: <p class="th-karten-kopf"><strong>Titel</strong><span>Anzeige</span></p> direkt vor [amz_karten]. */
-.th-karten-kopf{display:flex;align-items:baseline;justify-content:space-between;gap:.75rem;margin:2.4rem 0 0;padding:.65rem 1rem;background:color-mix(in srgb,var(--th-leit) 10%,#fff);border-top:4px solid var(--th-leit);border-radius:.6rem .6rem 0 0;line-height:1.3}
+/* beta.30: Kartenblock im Artikel = Überschrift auf einem Querbalken (ohne „Anzeige“-Etikett) + gerahmter Block, deutlich vom Text abgesetzt.
+   Markup im Artikel: <p class="th-karten-kopf"><strong>Titel</strong></p> direkt vor [amz_karten]. */
+.th-karten-kopf{display:flex;align-items:baseline;gap:.75rem;margin:2.4rem 0 0;padding:.65rem 1rem;background:color-mix(in srgb,var(--th-leit) 10%,#fff);border-top:4px solid var(--th-leit);border-radius:.6rem .6rem 0 0;line-height:1.3}
 .th-karten-kopf strong{font-size:1.02em}
-.th-karten-kopf span{flex:none;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
 .th-karten-kopf + .sab-karten,.th-karten-kopf + br + .sab-karten{margin:0 0 2.4rem;padding:1rem;border:1px solid color-mix(in srgb,var(--th-leit) 22%,#fff);border-top:0;border-radius:0 0 .6rem .6rem}

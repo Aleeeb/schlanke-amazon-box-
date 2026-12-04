@@ -73,7 +73,6 @@ function tierhilfe_video_ersetzen( $inhalt ) {
 				. '<button type="button" class="rh-yt__knopf" aria-label="' . esc_attr( sprintf( __( 'Play video: %s', 'tierhilfe' ), $titel ) ) . '">'
 				. '<span class="rh-yt__play" aria-hidden="true"></span>'
 				. '<span class="rh-yt__titel">' . esc_html( $titel ) . '</span>'
-				. '<span class="rh-yt__hinweis">' . esc_html__( 'Plays here on the page. Data is sent to YouTube only after you click.', 'tierhilfe' ) . '</span>'
 				. '</button><noscript>' . $link . '</noscript></div>';
 		},
 		$inhalt

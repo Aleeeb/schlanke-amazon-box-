@@ -357,4 +357,7 @@ Standard ist das von YouTube gewählte Vorschaubild. Je Video im Platzhalter üb
 `js/th-quellen.js` (nur Einzelseiten): Jede Quellenzahl im Text erhält eine Sprungmarke, jeder Eintrag der Quellenliste einen einzigen Pfeil „↑“, der an die Stelle zurückführt, von der man kam (sonst an die erste Fundstelle). Vorher gab es am Desktop keinen Weg zurück außer dem Browser-Zurück-Knopf.
 
 ## Kartenblock mit Überschrift (beta.30)
-Jeder `[amz_karten]`-Block im Artikel bekommt davor `<p class="th-karten-kopf"><strong>Titel</strong><span>Anzeige</span></p>` (Querbalken in der Leitfarbe mit Überschrift und Kennzeichnung „Anzeige“). Der Block darunter ist gerahmt (`css/sab.css`), die beiden bilden eine abgesetzte Einheit. Die Überschrift nennt den Nutzen im Abschnitt (z. B. „Zum Abdichten: Edelstahlwolle und Drahtgeflecht“).
+Jeder `[amz_karten]`-Block im Artikel bekommt davor `<p class="th-karten-kopf"><strong>Titel</strong></p>` (Querbalken in der Leitfarbe mit Überschrift, ohne „Anzeige“-Etikett). Der Block darunter ist gerahmt (`css/sab.css`), die beiden bilden eine abgesetzte Einheit. Die Überschrift nennt den Nutzen im Abschnitt (z. B. „Zum Abdichten: Edelstahlwolle und Drahtgeflecht“).
+
+## Keine Hinweise im Video-Platzhalter und am Kartenblock (beta.31)
+Auf Wunsch entfallen das Etikett „Anzeige“ am Kartenbalken und der Satz im Video-Platzhalter („Data is sent to YouTube only after you click“). Technisch ändert sich nichts: Das Video lädt weiter erst beim Klick, das Vorschaubild liegt auf dem eigenen Server.
