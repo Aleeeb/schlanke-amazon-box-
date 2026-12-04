@@ -12,4 +12,10 @@
 			l = y; t = 0;
 		});
 	}, { passive: true });
+	// Tippen sofort ausführen (stoppt auch ein noch laufendes Wischen), nicht erst über die Sprungmarke #top.
+	b.addEventListener('click', function (e) {
+		e.preventDefault();
+		var s = w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+		w.scrollTo({ top: 0, behavior: s });
+	});
 })(window, document);

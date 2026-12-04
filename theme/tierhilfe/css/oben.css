@@ -1,7 +1,7 @@
 /* Tierhilfe – Baustein oben.css: kleiner „Nach oben“-Link (th-oben), unauffällig: 44 px Tippfläche, halbtransparent, unten rechts, am Handy wie am Desktop.
    js/th-oben.js blendet ihn nur beim Hochscrollen ein (nie beim Lesen nach unten). Geladen von inc/bausteine.php, wenn die Einstellung an ist. Übersicht: DESIGN.md, Abschnitt 9. */
 
-.th-oben{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;justify-content:center;width:var(--th-tipp);height:var(--th-tipp);border:1px solid color-mix(in srgb,var(--th-leit) 22%,#fff);border-radius:999px;background:color-mix(in srgb,#fff 90%,var(--th-leit));color:var(--th-leit-dunkel);box-shadow:0 3px 12px rgb(20 40 30 / .14);text-decoration:none;visibility:hidden;opacity:0;transform:translateY(10px);transition:opacity var(--th-uebergang),transform var(--th-uebergang),visibility var(--th-uebergang),background var(--th-uebergang),color var(--th-uebergang);-webkit-tap-highlight-color:transparent}
+.th-oben{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;justify-content:center;width:var(--th-tipp);height:var(--th-tipp);border:1px solid color-mix(in srgb,var(--th-leit) 22%,#fff);border-radius:999px;background:color-mix(in srgb,#fff 90%,var(--th-leit));color:var(--th-leit-dunkel);box-shadow:0 3px 12px rgb(20 40 30 / .14);text-decoration:none;visibility:hidden;opacity:0;transform:translateY(10px);transition:opacity var(--th-uebergang),transform var(--th-uebergang),visibility var(--th-uebergang),background var(--th-uebergang),color var(--th-uebergang);-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:pointer}
 .th-oben.ist-sichtbar{visibility:visible;opacity:.9;transform:none}
 .th-oben:hover,.th-oben:active{opacity:1;background:var(--th-leit);border-color:var(--th-leit);color:var(--th-leit-text)}
 .th-oben:focus-visible{opacity:1;outline:3px solid color-mix(in srgb,var(--th-akzent) 75%,#fff);outline-offset:2px}
@@ -9,3 +9,5 @@
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 @media (prefers-reduced-motion:reduce){.th-oben{transition:none;transform:none}}
 @media print{.th-oben{display:none}}
+/* beta.24: am Handy größer (52 px) und mit Tippfläche rundherum; sofortige Reaktion beim Antippen */
+@media (pointer:coarse){.th-oben{width:52px;height:52px}.th-oben::before{content:"";position:absolute;inset:-8px}.th-oben:active{transform:scale(.94)}}

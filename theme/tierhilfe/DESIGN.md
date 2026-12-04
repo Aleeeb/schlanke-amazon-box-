@@ -1,4 +1,4 @@
-# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.23
+# DESIGN.md – Theme „Tierhilfe“ 1.0.0-beta.24
 
 Diese Datei beschreibt alle Design-Werte, CSS-Klassen, Vorlagen und Einstellungen des Themes.
 Sie ist für Menschen und für Claude gedacht: Wer etwas ändern will, findet hier, **wo** es steht.
@@ -340,3 +340,6 @@ Test ohne WordPress: `php theme/pruefung/test-bausteine-und-altes-css.php`.
 
 ## Seitenleiste mischen (beta.23)
 `inc/seitenleiste-mix.php`: Das Widget „Naturschutz-Boxen“ (Plugin 1AB SEO) wird in „sidebar-1“ nicht als eine lange Karte gezeigt, sondern je Organisation als eigene Karte (Logo, Knöpfe) gleichmäßig zwischen die anderen Widgets verteilt. Dazu die Karte „Meistgelesen in dieser Woche“ (drei Artikel der letzten 7 Tage aus der Tabelle des Statistik-Plugins, 6 Stunden zwischengespeichert, ohne Daten unsichtbar). Abschalten: Filter `tierhilfe_seitenleiste_mix` bzw. `tierhilfe_meistgelesen` auf false.
+
+## Tippflächen am Handy (beta.24)
+Quellenzahlen (`.ab-fn__link`) haben bei grobem Zeiger eine unsichtbare Tippfläche (+15/+9 px) und eine helle Marke; „Nach oben“ ist 52 px groß, mit Tippfläche rundherum und eigenem Klick-Skript (scrollt sofort nach oben).
