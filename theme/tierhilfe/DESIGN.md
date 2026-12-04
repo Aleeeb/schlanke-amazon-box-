@@ -356,8 +356,12 @@ Standard ist das von YouTube gewählte Vorschaubild. Je Video im Platzhalter üb
 ## Rücksprung von der Quellenliste (beta.29)
 `js/th-quellen.js` (nur Einzelseiten): Jede Quellenzahl im Text erhält eine Sprungmarke, jeder Eintrag der Quellenliste einen einzigen Pfeil „↑“, der an die Stelle zurückführt, von der man kam (sonst an die erste Fundstelle). Vorher gab es am Desktop keinen Weg zurück außer dem Browser-Zurück-Knopf.
 
-## Kartenblock mit Überschrift (beta.30)
+## Kartenblock mit Überschrift (beta.30, überarbeitet in beta.32)
 Jeder `[amz_karten]`-Block im Artikel bekommt davor `<p class="th-karten-kopf"><strong>Titel</strong></p>` (Querbalken in der Leitfarbe mit Überschrift, ohne „Anzeige“-Etikett). Der Block darunter ist gerahmt (`css/sab.css`), die beiden bilden eine abgesetzte Einheit. Die Überschrift nennt den Nutzen im Abschnitt (z. B. „Zum Abdichten: Edelstahlwolle und Drahtgeflecht“).
 
 ## Keine Hinweise im Video-Platzhalter und am Kartenblock (beta.31)
 Auf Wunsch entfallen das Etikett „Anzeige“ am Kartenbalken und der Satz im Video-Platzhalter („Data is sent to YouTube only after you click“). Technisch ändert sich nichts: Das Video lädt weiter erst beim Klick, das Vorschaubild liegt auf dem eigenen Server.
+
+## Kartenblock dezenter, eBay-Suche (beta.32)
+`css/sab.css`: Der Block wirkt ruhiger. Davor und danach je 4 rem Weißraum, die Überschrift ist eine kleine Kapitälchen-Zeile mit feiner Querlinie (kein Balken, kein Rahmen). Knöpfe sind klein und als Umriss gestaltet (Farbe der Leitfarbe), nicht mehr volle Breite und Vollfläche. Der eBay-Link („oder bei eBay suchen“) ist ein leiser Textlink unter dem Knopf.
+Im Artikel trägt jede `[amz_karte]` `ebay="1" suche="…" ebay_text="oder bei eBay suchen"`. Das Plugin baut daraus eine eBay-**Suche** (nicht ein einzelnes Produkt) mit der Kampagnen-ID aus Einstellungen → „eBay-Kampagnen-IDs“. Der Suchbegriff steht kurz und allgemein im Artikel (z. B. „Edelstahlwolle Mäuse“), weil der Amazon-Produkttitel zu lang und markenbezogen wäre.

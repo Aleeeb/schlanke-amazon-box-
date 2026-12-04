@@ -12,8 +12,13 @@
 .sab-karte-einzel a.sab-bild img{width:auto !important;max-width:100% !important;height:300px !important}
 @media (max-width:600px){.sab-karte-einzel a.sab-bild img{height:240px !important}}
 
-/* beta.30: Kartenblock im Artikel = Überschrift auf einem Querbalken (ohne „Anzeige“-Etikett) + gerahmter Block, deutlich vom Text abgesetzt.
+/* beta.32: Kartenblock im Artikel dezent abgesetzt: viel Weißraum davor und danach, über dem Block eine kleine Überschrift mit feiner Querlinie,
+   Knöpfe klein und ruhig (Umriss statt Vollfläche), eBay-Suchlink als leiser Text darunter.
    Markup im Artikel: <p class="th-karten-kopf"><strong>Titel</strong></p> direkt vor [amz_karten]. */
-.th-karten-kopf{display:flex;align-items:baseline;gap:.75rem;margin:2.4rem 0 0;padding:.65rem 1rem;background:color-mix(in srgb,var(--th-leit) 10%,#fff);border-top:4px solid var(--th-leit);border-radius:.6rem .6rem 0 0;line-height:1.3}
-.th-karten-kopf strong{font-size:1.02em}
-.th-karten-kopf + .sab-karten,.th-karten-kopf + br + .sab-karten{margin:0 0 2.4rem;padding:1rem;border:1px solid color-mix(in srgb,var(--th-leit) 22%,#fff);border-top:0;border-radius:0 0 .6rem .6rem}
+.th-karten-kopf{display:flex;align-items:center;gap:1rem;margin:4rem 0 1.1rem;font-size:.8rem;line-height:1.3;letter-spacing:.09em;text-transform:uppercase;color:var(--th-text-leise)}
+.th-karten-kopf strong{font-weight:600}
+.th-karten-kopf::after{content:"";flex:1;height:1px;background:color-mix(in srgb,var(--th-leit) 35%,#fff)}
+.th-karten-kopf + .sab-karten,.th-karten-kopf + br + .sab-karten{margin:0 0 4rem}
+.sab-karten .sab-karte-btn{width:auto !important;align-self:center;padding:.3em 1.1em !important;border:1px solid color-mix(in srgb,var(--th-leit) 55%,#fff) !important;background:transparent !important;color:var(--th-leit) !important;font-size:.82em !important;font-weight:500 !important}
+.sab-karten .sab-karte-btn:hover,.sab-karten .sab-karte-btn:focus-visible{background:color-mix(in srgb,var(--th-leit) 10%,#fff) !important}
+.sab-karten .sab-karte-ebay{font-size:.78em;color:var(--th-text-leise) !important;text-decoration:underline;text-underline-offset:2px}
