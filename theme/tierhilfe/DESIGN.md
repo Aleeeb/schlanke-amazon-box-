@@ -355,3 +355,6 @@ Standard ist das von YouTube gewählte Vorschaubild. Je Video im Platzhalter üb
 
 ## Rücksprung von der Quellenliste (beta.29)
 `js/th-quellen.js` (nur Einzelseiten): Jede Quellenzahl im Text erhält eine Sprungmarke, jeder Eintrag der Quellenliste einen einzigen Pfeil „↑“, der an die Stelle zurückführt, von der man kam (sonst an die erste Fundstelle). Vorher gab es am Desktop keinen Weg zurück außer dem Browser-Zurück-Knopf.
+
+## Kartenblock mit Überschrift (beta.30)
+Jeder `[amz_karten]`-Block im Artikel bekommt davor `<p class="th-karten-kopf"><strong>Titel</strong><span>Anzeige</span></p>` (Querbalken in der Leitfarbe mit Überschrift und Kennzeichnung „Anzeige“). Der Block darunter ist gerahmt (`css/sab.css`), die beiden bilden eine abgesetzte Einheit. Die Überschrift nennt den Nutzen im Abschnitt (z. B. „Zum Abdichten: Edelstahlwolle und Drahtgeflecht“).
