@@ -18,28 +18,30 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Vorschaubild eines Videos vom EIGENEN Server (einmalig vom Server geholt, nie vom Browser der Besucher).
  * So geht vor dem Klick keine Anfrage der Besucher an YouTube/Google. Fehlt das Bild, bleibt die Farbfläche.
  *
- * @param string $id YouTube-Video-ID (11 Zeichen).
+ * @param string $id    YouTube-Video-ID (11 Zeichen).
+ * @param string $frame Leer = von YouTube gewähltes Vorschaubild; 1, 2 oder 3 = Standbild bei etwa 25, 50 oder 75 % des Videos.
  * @return string Adresse des Bildes oder leer.
  */
-function tierhilfe_video_vorschau( $id ) {
+function tierhilfe_video_vorschau( $id, $frame = '' ) {
 	$up   = wp_upload_dir();
 	$dir  = trailingslashit( $up['basedir'] ) . 'rh-yt/';
-	$file = $dir . $id . '.jpg';
-	$url  = trailingslashit( $up['baseurl'] ) . 'rh-yt/' . $id . '.jpg';
+	$tag  = preg_match( '/^[1-3]$/', (string) $frame ) ? '-' . $frame : '';
+	$file = $dir . $id . $tag . '.jpg';
+	$url  = trailingslashit( $up['baseurl'] ) . 'rh-yt/' . $id . $tag . '.jpg';
 	if ( is_file( $file ) && filesize( $file ) > 2000 ) {
 		return $url;
 	}
-	if ( get_transient( 'th_yt_fehl_' . $id ) || ! wp_mkdir_p( $dir ) ) {
+	if ( get_transient( 'th_yt_fehl_' . $id . $tag ) || ! wp_mkdir_p( $dir ) ) {
 		return '';
 	}
-	foreach ( array( 'maxresdefault', 'hqdefault' ) as $name ) {
+	foreach ( '' !== $tag ? array( ltrim( $tag, '-' ) ) : array( 'maxresdefault', 'hqdefault' ) as $name ) {
 		$r = wp_remote_get( 'https://i.ytimg.com/vi/' . $id . '/' . $name . '.jpg', array( 'timeout' => 6 ) );
 		if ( ! is_wp_error( $r ) && 200 === wp_remote_retrieve_response_code( $r ) && 'image/jpeg' === wp_remote_retrieve_header( $r, 'content-type' ) && strlen( wp_remote_retrieve_body( $r ) ) > 2000 ) {
 			file_put_contents( $file, wp_remote_retrieve_body( $r ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 			return $url;
 		}
 	}
-	set_transient( 'th_yt_fehl_' . $id, 1, DAY_IN_SECONDS );
+	set_transient( 'th_yt_fehl_' . $id . $tag, 1, DAY_IN_SECONDS );
 	return '';
 }
 
@@ -54,11 +56,17 @@ function tierhilfe_video_ersetzen( $inhalt ) {
 		return $inhalt;
 	}
 	return preg_replace_callback(
-		'#<div class="rh-yt" data-id="([A-Za-z0-9_-]{11})"(?: data-title="([^"]*)")?[^>]*>\s*(<a [^>]*>.*?</a>)\s*</div>#s',
+		'#<div class="rh-yt" data-id="([A-Za-z0-9_-]{11})"(?: data-title="([^"]*)")?([^>]*)>\s*(<a [^>]*>.*?</a>)\s*</div>#s',
 		function ( $t ) {
 			$titel = '' !== $t[2] ? wp_specialchars_decode( $t[2], ENT_QUOTES ) : 'YouTube';
-			$link  = false === strpos( $t[3], 'target=' ) ? preg_replace( '#^<a #', '<a target="_blank" ', $t[3] ) : $t[3];
-			$bild = tierhilfe_video_vorschau( $t[1] );
+			$link  = false === strpos( $t[4], 'target=' ) ? preg_replace( '#^<a #', '<a target="_blank" ', $t[4] ) : $t[4];
+			$bild = '';
+			if ( preg_match( '/data-bild="([^"]+)"/', $t[3], $mb ) ) {   // eigenes Bild: Nummer aus der Mediathek oder Adresse
+				$bild = ctype_digit( $mb[1] ) ? (string) wp_get_attachment_image_url( (int) $mb[1], 'large' ) : esc_url_raw( $mb[1] );
+			}
+			if ( '' === $bild ) {
+				$bild = tierhilfe_video_vorschau( $t[1], preg_match( '/data-frame="([0-3])"/', $t[3], $mf ) ? $mf[1] : '' );
+			}
 			return '<div class="rh-yt' . ( '' !== $bild ? ' rh-yt--bild' : '' ) . '" data-id="' . esc_attr( $t[1] ) . '" data-title="' . esc_attr( $titel ) . '">'
 				. ( '' !== $bild ? '<img class="rh-yt__vorschau" src="' . esc_url( $bild ) . '" alt="" width="1280" height="720" loading="lazy" decoding="async">' : '' )
 				/* translators: %s: video title */

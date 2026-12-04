@@ -349,3 +349,6 @@ Quellenzahlen (`.ab-fn__link`) haben bei grobem Zeiger eine unsichtbare Tippflä
 
 ## Video-Vorschau und Autorenbox (beta.26)
 YouTube-Platzhalter zeigen ein Vorschaubild, das der Server einmalig nach uploads/rh-yt/ lädt (Besucher fragen vor dem Klick nichts bei YouTube an). Autorenbox des Plugins 1AB SEO: `.ab-autor__medium{flex:none}` verhindert das Quetschen des Fotos.
+
+## Video-Vorschau wählen (beta.27)
+Standard ist das von YouTube gewählte Vorschaubild. Je Video im Platzhalter überschreibbar: `data-frame="1|2|3"` (Standbild bei 25/50/75 %) oder `data-bild="Mediathek-Nummer oder Adresse"` (eigenes Bild). Das erste Einzelbild eines Videos bietet YouTube nicht an.
