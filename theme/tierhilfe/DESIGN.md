@@ -352,3 +352,6 @@ YouTube-Platzhalter zeigen ein Vorschaubild, das der Server einmalig nach upload
 
 ## Video-Vorschau wählen (beta.27)
 Standard ist das von YouTube gewählte Vorschaubild. Je Video im Platzhalter überschreibbar: `data-frame="1|2|3"` (Standbild bei 25/50/75 %) oder `data-bild="Mediathek-Nummer oder Adresse"` (eigenes Bild). Das erste Einzelbild eines Videos bietet YouTube nicht an.
+
+## Rücksprung von der Quellenliste (beta.28)
+`js/th-quellen.js` (nur Einzelseiten): Jede Quellenzahl im Text erhält eine Sprungmarke, jeder Eintrag der Quellenliste einen Pfeil „↑“ (bei mehreren Fundstellen ↑1, ↑2 …) zurück an genau diese Textstelle. Vorher gab es am Desktop keinen Weg zurück außer dem Browser-Zurück-Knopf.

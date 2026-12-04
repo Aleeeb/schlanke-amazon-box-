@@ -167,3 +167,26 @@ function tierhilfe_nach_oben_knopf() {
 	echo '<a class="th-oben" href="#top" aria-label="' . esc_attr__( 'Back to top', 'tierhilfe' ) . '"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5 15l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>';
 }
 add_action( 'wp_footer', 'tierhilfe_nach_oben_knopf', 5 );
+
+
+/**
+ * Rücksprung von der Quellenliste an die Textstelle (js/th-quellen.js): Pfeil „↑“ hinter jedem Quelleneintrag.
+ * Nur auf Einzelseiten mit Quellenmarken im Text (a.ab-fn__link).
+ */
+function tierhilfe_quellen_ruecksprung() {
+	if ( ! is_singular() || is_customize_preview() ) {
+		return;
+	}
+	wp_enqueue_style( 'tierhilfe-quellen', get_template_directory_uri() . '/css/quellen.css', array(), tierhilfe_version() );
+	wp_enqueue_script(
+		'tierhilfe-quellen',
+		get_template_directory_uri() . '/js/th-quellen.js',
+		array(),
+		tierhilfe_version(),
+		array(
+			'strategy'  => 'defer',
+			'in_footer' => true,
+		)
+	);
+}
+add_action( 'wp_enqueue_scripts', 'tierhilfe_quellen_ruecksprung' );

@@ -1,0 +1,5 @@
+/* beta.28: Rücksprung von der Quellenliste an die Textstelle (js/th-quellen.js) */
+.th-quelle-zurueck{white-space:nowrap}
+.th-quelle-zurueck__link{display:inline-block;margin-left:.35em;padding:.05em .45em;border-radius:.5em;background:color-mix(in srgb,var(--th-leit) 12%,#fff);font-weight:700;text-decoration:none;line-height:1.4}
+.th-quelle-zurueck__link:hover,.th-quelle-zurueck__link:focus-visible{background:color-mix(in srgb,var(--th-leit) 24%,#fff)}
+:target{scroll-margin-top:5rem}
