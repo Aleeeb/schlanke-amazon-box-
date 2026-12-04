@@ -343,3 +343,6 @@ Test ohne WordPress: `php theme/pruefung/test-bausteine-und-altes-css.php`.
 
 ## Tippflächen am Handy (beta.24)
 Quellenzahlen (`.ab-fn__link`) haben bei grobem Zeiger eine unsichtbare Tippfläche (+15/+9 px) und eine helle Marke; „Nach oben“ ist 52 px groß, mit Tippfläche rundherum und eigenem Klick-Skript (scrollt sofort nach oben).
+
+## Startseite ohne Inhaltsverzeichnis (beta.25)
+`tierhilfe_toc_gefragt()` gibt auf der Startseite immer false zurück; Beiträge und Seiten behalten ihr Verzeichnis.

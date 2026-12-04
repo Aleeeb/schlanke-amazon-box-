@@ -104,6 +104,9 @@ function tierhilfe_toc_gefragt() {
 	if ( is_admin() || is_feed() || ! is_singular() || ! is_main_query() || ! in_the_loop() || post_password_required() ) {
 		return false;
 	}
+	if ( is_front_page() ) {   // beta.25: Startseite nie mit Inhaltsverzeichnis
+		return false;
+	}
 	if ( is_singular( 'post' ) ) {
 		return true;
 	}
