@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.66.1
+ * Version: 0.66.2
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -18,7 +18,7 @@ require_once __DIR__ . '/module/replay.php';       // 0.64: Sitzungs-Wiedergabe 
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.66.1';
+    const VERSION = '0.66.2';
     const DB_VERSION = '22'; // 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
     // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
@@ -347,7 +347,8 @@ try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(e.
 try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(e.name==="first-contentful-paint")fcp=Math.round(e.startTime);});}).observe({type:"paint",buffered:true});}catch(e){}
 function ps(u){try{var a=new URL(u,location.href);return(a.host===location.host?"":a.host)+a.pathname;}catch(x){return "";}}
 function ev(k,x){if(ec>=3)return;ec++;send({t:"e",ek:k,x:String(x).slice(0,120)});}
-addEventListener("error",function(e){var t=e.target;if(t&&t!==window&&t.tagName){if(/^(IMG|SCRIPT|LINK|IFRAME)$/.test(t.tagName)){rn++;ev("r",t.tagName.toLowerCase()+" "+ps(t.src||t.href||""));}return;}if(!e.lineno||/^(chrome|moz|safari-web)-extension:/.test(e.filename||"")||/Could not establish connection|Receiving end does not exist|Script error|ResizeObserver loop/i.test(e.message||""))return;jn++;ev("j",(e.error&&e.error.name||"Error")+" @ "+ps(e.filename||"")+":"+(e.lineno||0));},true);
+function rc(t){var u=t.src||t.href||"",g=t.tagName.toLowerCase();try{if(!u||new URL(u,location.href).origin!==location.origin)return;}catch(x){return;}setTimeout(function(){if(document.visibilityState==="hidden")return;fetch(u,{method:"HEAD",cache:"no-store",credentials:"omit"}).then(function(r){var s=r.status;if(s>=400&&s!==405&&s!==501){rn++;ev("r",g+" "+ps(u)+" "+s);}},function(){});},1500);}
+addEventListener("error",function(e){var t=e.target;if(t&&t!==window&&t.tagName){if(/^(IMG|SCRIPT|LINK|IFRAME)$/.test(t.tagName))rc(t);return;}if(!e.lineno||/^(chrome|moz|safari-web)-extension:/.test(e.filename||"")||/Could not establish connection|Receiving end does not exist|Script error|ResizeObserver loop/i.test(e.message||""))return;jn++;ev("j",(e.error&&e.error.name||"Error")+" @ "+ps(e.filename||"")+":"+(e.lineno||0));},true);
 addEventListener("unhandledrejection",function(){jn++;ev("j","UnhandledRejection");});
 function nv(){try{var n=performance.getEntriesByType("navigation")[0],r=performance.getEntriesByType("resource"),i,kb=n?n.transferSize||0:0;for(i=0;i<r.length;i++)kb+=r[i].transferSize||0;return{tt:n?Math.round(n.responseStart):0,kb:Math.round(kb/1024),rq:r.length+1};}catch(x){return{tt:0,kb:0,rq:0};}}
 var lcp=0;try{new PerformanceObserver(function(l){var e=l.getEntries();if(e.length)lcp=Math.round(e[e.length-1].startTime);}).observe({type:"largest-contentful-paint",buffered:true});}catch(e){}
@@ -2224,9 +2225,9 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
         echo '</tbody></table></div></div>';
         $er = $wpdb->get_results("SELECT via, hr, COUNT(*) n, COUNT(DISTINCT CONCAT(site, path)) p FROM $t WHERE kind='error' AND $w GROUP BY via, hr ORDER BY n DESC LIMIT 25");
         echo '<div class="ms-card"><h2>Fehler auf den Seiten <small>(JavaScript und nicht ladende Dateien)</small></h2><table class="ms-tbl"><thead><tr><th>Art</th><th>Was</th><th class="num">Mal</th><th class="num">Seiten</th></tr></thead><tbody>';
-        foreach ($er as $e) echo '<tr><td>' . ($e->via === 'res' ? 'Datei lädt nicht' : 'JavaScript-Fehler') . '</td><td><code>' . esc_html($e->hr) . '</code></td><td class="num"><b>' . (int)$e->n . '</b></td><td class="num">' . (int)$e->p . '</td></tr>';
+        foreach ($er as $e) echo '<tr><td>' . ($e->via === 'res' ? (preg_match('~\s\d{3}$~', (string)$e->hr) ? 'Datei lädt nicht' : 'Laden abgebrochen (ungeprüft, vor 0.66.2)') : 'JavaScript-Fehler') . '</td><td><code>' . esc_html($e->hr) . '</code></td><td class="num"><b>' . (int)$e->n . '</b></td><td class="num">' . (int)$e->p . '</td></tr>';
         if (!$er) echo '<tr><td colspan="4">Keine Fehler gemeldet.</td></tr>';
-        echo '</tbody></table><p class="ms-note">Je Besuch werden höchstens 3 Fehler gemeldet, nur die Art, die Datei (ohne Adressanhang) und die Zeile, nie Fehlertexte oder Eingaben.</p></div>';
+        echo '</tbody></table><p class="ms-note">Je Besuch werden höchstens 3 Fehler gemeldet, nur die Art, die Datei (ohne Adressanhang) und die Zeile, nie Fehlertexte oder Eingaben. Ab 0.66.2 wird eine Datei erst nachgeprüft und nur gemeldet, wenn sie wirklich fehlt (Zahl am Ende = Fehlercode, z. B. 404). Abgebrochenes Laden und fremde Dienste zählen nicht mehr.</p></div>';
         return ob_get_clean();
     }
 
@@ -2524,7 +2525,7 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
             $nn = (int)$e->n; $vv = (int)$e->vis;
             if ($e->via === 'res') {
                 $own = (bool)preg_match('~^\S+\s+/~', (string)$e->hr);
-                if (!$own || $vv < 3) { $ign += $nn; continue; }
+                if (!$own || $vv < 3 || !preg_match('~\s\d{3}$~', (string)$e->hr)) { $ign += $nn; continue; } // ab 0.66.2 nur nachgeprüfte Fehler (mit Statuscode); abgebrochenes Laden zählt nicht
                 $rfl[] = $e; $rfn += $nn;
             } else {
                 if (strpos((string)$e->hr, ' @ ') === false || $vv < 3) { $ign += $nn; continue; }
@@ -2533,14 +2534,14 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
         }
         foreach (array_slice($rfl, 0, 3) as $e) {
             $dat = trim(substr((string)$e->hr, (int)strpos((string)$e->hr, ' ')));
-            $up((int)$e->vis >= 10 && (int)$e->n >= 20 ? 3 : 2, 'Auf ' . $e->site . ' lädt ' . ($e->hr !== '' && strpos($e->hr, 'img ') === 0 ? 'das Bild ' : 'die Datei ') . $dat . ' nicht (' . (int)$e->n . ' mal, ' . (int)$e->vis . ' Besucher)', self::TIP['rf']);
+            $up((int)$e->vis >= 10 && (int)$e->n >= 20 ? 3 : 2, 'Auf ' . $e->site . ' lädt ' . ($e->hr !== '' && strpos($e->hr, 'img ') === 0 ? 'das Bild ' : 'die Datei ') . preg_replace('~\s(\d{3})$~', ' nicht (Fehler $1, ', $dat) . (int)$e->n . ' mal, ' . (int)$e->vis . ' Besucher)', self::TIP['rf']);
         }
         if (count($rfl) > 3) $up(2, 'Weitere ' . (count($rfl) - 3) . ' eigene Dateien laden bei mehreren Besuchern nicht (Liste im Reiter „Qualität“)');
         foreach (array_slice($jsl, 0, 2) as $e) {
             $share = $n ? 100 * (int)$e->n / $n : 100;
             $up((int)$e->vis >= 10 && $share >= 5 ? 3 : 2, 'JavaScript-Fehler auf ' . $e->site . ': ' . $e->hr . ' (' . (int)$e->n . ' mal bei ' . (int)$e->vis . ' Besuchern)', self::TIP['js']);
         }
-        if ($ign) $why[] = [1, number_format_i18n($ign) . ' weitere Meldungen in ' . $days . ' Tagen sind nicht zu beheben und zählen nicht als Problem: blockierte Fremddienste (Google, Cloudflare, VG Wort durch Werbeblocker), Einzelfälle und Fehler ohne Ortsangabe.', ''];
+        if ($ign) $why[] = [1, number_format_i18n($ign) . ' weitere Meldungen in ' . $days . ' Tagen sind nicht zu beheben und zählen nicht als Problem: blockierte Fremddienste (Google, Cloudflare, VG Wort durch Werbeblocker), abgebrochenes Laden (Besucher geht vor dem Ende), Einzelfälle und Fehler ohne Ortsangabe.', ''];
         if ($n < 10 && !$er) return [0, [[0, 'Noch zu wenige Messwerte (' . $n . ' in ' . $days . ' Tagen).']], $n];
         if ($lvl === 1) array_unshift($why, [1, 'Nichts zu tun: keine behebbaren Fehler, Ladewerte im grünen Bereich (' . number_format_i18n($n) . ' Messungen in ' . $days . ' Tagen).']);
         usort($why, fn($a, $b) => $b[0] <=> $a[0]);
