@@ -349,6 +349,7 @@ function ab_seo_einstellungen() {
 	echo '<textarea name="ab_seo_social" rows="6" class="large-text code">' . esc_textarea( (string) get_option( 'ab_seo_social', '' ) ) . '</textarea>';
 	echo '<h2>Standardbild zum Teilen</h2><p>Nummer eines Bildes aus der Mediathek. Es erscheint bei Facebook, WhatsApp und in der Suche, wenn eine Seite kein Beitragsbild hat. Leer = Logo.</p>';
 	echo '<input type="number" min="0" name="ab_seo_og_bild" value="' . esc_attr( (string) get_option( 'ab_seo_og_bild', '' ) ) . '" class="regular-text">';
+	do_action( 'ab_seo_einstellungen_felder' ); // 0.5.0: z. B. Weiterleitungen (inc/weiterleitungen.php).
 	submit_button();
 	echo '</form><hr><h2>Prüfen</h2><p><a href="' . esc_url( home_url( '/wp-sitemap.xml' ) ) . '" target="_blank" rel="noopener">Sitemap</a> · <a href="' . esc_url( home_url( '/llms.txt' ) ) . '" target="_blank" rel="noopener">llms.txt</a> · <a href="' . esc_url( home_url( '/robots.txt' ) ) . '" target="_blank" rel="noopener">robots.txt</a></p><hr><form method="post">';
 	wp_nonce_field( 'ab_seo_neu' );
