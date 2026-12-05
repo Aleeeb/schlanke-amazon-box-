@@ -10380,7 +10380,7 @@ JS;
             $v = chr(65 + $i); self::$ab_ctx = ['slot' => 'wr-' . $id, 'var' => $v];
             $h = isset($sl['atts']) ? self::sc_widget(['typ' => 'buch'] + (array) $sl['atts'])
                 : self::sc_widget(['typ' => 'buch', 'asin' => $sl['asin'], 'land' => $land, 'marke' => $sl['marke'], 'titel' => $sl['titel'], 'text' => $sl['text'], 'knopf' => $sl['knopf'], 'tag' => $a['tag']]);
-            if ($h !== '') { $panes[$v] = $h; $gew[$v] = $sl['gew']; }
+            if ($h !== '' && stripos($h, '<img') !== false) { $panes[$v] = $h; $gew[$v] = $sl['gew']; }   // ohne Produktbild nicht in die Rotation (sonst steht dort „nicht verfügbar“)
         }
         self::$ab_ctx = null; self::$ab_in = false;
         if (!$panes) { return ''; }
@@ -10407,6 +10407,26 @@ JS;
         }
         $r = ['land' => $a['land'], 'asins' => '', 'top' => '', 'gewicht' => '', 'tage' => '', 'marke' => '', 'tag' => $a['tag']];
         return self::rot_widget_html($r, '', $buecher);
+    }
+
+    /**
+     * Titel einer Widget-Karte ohne eigenen Titel. Kurznamen sind für den Artikel geschrieben („Große feste Steine“ im Karbid-Artikel);
+     * in der Seitenleiste fehlt dieser Zusammenhang. Kommt kein Wort aus dem Teil vor „|“ im Amazon-Titel vor, gilt ein Kurzname aus dem Amazon-Titel.
+     */
+    public static function widget_titel(string $asin, string $land): string {
+        $kn = (string) (self::produkte()[$asin] ?? '');
+        $p = self::produkt($asin, $land); $at = is_array($p) ? (string) ($p['titel'] ?? '') : '';
+        if ($at === '') { return $kn; }
+        if ($kn === '') { return self::kurzname_aus_titel($at); }
+        $kopf = trim((string) preg_split('/\s[|–-]\s/u', $kn, 2)[0]); $low = mb_strtolower($at);
+        foreach (preg_split('/[^\p{L}]+/u', mb_strtolower($kopf), -1, PREG_SPLIT_NO_EMPTY) as $w) {
+            if (in_array($w, ['große', 'grosse', 'kleine', 'extra', 'feste', 'körnung', 'starke', 'premium', 'profi', 'ideal', 'stück', 'packung'], true)) { continue; }   // allgemeine Wörter sagen nicht, was es ist
+            if (mb_strlen($w) >= 5 && mb_strpos($low, mb_substr($w, 0, max(5, mb_strlen($w) - 2))) !== false) { return $kn; }
+        }
+        $neu = self::kurzname_aus_titel($at); if ($neu === '') { return $kn; }
+        $teile = preg_split('/\s\|\s/u', $kn, 2);   // Produktart aus dem Amazon-Titel, die Angabe hinter „|“ aus dem Kurznamen: „Karbid | Körnung 15–25 mm“
+        $art = trim((string) preg_replace('/\s*[\d,(].*$/u', '', (string) preg_split('/\s\|\s/u', $neu, 2)[0]));
+        return isset($teile[1]) && $art !== '' ? $art . ' | ' . $teile[1] : $neu;
     }
 
     public static function sc_widget($a, $inhalt = ''): string {
@@ -10441,7 +10461,7 @@ JS;
         $knopf = $a['knopf'] !== '' ? (string) $a['knopf'] : (self::BUTTON_TEXT[$land] ?? self::BUTTON_TEXT['de']);
         $btn = self::sc_link(['asin' => $asin, 'land' => $land, 'class' => 'sab-wbtn', 'tag' => $a['tag']], $knopf);
         $alt = (get_option('sab_widget_alt') === '1' && $a['alt_text'] !== '' && esc_url((string) $a['alt_url']) !== '') ? '<a class="sab-walt" href="' . esc_url((string) $a['alt_url']) . '" target="_blank" rel="nofollow sponsored noopener">' . esc_html((string) $a['alt_text']) . '</a>' : '';
-        $titel = $a['titel'] !== '' ? (string) $a['titel'] : (string) (self::produkte()[$asin] ?? '');   // ohne eigenen Titel: Kurzname des Produkts
+        $titel = $a['titel'] !== '' ? (string) $a['titel'] : self::widget_titel($asin, $land);   // ohne eigenen Titel: Kurzname des Produkts (passend zum Amazon-Titel)
         return $css . '<div class="sab-wb">' . ($a['marke'] !== '' ? '<span class="sab-wtag">' . esc_html((string) $a['marke']) . '</span>' : '') . '<div class="sab-wcover">' . $img . '</div>' . self::widget_tier($asin)
             . ($titel !== '' ? '<h4>' . esc_html($titel) . '</h4>' : '') . ($a['text'] !== '' ? '<p>' . esc_html((string) $a['text']) . '</p>' : '') . $btn . $alt
             . (get_option('sab_widget_hinweis') === '1' || $a['hinweis'] !== '' ? '<div class="sab-wnote">' . esc_html($a['hinweis'] !== '' ? (string) $a['hinweis'] : 'Werbung · Partnerlink') . '</div>' : '') . '</div>';

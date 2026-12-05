@@ -8,6 +8,12 @@ function shortcode_atts($d, $a) { return array_merge($d, array_intersect_key((ar
 foreach (['wp_upload_dir' => fn() => ['basedir' => sys_get_temp_dir(), 'baseurl' => 'https://x.test/up'], 'get_locale' => fn() => 'de_DE', 'determine_locale' => fn() => 'de_DE'] as $n => $f) { if (!function_exists($n)) { eval('function ' . $n . '(...$a){ return $GLOBALS["fx"]["' . $n . '"](...$a); }'); $GLOBALS['fx'][$n] = $f; } }
 $_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 Firefox/130';
 require getenv('AH') ?: dirname(__DIR__) . '/1ab-affiliate-help.php';
+// Produktdaten und Bilder für alle ASINs außer B0773LBPHB (dem fehlt das Bild wie live auf maulwurfhilfe.de)
+@mkdir(sys_get_temp_dir() . '/sab', 0777, true);
+foreach (['3440179621', '3967470628', '3440176053', 'B08X4D544M', 'B0H4RLMHHL', 'B0773LBPHB', 'B0B51KHZBK'] as $as) {
+    $GLOBALS['tr']['sab_de_' . $as] = ['ts' => time(), 'titel' => $as === 'B0B51KHZBK' ? 'SPEEDPLANT Karbid 1 kg, Körnung 15-25 mm, 2 x 500 g Metalldosen' : 'Produkt ' . $as, 'bild' => $as === 'B0773LBPHB' ? '' : 'https://m.media-amazon.com/' . $as . '.jpg', 'bilder' => [], 'preis' => '9,99 €', 'lieferbar' => 1, 'verfuegbar' => 1, 'link' => 'https://www.amazon.de/dp/' . $as];
+    $f = sys_get_temp_dir() . '/sab/de-' . $as . '.jpg'; if ($as === 'B0773LBPHB') { @unlink($f); } else { file_put_contents($f, 'x'); }
+}
 $set = function ($k, $v) { $p = new ReflectionProperty('SAB', $k); $p->setAccessible(true); $p->setValue(null, $v); };
 $neu = function () use ($set) { $set('rot_fertig', false); $set('in_leiste', false); };
 
@@ -51,7 +57,14 @@ $neu(); SAB::leiste_an(); $h = SAB::sc_widget($buch); SAB::leiste_aus();
 preg_match('#\}\)\(\d+,(\{[^}]*\})\);#', $h, $w);
 ok(($w[1] ?? '') === '{"A":4,"B":4,"C":4,"D":3,"E":3}', 'Bücher-Gewicht einstellbar');
 
-// 5) Gesperrtes Produkt kommt nicht in die Rotation
+// 5) Produkt ohne Bild kommt nicht in die Rotation; Kurzname ohne Bezug zum Amazon-Titel wird ersetzt
+$GLOBALS['opt']['sab_rot_fest'][] = ['asin' => 'B0773LBPHB', 'gew' => 3, 'pos' => 3];
+$GLOBALS['opt']['sab_produkte'] = "B0B51KHZBK | Große feste Steine | Körnung 15–25 mm";
+$neu(); SAB::leiste_an(); $h = SAB::sc_widget($buch); SAB::leiste_aus();
+ok(strpos($h, 'B0773LBPHB') === false && strpos($h, 'B08X4D544M') !== false, 'Produkt ohne Bild fehlt, die anderen bleiben');
+ok(SAB::widget_titel('B0B51KHZBK', 'de') === 'Karbid | Körnung 15–25 mm' || !isset(SAB::produkte()['B0B51KHZBK']), 'Kurzname „Große feste Steine“ wird in der Seitenleiste zu „Karbid | Körnung 15–25 mm“ (' . SAB::widget_titel('B0B51KHZBK', 'de') . ')');
+
+// 6) Gesperrtes Produkt kommt nicht in die Rotation
 $GLOBALS['opt']['sab_rot_sperre'] = ['B0H4RLMHHL'];
 $neu(); SAB::leiste_an(); $h = SAB::sc_widget($buch); SAB::leiste_aus();
 ok(strpos($h, 'B0H4RLMHHL') === false, 'gesperrtes Produkt fehlt');
