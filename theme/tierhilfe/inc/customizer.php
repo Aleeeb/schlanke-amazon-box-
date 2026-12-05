@@ -320,6 +320,10 @@ function tierhilfe_customizer_steuerung() {
 		/* translators: %s: file size, e.g. "7.4 MB" */
 		'th_hero_video'      => array( 5242880, __( 'This video file is %s. Videos over 5 MB load slowly on many connections – ideally ≤ 2 MB (10–20 s, 720p, without sound).', 'tierhilfe' ) ),
 		/* translators: %s: file size, e.g. "7.4 MB" */
+		'th_hero_video_2'    => array( 5242880, __( 'This video file is %s. Videos over 5 MB load slowly on many connections – ideally ≤ 2 MB (10–20 s, 720p, without sound).', 'tierhilfe' ) ),
+		/* translators: %s: file size, e.g. "7.4 MB" */
+		'th_hero_video_3'    => array( 5242880, __( 'This video file is %s. Videos over 5 MB load slowly on many connections – ideally ≤ 2 MB (10–20 s, 720p, without sound).', 'tierhilfe' ) ),
+		/* translators: %s: file size, e.g. "7.4 MB" */
 		'th_hero_video_webm' => array( 5242880, __( 'This video file is %s. Videos over 5 MB load slowly on many connections – ideally ≤ 2 MB (10–20 s, 720p, without sound).', 'tierhilfe' ) ),
 		/* translators: %s: file size, e.g. "84 KB" */
 		'th_schrift_eigen'   => array( 61440, __( 'This font file is %s. More than 60 KB slows down every page – use a Latin subset.', 'tierhilfe' ) ),

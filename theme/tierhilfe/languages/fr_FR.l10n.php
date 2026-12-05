@@ -176,6 +176,8 @@ return array(
 		'Typography'                                       => 'Typographie',
 		'Understand'                                       => 'Comprendre',
 		'Video file MP4 (silent, 10–20 s, ideally ≤ 2 MB)' => 'Fichier vidéo MP4 (muet, 10–20 s, idéalement ≤ 2 Mo)',
+		'Second video MP4 (optional; one video is picked at random per visit, only that one loads)' => 'Deuxième vidéo MP4 (facultatif ; une vidéo est choisie au hasard à chaque visite, seule celle-ci se charge)',
+		'Third video MP4 (optional, random like the second)' => 'Troisième vidéo MP4 (facultatif, au hasard comme la deuxième)',
 		'Video file WebM (optional, often smaller; browsers that can play it take it first)' => 'Fichier vidéo WebM (facultatif, souvent plus léger ; les navigateurs compatibles le prennent en premier)',
 		'Video only from this screen width (px)'           => 'Vidéo seulement à partir de cette largeur d’écran (px)',
 		'Warm serif (system fonts, no download)'           => 'Serif chaleureuse (polices système, sans téléchargement)',

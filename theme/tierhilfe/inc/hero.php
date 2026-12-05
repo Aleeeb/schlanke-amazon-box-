@@ -11,6 +11,8 @@
  *   oder „Bewegung reduzieren“; am Handy nur, wenn „Auch am Handy abspielen“ an ist.
  * - Immer stumm, in Schleife, mit Pause-Knopf; hält an, wenn der Hero aus dem Bild scrollt.
  * - WebM (falls eingestellt) zuerst, MP4 als Rückfall.
+ * - Bis zu drei MP4-Videos: pro Besuch wird zufällig eines gewählt (möglichst nicht das vom letzten Besuch),
+ *   nur dieses lädt. Das Standbild bleibt das von Video 1; das gewählte Video blendet sanft darüber.
  *
  * @package Tierhilfe
  */
@@ -42,6 +44,27 @@ function tierhilfe_hero_videos() {
 	}
 	// WebM zuerst: kleinere Dateien, wer es nicht kann, nimmt MP4.
 	return array_merge( array_intersect_key( $quellen, array( 'webm' => 1 ) ), array_intersect_key( $quellen, array( 'mp4' => 1 ) ) );
+}
+
+/**
+ * Weitere MP4-Videos für den Zufallswechsel (Customizer: Video 2 und 3). Pro Besuch wählt js/th-video.js
+ * genau eines aus der Liste „Video 1 + weitere“ und lädt nur dieses.
+ *
+ * @return string[] URLs, ohne Video 1.
+ */
+function tierhilfe_hero_weitere_videos() {
+	if ( ! tierhilfe_wert( 'hero_video_an' ) ) {
+		return array();
+	}
+	$urls = array();
+	foreach ( array( 'hero_video_2', 'hero_video_3' ) as $schluessel ) {
+		$id  = (int) tierhilfe_wert( $schluessel );
+		$url = $id && 'video/mp4' === get_post_mime_type( $id ) ? wp_get_attachment_url( $id ) : '';
+		if ( $url ) {
+			$urls[] = $url;
+		}
+	}
+	return $urls;
 }
 
 /**
@@ -101,6 +124,10 @@ function tierhilfe_hero( $args = array() ) {
 	if ( $videos ) {
 		$daten .= isset( $videos['webm'] ) ? ' data-th-webm="' . esc_url( $videos['webm'] ) . '"' : '';
 		$daten .= isset( $videos['mp4'] ) ? ' data-th-video="' . esc_url( $videos['mp4'] ) . '"' : ' data-th-video=""';
+		$weitere = tierhilfe_hero_weitere_videos();
+		if ( $weitere && isset( $videos['mp4'] ) ) {
+			$daten .= ' data-th-videos="' . esc_attr( implode( ' ', array_map( 'esc_url', array_merge( array( $videos['mp4'] ), $weitere ) ) ) ) . '"';
+		}
 		$daten .= ' data-th-video-ab="' . esc_attr( tierhilfe_wert( 'hero_video_handy' ) ? '0' : (string) (int) tierhilfe_wert( 'hero_video_ab' ) ) . '"';
 		$daten .= ' data-th-pause="' . esc_attr__( 'Pause video', 'tierhilfe' ) . '" data-th-abspielen="' . esc_attr__( 'Play video', 'tierhilfe' ) . '"';
 	}

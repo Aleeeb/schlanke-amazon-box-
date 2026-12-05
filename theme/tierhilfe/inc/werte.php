@@ -565,6 +565,18 @@ function tierhilfe_optionen() {
 			'bereich'  => 'hero',
 			'label'    => __( 'Video file MP4 (silent, 10–20 s, ideally ≤ 2 MB)', 'tierhilfe' ),
 		),
+		'hero_video_2'      => array(
+			'typ'      => 'video',
+			'standard' => 0,
+			'bereich'  => 'hero',
+			'label'    => __( 'Second video MP4 (optional; one video is picked at random per visit, only that one loads)', 'tierhilfe' ),
+		),
+		'hero_video_3'      => array(
+			'typ'      => 'video',
+			'standard' => 0,
+			'bereich'  => 'hero',
+			'label'    => __( 'Third video MP4 (optional, random like the second)', 'tierhilfe' ),
+		),
 		'hero_video_webm'   => array(
 			'typ'      => 'video',
 			'standard' => 0,
