@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.95.0
+ * Version: 0.95.1
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.95.0';
+    const VERSION = '0.95.1';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -3145,6 +3145,7 @@ JS;
             $t = preg_replace('/\[[^\]]*\]/', ' ', $t); $t = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($t), ENT_QUOTES, 'UTF-8')));
             if ($t === '' || mb_strlen($t) > 140 || mb_strlen($t) < 3) { return ''; }
             if (preg_match('/^(angebot|jetzt|zum angebot|preis|bei amazon|ansehen|hier|mehr|link|button|ab\s+[\d.,]+|[\d.,\s€$£]+$)/iu', $t) || self::generischer_linktext($t)) { return ''; }
+            if (($dp = mb_strpos($t, ':')) !== false && $dp >= 3 && self::generischer_linktext(trim(mb_substr($t, $dp + 1)))) { $t = trim(mb_substr($t, 0, $dp)); }   // „Name: Angebot bei Amazon“ → Name
             return trim(implode(' ', array_slice(preg_split('/\s+/u', $t), 0, 10)), " :–-|");
         };
         $blk = '#</?(?:p|h[1-6]|div|li|td|th|tr|br|figure|figcaption|ul|ol|table)\b[^>]*>#i';
@@ -3159,7 +3160,7 @@ JS;
         if (preg_match('/\b([A-Z0-9]{10})\b/', substr($c, $pos, $len), $am)) {
             $as = preg_quote($am[1], '#'); $ende = -1;
             if (preg_match_all('#<a\b[^>]*' . $as . '[^>]*>.*?</a>#is', $kopf, $m1, PREG_OFFSET_CAPTURE)) { $l_ = end($m1[0]); $ende = max($ende, $l_[1] + strlen($l_[0])); }
-            if (preg_match_all('#\[amz_[a-z]+\b[^\]]*' . $as . '[^\]]*\](?:(?:(?!\[amz_).){0,600}?\[/amz_[a-z]+\])?#is', $kopf, $m2, PREG_OFFSET_CAPTURE)) { $l_ = end($m2[0]); $ende = max($ende, $l_[1] + strlen($l_[0])); }
+            if (preg_match_all('#\[(?:amz_[a-z]+|amazon|aawp)\b[^\]]*' . $as . '[^\]]*\](?:(?:(?!\[amz_).){0,600}?\[/amz_[a-z]+\])?#is', $kopf, $m2, PREG_OFFSET_CAPTURE)) { $l_ = end($m2[0]); $ende = max($ende, $l_[1] + strlen($l_[0])); }
             if ($ende >= 0) { foreach (array_slice(preg_split($blk, substr($kopf, $ende)), 0, 4) as $teil) { $z = $zeile((string) $teil); if ($z !== '') { return $z; } } }
         }
         if (!$in_zelle) {   // Textlink mitten im Absatz: der Satz direkt davor erklärt, was man unter dem Link findet
@@ -5966,7 +5967,7 @@ JS;
                 if ($post) { $n = self::kontext_titel((string) $post->post_content, $asin); if ($n !== '') { break; } }
             }
         }
-        if (self::generischer_linktext($n)) { $n = ''; }
+        if (self::generischer_linktext($n) || strpos($n, '[') !== false) { $n = ''; }   // Shortcode-Reste nie als Name
         return $memo[$asin] = $n;
     }
 
@@ -6205,17 +6206,28 @@ JS;
                 }
             }
         }
+        // Steht die ASIN in einem [amazon …]/[aawp …]-Block, nennt meist die Zeile DANACH das Produkt („Weiße Ginsengwurzel: Angebot bei Amazon“)
+        if (preg_match('#\[(?:amazon|aawp)\b[^\]]*' . preg_quote($asin, '#') . '[^\]]*\]#i', $c, $sm, PREG_OFFSET_CAPTURE)) {
+            $nach = substr($c, $sm[0][1] + strlen($sm[0][0]), 400);
+            foreach (array_slice(preg_split('#</?(?:p|h[1-6]|div|li|td|th|tr|br|figure|figcaption|ul|ol|table)\b[^>]*>#i', $nach), 0, 3) as $teil) {
+                $tx = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(preg_replace('/\[[^\]]*\]/', ' ', (string) $teil)), ENT_QUOTES, 'UTF-8')));
+                if ($tx === '') { continue; }
+                if (($dp = mb_strpos($tx, ':')) !== false && $dp >= 3 && self::generischer_linktext(trim(mb_substr($tx, $dp + 1)))) { $tx = trim(mb_substr($tx, 0, $dp)); }
+                if (mb_strlen($tx) >= 5 && mb_strlen($tx) <= 140 && !preg_match('#https?://|\[#', $tx) && !self::generischer_linktext($tx)) { return $tx; }
+                break;
+            }
+        }
         // Nur der unmittelbare Text vor der Stelle (nie die Überschrift des Absatzes weiter oben): letzter Textblock direkt davor, höchstens zwei Blöcke zurück
         $vor = substr($c, max(0, $pos - 400), min($pos, 400));
-        $vor = preg_replace('#(?:\[amz_[^\]]*|<a\b[^>]*)$#i', '', $vor);
-        $vor = preg_replace('#<a\b[^>]*>\s*<img\b[^>]*>\s*</a>|\[amz_[a-z]+\b[^\]]*\](?:\[/amz_[a-z]+\])?|<img\b[^>]*>#i', ' ', $vor);
+        $vor = preg_replace('#(?:\[(?:amz_|amazon|aawp)[^\]]*|<a\b[^>]*)$#i', '', $vor);
+        $vor = preg_replace('#<a\b[^>]*>\s*<img\b[^>]*>\s*</a>|\[(?:amz_[a-z]+|amazon|aawp)\b[^\]]*\](?:\[/amz_[a-z]+\])?|<img\b[^>]*>#i', ' ', $vor);
         $bl = array_reverse(preg_split('#</?(?:p|h[1-6]|div|li|td|th|tr|br|figure|figcaption|ul|ol|table)\b[^>]*>#i', $vor));
         $n = 0;
         foreach ($bl as $t) {
             $tx = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $t))));
             if ($tx === '') { continue; }
             if (++$n > 2) { break; }
-            if (mb_strlen($tx) >= 5 && mb_strlen($tx) <= 140 && !preg_match('#https?://#', $tx) && !self::generischer_linktext($tx)) { return $tx; }
+            if (mb_strlen($tx) >= 5 && mb_strlen($tx) <= 140 && !preg_match('#https?://|\[#', $tx) && !self::generischer_linktext($tx)) { return $tx; }
         }
         return '';
     }
