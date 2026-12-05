@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.94.0
+ * Version: 0.94.1
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.94.0';
+    const VERSION = '0.94.1';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -9215,8 +9215,8 @@ JS;
         $best = $k['liste'][0] ?? null;
         if (self::$tk_sammeln) {   // Haupt-Austauschliste: nur entscheidbare Karten; Tierschädliches und Produkte ohne Kandidat kommen in eigene Abschnitte
             if ((int) $z['dr'] >= 1000) { self::$tk_toet[] = $z; return ''; }
-            if (!$k['liste']) {
-                if ((int) $z['dr'] >= 100 || !empty($z['bl'])) {
+            if (!$k['liste'] && empty($z['bl'])) {   // 0.94.1: Produkte ohne Bild bleiben oben in „Dringend tauschen“, auch ohne Kandidat (mit Suchknopf), statt unten in „Wartet auf Amazon-Suche“ zu verschwinden
+                if ((int) $z['dr'] >= 100) {
                     $z['aus'] = (array) $k['aussortiert']; self::$tk_warte[] = $z;
                     $ohneVorschlag[] = [$alt, $z['name'] !== '' ? (string) $z['name'] : (string) ($xalt['titel'] ?? ''), self::text_vor_stelle((string) $alt, (array) $z['f']), (string) ($xalt['kategorie'] ?? ''), count($k['liste']), (string) ($xalt['titel'] ?? ''), (int) $z['seiten']];
                 }
@@ -9290,6 +9290,19 @@ JS;
                 }
             }
         }
+        // 0.94.1: Produkte, an deren Stelle Besucher kein Bild sehen („Momentan nicht verfügbar“), gehören immer in den Austausch, auch wenn Amazon sie nicht eindeutig abgewiesen hat
+        self::bildfehler_html();   // räumt erledigte und veraltete Einträge der Warnliste auf
+        foreach ((array) get_option('sab_bildfehler', []) as $e_) {
+            $a_ = strtoupper((string) ($e_['asin'] ?? ''));
+            if (!preg_match('/^[A-Z0-9]{10}$/', $a_) || self::getauscht($a_) !== $a_) { continue; }
+            $dring[$a_] = max((int) ($dring[$a_] ?? 0), 100);
+            if (!isset($faelle[$a_])) { $faelle[$a_] = 'kein Bild: Besucher sehen „Momentan nicht verfügbar“'; }
+        }
+        foreach (self::alle_asins() as $a_) {   // Amazon liefert keine Daten, kein eigenes Bild auf dem Server: an der Stelle steht nur der Platzhalter
+            $a_ = (string) $a_;
+            if (isset($d['items'][$a_]) || isset($faelle[$a_]) || self::getauscht($a_) !== $a_ || !self::braucht_bild($a_) || is_file(self::bild_pfad($land, $a_, 0))) { continue; }
+            $dring[$a_] = 100; $faelle[$a_] = 'Amazon liefert weder Titel noch Bild, kein eigenes Bild vorhanden';
+        }
         $fund = self::fundstellen(array_keys($faelle) ?: ['XXXXXXXXXX']);
         foreach ($faelle as $alt => $grund) {
             $f = $fund[$alt] ?? []; $seiten = count($f); $n = (int) array_sum(array_column($f, 'n'));
@@ -9308,7 +9321,7 @@ JS;
         }
         usort($zeilen, fn($a, $b) => [(int) ($b['dr'] >= 100), $b['prio'], $b['n']] <=> [(int) ($a['dr'] >= 100), $a['prio'], $a['n']]);   // zuerst alles Nicht-Lieferbare/ohne Bild, darin nach Priorität; danach der Rest
         // Produkte ohne Bild (laut Warnliste, von Amazon unbekannt oder ohne Bild und ohne eigenes Bild) kommen als eigene Dringend-Liste nach oben: zuerst die auf den meisten Seiten
-        self::bildfehler_html();   // räumt erledigte und veraltete Einträge auf, bevor die Dringend-Liste sie liest
+        // Warnliste wurde oben schon aufgeräumt (0.94.1)
         $bf = []; foreach ((array) get_option('sab_bildfehler', []) as $e_) { $bf[(string) ($e_['asin'] ?? '')] = 1; }
         $zb = []; $zr = [];
         foreach ($zeilen as $z_) {
