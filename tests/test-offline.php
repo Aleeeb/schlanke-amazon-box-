@@ -1148,6 +1148,10 @@ unset($GLOBALS['opt']['sab_bildfehler']);
 
 // ---- 0.75.39: Titel aus Karte und Linktext ----
 ok(SAB::kontext_titel('<p>x</p>[amz_karten][amz_karte asin="B0KTITEL01" land="es" titel="Valla pequeña | Swissinno"][/amz_karten]', 'B0KTITEL01') === 'Valla pequeña | Swissinno', 'Titel aus dem Artikel: Karte mit titel-Angabe');
+$gw = '<p>Davor steht ein anderes Produkt: Moosgummi.</p>[amazon fields="B077XPDFPF" value="thumb" image_size="large" image_width="500" image_height="500"]<p>Weiße Ginsengwurzel: <a href="https://amzn.to/3PnPIYb">Angebot bei Amazon</a>.</p>';
+ok(SAB::kontext_titel($gw, 'B077XPDFPF') === 'Weiße Ginsengwurzel', 'Kontexttitel: [amazon fields=…] nimmt die Zeile danach');
+ok(strpos(SAB::kontext_titel('<p>Text ohne Zeile danach</p>[aawp fields="B00TFXTVH6" value="thumb"]', 'B00TFXTVH6'), '[') === false, 'Kontexttitel: nie Shortcode-Reste');
+ok(strpos(SAB::titel_an_stelle($gw, strpos($gw, 'B077XPDFPF') - 16, 120), '[') === false, 'Titel an Stelle: kein Shortcode-Rest');
 ok(SAB::kontext_titel('<p>x</p>[amz_link asin="B0KTITEL02" land="es"]Cinta de cobre 50 mm[/amz_link]', 'B0KTITEL02') === 'Cinta de cobre 50 mm', 'Titel aus dem Artikel: Linktext als Ausweg');
 
 // ---- 0.75.40: Handdaten mit leerem Prime-Feld und Datum gelten als gelesen (kein Prime), Listing ohne Bewertung ist nicht „fehlend“ ----
