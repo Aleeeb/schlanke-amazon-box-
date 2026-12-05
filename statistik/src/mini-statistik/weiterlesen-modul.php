@@ -5,7 +5,7 @@
 if (!defined('ABSPATH')) exit;
 
 class AB1_Weiterlesen {
-    const VERSION = '0.2.3';
+    const VERSION = '0.3.0';
     const OPT = 'ab1_wl_opt';
     const REST = 'ab1-wl/v1';
     const SEITEN_OHNE_POPUP = 'impressum|datenschutz|kontakt|privacy|aviso-legal|mentions-legales|legal';
@@ -278,6 +278,25 @@ class AB1_Weiterlesen {
 
     /* ---------- Auswahl der Artikel ---------- */
 
+    /** Beitragstypen, die als Artikel gelten: Beiträge, und Seiten, sobald die Website Kategorien für Seiten nutzt (z. B. federhilfe.de). */
+    public static function artikel_typen() {
+        $t = array('post');
+        if (function_exists('is_object_in_taxonomy') && is_object_in_taxonomy('page', 'category')) $t[] = 'page';
+        return (array) apply_filters('ab1_wl_artikel_typen', $t);
+    }
+
+    /** Ist $id ein Artikel? Beitrag immer; Seite nur mit Kategorie und nicht Start- oder Blogseite (Impressum, Kontakt usw. haben keine Kategorie). */
+    public static function ist_artikel($id) {
+        $id = (int) $id;
+        if (!$id) return false;
+        $typ = get_post_type($id);
+        if (!$typ || !in_array($typ, self::artikel_typen(), true)) return false;
+        if ($typ === 'post') return true;
+        if ($id === (int) get_option('page_on_front') || $id === (int) get_option('page_for_posts')) return false;
+        return (bool) wp_get_post_categories($id);
+    }
+
+
     public static function info($id) {
         $kat = wp_get_post_categories($id);
         $tags = wp_get_post_tags($id, array('fields' => 'ids'));
@@ -387,7 +406,7 @@ class AB1_Weiterlesen {
         $a = self::info($ausser);
         $out = array();
         foreach (array_keys($q) as $pid) {
-            if ($pid === (int) $ausser || get_post_type($pid) !== 'post' || get_post_status($pid) !== 'publish') continue;
+            if ($pid === (int) $ausser || !self::ist_artikel($pid) || get_post_status($pid) !== 'publish') continue;
             $b = self::info($pid); $b['kat'] = $a['kat'];
             if (!self::darf_verlinken($a, $b)) continue;
             $out[] = $pid;
@@ -424,13 +443,13 @@ class AB1_Weiterlesen {
         }
         if ($modus !== 'manuell' && count($liste) < $max) {
             $q = new WP_Query(array(
-                'post_type' => 'post', 'post_status' => 'publish', 'posts_per_page' => 60, 'fields' => 'ids',
+                'post_type' => self::artikel_typen(), 'post_status' => 'publish', 'posts_per_page' => 60, 'fields' => 'ids',
                 'post__not_in' => array($id), 'category__in' => $a['kat'] ?: array(), 'no_found_rows' => true,
                 'orderby' => 'date', 'order' => 'DESC',
             ));
             $kand = array(); $qual = self::qualitaeten();
             foreach ($q->posts as $pid) {
-                if (in_array($pid, $liste, true) || in_array($pid, $push, true)) continue;
+                if (in_array($pid, $liste, true) || in_array($pid, $push, true) || !self::ist_artikel($pid)) continue;
                 $b = self::info($pid);
                 if (!self::darf_verlinken($a, $b)) continue;
                 $bonus = (float) get_post_meta($pid, '_ab1_wl_gewicht', true) + (self::ist_bio($pid) ? 4 : 0) + 3 * ($qual[$pid] ?? 0);
@@ -490,7 +509,7 @@ class AB1_Weiterlesen {
 
     public static function inhalt($inhalt) {
         $o = self::opt();
-        if (!$o['weiterlesen'] || !is_singular('post') || !in_the_loop() || !is_main_query()) return $inhalt;
+        if (!$o['weiterlesen'] || !is_singular() || !self::ist_artikel(get_queried_object_id()) || !in_the_loop() || !is_main_query()) return $inhalt;
         $id = get_the_ID();
         if (get_post_meta($id, '_ab1_wl_modus', true) === 'aus') return $inhalt;
         $w = self::auswahl($id);
@@ -573,7 +592,7 @@ JS;
 
     public static function popup_ausgeben() {
         $o = self::opt();
-        if (!$o['popup'] || !is_singular('post')) return;
+        if (!$o['popup'] || !is_singular() || !self::ist_artikel(get_queried_object_id())) return;
         $id = get_the_ID();
         if (preg_match('/(' . self::SEITEN_OHNE_POPUP . ')/i', (string) get_post_field('post_name', $id))) return;
         $v = self::popup_inhalte($id);
@@ -713,7 +732,7 @@ JS;
     /* ---------- Admin ---------- */
 
     public static function metabox() {
-        add_meta_box('ab1_wl', 'Weiterlesen (1AB)', array(__CLASS__, 'metabox_html'), 'post', 'side');
+        add_meta_box('ab1_wl', 'Weiterlesen (1AB)', array(__CLASS__, 'metabox_html'), self::artikel_typen(), 'side');
     }
     public static function metabox_html($post) {
         wp_nonce_field('ab1_wl_mb', 'ab1_wl_mb_n');
@@ -842,7 +861,7 @@ JS;
         list($v, $quelle) = self::besucher();
         $out = array(); $kat = array();
         foreach ($v as $id => $aufrufe) {
-            if (get_post_type($id) !== 'post' || get_post_status($id) !== 'publish') continue;
+            if (!self::ist_artikel($id) || get_post_status($id) !== 'publish') continue;
             $i = self::info($id);
             if ($i['noindex'] || self::push_gesperrt($id)) continue;
             $k = $i['kat'] ? $i['kat'][0] : 0;
@@ -852,8 +871,8 @@ JS;
             if (count($out) >= $n) break;
         }
         if (count($out) < $n) { // Notbehelf: neueste Artikel, wenn noch keine Zahlen da sind
-            $ids = get_posts(array('numberposts' => $n * 3, 'fields' => 'ids', 'post_status' => 'publish'));
-            foreach ($ids as $id) { if (count($out) >= $n) break; if (!in_array($id, array_column($out, 'id'), true)) $out[] = array('id' => $id, 'aufrufe' => 0); }
+            $ids = get_posts(array('numberposts' => $n * 3, 'fields' => 'ids', 'post_status' => 'publish', 'post_type' => self::artikel_typen()));
+            foreach ($ids as $id) { if (count($out) >= $n) break; if (!self::ist_artikel($id)) continue; if (!in_array($id, array_column($out, 'id'), true)) $out[] = array('id' => $id, 'aufrufe' => 0); }
         }
         return array($out, $quelle);
     }
