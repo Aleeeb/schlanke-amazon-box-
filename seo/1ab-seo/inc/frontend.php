@@ -100,15 +100,20 @@ function ab_seo_autorenbox( $inhalt ) {
 	if ( ! ab_seo_ist_artikel() || ! in_the_loop() || ! is_main_query() ) {
 		return $inhalt;
 	}
-	$p    = ab_seo_profil();
-	$seite = get_page_by_path( $p['autor_seite'] );
-	$link  = $seite ? get_permalink( $seite ) : '';
-	$logo  = (int) get_theme_mod( 'custom_logo' );
-	$bild  = $logo ? wp_get_attachment_image( $logo, 'thumbnail', false, array( 'class' => 'ab-autor__bild', 'loading' => 'lazy' ) ) : '';
+	$a     = ab_seo_autor_daten( (int) get_post_field( 'post_author', get_the_ID() ) );
+	$bild  = '';
+	$klasse = 'ab-autor__bild';
+	if ( $a['bild_id'] ) {
+		$bild   = wp_get_attachment_image( $a['bild_id'], 'medium', false, array( 'class' => 'ab-autor__bild ab-autor__bild--foto', 'loading' => 'lazy', 'alt' => $a['name'] ) );
+		$klasse = 'ab-autor__bild ab-autor__bild--foto';
+	} else {
+		$logo = (int) get_theme_mod( 'custom_logo' );
+		$bild = $logo ? wp_get_attachment_image( $logo, 'thumbnail', false, array( 'class' => $klasse, 'loading' => 'lazy' ) ) : '';
+	}
 	$mehr  = ab_seo_ist_deutsch() ? 'Mehr über mich' : 'More about me';
 	$titel = ab_seo_ist_deutsch() ? 'Über den Autor' : 'About the author';
-	$box   = '<aside class="ab-autor" aria-label="' . esc_attr( $titel ) . '"><div class="ab-autor__medium">' . $bild . '</div><div class="ab-autor__text"><p class="ab-autor__kopf">' . esc_html( $titel ) . '</p><p class="ab-autor__name">' . esc_html( $p['autor'] ) . '</p><p>' . esc_html( $p['autor_text'] ) . '</p>'
-		. ( $link ? '<p><a class="ab-btn ab-btn--sekundaer" href="' . esc_url( $link ) . '">' . esc_html( $mehr ) . '</a></p>' : '' ) . '</div></aside>';
+	$box   = '<aside class="ab-autor" aria-label="' . esc_attr( $titel ) . '"><div class="ab-autor__medium">' . $bild . '</div><div class="ab-autor__text"><p class="ab-autor__kopf">' . esc_html( $titel ) . '</p><p class="ab-autor__name">' . esc_html( $a['name'] ) . '</p>' . wpautop( esc_html( $a['text'] ) )
+		. ( $a['link'] ? '<p><a class="ab-btn ab-btn--sekundaer" href="' . esc_url( $a['link'] ) . '">' . esc_html( $mehr ) . '</a></p>' : '' ) . '</div></aside>';
 	return $inhalt . $box;
 }
 add_filter( 'the_content', 'ab_seo_autorenbox', 30 );

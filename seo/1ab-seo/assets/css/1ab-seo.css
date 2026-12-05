@@ -45,6 +45,7 @@
 .comment-form textarea,.comment-form input[type=text],.comment-form input[type=email]{width:100%;padding:.7em .9em;border:1px solid var(--th-linie,#e2dccf);border-radius:12px;background:#fff;font:inherit}
 .comment-form textarea:focus,.comment-form input:focus{outline:2px solid var(--th-leit,#1d6b4a);outline-offset:1px}
 .comment-form .submit{cursor:pointer}
+
 /* Quellen als Fußnoten */
 .ab-fn{font-size:.7em;line-height:0;vertical-align:super;white-space:nowrap;margin-left:1px}
 .ab-fn__link{color:var(--th-leit,#1d6b4a);text-decoration:none;font-weight:700;padding:0 1px}
@@ -58,3 +59,6 @@
 .ab-org__logobox{display:flex;align-items:center;justify-content:center;height:70px;margin-bottom:.4rem;background:#fff;border-radius:10px;padding:6px}
 .ab-org__logo{max-height:58px;width:auto;max-width:100%;object-fit:contain}
 .ab-hinweis--klein{font-size:.78rem}
+/* Autorenfoto */
+.ab-autor__bild--foto{border-radius:50%;object-fit:cover;aspect-ratio:1/1;width:96px;height:96px}
+.ab-autor__text p{margin:.4em 0}

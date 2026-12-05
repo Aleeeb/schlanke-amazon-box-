@@ -318,6 +318,7 @@ add_action(
 	'admin_init',
 	function () {
 		register_setting( 'ab_seo', 'ab_seo_social', array( 'sanitize_callback' => 'sanitize_textarea_field' ) );
+		register_setting( 'ab_seo', 'ab_seo_og_bild', array( 'sanitize_callback' => 'absint' ) );
 	}
 );
 
@@ -325,18 +326,35 @@ function ab_seo_einstellungen() {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		return;
 	}
+	if ( isset( $_POST['ab_seo_sb'] ) && check_admin_referer( 'ab_seo_sb', '_wpnonce_sb' ) && function_exists( 'ab_seo_seitenleiste_setzen' ) ) {
+		echo '<div class="notice notice-success"><p>' . esc_html( ab_seo_seitenleiste_setzen() ) . '</p></div>';
+	}
+	if ( isset( $_POST['ab_seo_robots'] ) && check_admin_referer( 'ab_seo_robots' ) ) {
+		echo '<div class="notice notice-info"><p>' . esc_html( ab_seo_robots_sichern() ) . '</p></div>';
+	}
+	if ( ab_seo_robots_dateien() ) {
+		echo '<div class="notice notice-warning"><p>Im Hauptordner liegt eine echte <code>robots.txt</code>. Sie verdeckt die von WordPress (mit Sitemap-Zeile). <form method="post" style="display:inline">';
+		wp_nonce_field( 'ab_seo_robots' );
+		echo '<button class="button" name="ab_seo_robots" value="1">Alte robots.txt sichern und ersetzen</button></form></p></div>';
+	}
 	if ( isset( $_POST['ab_seo_neu'] ) && check_admin_referer( 'ab_seo_neu' ) ) {
 		ab_seo_einrichten();
 		echo '<div class="notice notice-success"><p>Einrichtung angewendet: Menüs, Logo, Seitenleiste, Fußzeile.</p></div>';
 	}
 	echo '<div class="wrap"><h1>1AB SEO &amp; Social</h1>';
+	echo '<p class="description">Pfad: ' . esc_html( ABSPATH ) . ' · Dokumentenstamm: ' . esc_html( isset( $_SERVER['DOCUMENT_ROOT'] ) ? wp_unslash( $_SERVER['DOCUMENT_ROOT'] ) : '?' ) . '</p>'; // phpcs:ignore WordPress.Security
 	echo '<form method="post" action="options.php">';
 	settings_fields( 'ab_seo' );
 	echo '<h2>Weitere Social-Profile</h2><p>Eine Adresse je Zeile im Format <code>Name|https://…</code>. Sie erscheinen im Widget „Social links“ und im Schema (sameAs).</p>';
 	echo '<textarea name="ab_seo_social" rows="6" class="large-text code">' . esc_textarea( (string) get_option( 'ab_seo_social', '' ) ) . '</textarea>';
+	echo '<h2>Standardbild zum Teilen</h2><p>Nummer eines Bildes aus der Mediathek. Es erscheint bei Facebook, WhatsApp und in der Suche, wenn eine Seite kein Beitragsbild hat. Leer = Logo.</p>';
+	echo '<input type="number" min="0" name="ab_seo_og_bild" value="' . esc_attr( (string) get_option( 'ab_seo_og_bild', '' ) ) . '" class="regular-text">';
 	submit_button();
-	echo '</form><hr><form method="post">';
+	echo '</form><hr><h2>Prüfen</h2><p><a href="' . esc_url( home_url( '/wp-sitemap.xml' ) ) . '" target="_blank" rel="noopener">Sitemap</a> · <a href="' . esc_url( home_url( '/llms.txt' ) ) . '" target="_blank" rel="noopener">llms.txt</a> · <a href="' . esc_url( home_url( '/robots.txt' ) ) . '" target="_blank" rel="noopener">robots.txt</a></p><hr><form method="post">';
 	wp_nonce_field( 'ab_seo_neu' );
-	echo '<h2>Einrichtung</h2><p>Baut Hauptmenü, Fußmenü, Logo, Seitenleiste und Fußzeilen-Widgets neu auf (überschreibt die Widgets dieser Bereiche).</p>';
+	echo '<h2>Seitenleiste</h2><p>Baut die Seitenleiste neu auf: Suche, Themenlisten (Soforthilfe, Methoden, Arten, Helfer, Mythen, Verhalten, Gesundheit), zwei Produkt-Widgets mit Rotation, Hinweis und Naturschutz. Die Fußzeile bleibt unberührt.</p>';
+	echo '<p><button class="button button-primary" name="ab_seo_sb" value="1" formaction="">Seitenleiste einrichten</button></p>';
+	echo '<input type="hidden" name="_wpnonce_sb" value="' . esc_attr( wp_create_nonce( 'ab_seo_sb' ) ) . '">';
+	echo '<h2>Einrichtung</h2><p>Baut Hauptmenü, Fußmenü, Logo, Seitenleiste und Fußzeilen-Widgets neu auf (überschreibt die Widgets dieser Bereiche; danach „Seitenleiste einrichten“ erneut drücken).</p>';
 	echo '<p><button class="button button-secondary" name="ab_seo_neu" value="1">Einrichtung erneut anwenden</button></p></form></div>';
 }
