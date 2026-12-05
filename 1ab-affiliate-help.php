@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.94.1
+ * Version: 0.94.2
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.94.1';
+    const VERSION = '0.94.2';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -9332,8 +9332,9 @@ JS;
         }
         usort($zb, fn($a, $b) => [$b['seiten'], $b['n']] <=> [$a['seiten'], $a['n']]);
         $hinten = (array) get_option('sab_austausch_hinten', []);   // vom Nutzer ans Ende geschoben
-        $zh = array_values(array_filter(array_merge($zb, $zr), fn($z_) => isset($hinten[(string) $z_['alt']])));
-        $zb = array_values(array_filter($zb, fn($z_) => !isset($hinten[(string) $z_['alt']]))); $zr = array_values(array_filter($zr, fn($z_) => !isset($hinten[(string) $z_['alt']])));
+        // 0.94.2: Produkte ohne Bild bleiben immer vorn in „Dringend tauschen“, auch wenn sie früher ans Ende geschoben wurden (Besucher sehen dort kein Bild)
+        $zh = array_values(array_filter($zr, fn($z_) => isset($hinten[(string) $z_['alt']])));
+        $zr = array_values(array_filter($zr, fn($z_) => !isset($hinten[(string) $z_['alt']])));
         $zeilen = array_merge($zb, $zr, $zh); $nb = count($zb); $nvorn = count($zb) + count($zr);
         $schwelle = (int) get_option('sab_auto_schwelle', 55); $ladeLimit = min(60, $nb + 10);
         $h .= self::austausch_skript($d, $trotz, $namen, $land);
@@ -9348,10 +9349,12 @@ JS;
         $h .= '<!--SAB_H-->';
         $h .= '<p class="description">Vor jeder Austauschrunde sucht die Mac-Sitzung zu jedem Produkt bei Amazon nach dem Titel und trägt die besten Treffer mit Score und Provision unten ein (Quelle „Amazon-Suche“).</p>';
         $h .= '<!--/SAB_H-->';
+        $pos = 0;   // 0.94.2: Position in der Liste für die Zwischenüberschriften (zählt auch Produkte ohne Karte); $zaehler zählt nur gezeigte Karten
         foreach ($zeilen as $z) {
+            $pos++;
             if ($nb > 0 && !$kopf_a) { $kopf_a = true; $h .= '<h3 style="margin:18px 0 6px;color:#8a1f1f">Dringend tauschen: Produkte ohne Bild (' . (int) $nb . '), zuerst die auf den meisten Seiten</h3><p class="description">Hier bekommen Besucher kein Bild. Oben stehen die Produkte, die auf vielen Seiten vorkommen.</p>'; }
-            if ($nb > 0 && $zaehler === $nb && $nvorn > $nb && !$kopf_b) { $kopf_b = true; $h .= '<h3 style="margin:22px 0 6px">Weitere Produkte zu tauschen</h3>'; }
-            if ($zh && $zaehler === $nvorn && !$kopf_c) { $kopf_c = true; $h .= '<h3 style="margin:22px 0 6px;color:#555">Ans Ende geschoben (' . count($zh) . ')</h3><p class="description">Diese Produkte hast du zurückgestellt. Mit „Wieder nach vorn“ stehen sie wieder in der Reihenfolge oben.</p>'; }
+            if ($nb > 0 && $pos > $nb && $nvorn > $nb && !$kopf_b) { $kopf_b = true; $h .= '<h3 style="margin:22px 0 6px">Weitere Produkte zu tauschen</h3>'; }
+            if ($zh && $pos > $nvorn && !$kopf_c) { $kopf_c = true; $h .= '<h3 style="margin:22px 0 6px;color:#555">Ans Ende geschoben (' . count($zh) . ')</h3><p class="description">Diese Produkte hast du zurückgestellt. Mit „Wieder nach vorn“ stehen sie wieder in der Reihenfolge oben.</p>'; }
             if (++$zaehler > $ladeLimit) { $h .= '<p class="description">… und ' . (count($zeilen) - $ladeLimit) . ' weitere (erst diese erledigen).</p>'; break; }
             self::$tk_sammeln = true; $kh = self::austausch_karte_html($z, $d, $trotz, $namen, $land, $fund, $lq, $ohneVorschlag); self::$tk_sammeln = false;
             if ($kh === '') { $zaehler--; } else { $h .= $kh; }
