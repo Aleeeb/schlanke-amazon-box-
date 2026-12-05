@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.94.2
+ * Version: 0.95.0
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.94.2';
+    const VERSION = '0.95.0';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -87,6 +87,8 @@ final class SAB {
         add_shortcode('amz_karte',   [__CLASS__, 'sc_karte']);
         add_shortcode('amz_hinweis', [__CLASS__, 'sc_hinweis']);
         add_shortcode('amz_widget',  [__CLASS__, 'sc_widget']);
+        add_action('dynamic_sidebar_before', [__CLASS__, 'leiste_an']);    // Bücher und Rotation konkurrieren nur in der Seitenleiste
+        add_action('dynamic_sidebar_after',  [__CLASS__, 'leiste_aus']);
         add_shortcode('amz_startseite', [__CLASS__, 'sc_startseite']);
         add_shortcode('aawp',        [__CLASS__, 'sc_aawp']);
         add_shortcode('amazon',      [__CLASS__, 'sc_aawp']);   // Alias wie bei AAWP (AAWP gewinnt, solange es aktiv ist)
@@ -10089,6 +10091,20 @@ JS;
      * [amz_widget typ="liste" titel="Beliebt diese Woche"]Text|https://…  (eine Zeile je Eintrag, Link ist optional)[/amz_widget]
      * Buch-Karte: Bild und Knopf sind EIN Affiliate-Link (das Bild ist kein eigener Link, der Knopf deckt die ganze Karte ab).
      */
+    /** Wird gerade eine Seitenleiste ausgegeben? Und steht die Rotation auf dieser Seite schon? */
+    private static bool $in_leiste = false;
+    private static bool $rot_fertig = false;
+    public static function leiste_an(): void { self::$in_leiste = true; }
+    public static function leiste_aus(): void { self::$in_leiste = false; }
+
+    /** Bücher-Widgets der Seitenleiste mit der Rotation zusammenlegen? Ohne eigene Einstellung an, sobald die Rotation im Reiter eingerichtet wurde. */
+    public static function rot_buecher_an(): bool {
+        $o = get_option('sab_rot_buecher', null);
+        if ($o === '1' || $o === '0') { return $o === '1'; }
+        return (array) get_option('sab_rot_fest', []) !== [] || get_option('sab_rot_top', null) !== null;
+    }
+    private static function rot_buch_gew(): int { return max(1, min(9, (int) get_option('sab_rot_buch_gew', 1))); }
+
     /** Feste Plätze der Rotation aus den Einstellungen (Reiter „Rotation“), nach Position. @return array<int,array{asin:string,gew:int,pos:int,marke:string,titel:string,text:string,knopf:string}> */
     private static function rot_fest(): array {
         $out = [];
@@ -10230,6 +10246,8 @@ JS;
         if (!$fest) { $h .= '<tr><td colspan="6"><em>Noch kein fester Platz.</em></td></tr>'; }
         $h .= '</tbody></table><p><label>Produkt hinzufügen (ASIN oder Amazon-Link): <input type="text" name="rot_neu" style="width:320px"></label> <label>Gewicht <select name="rot_neu_gew">' . implode('', array_map(fn($g) => '<option' . ($g === 3 ? ' selected' : '') . '>' . $g . '</option>', range(1, 9))) . '</select></label></p>';
         $h .= '<p><label>Automatische Top-Produkte: <input type="number" min="0" max="10" name="rot_top" value="' . $ntop . '" style="width:60px"></label> <label>aus den Klicks der letzten <input type="number" min="7" max="90" name="rot_tage" value="' . $tage . '" style="width:60px"> Tage</label> <span class="description">Gewicht 3 heißt: dreimal so oft wie ein automatisches Produkt (Gewicht 1).</span></p>';
+        $h .= '<h3>Bücher aus der Seitenleiste</h3><p><label><input type="hidden" name="rot_buecher" value="0"><input type="checkbox" name="rot_buecher" value="1"' . (self::rot_buecher_an() ? ' checked' : '') . '> Bücher-Widget der Seitenleiste mit der Rotation zusammenlegen</label> <label>Gewicht der Bücher <select name="rot_buch_gew">' . implode('', array_map(fn($g) => '<option' . ($g === self::rot_buch_gew() ? ' selected' : '') . '>' . $g . '</option>', range(1, 9))) . '</select></label></p>'
+            . '<p class="description" style="max-width:860px">Dann zeigt das Bücher-Widget (<code>[amz_widget typ="buch" …]</code>, samt den Büchern aus seinem Widget-Test) an seinem Platz abwechselnd ein Buch oder ein Produkt aus dieser Rotation. Bücher behalten ihre Texte, den Thalia-Link und den Hinweis. Klicks zählen dann für die Rotation, nicht mehr für den Widget-Test der Bücher. Ein zusätzliches Rotations-Widget auf derselben Seite bleibt leer, damit nichts doppelt erscheint. Gewicht 1 heißt: so oft wie ein automatisches Top-Produkt.</p>';
         $h .= '<p><button class="button button-primary">Speichern</button></p></form>';
         $h .= '<h3>Automatisch gewählte Top-Produkte (aktuell)</h3>';
         if ($top) {
@@ -10285,6 +10303,8 @@ JS;
         usort($neu, fn($x, $y) => $x['pos'] <=> $y['pos']); foreach ($neu as $i => $f) { $neu[$i]['pos'] = $i + 1; }
         update_option('sab_rot_fest', $neu, false);
         update_option('sab_rot_top', max(0, min(10, (int) ($_POST['rot_top'] ?? 5))), false);
+        if (isset($_POST['rot_buecher'])) { update_option('sab_rot_buecher', ($_POST['rot_buecher'] === '1') ? '1' : '0', false); }
+        if (isset($_POST['rot_buch_gew'])) { update_option('sab_rot_buch_gew', max(1, min(9, (int) $_POST['rot_buch_gew'])), false); }
         update_option('sab_rot_tage', max(7, min(90, (int) ($_POST['rot_tage'] ?? 30))), false);
         foreach ([7, 30, 60, 90] as $t) { delete_transient('sab_rot_top_' . $t); }
         return $msg;
@@ -10323,8 +10343,13 @@ JS;
      * Besucher sehen zufällig eines (feste Produkte öfter), Crawler und Roboter immer nur das Produkt des Tages (ein Link, wechselt täglich).
      * [amz_widget typ="rotation" asins="B0..,B0.." top="5" gewicht="3" marke="Empfehlung"]optional je Zeile: ASIN | Etikett | Titel | Text | Knopf[/amz_widget]; höchstens 10 Plätze.
      */
-    private static function rot_widget_html(array $a, string $inhalt): string {
-        $land = self::land((string) $a['land']); $slots = []; $fest = max(1, min(9, (int) ($a['gewicht'] !== '' ? $a['gewicht'] : 3)));
+    private static function rot_widget_html(array $a, string $inhalt, array $buecher = []): string {
+        if (self::$rot_fertig) { return ''; }   // nur eine Rotation je Seite (z. B. schon mit den Büchern zusammengelegt)
+        $land = self::land((string) $a['land']); $slots = [];
+        foreach ($buecher as $b) {   // Bücher aus dem Bücher-Widget: eigene Texte, Thalia-Link und Hinweis bleiben erhalten
+            $ba = self::asin((string) ($b['asin'] ?? '')); if (strlen($ba) !== 10 || isset($slots[$ba])) { continue; }
+            $slots[$ba] = ['asin' => $ba, 'gew' => self::rot_buch_gew(), 'atts' => $b, 'marke' => '', 'titel' => '', 'text' => '', 'knopf' => ''];
+        } $fest = max(1, min(9, (int) ($a['gewicht'] !== '' ? $a['gewicht'] : 3)));
         $zeilen = [];
         foreach (preg_split('/\R/', trim(strip_tags($inhalt))) as $z) {
             $t = array_map('trim', explode('|', $z)); $as = self::asin($t[0] ?? '');
@@ -10339,7 +10364,7 @@ JS;
         }
         $liste = array_merge(preg_split('/[\s,;]+/', (string) $a['asins'], -1, PREG_SPLIT_NO_EMPTY) ?: [], array_keys($zeilen));
         foreach ($liste as $r) {
-            $as = self::getauscht(self::asin((string) $r)); if (strlen($as) !== 10 || isset($slots[$as])) { continue; }
+            $as = self::getauscht(self::asin((string) $r)); if (strlen($as) !== 10 || isset($slots[$as]) || in_array($as, $sperre, true)) { continue; }
             $z_ = $zeilen[self::asin((string) $r)] ?? []; $slots[$as] = ['asin' => $as, 'gew' => max(1, min(9, (int) ($z_['gew'] ?? $fest)))] + $z_ + ['marke' => '', 'titel' => '', 'text' => '', 'knopf' => ''];
             if ($slots[$as]['marke'] === '') { $slots[$as]['marke'] = (string) $a['marke']; }
         }
@@ -10353,11 +10378,13 @@ JS;
         self::$ab_in = true;
         foreach ($slots as $i => $sl) {
             $v = chr(65 + $i); self::$ab_ctx = ['slot' => 'wr-' . $id, 'var' => $v];
-            $h = self::sc_widget(['typ' => 'buch', 'asin' => $sl['asin'], 'land' => $land, 'marke' => $sl['marke'], 'titel' => $sl['titel'], 'text' => $sl['text'], 'knopf' => $sl['knopf'], 'tag' => $a['tag']]);
+            $h = isset($sl['atts']) ? self::sc_widget(['typ' => 'buch'] + (array) $sl['atts'])
+                : self::sc_widget(['typ' => 'buch', 'asin' => $sl['asin'], 'land' => $land, 'marke' => $sl['marke'], 'titel' => $sl['titel'], 'text' => $sl['text'], 'knopf' => $sl['knopf'], 'tag' => $a['tag']]);
             if ($h !== '') { $panes[$v] = $h; $gew[$v] = $sl['gew']; }
         }
         self::$ab_ctx = null; self::$ab_in = false;
         if (!$panes) { return ''; }
+        self::$rot_fertig = true;
         $o = ++self::$ab_n; $ks = array_keys($panes); $tv = $ks[self::ab_tagesvariante(count($ks))]; $h = '';
         foreach ($panes as $v => $x) { $h .= $v === $tv ? '<div class="sab-rot-ep" data-v="' . $v . '" style="display:contents">' . $x . '</div>' : '<template data-v="' . $v . '">' . $x . '</template>'; }
         if (count($panes) < 2) { return '<div class="sab-rot" style="display:contents">' . $h . '</div>'; }
@@ -10365,6 +10392,21 @@ JS;
             . 'var vis=w.querySelector(".sab-rot-ep"),L=[vis].concat([].slice.call(w.querySelectorAll("template"))),s=0,k,i=0;for(k=0;k<L.length;k++){s+=W[L[k].getAttribute("data-v")]||1}var r=Math.random()*s;'
             . 'for(k=0;k<L.length;k++){r-=W[L[k].getAttribute("data-v")]||1;if(r<0){i=k;break}}if(f){for(k=0;k<L.length;k++){if(L[k].getAttribute("data-v")===f){i=k}}}'
             . 'if(i>0){var t=L[i],d=document.createElement("div");d.className="sab-rot-ep";d.setAttribute("data-v",t.getAttribute("data-v"));d.style.display="contents";d.appendChild(t.content.cloneNode(true));w.replaceChild(d,vis)}})(' . $o . ',' . wp_json_encode($gew) . ');</script>';
+    }
+
+    /** Bücher-Widget der Seitenleiste als Rotation: die Bücher (mit allen Büchern aus seinem Widget-Test) und die Produkte aus dem Reiter „Rotation“ wechseln sich in EINEM Platz ab. Crawler sehen nur eines pro Tag. */
+    private static function rot_mit_buechern(array $a): string {
+        $buecher = [$a]; $wz = self::ab_widget(self::asin((string) $a['asin']));
+        if ($wz) {
+            foreach (['b' => 'f', 'c' => 'fc'] as $k => $fk) {
+                if ($wz[$k] === '') { continue; }
+                $b = $a; $b['asin'] = $wz[$k]; $b['alt_text'] = ''; $b['alt_url'] = '';
+                foreach (['titel', 'text', 'marke', 'knopf'] as $f) { $b[$f] = (string) ($wz[$fk][$f] ?? ''); }
+                $buecher[] = $b;
+            }
+        }
+        $r = ['land' => $a['land'], 'asins' => '', 'top' => '', 'gewicht' => '', 'tage' => '', 'marke' => '', 'tag' => $a['tag']];
+        return self::rot_widget_html($r, '', $buecher);
     }
 
     public static function sc_widget($a, $inhalt = ''): string {
@@ -10389,6 +10431,9 @@ JS;
         }
         $land = self::land($a['land']); $asin = self::getauscht(self::asin($a['asin']));
         if (strlen($asin) !== 10) { return ''; }
+        if ($typ === 'buch' && self::$in_leiste && !self::$ab_in && !self::$ab_ctx && !self::$rot_fertig && self::rot_buecher_an()) {
+            $rh = self::rot_mit_buechern($a); if ($rh !== '') { return $css . $rh; }
+        }
         if (!self::$ab_in && !self::$ab_ctx && ($wz = self::ab_widget(self::asin($a['asin'])))) { $wh = self::ab_widget_html($a, $wz); if ($wh !== '') { return $css . $wh; } }
         if (!self::$ab_in && !self::$ab_ctx && ($bw = self::bewegung_test())) { $bh = self::bewegung_html($a, $bw); if ($bh !== '') { return $css . $bh; } }
         $bild = self::sc_bild(['asin' => $asin, 'land' => $land, 'tag' => $a['tag'], 'breite' => '240'], '');
