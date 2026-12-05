@@ -286,6 +286,7 @@ Filter `tierhilfe_bausteine` (einzelne erzwingen) und `tierhilfe_bausteine_buend
 | `fuss-wunsch.css` | 0,4 KB | Im Customizer (Footer) ist ein Schlusswunsch eingetragen: mittig, kursiv, unter dem Fußmenü |
 | `beitragsnav.css` | 1,4 KB | Einzelner Beitrag: „Entrada anterior / siguiente“ (`th-weiter`) als zwei helle Karten mit Pfeilen |
 | `fuss.css` | 0,9 KB | Immer (der Fuß steht überall): Links im Fuß einheitlich dezent unterstrichen, beim Zeigen weiß mit goldener Linie |
+| `kopf.css` | 1,5 KB | immer: Desktop-Kopfzeile, Menüpunkt mit Pfeil als eine Fläche, Such-Knopf kreisrund |
 | `oben.css` | 1,0 KB | Einstellung „Nach oben“-Knopf an (Standard): der Knopf `th-oben` (44 px, halbtransparent, unten rechts); Skript `js/th-oben.js` (eigene kleine Datei, nur wenn an) |
 | `seitenleiste.css` | 2,7 KB | Seitenleiste ist an: Aufbau der Spalte, mitlaufende Widgets und Handy-Auswahl (früher im Kern, dort Platz gespart), dazu weiße Karten mit weichem Schatten, Widget-Titel mit Farbstreifen, Pfeil-Listen, runde Suche (Farben aus `--th-leit`/`--th-akzent`) |
 | `favoriten.css` | 1,2 KB | Widget „Tierhilfe: Lieblingsartikel“ (`th-favoriten`) ist aktiv: kleine Vorschaubilder neben dem Titel |

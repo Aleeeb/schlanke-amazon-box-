@@ -127,6 +127,7 @@ function tierhilfe_bausteine() {
 		'favoriten'       => is_active_widget( false, false, 'tierhilfe_favoriten', true ) || ( tierhilfe_mix_aktiv() && (bool) tierhilfe_mix_top() ),
 		'fuss'            => true,
 		'oben'            => (bool) tierhilfe_wert( 'nach_oben' ),
+		'kopf'            => true,
 		'fuss-wunsch'     => '' !== trim( (string) tierhilfe_wert( 'fuss_wunsch' ) ),
 		'autorenbox'      => $einzeln && is_singular( 'post' ) && tierhilfe_wert( 'autorenbox' ),
 		'starbox'         => ( is_singular( 'post' ) && ( class_exists( 'ABH_Classes_ObjController' ) || defined( 'ABH_VERSION' ) ) ) || $finde( '/\[starbox|\babh_/' ),

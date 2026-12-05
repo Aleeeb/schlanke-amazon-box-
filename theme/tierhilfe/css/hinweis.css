@@ -16,7 +16,9 @@
 .uh-box .uh-stitle a{color:inherit;text-decoration:none}
 .uh-box .uh-stitle a:hover{text-decoration:underline;text-underline-offset:3px}
 .uh-box .uh-note{font-size:14px;line-height:1.55;color:#5b6170}
-.uh-box .uh-btns{display:grid;gap:8px;margin:14px 0 8px}
+.uh-box .uh-btns{grid-template-columns:minmax(0,1fr);display:grid;gap:8px;margin:14px 0 8px}
+/* Admin-Knöpfe des Affiliate-Plugins (nur angemeldet) umbrechen, damit sie die Spalte nicht dehnen. */
+.uh-box .uh-btns > span{flex-wrap:wrap;white-space:normal !important;min-width:0}
 .uh-box a.uh-btn{display:block;text-align:center;background:var(--uh-a);color:#fff;text-decoration:none;font-weight:600;font-size:14px;line-height:1.3;padding:10px 16px;border:1px solid var(--uh-a);border-radius:999px;box-shadow:none;transition:background .15s,box-shadow .15s,color .15s}
 .uh-box a.uh-btn::after{content:" \2192"}
 .uh-box a.uh-btn:hover{background:var(--uh-ah);border-color:var(--uh-ah);color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.15)}
