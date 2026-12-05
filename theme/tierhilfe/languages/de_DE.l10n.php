@@ -178,6 +178,7 @@ return array(
 		'Video file MP4 (silent, 10–20 s, ideally ≤ 2 MB)' => 'Videodatei MP4 (stumm, 10–20 s, am besten ≤ 2 MB)',
 		'Second video MP4 (optional; one video is picked at random per visit, only that one loads)' => 'Zweites Video MP4 (optional; pro Besuch wird zufällig ein Video gewählt, nur dieses lädt)',
 		'Third video MP4 (optional, random like the second)' => 'Drittes Video MP4 (optional, zufällig wie das zweite)',
+		'Footer video: the footer shows one of the other videos (needs at least two; loads only when the footer comes near)' => 'Video im Fuß: Der Fußbereich zeigt eines der anderen Videos (mindestens zwei nötig; lädt erst, wenn der Fuß näherkommt)',
 		'Video file WebM (optional, often smaller; browsers that can play it take it first)' => 'Videodatei WebM (optional, oft kleiner; Browser, die es können, nehmen sie zuerst)',
 		'Video only from this screen width (px)'           => 'Video erst ab dieser Bildschirmbreite (px)',
 		'Warm serif (system fonts, no download)'           => 'Warme Serifenschrift (Systemschriften, kein Download)',

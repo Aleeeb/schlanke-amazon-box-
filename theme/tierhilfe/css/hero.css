@@ -30,6 +30,15 @@
 .th-hero__pause[aria-pressed="true"]::before{width:0;height:0;border-style:solid;border-width:8px 0 8px 13px;border-color:transparent transparent transparent #fff;margin-left:4px}
 .th-welle--hero{bottom:-1px;fill:var(--th-hintergrund)}
 
+/* Video im Fuß (Option „Video im Fuß“, footer.php): js/th-video.js legt es erst an, wenn der Fuß näherkommt,
+   und nimmt eines der anderen Hero-Videos. Abdunklung in der Fußfarbe, damit die Schrift gut lesbar bleibt. */
+.th-fuss--video{isolation:isolate}
+.th-fuss__film{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.th-fuss__video{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;opacity:0;transition:opacity 1.2s ease-out}
+.th-fuss.ist-video .th-fuss__video{opacity:1}
+.th-fuss__film::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,color-mix(in srgb,var(--th-fuss) 66%,transparent),color-mix(in srgb,var(--th-fuss) 84%,transparent) 55%,var(--th-fuss) 100%)}
+.th-fuss__pause{top:1.25rem;bottom:auto}
+
 @media (prefers-reduced-motion: reduce) {
-	.th-hero__video,.th-hero__pause{display:none}
+	.th-hero__video,.th-hero__pause,.th-fuss__film{display:none}
 }

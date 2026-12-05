@@ -5,6 +5,7 @@
  * Aufgabe: schließt <main>, zeigt 1–4 Widget-Spalten (footer-1 bis footer-4), das Footer-Menü
  * und die Copyright-Zeile mit automatischem Jahr. Kein Theme-Hinweis.
  * Ersatz ohne Widgets: Seitenname und Untertitel.
+ * Video im Fuß (Option „hero_video_fuss“): js/th-video.js legt das Video erst an, wenn der Fuß näherkommt.
  *
  * @package Tierhilfe
  */
@@ -21,7 +22,8 @@ for ( $tierhilfe_i = 1; $tierhilfe_i <= $tierhilfe_spalten; $tierhilfe_i++ ) {
 }
 ?>
 </main>
-<footer class="th-fuss">
+<?php $tierhilfe_fuss_video = tierhilfe_fuss_video(); ?>
+<footer class="th-fuss<?php echo $tierhilfe_fuss_video ? ' th-fuss--video' : ''; ?>"<?php echo $tierhilfe_fuss_video ? ' data-th-fuss-video' : ''; ?>>
 	<?php tierhilfe_welle( 'th-welle--fuss' ); ?>
 	<div class="th-breit">
 		<?php if ( $tierhilfe_aktiv ) : ?>

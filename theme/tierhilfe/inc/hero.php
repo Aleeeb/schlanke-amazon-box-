@@ -68,6 +68,20 @@ function tierhilfe_hero_weitere_videos() {
 }
 
 /**
+ * Soll der Fuß ein Video zeigen? Nur auf Seiten mit Video-Kopf, wenn die Option an ist
+ * und es mindestens zwei Videos gibt (oben eins, unten ein anderes).
+ *
+ * @return bool
+ */
+function tierhilfe_fuss_video() {
+	if ( ! tierhilfe_wert( 'hero_video_fuss' ) || ! tierhilfe_hat_hero() ) {
+		return false;
+	}
+	$videos = tierhilfe_hero_videos();
+	return isset( $videos['mp4'] ) && (bool) tierhilfe_hero_weitere_videos();
+}
+
+/**
  * Video-Skript nur laden, wenn auf dieser Seite ein Hero mit Video steht.
  */
 function tierhilfe_hero_skript() {
