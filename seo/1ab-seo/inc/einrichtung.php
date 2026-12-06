@@ -311,9 +311,39 @@ function ab_seo_aktivierung() {
 add_action(
 	'admin_menu',
 	function () {
-		add_options_page( '1AB SEO & Social', '1AB SEO & Social', 'manage_options', 'ab-seo', 'ab_seo_einstellungen' );
+		// 0.7.0: Hauptmenü „1AB SEO“ in der Reihe der 1AB-Menüs (Affiliate 58, Statistik/Speed 58.5, Spamschutz 58.6); Ampel ist ein Reiter darin.
+		add_menu_page( '1AB SEO & Social', '1AB SEO', 'manage_options', 'ab-seo', 'ab_seo_haupt', 'dashicons-search', '58.7' );
 	}
 );
+
+/**
+ * Reiter-Leiste (Einstellungen / SEO-Ampel).
+ *
+ * @param string $aktiv 'einstellungen' oder 'ampel'.
+ */
+function ab_seo_reiter( $aktiv ) {
+	$r = array(
+		'einstellungen' => 'Einstellungen',
+		'ampel'         => 'SEO-Ampel und GEO-Check',
+	);
+	echo '<h2 class="nav-tab-wrapper" style="margin-bottom:12px">';
+	foreach ( $r as $k => $t ) {
+		echo '<a class="nav-tab' . ( $k === $aktiv ? ' nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=ab-seo&tab=' . $k ) ) . '">' . esc_html( $t ) . '</a>';
+	}
+	echo '</h2>';
+}
+
+/**
+ * Hauptseite: wählt den Reiter.
+ */
+function ab_seo_haupt() {
+	$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'einstellungen'; // phpcs:ignore WordPress.Security.NonceVerification
+	if ( 'ampel' === $tab && function_exists( 'ab_seo_ampel_seite' ) ) {
+		ab_seo_ampel_seite();
+	} else {
+		ab_seo_einstellungen();
+	}
+}
 add_action(
 	'admin_init',
 	function () {
@@ -347,6 +377,7 @@ function ab_seo_einstellungen() {
 		echo '<div class="notice notice-success"><p>Einrichtung angewendet: Menüs, Logo, Seitenleiste, Fußzeile.</p></div>';
 	}
 	echo '<div class="wrap"><h1>1AB SEO &amp; Social</h1>';
+	ab_seo_reiter( 'einstellungen' );
 	echo '<p class="description">Pfad: ' . esc_html( ABSPATH ) . ' · Dokumentenstamm: ' . esc_html( isset( $_SERVER['DOCUMENT_ROOT'] ) ? wp_unslash( $_SERVER['DOCUMENT_ROOT'] ) : '?' ) . '</p>'; // phpcs:ignore WordPress.Security
 	echo '<form method="post" action="options.php">';
 	settings_fields( 'ab_seo' );

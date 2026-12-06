@@ -650,13 +650,6 @@ function ab_seo_ampel_wertung( $eintraege, $gruppe = '' ) {
 	);
 }
 
-add_action(
-	'admin_menu',
-	function () {
-		add_options_page( 'SEO-Ampel', 'SEO-Ampel', 'manage_options', 'ab-seo-ampel', 'ab_seo_ampel_seite' );
-	}
-);
-
 /**
  * Die Admin-Seite.
  */
@@ -673,7 +666,8 @@ function ab_seo_ampel_seite() {
 		'gelb'  => array( '#b7791f', 'Gelb' ),
 		'rot'   => array( '#c0392b', 'Rot' ),
 	);
-	echo '<div class="wrap"><h1>SEO-Ampel und GEO-Check</h1>';
+	echo '<div class="wrap"><h1>1AB SEO &amp; Social</h1>';
+	ab_seo_reiter( 'ampel' );
 	echo '<p>Prüft nur lesend, ändert nichts. GEO heißt: Wie gut können KI-Suchen (ChatGPT, Perplexity, Google KI) die Seite finden und zitieren.</p>';
 	echo '<form method="post">';
 	wp_nonce_field( 'ab_seo_ampel', '_wpnonce_ampel' );
