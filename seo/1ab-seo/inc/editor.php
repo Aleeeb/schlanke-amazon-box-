@@ -196,9 +196,14 @@ function ab_seo_editor_js() {
 	});
 	try{
 		if(window.wp&&wp.data&&wp.data.subscribe){
-			var letzter='';
+			var letzter='',lslug=null;
 			wp.data.subscribe(function(){
 				var s=wp.data.select('core/editor');if(!s||!s.getEditedPostContent){return;}
+				var sl=s.getEditedPostAttribute?s.getEditedPostAttribute('slug'):null;
+				if(sl&&sl!==lslug){
+					if(lslug!==null){var f=document.getElementById('ab_seo_slug'),a=document.querySelector('input[name=ab_seo_slug_alt]');if(f){f.value=sl;}if(a){a.value=sl;}plan();}
+					lslug=sl;
+				}
 				var jetzt=postTitel()+'|'+s.getEditedPostContent().length;
 				if(jetzt!==letzter){letzter=jetzt;plan();}
 			});
