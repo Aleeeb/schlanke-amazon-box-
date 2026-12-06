@@ -38,7 +38,7 @@ function abmon_probe( $url ) {
 function abmon_notify( $subject, $body ) {
 	$to = abmon_mail();
 	if ( $to === '' ) { return false; }
-	return (bool) wp_mail( $to, '[1AB Speed] ' . $subject, $body );
+	return (bool) wp_mail( $to, '[1AB Speed & Care] ' . $subject, $body );
 }
 
 /** Alle Seiten prüfen und Zustände nachführen. $probe: Funktion zum Prüfen (für Tests austauschbar). */
@@ -102,7 +102,7 @@ function abmon_page() {
 		echo '<div class="notice notice-' . ( $ok ? 'success' : 'error' ) . '"><p>' . ( $ok ? 'Testmail verschickt an ' . esc_html( abmon_mail() ) . '.' : 'Testmail konnte nicht verschickt werden (keine gültige Adresse oder der Server versendet keine Mails).' ) . '</p></div>';
 	}
 	$st = (array) get_option( 'abmon_state', array() );
-	echo '<div class="wrap"><h1>Überwachung <small>1AB Speed v' . esc_html( ABSPEED_VER ) . '</small></h1>';
+	echo '<div class="wrap"><h1>Überwachung <small>1AB Speed &amp; Care v' . esc_html( ABSPEED_VER ) . '</small></h1>';
 	if ( function_exists( 'abspeed_update_box' ) ) { abspeed_update_box(); }
 	echo '<p>Diese Seite fragt alle 10 Minuten bei den unten eingetragenen Seiten an (nur Kopfzeile, wenige hundert Bytes). Nach zwei Fehlschlägen hintereinander kommt eine Mail, und eine weitere, wenn die Seite wieder läuft. Auf schneckenhilfe.de ist sie voreingestellt an (mit den 7 Seiten), auf allen anderen Seiten aus.</p>';
 	echo '<form method="post">'; wp_nonce_field( 'abmon_save' );

@@ -304,7 +304,7 @@ function abspeed_images_page() {
 	echo abspeed_img_btn( 'batch', 'Jetzt eine Portion umwandeln' ); // phpcs:ignore
 	echo abspeed_img_btn( 'rescan', 'Von vorn prüfen' ); // phpcs:ignore
 	echo abspeed_img_btn( 'selftest', 'Auslieferung prüfen' ); // phpcs:ignore
-	echo abspeed_img_btn( 'dropall', 'Alle WebP-/AVIF-Dateien löschen', 0, 'Alle von 1AB Speed erzeugten WebP- und AVIF-Dateien löschen? Die Originale bleiben unberührt.' ); // phpcs:ignore
+	echo abspeed_img_btn( 'dropall', 'Alle WebP-/AVIF-Dateien löschen', 0, 'Alle von 1AB Speed &amp; Care erzeugten WebP- und AVIF-Dateien löschen? Die Originale bleiben unberührt.' ); // phpcs:ignore
 	echo '</p>';
 
 	/* Bilder-Check */

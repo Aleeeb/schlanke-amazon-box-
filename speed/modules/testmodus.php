@@ -52,10 +52,10 @@ add_action( 'admin_bar_menu', 'abspeed_view_adminbar', 90 );
 function abspeed_view_adminbar( $bar ) {
 	if ( is_admin() || ! current_user_can( 'manage_options' ) || ! is_object( $bar ) ) { return; }
 	$m     = abspeed_view_mode();
-	$title = $m === 'off' ? '1AB Speed: AUS (Vergleich)' : ( abspeed_testmode_on() ? '1AB Speed: Testmodus' : '1AB Speed' );
+	$title = $m === 'off' ? '1AB Speed &amp; Care: AUS (Vergleich)' : ( abspeed_testmode_on() ? '1AB Speed &amp; Care: Testmodus' : '1AB Speed &amp; Care' );
 	$bar->add_node( array( 'id' => 'abspeed', 'title' => esc_html( $title ), 'href' => admin_url( 'admin.php?page=abspeed' ) ) );
 	$here = remove_query_arg( 'abspeed' );
-	$bar->add_node( array( 'parent' => 'abspeed', 'id' => 'abspeed-off', 'title' => 'Diese Seite ohne 1AB Speed ansehen', 'href' => add_query_arg( 'abspeed', 'off', $here ) ) );
+	$bar->add_node( array( 'parent' => 'abspeed', 'id' => 'abspeed-off', 'title' => 'Diese Seite ohne 1AB Speed &amp; Care ansehen', 'href' => add_query_arg( 'abspeed', 'off', $here ) ) );
 	$bar->add_node( array( 'parent' => 'abspeed', 'id' => 'abspeed-test', 'title' => 'Diese Seite mit allen Funktionen ansehen (Test)', 'href' => add_query_arg( 'abspeed', 'test', $here ) ) );
 	$bar->add_node( array( 'parent' => 'abspeed', 'id' => 'abspeed-norm', 'title' => 'Normale Ansicht', 'href' => $here ) );
 }

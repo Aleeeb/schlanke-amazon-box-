@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name: 1AB Speed
+ * Plugin Name: 1AB Speed & Care
  * Description: Schlankes Lazy Load für Bilder, Hintergrundbilder, Videos und Iframes (ersetzt a3 Lazy Load; YouTube-Klickvorschau ohne Datenabfrage vor dem Klick), Inline-CSS als Datei, Hauptbild vorladen, Bilder als WebP/AVIF (Reiter Bilder), Testmodus, Übersicht, Aufräumen, Auswertung mit Bilder-Check.
- * Version: 0.9.3
+ * Version: 0.9.4
  * Requires at least: 5.0
  * Requires PHP: 7.4
  * Author: 1AB
@@ -11,7 +11,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'ABSPEED_VER', '0.9.3' );
+define( 'ABSPEED_VER', '0.9.4' );
 define( 'ABSPEED_REPO', 'https://github.com/Aleeeb/schlanke-amazon-box-/' );
 define( 'ABSPEED_JSON', 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-1ab-speed.json' );
 
@@ -296,7 +296,7 @@ function abspeed_footer() {
 /* ---------- Admin ---------- */
 add_action( 'admin_menu', function () {
 	/* Ein Hauptmenü „1AB Speed“ (direkt unter „Affiliate Help“) mit Untermenüs Speed, Sicherung, Updates */
-	add_menu_page( '1AB Speed', '1AB Speed', 'manage_options', 'abspeed', 'abspeed_page', 'dashicons-performance', '58.5' );
+	add_menu_page( '1AB Speed & Care', '1AB Speed &amp; Care', 'manage_options', 'abspeed', 'abspeed_page', 'dashicons-performance', '58.5' );
 	add_submenu_page( 'abspeed', 'Speed', 'Speed', 'manage_options', 'abspeed', 'abspeed_page' );
 	add_submenu_page( 'abspeed', 'Updates', 'Updates', 'manage_options', 'abspeed-updates', function () { $_GET['tab'] = 'updates'; abspeed_page(); } );
 } );
@@ -342,7 +342,7 @@ function abspeed_page() {
 		wp_clear_scheduled_hook( 'abspeed_update_cron' );
 		if ( $mo !== 'off' ) { wp_schedule_single_event( time() + 60, 'abspeed_update_cron' ); }
 	}
-	echo '<div class="wrap"><h1>1AB Speed <small>v' . esc_html( ABSPEED_VER ) . '</small></h1><h2 class="nav-tab-wrapper">';
+	echo '<div class="wrap"><h1>1AB Speed &amp; Care <small>v' . esc_html( ABSPEED_VER ) . '</small></h1><h2 class="nav-tab-wrapper">';
 	if ( $has_dash ) { echo '<a class="nav-tab ' . ( $tab === 'dashboard' ? 'nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=abspeed' ) ) . '">Übersicht</a>'; }
 	echo '<a class="nav-tab ' . ( $tab === 'settings' ? 'nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=abspeed&tab=settings' ) ) . '">Einstellungen</a>';
 	if ( function_exists( 'abspeed_images_page' ) ) { echo '<a class="nav-tab ' . ( $tab === 'images' ? 'nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=abspeed&tab=images' ) ) . '">Bilder</a>'; }
@@ -380,13 +380,13 @@ function abspeed_settings_page() {
 	}
 	echo '<tr><th>Ausschluss-Klassen (Leerzeichen getrennt)</th><td><input type="text" class="regular-text" name="abspeed_options[exclude]" value="' . esc_attr( abspeed_opt( 'exclude' ) ) . '"><p class="description">Bilder mit <code>data-no-lazy</code> oder <code>data-skip-lazy</code> werden ebenfalls nie verzögert.</p></td></tr>';
 	echo '<tr><th>Ausschluss nach Dateiname/Adresse (Leerzeichen getrennt)</th><td><input type="text" class="regular-text" name="abspeed_options[exclude_src]" value="' . esc_attr( abspeed_opt( 'exclude_src' ) ) . '" placeholder="logo.png /banner/"></td></tr>';
-	echo '<tr><th>Seiten, auf denen 1AB Speed nichts verändert (Teil der Adresse, eine pro Zeile)</th><td><textarea class="regular-text" rows="3" name="abspeed_options[exclude_urls]" placeholder="/kontakt/">' . esc_textarea( abspeed_opt( 'exclude_urls' ) ) . '</textarea></td></tr>';
+	echo '<tr><th>Seiten, auf denen 1AB Speed &amp; Care nichts verändert (Teil der Adresse, eine pro Zeile)</th><td><textarea class="regular-text" rows="3" name="abspeed_options[exclude_urls]" placeholder="/kontakt/">' . esc_textarea( abspeed_opt( 'exclude_urls' ) ) . '</textarea></td></tr>';
 	echo '<tr><th>CSS: diese Style-Handles inline lassen</th><td><input type="text" class="regular-text" name="abspeed_options[css_skip]" value="' . esc_attr( abspeed_opt( 'css_skip' ) ) . '" placeholder="global-styles"><p class="description">Nur nötig, wenn nach dem Auslagern etwas anders aussieht (Handle steht in der Tabelle unten).</p></td></tr>';
 	echo '<tr><th>Skripte, die jQuery Migrate brauchen (Handles)</th><td><input type="text" class="regular-text" name="abspeed_options[jq_need]" value="' . esc_attr( abspeed_opt( 'jq_need' ) ) . '"><p class="description">Nur wenn nach dem Einschalten etwas nicht mehr geht (Fehler in der Browser-Konsole mit „jQuery.fn…“).</p></td></tr>';
 	echo '</table>';
 	/* Neu in 0.8 */
 	$rows2 = array(
-		'testmode'   => '<strong>Testmodus:</strong> die mit ⚗ markierten Funktionen wirken nur für angemeldete Admins (Besucher sehen alles wie vorher). Zum Prüfen oben in der Admin-Leiste „1AB Speed“ → Vergleich.',
+		'testmode'   => '<strong>Testmodus:</strong> die mit ⚗ markierten Funktionen wirken nur für angemeldete Admins (Besucher sehen alles wie vorher). Zum Prüfen oben in der Admin-Leiste „1AB Speed &amp; Care“ → Vergleich.',
 		'preload'    => '⚗ Hauptbild im Seitenkopf vorladen (genau das Bild mit hoher Priorität, mit seinen Größen; nichts wird doppelt geladen)',
 		'spec'       => '⚗ Links beim Draufzeigen vorab laden (WordPress 6.8+, nur Seite holen, ohne JavaScript – zählt in der Statistik nicht mit)',
 		'embeds'     => '⚗ Eigene Beiträge nicht mehr als Einbettung für fremde Seiten anbieten (spart wp-embed.js; YouTube & Co. im Beitrag gehen weiter)',
@@ -403,7 +403,7 @@ function abspeed_settings_page() {
 	echo '</table>';
 	submit_button();
 	echo '</form>';
-	if ( abspeed_a3_active() ) { echo '<p><strong>Hinweis:</strong> a3 Lazy Load ist noch aktiv. Bilder, Iframes und Hintergründe überlässt 1AB Speed solange a3 (kein doppeltes Verzögern); YouTube-Klickvorschau und Hauptbild-Priorität arbeiten zusätzlich. a3 Lazy Load kann jetzt deaktiviert werden – danach übernimmt 1AB Speed automatisch.</p>'; }
+	if ( abspeed_a3_active() ) { echo '<p><strong>Hinweis:</strong> a3 Lazy Load ist noch aktiv. Bilder, Iframes und Hintergründe überlässt 1AB Speed &amp; Care solange a3 (kein doppeltes Verzögern); YouTube-Klickvorschau und Hauptbild-Priorität arbeiten zusätzlich. a3 Lazy Load kann jetzt deaktiviert werden – danach übernimmt 1AB Speed &amp; Care automatisch.</p>'; }
 	if ( function_exists( 'abspeed_css_admin_box' ) ) { abspeed_css_admin_box(); }
 	echo '<p>Notaus: <code>define(\'ABSPEED_OFF\', true);</code> in wp-config.php.</p>';
 }
@@ -716,7 +716,7 @@ function abspeed_update_box() {
 	$err = (array) get_option( 'abspeed_upd_err', array() );
 	echo '<form method="post" action="' . esc_url( admin_url( 'admin.php?page=abspeed&tab=updates' ) ) . '" style="background:#fff;border-left:4px solid ' . ( $neu ? '#dba617' : '#00a32a' ) . ';padding:8px 12px;margin:10px 0;max-width:900px">';
 	wp_nonce_field( 'abspeed_install_now' );
-	echo '1AB Speed Version <strong>' . esc_html( ABSPEED_VER ) . '</strong>' . ( $neu ? ' – <strong>neu: ' . esc_html( $neu ) . '</strong>' : ' – aktuell' ) . ' <button class="button ' . ( $neu ? 'button-primary' : '' ) . '" name="abspeed_install_now" value="1">Jetzt aktualisieren</button>';
+	echo '1AB Speed &amp; Care Version <strong>' . esc_html( ABSPEED_VER ) . '</strong>' . ( $neu ? ' – <strong>neu: ' . esc_html( $neu ) . '</strong>' : ' – aktuell' ) . ' <button class="button ' . ( $neu ? 'button-primary' : '' ) . '" name="abspeed_install_now" value="1">Jetzt aktualisieren</button>';
 	echo ' <a class="button" href="' . esc_url( admin_url( 'admin.php?page=abspeed' ) ) . '">1AB-Dashboard</a> <a class="button" href="' . esc_url( admin_url( 'admin.php?page=abspeed-backup' ) ) . '">Sicherung</a> <a class="button" href="' . esc_url( admin_url( 'index.php' ) ) . '">WordPress-Dashboard</a>';
 	if ( ! empty( $err['msg'] ) ) { echo '<br><span style="color:#b32d2e">Letzter Versuch fehlgeschlagen (' . esc_html( $err['msg'] ) . '), nächster Versuch automatisch.</span>'; }
 	echo '</form>';

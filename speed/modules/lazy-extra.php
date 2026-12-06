@@ -187,5 +187,5 @@ function abspeed_a3_notice() {
 	if ( ! abspeed_a3_active() || ! current_user_can( 'activate_plugins' ) ) { return; }
 	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 	if ( $screen && ! in_array( $screen->id, array( 'dashboard', 'plugins', 'toplevel_page_abspeed' ), true ) ) { return; }
-	echo '<div class="notice notice-info"><p><strong>a3 Lazy Load kann jetzt deaktiviert werden.</strong> 1AB Speed übernimmt danach automatisch das verzögerte Laden von Bildern, Iframes, Videos, Gravataren und (wenn eingeschaltet) Hintergrundbildern – mit Ausnahmen und ohne das erste Bild zu bremsen. Solange a3 aktiv ist, hält sich 1AB Speed bei Bildern und Iframes zurück, damit nichts doppelt verzögert wird. <a href="' . esc_url( admin_url( 'plugins.php' ) ) . '">Zu den Plugins</a></p></div>';
+	echo '<div class="notice notice-info"><p><strong>a3 Lazy Load kann jetzt deaktiviert werden.</strong> 1AB Speed &amp; Care übernimmt danach automatisch das verzögerte Laden von Bildern, Iframes, Videos, Gravataren und (wenn eingeschaltet) Hintergrundbildern – mit Ausnahmen und ohne das erste Bild zu bremsen. Solange a3 aktiv ist, hält sich 1AB Speed &amp; Care bei Bildern und Iframes zurück, damit nichts doppelt verzögert wird. <a href="' . esc_url( admin_url( 'plugins.php' ) ) . '">Zu den Plugins</a></p></div>';
 }
