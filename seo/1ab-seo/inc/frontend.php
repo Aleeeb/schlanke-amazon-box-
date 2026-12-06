@@ -1,0 +1,219 @@
+<?php
+/**
+ * Frontend: Stylesheet, Autorenbox, Artikelkarten (Weiterführende Artikel), Kommentarfeld.
+ *
+ * @package AB_SEO
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Ist das ein Artikel (Beitrag oder Unterseite von „artikel“)?
+ *
+ * @return bool
+ */
+function ab_seo_ist_artikel() {
+	if ( ! is_singular( array( 'post', 'page' ) ) ) {
+		return false;
+	}
+	$p = get_post();
+	if ( ! $p ) {
+		return false;
+	}
+	if ( 'post' === $p->post_type ) {
+		return true;
+	}
+	if ( ! $p->post_parent ) {
+		return false;
+	}
+	$eltern = get_post( $p->post_parent );
+	return $eltern && in_array( $eltern->post_name, array( 'artikel', 'articles' ), true );
+}
+
+add_action(
+	'wp_enqueue_scripts',
+	function () {
+		wp_enqueue_style( 'ab-seo', AB_SEO_URL . 'assets/css/1ab-seo.css', array(), AB_SEO_VERSION );
+	}
+);
+
+/**
+ * Karte für einen Artikel: Bild, Titel, Kurztext.
+ *
+ * @param int $id Seiten-ID.
+ * @return string
+ */
+function ab_seo_karte( $id ) {
+	$bild = get_the_post_thumbnail( $id, 'medium', array( 'loading' => 'lazy', 'decoding' => 'async', 'class' => 'ab-karte__bild' ) );
+	$kurz = get_post_meta( $id, 'rh_description', true );
+	if ( ! $kurz ) {
+		$kurz = get_the_excerpt( $id );
+	}
+	$kurz = wp_trim_words( wp_strip_all_tags( (string) $kurz ), 22, '…' );
+	$mehr = ab_seo_ist_deutsch() ? 'Weiterlesen' : 'Read more';
+	return '<a class="ab-karte" href="' . esc_url( get_permalink( $id ) ) . '">'
+		. ( $bild ? '<span class="ab-karte__medium">' . $bild . '</span>' : '' )
+		. '<span class="ab-karte__text"><strong class="ab-karte__titel">' . esc_html( get_the_title( $id ) ) . '</strong>'
+		. ( $kurz ? '<span class="ab-karte__kurz">' . esc_html( $kurz ) . '</span>' : '' )
+		. '<span class="ab-karte__mehr">' . esc_html( $mehr ) . ' →</span></span></a>';
+}
+
+/**
+ * Wandelt die Liste unter „Weiterführende Artikel“ in Karten um.
+ *
+ * @param string $inhalt Inhalt.
+ * @return string
+ */
+function ab_seo_verlinkung_karten( $inhalt ) {
+	if ( ! is_singular() || ! in_the_loop() || ! is_main_query() ) {
+		return $inhalt;
+	}
+	return preg_replace_callback(
+		'~(<h2[^>]*id="(?:weiterfuehrende-artikel|further-reading|related-articles)"[^>]*>.*?</h2>\s*)<ul>(.*?)</ul>~s',
+		function ( $m ) {
+			preg_match_all( '~<a href="([^"]+)"[^>]*>(.*?)</a>~s', $m[2], $treffer, PREG_SET_ORDER );
+			$karten = '';
+			foreach ( $treffer as $t ) {
+				$id = url_to_postid( home_url( $t[1] ) );
+				if ( $id ) {
+					$karten .= ab_seo_karte( $id );
+				} else {
+					$karten .= '<a class="ab-karte ab-karte--schlicht" href="' . esc_url( $t[1] ) . '"><span class="ab-karte__text"><strong class="ab-karte__titel">' . wp_kses_post( $t[2] ) . '</strong></span></a>';
+				}
+			}
+			return $karten ? $m[1] . '<div class="ab-karten">' . $karten . '</div>' : $m[0];
+		},
+		$inhalt
+	);
+}
+add_filter( 'the_content', 'ab_seo_verlinkung_karten', 20 );
+
+/**
+ * Autorenbox am Ende jedes Artikels.
+ *
+ * @param string $inhalt Inhalt.
+ * @return string
+ */
+function ab_seo_autorenbox( $inhalt ) {
+	if ( ! ab_seo_ist_artikel() || ! in_the_loop() || ! is_main_query() ) {
+		return $inhalt;
+	}
+	$a     = ab_seo_autor_daten( (int) get_post_field( 'post_author', get_the_ID() ) );
+	$bild  = '';
+	$klasse = 'ab-autor__bild';
+	if ( $a['bild_id'] ) {
+		$bild   = wp_get_attachment_image( $a['bild_id'], 'medium', false, array( 'class' => 'ab-autor__bild ab-autor__bild--foto', 'loading' => 'lazy', 'alt' => $a['name'] ) );
+		$klasse = 'ab-autor__bild ab-autor__bild--foto';
+	} else {
+		$logo = (int) get_theme_mod( 'custom_logo' );
+		$bild = $logo ? wp_get_attachment_image( $logo, 'thumbnail', false, array( 'class' => $klasse, 'loading' => 'lazy' ) ) : '';
+	}
+	$mehr  = ab_seo_ist_deutsch() ? 'Mehr über mich' : 'More about me';
+	$titel = ab_seo_ist_deutsch() ? 'Über den Autor' : 'About the author';
+	$box   = '<aside class="ab-autor" aria-label="' . esc_attr( $titel ) . '"><div class="ab-autor__medium">' . $bild . '</div><div class="ab-autor__text"><p class="ab-autor__kopf">' . esc_html( $titel ) . '</p><p class="ab-autor__name">' . esc_html( $a['name'] ) . '</p>' . wpautop( esc_html( $a['text'] ) )
+		. ( $a['link'] ? '<p><a class="ab-btn ab-btn--sekundaer" href="' . esc_url( $a['link'] ) . '">' . esc_html( $mehr ) . '</a></p>' : '' ) . '</div></aside>';
+	return $inhalt . $box;
+}
+add_filter( 'the_content', 'ab_seo_autorenbox', 30 );
+
+/**
+ * Shortcode [ab_karten kategorie="praevention" anzahl="6"]: Artikelkarten.
+ */
+add_shortcode(
+	'ab_karten',
+	function ( $a ) {
+		$a    = shortcode_atts( array( 'kategorie' => '', 'anzahl' => 6, 'ids' => '' ), $a, 'ab_karten' );
+		$args = array( 'post_type' => 'page', 'posts_per_page' => max( 1, min( 24, (int) $a['anzahl'] ) ), 'orderby' => 'title', 'order' => 'ASC', 'fields' => 'ids' );
+		if ( $a['ids'] ) {
+			$args['post__in'] = array_map( 'intval', explode( ',', $a['ids'] ) );
+			$args['orderby']  = 'post__in';
+		} else {
+			$eltern = get_page_by_path( ab_seo_profil()['artikel_seite'] );
+			if ( $eltern ) {
+				$args['post_parent'] = $eltern->ID;
+			}
+			if ( $a['kategorie'] ) {
+				$args['category_name'] = sanitize_title( $a['kategorie'] );
+			}
+		}
+		$html = '';
+		foreach ( get_posts( $args ) as $id ) {
+			$html .= ab_seo_karte( $id );
+		}
+		return $html ? '<div class="ab-karten">' . $html . '</div>' : '';
+	}
+);
+
+/**
+ * Kommentarfeld freundlicher gestalten.
+ */
+add_filter(
+	'comment_form_defaults',
+	function ( $d ) {
+		$de = ab_seo_ist_deutsch();
+		$d['title_reply']          = $de ? 'Deine Erfahrung oder Frage' : 'Your experience or question';
+		$d['title_reply_to']       = $de ? 'Antworten an %s' : 'Reply to %s';
+		$d['label_submit']         = $de ? 'Kommentar senden' : 'Send comment';
+		$d['comment_notes_before'] = '<p class="ab-kommentar-hinweis">' . ( $de ? 'Schön, dass du mitdenkst. Bitte bleib freundlich und sachlich – Tipps zu Gift und Gewalt veröffentliche ich nicht. Deine E-Mail-Adresse wird nicht veröffentlicht.' : 'Thanks for joining in. Please stay kind and factual – tips involving poison or violence will not be published. Your email address will not be published.' ) . '</p>';
+		$d['class_submit']         = 'submit ab-btn ab-btn--primaer';
+		$d['comment_field']        = '<p class="comment-form-comment"><label for="comment">' . ( $de ? 'Dein Kommentar' : 'Your comment' ) . '</label><textarea id="comment" name="comment" cols="45" rows="6" maxlength="65525" required placeholder="' . esc_attr( $de ? 'Was beschäftigt dich? Wie leben deine Tiere oder Nachbarn mit Ratten und Mäusen?' : 'What is on your mind? How do you live with rats and mice?' ) . '"></textarea></p>';
+		return $d;
+	}
+);
+add_filter(
+	'comment_form_default_fields',
+	function ( $f ) {
+		unset( $f['url'], $f['cookies'] );
+		return $f;
+	}
+);
+
+/**
+ * Quellenangaben wie in wissenschaftlichen Texten: [S1] im Text wird zu einer kleinen verlinkten Hochzahl,
+ * die Quellenliste bekommt Nummern, Sprungmarken und anklickbare Adressen.
+ *
+ * @param string $inhalt Inhalt.
+ * @return string
+ */
+function ab_seo_fussnoten( $inhalt ) {
+	if ( ! is_singular() || ! in_the_loop() || ! is_main_query() || false === strpos( $inhalt, '[S' ) ) {
+		return $inhalt;
+	}
+	$teile = preg_split( '~(?=<h2[^>]*id="(?:quellen|sources|references)")~', $inhalt, 2 );
+	$text  = $teile[0];
+	$liste = isset( $teile[1] ) ? $teile[1] : '';
+
+	// Zusammenhängende Marken wie "[S1] [S9]" werden zu einer Hochzahl "1, 9".
+	$text = preg_replace_callback(
+		'~(?:\s*\[S\d+\])+~',
+		function ( $m ) {
+			preg_match_all( '~\[S(\d+)\]~', $m[0], $z );
+			$links = array();
+			foreach ( $z[1] as $n ) {
+				$links[] = '<a href="#quelle-s' . (int) $n . '" class="ab-fn__link" aria-label="Quelle ' . (int) $n . '">' . (int) $n . '</a>';
+			}
+			return '<sup class="ab-fn">' . implode( ', ', $links ) . '</sup>';
+		},
+		$text
+	);
+
+	$liste = preg_replace_callback(
+		'~<p>\[S(\d+)\]:\s*(.*?)</p>~s',
+		function ( $m ) {
+			$n    = (int) $m[1];
+			$txt  = preg_replace_callback(
+				'~(https?://[^\s<]+?)([.,;)]*)(?=\s|<|$| – )~',
+				function ( $u ) {
+					return '<a href="' . esc_url( $u[1] ) . '" rel="noopener" target="_blank">' . esc_html( $u[1] ) . '</a>' . $u[2];
+				},
+				$m[2]
+			);
+			return '<p class="ab-quelle" id="quelle-s' . $n . '"><span class="ab-quelle__nr">' . $n . '</span><span class="ab-quelle__text">' . $txt . ' <a class="ab-quelle__zurueck" href="#top" aria-label="Zurück zum Text" onclick="history.back();return false;">↩</a></span></p>';
+		},
+		$liste
+	);
+	return $text . $liste;
+}
+add_filter( 'the_content', 'ab_seo_fussnoten', 15 );

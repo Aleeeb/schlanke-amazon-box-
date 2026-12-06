@@ -1,0 +1,64 @@
+/* 1AB SEO & Social – Buttons, Karten, Autorenbox, Widgets. Nutzt die Farben des Themes Tierhilfe. */
+.ab-btn{display:inline-block;padding:.55em 1.1em;border-radius:999px;font-weight:700;font-size:.92rem;line-height:1.2;text-decoration:none;border:2px solid var(--th-leit,#1d6b4a);transition:transform .15s,box-shadow .15s,background .15s}
+.ab-btn--primaer{background:var(--th-leit,#1d6b4a);color:var(--th-leit-text,#fff)}
+.ab-btn--sekundaer{background:transparent;color:var(--th-leit,#1d6b4a)}
+.ab-btn--spende{background:var(--th-akzent,#f2b84b);border-color:var(--th-akzent,#f2b84b);color:var(--th-akzent-text,#2a1f00)}
+.ab-btn:hover,.ab-btn:focus-visible{transform:translateY(-1px);box-shadow:0 3px 10px rgba(0,0,0,.15)}
+.ab-btn--sekundaer:hover{background:var(--th-flaeche-2,#e7efe7)}
+.ab-btn-reihe{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0 0}
+.ab-hinweis{font-size:.9rem;color:var(--th-text-leise,#545e58);margin:.2rem 0 .4rem}
+.ab-orgs{list-style:none;margin:0;padding:0;display:grid;gap:.75rem}
+.ab-org{display:grid;gap:.15rem;padding:.8rem .9rem;background:var(--th-hintergrund,#fffcf7);border:1px solid var(--th-linie,#e2dccf);border-radius:14px}
+.ab-org__name{font-size:1rem}
+.ab-org__kurz{font-size:.85rem;color:var(--th-text-leise,#545e58)}
+.ab-widget--affiliate{border-left:4px solid var(--th-akzent,#f2b84b)}
+.ab-social{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}
+.th-fuss .ab-social a{color:inherit;text-decoration:underline}
+/* Karten */
+.ab-karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:1rem;margin:1rem 0 2rem}
+.ab-karte{display:flex;flex-direction:column;overflow:hidden;background:var(--th-flaeche,#f4efe4);border:1px solid var(--th-linie,#e2dccf);border-radius:16px;text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}
+.ab-karte:hover,.ab-karte:focus-visible{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.12)}
+.ab-karte__medium{display:block;aspect-ratio:16/10;overflow:hidden;background:var(--th-flaeche-2,#e7efe7)}
+.ab-karte__bild{width:100%;height:100%;object-fit:cover;display:block;margin:0}
+.ab-karte__text{display:flex;flex-direction:column;gap:.35rem;padding:.8rem .9rem 1rem;flex:1}
+.ab-karte__titel{font-family:var(--th-schrift-ueberschrift,inherit);font-size:1.02rem;line-height:1.25;color:var(--th-text,#1f2a24)}
+.ab-karte__kurz{font-size:.86rem;color:var(--th-text-leise,#545e58)}
+.ab-karte__mehr{margin-top:auto;font-weight:700;font-size:.85rem;color:var(--th-leit,#1d6b4a)}
+.ab-karte--schlicht .ab-karte__text{padding:1rem}
+/* Zusammenfassung am Artikelanfang */
+.ab-zusammenfassung{margin:0 0 1.8rem;padding:1.1rem 1.3rem;background:var(--th-flaeche-2,#e7efe7);border-left:5px solid var(--th-leit,#1d6b4a);border-radius:0 16px 16px 0}
+.ab-zusammenfassung__kopf{margin:0 0 .4rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:.8rem;color:var(--th-leit,#1d6b4a)}
+.ab-zusammenfassung p{margin:.2rem 0 .7rem}
+.ab-zusammenfassung ul{margin:.3rem 0 0;padding-left:1.2rem}
+.ab-zusammenfassung li{margin:.2rem 0}
+.ab-zusammenfassung__fragen{font-weight:700;margin-bottom:0!important}
+/* Autorenbox */
+.ab-autor{display:flex;gap:1.1rem;align-items:flex-start;margin:2.4rem 0 1rem;padding:1.2rem 1.3rem;background:var(--th-flaeche,#f4efe4);border:1px solid var(--th-linie,#e2dccf);border-radius:18px}
+.ab-autor__bild{width:84px;height:auto;border-radius:12px;background:#fff;padding:4px}
+.ab-autor__kopf{margin:0;font-size:.78rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--th-text-leise,#545e58)}
+.ab-autor__name{margin:.1rem 0 .4rem;font-size:1.15rem;font-weight:800}
+.ab-autor__text p:last-child{margin-bottom:0}
+@media (max-width:560px){.ab-autor{flex-direction:column}}
+/* Kommentare */
+.comment-respond{margin-top:2rem;padding:1.2rem 1.3rem;background:var(--th-flaeche,#f4efe4);border-radius:18px}
+.ab-kommentar-hinweis{font-size:.9rem;color:var(--th-text-leise,#545e58)}
+.comment-form textarea,.comment-form input[type=text],.comment-form input[type=email]{width:100%;padding:.7em .9em;border:1px solid var(--th-linie,#e2dccf);border-radius:12px;background:#fff;font:inherit}
+.comment-form textarea:focus,.comment-form input:focus{outline:2px solid var(--th-leit,#1d6b4a);outline-offset:1px}
+.comment-form .submit{cursor:pointer}
+
+/* Quellen als Fußnoten */
+.ab-fn{font-size:.7em;line-height:0;vertical-align:super;white-space:nowrap;margin-left:1px}
+.ab-fn__link{color:var(--th-leit,#1d6b4a);text-decoration:none;font-weight:700;padding:0 1px}
+.ab-fn__link:hover,.ab-fn__link:focus-visible{text-decoration:underline}
+.ab-quelle{display:flex;gap:.7rem;margin:.5rem 0;font-size:.9rem;line-height:1.45;scroll-margin-top:6rem}
+.ab-quelle__nr{flex:0 0 1.8rem;height:1.8rem;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--th-flaeche-2,#e7efe7);color:var(--th-leit,#1d6b4a);font-weight:800;font-size:.8rem}
+.ab-quelle__text{overflow-wrap:anywhere}
+.ab-quelle:target{background:var(--th-flaeche,#f4efe4);border-radius:10px;outline:2px solid var(--th-akzent,#f2b84b)}
+.ab-quelle__zurueck{text-decoration:none;font-weight:700}
+/* Organisationslogos */
+.ab-org__logobox{display:flex;align-items:center;justify-content:center;height:70px;margin-bottom:.4rem;background:#fff;border-radius:10px;padding:6px}
+.ab-org__logo{max-height:58px;width:auto;max-width:100%;object-fit:contain}
+.ab-hinweis--klein{font-size:.78rem}
+/* Autorenfoto */
+.ab-autor__bild--foto{border-radius:50%;object-fit:cover;aspect-ratio:1/1;width:96px;height:96px}
+.ab-autor__text p{margin:.4em 0}
