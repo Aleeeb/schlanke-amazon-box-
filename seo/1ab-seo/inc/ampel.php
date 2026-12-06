@@ -453,22 +453,26 @@ function ab_seo_ampel_pruefen() {
 		return ! $f_wai( $a );
 	} ) );
 
-	$kwz = array();
-	foreach ( $beitr as $s ) {
-		$k = mb_strtolower( trim( (string) get_post_meta( $s->ID, '_ab_seo_keyword', true ) ) );
-		if ( '' !== $k ) {
-			$kwz[ $k ][] = array( wp_strip_all_tags( get_the_title( $s ) ), get_edit_post_link( $s->ID, 'raw' ) );
+	$kb_p  = function_exists( 'ab_seo_kb_paare' ) ? ab_seo_kb_paare() : array();
+	$kb_w  = function_exists( 'ab_seo_kb_weitere' ) ? ab_seo_kb_weitere() : array( 'titel' => array(), 'beschr' => array(), 'anker' => array() );
+	$kb_l  = array();
+	$kb_rot = false;
+	foreach ( $kb_p as $x ) {
+		$kb_l[] = array( $x['a']['titel'] . ' ↔ ' . $x['b']['titel'], $x['a']['edit'] );
+		if ( 'rot' === $x['farbe'] ) {
+			$kb_rot = true;
 		}
 	}
-	$kw_dopp = array();
-	foreach ( $kwz as $k => $l ) {
-		if ( count( $l ) > 1 ) {
-			foreach ( $l as $x ) {
-				$kw_dopp[] = array( $x[0] . ' (' . $k . ')', $x[1] );
-			}
-		}
+	foreach ( $kb_w['titel'] as $x ) {
+		$kb_l[] = array( 'Fast gleicher Titel: ' . $x[0]['titel'] . ' ↔ ' . $x[1]['titel'], $x[0]['edit'] );
 	}
-	$e[] = ab_seo_ampel_eintrag( 'seo', 'Haupt-Keyword nur einmal vergeben', $kw_dopp ? 'rot' : 'gruen', $kw_dopp ? count( $kw_dopp ) . ' Artikel teilen sich ein Haupt-Keyword und konkurrieren in Google miteinander.' : 'Kein Haupt-Keyword wird von zwei Artikeln genutzt (' . count( $kwz ) . ' Artikel haben eins gesetzt).', 'Pro Thema einen Artikel: einen der beiden auf ein anderes Keyword ausrichten oder zusammenführen.', $kw_dopp );
+	foreach ( $kb_w['beschr'] as $x ) {
+		$kb_l[] = array( 'Fast gleiche Beschreibung: ' . $x[0]['titel'] . ' ↔ ' . $x[1]['titel'], $x[0]['edit'] );
+	}
+	foreach ( $kb_w['anker'] as $x ) {
+		$kb_l[] = array( 'Linktext „' . $x['text'] . '“ führt zu ' . count( $x['ziele'] ) . ' Artikeln', admin_url( 'admin.php?page=ab-seo&tab=kannibal' ) );
+	}
+	$e[] = ab_seo_ampel_eintrag( 'seo', 'Keine Kannibalisierung', $kb_l ? ( $kb_rot ? 'rot' : 'gelb' ) : 'gruen', $kb_l ? count( $kb_l ) . ' Warnungen: Artikel konkurrieren um dasselbe Thema (gleiches Keyword, fast gleiche Titel oder Beschreibungen, gleicher Linktext auf verschiedene Artikel).' : 'Keine Artikel mit gleichem oder sehr ähnlichem Keyword, Titel oder Linktext gefunden.', 'Im Reiter „Kannibalisierung“ steht je Paar eine Empfehlung: zusammenführen, Keyword trennen oder Titel ändern.', $kb_l );
 	$f_due = function ( $a ) {
 		return $a['woerter'] >= 300;
 	};

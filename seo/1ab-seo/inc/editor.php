@@ -291,9 +291,22 @@ add_action(
 				'doppelt'           => $doppelt,
 			)
 		);
+		// Kannibalisierung: Warnlampe, sobald das Keyword gesetzt ist.
+		$kb    = ab_seo_kb_fuer( $id, $kw, $syn, $zusatz );
+		$kb_rot = false;
+		foreach ( $kb as $x ) {
+			$er['punkte'][] = ab_seo_pr_punkt( 'kannibal', $x['farbe'], $x['text'] );
+			if ( 'rot' === $x['farbe'] ) {
+				$kb_rot = true;
+			}
+		}
+		if ( '' !== $kw && ! $kb ) {
+			$er['punkte'][] = ab_seo_pr_punkt( 'kannibal', 'gruen', 'Kein anderer Artikel zielt auf dieses Keyword.' );
+		}
 		$farben = array( 'gruen' => '#1a7f37', 'gelb' => '#b7791f', 'rot' => '#c0392b' );
-		$namen  = array( 'seo' => 'SEO', 'lesen' => 'Lesbarkeit', 'links' => 'Links', 'geo' => 'GEO (KI-Suche)' );
-		$html   = '<p><strong>Gesamtwertung: ' . (int) $er['wertung'] . ' von 100</strong> <span class="description">(' . (int) $er['zahl']['gruen'] . ' grün, ' . (int) $er['zahl']['gelb'] . ' gelb, ' . (int) $er['zahl']['rot'] . ' rot. Eine Schreibhilfe, Google bewertet das nicht.)</span></p>';
+		$namen  = array( 'seo' => 'SEO', 'lesen' => 'Lesbarkeit', 'links' => 'Links', 'kannibal' => 'Kannibalisierung', 'geo' => 'GEO (KI-Suche)' );
+		$html   = $kb_rot ? '<div style="border-left:4px solid #c0392b;background:#fcf0ef;padding:8px 12px;margin-bottom:10px"><strong>Warnung Kannibalisierung:</strong> Ein anderer Artikel hat dasselbe Haupt-Keyword. Siehe Abschnitt „Kannibalisierung“ unten.</div>' : '';
+		$html  .= '<p><strong>Gesamtwertung: ' . (int) $er['wertung'] . ' von 100</strong> <span class="description">(' . (int) $er['zahl']['gruen'] . ' grün, ' . (int) $er['zahl']['gelb'] . ' gelb, ' . (int) $er['zahl']['rot'] . ' rot. Eine Schreibhilfe, Google bewertet das nicht.)</span></p>';
 		foreach ( $namen as $g_k => $g_n ) {
 			$z = array_filter(
 				$er['punkte'],
