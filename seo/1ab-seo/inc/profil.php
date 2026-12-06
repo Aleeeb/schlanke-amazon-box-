@@ -50,7 +50,7 @@ function ab_seo_profil() {
 			'affiliate_tag' => 'rattenhilfe-21',
 			'amazon_url'   => 'https://www.amazon.de/?tag=rattenhilfe-21',
 			'amazon_text'  => 'Amazon-Link zur Unterstützung',
-			'ebay_url'     => 'https://www.ebay.de/?mkcid=1&mkrid=707-53477-19255-0&siteid=77&campid=5338684933&toolid=11800&mkevt=1',
+			'ebay_url'     => 'https://www.ebay.de/?mkcid=1&mkrid=707-53477-19255-0&siteid=77&campid=5339273684&toolid=11800&mkevt=1',
 			'ebay_text'    => 'eBay-Link zur Unterstützung',
 			'affiliate_titel' => 'Unterstützung – ganz unkompliziert',
 			'affiliate_text'  => 'Einige Links auf dieser Seite sind Affiliate-Links, unter anderem zu Amazon und eBay. Wenn Du darüber einkaufst, erhalte ich eine kleine Provision – für Dich bleibt der Preis gleich. Rattenhilfe steht für achtsamen Konsum und möglichst regionale Lösungen. Doch nicht alles ist immer vor Ort verfügbar. Wenn Du ohnehin bei Amazon oder eBay bestellst, kannst Du über diese Links ganz nebenbei diese unabhängigen Inhalte unterstützen. Speichere Dir die Links gern als Lesezeichen und nutze sie als Startpunkt für Deine Einkäufe – so stärkst Du Rattenhilfe dauerhaft, ohne Mehrkosten und ohne zusätzlichen Konsum.',
