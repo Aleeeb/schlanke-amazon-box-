@@ -77,7 +77,19 @@ function abbk_busy() {
 	return false;
 }
 /* Zeus-Modus: Sicherungen liegen nach geprüfter Kopie nur auf dem Computer; der Server behält nur die kleine Stand-Liste. */
-function abbk_zeus() { return (bool) get_option( 'abbk_zeus', 1 ); }
+/* Server-Stand: genau eine Sicherung auf dem Server, täglich inkrementell fortgeführt. Überstimmt Zeus-Modus, Höchstzahl, Wochen-/Monatsstand und „erst nach Kopie löschen“. */
+function abbk_sstand() { return (bool) get_option( 'abbk_sstand', 0 ); }
+function abbk_zeus() { return ! abbk_sstand() && (bool) get_option( 'abbk_zeus', 1 ); }
+/* Darf der Server-Stand an sein? '' = ja, sonst Grund. Dauerbedarf ≈ volle Sicherung (Dateien + gezippte DB); frei muss mindestens das Doppelte sein. */
+function abbk_sstand_check() {
+	$q = (float) get_option( 'abbk_quota_gb', 0 );
+	if ( $q <= 0 ) { return 'Bitte zuerst den Speicherplatz des Servers (GB) eintragen. Ohne diese Zahl bleibt der Server-Stand aus.'; }
+	$site = abbk_site_size();
+	$avail = (int) ( $q * 1073741824 ) - (int) $site['size'] - ( isset( $site['db'] ) ? (int) $site['db'] : 0 ); // Platz ohne Sicherungen (die werden ersetzt)
+	$dauer = max( abbk_est_full(), 1 );
+	if ( $avail < 2 * $dauer ) { return 'Zu wenig Platz: ohne Sicherungen sind ' . round( max( 0, $avail ) / 1048576 ) . ' MB frei, nötig mindestens das Doppelte einer vollen Sicherung (ca. ' . round( 2 * $dauer / 1048576 ) . ' MB).'; }
+	return '';
+}
 function abbk_state_file() { $r = abbk_root(); return $r ? $r . '/state.tsv.gz' : false; }
 function abbk_state_parts() { $r = abbk_root(); $a = $r ? abbk_jload( $r . '/state-parts.json' ) : null; return is_array( $a ) ? $a : array(); }
 function abbk_pins() { $p = get_option( 'abbk_pins', array() ); return is_array( $p ) ? $p : array(); }
@@ -647,8 +659,8 @@ function abbk_policy_sets() {
 /* Aufräumen nach Regel: neueste + ca. 1 Woche (+ optional ca. 1 Monat) */
 /* Höchstzahl: älteste Sicherungen entfernen, aber nie die neueste und (Standard) nur, wenn sie geprüft auf dem Computer liegen */
 function abbk_enforce_cap() {
-	$max  = max( 1, min( 10, (int) get_option( 'abbk_max', 3 ) ) );
-	$need = (bool) get_option( 'abbk_need_pc', 1 );
+	$max  = abbk_sstand() ? 1 : max( 1, min( 10, (int) get_option( 'abbk_max', 3 ) ) );
+	$need = abbk_sstand() ? false : (bool) get_option( 'abbk_need_pc', 1 );
 	$pc   = (array) get_option( 'abbk_pc_ids', array() );
 	$pins = abbk_pins(); $home = abbk_home(); $el = array();
 	foreach ( abbk_live_manifests() as $id => $m ) {
@@ -671,7 +683,7 @@ function abbk_enforce_cap() {
 function abbk_prune( $policy = true ) {
 	$gone = array();
 	if ( $policy ) {
-		$keep = abbk_policy( abbk_policy_sets(), time(), (bool) get_option( 'abbk_month', 0 ), abbk_home(), (bool) get_option( 'abbk_week', 0 ) );
+		$keep = abbk_policy( abbk_policy_sets(), time(), ! abbk_sstand() && (bool) get_option( 'abbk_month', 0 ), abbk_home(), ! abbk_sstand() && (bool) get_option( 'abbk_week', 0 ) );
 		foreach ( abbk_live_manifests() as $id => $m ) {
 			if ( in_array( $id, $keep, true ) ) { continue; }
 			$m['pruned'] = true;
@@ -1093,7 +1105,7 @@ function abbk_disk_status() {
 	$pc = (array) get_option( 'abbk_pc_ids', array() ); $home = abbk_home(); $n = 0; $nc = 0;
 	foreach ( abbk_live_manifests() as $id => $m ) { if ( ( isset( $m['kind'] ) && $m['kind'] === 'pre' ) || untrailingslashit( $m['home'] ) !== $home ) { continue; } $n++; if ( ! in_array( $id, $pc, true ) ) { $nc++; } }
 	$ss = get_option( 'abbk_site_size', array() );
-	return array( 'ack' => (int) get_option( 'abbk_ack_warn', 0 ), 'light' => $l[0], 'why' => $l[1], 'total' => $sp['total'], 'free' => $sp['free'], 'module' => $sp['module'], 'src' => $sp['src'], 'est' => $est, 'site' => isset( $ss['size'] ) ? (int) $ss['size'] : null, 'sitedb' => isset( $ss['db'] ) ? (int) $ss['db'] : null, 'sitet' => isset( $ss['t'] ) ? (int) $ss['t'] : 0, 'sitepartial' => ! empty( $ss['partial'] ), 'sitecomp' => isset( $ss['comp'] ) ? $ss['comp'] : null, 'sitetop' => isset( $ss['top'] ) ? $ss['top'] : null, 'max' => max( 1, min( 10, (int) get_option( 'abbk_max', 3 ) ) ), 'needpc' => (bool) get_option( 'abbk_need_pc', 1 ), 'quota' => (float) get_option( 'abbk_quota_gb', 0 ), 'count' => $n, 'notpc' => $nc );
+	return array( 'ack' => (int) get_option( 'abbk_ack_warn', 0 ), 'light' => $l[0], 'why' => $l[1], 'total' => $sp['total'], 'free' => $sp['free'], 'module' => $sp['module'], 'src' => $sp['src'], 'est' => $est, 'site' => isset( $ss['size'] ) ? (int) $ss['size'] : null, 'sstand' => abbk_sstand(), 'sitedb' => isset( $ss['db'] ) ? (int) $ss['db'] : null, 'sitet' => isset( $ss['t'] ) ? (int) $ss['t'] : 0, 'sitepartial' => ! empty( $ss['partial'] ), 'sitecomp' => isset( $ss['comp'] ) ? $ss['comp'] : null, 'sitetop' => isset( $ss['top'] ) ? $ss['top'] : null, 'max' => max( 1, min( 10, (int) get_option( 'abbk_max', 3 ) ) ), 'needpc' => (bool) get_option( 'abbk_need_pc', 1 ), 'quota' => (float) get_option( 'abbk_quota_gb', 0 ), 'count' => $n, 'notpc' => $nc );
 }
 function abbk_status() {
 	$last = null;
@@ -1144,6 +1156,10 @@ function abbk_ajax() {
 				if ( isset( $_POST['needpc'] ) ) { update_option( 'abbk_need_pc', $_POST['needpc'] === '0' ? 0 : 1, false ); }
 				if ( isset( $_POST['quota'] ) ) { update_option( 'abbk_quota_gb', max( 0, min( 100000, (float) str_replace( ',', '.', $_POST['quota'] ) ) ), false ); }
 				if ( isset( $_POST['ack'] ) ) { update_option( 'abbk_ack_warn', $_POST['ack'] === '0' ? 0 : 1, false ); }
+				if ( isset( $_POST['sstand'] ) ) {
+					if ( $_POST['sstand'] === '0' ) { update_option( 'abbk_sstand', 0, false ); }
+					else { $why = abbk_sstand_check(); if ( $why !== '' ) { wp_send_json_error( $why ); } update_option( 'abbk_sstand', 1, false ); update_option( 'abbk_freq', 'daily', false ); abbk_cron_setup(); }
+				}
 				if ( isset( $_POST['zeus'] ) ) { update_option( 'abbk_zeus', $_POST['zeus'] === '0' ? 0 : 1, false ); }
 				if ( isset( $_POST['week'] ) ) { update_option( 'abbk_week', $_POST['week'] === '0' ? 0 : 1, false ); }
 				if ( ! empty( $_POST['rescan'] ) ) { abbk_site_size( true ); }
@@ -1252,7 +1268,7 @@ function abbk_page() {
 	echo '<div class="wrap" id="abbk"><h1>Sicherung &amp; Umzug <small>v' . esc_html( ABBK_VER ) . '</small></h1>';
 	if ( function_exists( 'abspeed_update_box' ) ) { abspeed_update_box(); }
 	if ( ! class_exists( 'ZipArchive' ) ) { echo '<div class="notice notice-error"><p>PHP-Erweiterung ZipArchive fehlt – Sicherung nicht möglich.</p></div>'; }
-	echo '<div id="abbk-top" style="background:#fff;border:1px solid #ccd0d4;border-left:4px solid #2271b1;padding:12px 16px;max-width:900px;margin:12px 0"><div id="abbk-topin">Seitengröße wird geladen …</div><p style="margin:10px 0 0">Speicherplatz auf dem Server (GB): <input type="text" id="abbk-quota" style="width:80px" placeholder="z. B. 2"> <button class="button" id="abbk-quotasave">Speichern</button> <span class="description">Laut Hoster-Tarif eintragen. Daraus wird „belegt“ und „frei“ berechnet.</span></p></div>';
+	echo '<div id="abbk-top" style="background:#fff;border:1px solid #ccd0d4;border-left:4px solid #2271b1;padding:12px 16px;max-width:900px;margin:12px 0"><div id="abbk-topin">Seitengröße wird geladen …</div><p style="margin:10px 0 0">Speicherplatz auf dem Server (GB): <input type="text" id="abbk-quota" style="width:80px" placeholder="z. B. 2"> <button class="button" id="abbk-quotasave">Speichern</button> <span class="description">Laut Hoster-Tarif eintragen. Daraus wird „belegt“ und „frei“ berechnet.</span></p><p style="margin:8px 0 0"><label><input type="checkbox" id="abbk-sstand"> <strong>Server-Stand:</strong> eine Sicherung auf dem Server, täglich fortgeführt (nur Änderungen)</label> <span class="description">Nur mit eingetragenem Serverplatz und mindestens dem Doppelten einer vollen Sicherung frei.</span></p></div>';
 	echo '<h2>Stand</h2><div id="abbk-status" style="background:#fff;border:1px solid #ccd0d4;padding:10px;max-width:900px">Lade …</div>';
 	echo '<p><label>Automatisch sichern: <select id="abbk-freq"><option value="off">aus</option><option value="daily">täglich</option><option value="weekly">wöchentlich</option></select></label> <span class="description">läuft auf dem Server über den WordPress-Zeitplaner (startet bei Seitenaufrufen, kein offener Browser nötig).</span></p>';
 	echo '<p><label><input type="checkbox" id="abbk-zeus"> Sicherungen nach der geprüften Kopie auf meinen Computer vom Server löschen (empfohlen: auf dem Server bleibt nur eine kleine Stand-Liste)</label> · <label><input type="checkbox" id="abbk-week"> auf dem Computer zusätzlich einen Wochenstand behalten</label></p>';
@@ -1416,9 +1432,10 @@ var D=s.disk;if(D){var col={gruen:'#00a32a',gelb:'#dba617',rot:'#d63638',grau:'#
   if(!window._cfgset){window._cfgset=1;$('abbk-zeus').checked=s.zeus;$('abbk-week').checked=s.week;$('abbk-max').value=D.max;$('abbk-needpc').checked=D.needpc;$('abbk-quota').value=D.quota||'';$('abbk-ack').checked=!!D.ack;}}
  h+='<p><strong>Zeitplan:</strong> '+fr[s.freq]+(s.freq!=='off'?', nächste Sicherung ab '+new Date(s.next*1000).toLocaleString():'')+'</p>';
  if(s.err)h+='<p style="color:#b32d2e">Letzter automatischer Lauf: Fehler – '+s.err+'</p>';
- if(D){var tp='';if(D.site===null){tp='<p style="margin:0"><strong>Seitengröße:</strong> noch nicht gemessen – wird jetzt gemessen …</p>';if(!window._firstscan){window._firstscan=1;post({op:'cfg',freq:s.freq,rescan:1}).then(showStatus).catch(function(){});}}else{var tot=D.site+(D.sitedb||0);tp='<div style="font-size:15px;color:#50575e">Ganze Seite (Dateien + Datenbank)</div><div style="font-size:30px;font-weight:700;line-height:1.2">'+mb(tot)+(D.sitepartial?' <small style="font-size:13px;color:#b32d2e">(mindestens, Messung unvollständig)</small>':'')+'</div><div style="color:#50575e">Dateien '+mb(D.site)+' · Datenbank '+mb(D.sitedb||0)+(D.sitet?' · gemessen '+ago(D.sitet):'')+'</div>';if(D.src==='quota'&&D.total){var used=D.total-D.free,pc=Math.min(100,Math.round(used/D.total*100)),bc=pc>90?'#d63638':pc>75?'#dba617':'#00a32a';tp+='<div style="margin-top:10px"><strong>Server-Speicher '+mb(D.total)+':</strong> belegt '+mb(used)+' ('+pc+' %) · <strong>frei '+mb(D.free)+'</strong> <span style="color:#50575e">(Seite '+mb(tot)+' + Sicherungen '+mb(D.module)+')</span></div><div style="height:12px;background:#e0e0e0;border-radius:6px;max-width:600px;margin-top:4px;overflow:hidden"><div style="height:100%;width:'+pc+'%;background:'+bc+'"></div></div>';}else{tp+='<div style="margin-top:10px;color:#996800">Speicherplatz des Servers ist noch nicht eingetragen'+(D.total&&D.src==='disk'?' (der Server meldet nur '+mb(D.total)+' für die ganze Festplatte, frei '+mb(D.free)+')':'')+'. Bitte unten eintragen, dann siehst Du belegt und frei.</div>';}}$('abbk-topin').innerHTML=tp;}
+ if(D){var tp='';if(D.site===null){tp='<p style="margin:0"><strong>Seitengröße:</strong> noch nicht gemessen – wird jetzt gemessen …</p>';if(!window._firstscan){window._firstscan=1;post({op:'cfg',freq:s.freq,rescan:1}).then(showStatus).catch(function(){});}}else{var tot=D.site+(D.sitedb||0);tp='<div style="font-size:15px;color:#50575e">Ganze Seite (Dateien + Datenbank)</div><div style="font-size:30px;font-weight:700;line-height:1.2">'+mb(tot)+(D.sitepartial?' <small style="font-size:13px;color:#b32d2e">(mindestens, Messung unvollständig)</small>':'')+'</div><div style="color:#50575e">Dateien '+mb(D.site)+' · Datenbank '+mb(D.sitedb||0)+(D.sitet?' · gemessen '+ago(D.sitet):'')+'</div>';if(D.src==='quota'&&D.total){var used=D.total-D.free,pc=Math.min(100,Math.round(used/D.total*100)),bc=pc>90?'#d63638':pc>75?'#dba617':'#00a32a';tp+='<div style="margin-top:10px"><strong>Server-Speicher '+mb(D.total)+':</strong> belegt '+mb(used)+' ('+pc+' %) · <strong>frei '+mb(D.free)+'</strong> <span style="color:#50575e">(Seite '+mb(tot)+' + Sicherungen '+mb(D.module)+')</span></div><div style="height:12px;background:#e0e0e0;border-radius:6px;max-width:600px;margin-top:4px;overflow:hidden"><div style="height:100%;width:'+pc+'%;background:'+bc+'"></div></div>';}else{tp+='<div style="margin-top:10px;color:#996800">Speicherplatz des Servers ist noch nicht eingetragen'+(D.total&&D.src==='disk'?' (der Server meldet nur '+mb(D.total)+' für die ganze Festplatte, frei '+mb(D.free)+')':'')+'. Bitte unten eintragen, dann siehst Du belegt und frei.</div>';}}$('abbk-topin').innerHTML=tp;$('abbk-sstand').checked=!!D.sstand;}
  $('abbk-status').innerHTML=h;$('abbk-freq').value=s.freq;}
 $('abbk-savecfg').onclick=async function(){await post({op:'cfg',zeus:$('abbk-zeus').checked?1:0,week:$('abbk-week').checked?1:0,freq:$('abbk-freq').value,max:$('abbk-max').value,needpc:$('abbk-needpc').checked?1:0,quota:$('abbk-quota').value,ack:$('abbk-ack').checked?1:0});log('Einstellungen gespeichert.');showStatus();};
+$('abbk-sstand').onchange=async function(){var c=this.checked;try{await post({op:'cfg',freq:$('abbk-freq').value,sstand:c?1:0});log('Server-Stand '+(c?'an':'aus')+'.');}catch(e){this.checked=!c;alert(e.message);}showStatus();};
 $('abbk-quotasave').onclick=async function(){this.disabled=true;await post({op:'cfg',freq:$('abbk-freq').value,quota:$('abbk-quota').value});log('Speicherplatz gespeichert.');await showStatus();this.disabled=false;};
 $('abbk-rescan').onclick=async function(){this.disabled=true;bar(0,'Seitengröße wird gemessen …');await post({op:'cfg',freq:$('abbk-freq').value,rescan:1});bar(100,'Gemessen');showStatus();this.disabled=false;};
 $('abbk-freq').onchange=async function(){await post({op:'cfg',freq:this.value});showStatus();};

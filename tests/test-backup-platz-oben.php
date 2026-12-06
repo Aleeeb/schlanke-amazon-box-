@@ -84,4 +84,20 @@ ok( $d['src'] === 'quota' && $d['total'] === 2 * 1073741824, 'Mit Eintrag: Gesam
 ok( $d['free'] === $d['total'] - $d['site'] - (int) $d['sitedb'] - $d['module'], 'frei = Gesamt - Dateien - Datenbank - Sicherungen' );
 update_option( 'abbk_quota_gb', 0 ); $d2 = abbk_disk_status();
 ok( $d2['src'] !== 'quota', 'Ohne Eintrag keine erfundene Quote' );
+// 6) Server-Stand (0.9.3)
+update_option( 'abbk_quota_gb', 0 );
+ok( abbk_sstand_check() !== '', 'Server-Stand gesperrt ohne eingetragenen Serverplatz' );
+update_option( 'abbk_quota_gb', max( 1, abbk_est_full() ) / 2 / 1073741824 );
+ok( abbk_sstand_check() !== '', 'Server-Stand gesperrt bei zu wenig Platz' );
+update_option( 'abbk_quota_gb', 50 );
+ok( abbk_sstand_check() === '', 'Server-Stand erlaubt bei viel Platz' );
+update_option( 'abbk_sstand', 1 ); update_option( 'abbk_max', 5 ); update_option( 'abbk_week', 1 ); update_option( 'abbk_zeus', 1 ); update_option( 'abbk_need_pc', 1 );
+ok( ! abbk_zeus(), 'Server-Stand schaltet Zeus-Löschen ab' );
+foreach ( array_keys( abbk_live_manifests() ) as $old ) { $m = abbk_jload( abbk_set_dir( $old ) . '/manifest.json' ); $m['pruned'] = true; abbk_jsave( abbk_set_dir( $old ) . '/manifest.json', $m ); }
+$y1 = bk( 'ss1', 0 ); $y2 = bk( 'ss2', 0 ); $y3 = bk( 'ss3', 0 );
+abbk_prune( true );
+ok( count( abbk_live_manifests() ) === 1, 'Server-Stand: nur eine Sicherung bleibt (' . count( abbk_live_manifests() ) . ')' );
+$rid = abbk_restore_start( $y3, array( 'uploads' ), '', '' ); $res = null; for ( $i = 0; $i < 30; $i++ ) { $res = abbk_restore_step( $rid ); if ( is_wp_error( $res ) || $res['done'] ) { break; } }
+ok( ! is_wp_error( $res ) && $res['done'], 'Server-Stand: neueste Sicherung ist vollständig (Basisteile erhalten)' );
+update_option( 'abbk_sstand', 0 );
 echo ! empty( $GLOBALS['fail'] ) ? "\nFEHLER\n" : "\nALLE TESTS OK\n";
