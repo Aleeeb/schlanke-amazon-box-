@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.95.1
+ * Version: 0.96.0
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.95.1';
+    const VERSION = '0.96.0';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -87,6 +87,8 @@ final class SAB {
         add_shortcode('amz_karte',   [__CLASS__, 'sc_karte']);
         add_shortcode('amz_hinweis', [__CLASS__, 'sc_hinweis']);
         add_shortcode('amz_widget',  [__CLASS__, 'sc_widget']);
+        add_shortcode('amz_rotation', [__CLASS__, 'sc_rotation']);
+        add_filter('the_content', [__CLASS__, 'rn_ende'], 30);
         add_action('dynamic_sidebar_before', [__CLASS__, 'leiste_an']);    // Bücher und Rotation konkurrieren nur in der Seitenleiste
         add_action('dynamic_sidebar_after',  [__CLASS__, 'leiste_aus']);
         add_shortcode('amz_startseite', [__CLASS__, 'sc_startseite']);
@@ -2455,6 +2457,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9\-]{2,39}$/', $t)) { return ''; }
         $ok = array_values(self::tags());
         foreach (preg_split('/\R/', (string) get_option('sab_tags_extra', '')) as $z) { $z = trim(preg_split('/[\s|=,]+/', trim($z))[0] ?? ''); if ($z !== '') { $ok[] = $z; } }
+        $rt = trim((string) (((array) get_option('sab_rn_set', []))['tag'] ?? '')); if ($rt !== '') { $ok[] = $rt; }   // Kennung der Rotation
         return in_array($t, $ok, true) ? $t : '';
     }
 
@@ -2942,6 +2945,14 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         return preg_match('#^https?://[^\s"<>]+$#i', $v) ? $v : '';
     }
 
+    /** Sichtbarer eBay-Linktext ohne „suchen“ (auch in alten Beiträgen): „oder bei eBay suchen“ wird „Preis bei eBay vergleichen“, ebenso ES/FR/EN/IT. Nur der Text, Link und Kennungen bleiben. */
+    public static function ebay_ohne_suchen(string $t): string {
+        if ($t === '') { return $t; }
+        $m = ['/\bsuchen\b|\bsuche\b/iu' => 'Preis bei eBay vergleichen', '/\bbuscar\b|\bbusca\b/iu' => 'Comparar precio en eBay', '/\bchercher\b|\bcherche\b/iu' => 'Comparer le prix sur eBay', '/\bsearch(?:ing)?\b/iu' => 'Compare price on eBay', '/\bcercare\b|\bcerca\b/iu' => 'Confronta il prezzo su eBay'];
+        foreach ($m as $re => $neu) { if (preg_match($re, $t)) { return $neu; } }
+        return $t;
+    }
+
     /** [amz_ebay asin="…" host="www.ebay.es" campid="…" suche="…"]Text[/amz_ebay]: eBay-Suchlink; nach einem Austausch sucht er mit dem Namen des neuen Produkts. */
     public static function sc_ebay($a, $inhalt = ''): string {
         $a = shortcode_atts(['asin' => '', 'land' => '', 'host' => '', 'campid' => '', 'suche' => '', 'customid' => ''], $a);
@@ -2951,6 +2962,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
             $suche = trim((string) (self::produkte()[$asin] ?? ''));
             if ($suche === '') { $p = self::produkt($asin, self::land($a['land'])); $suche = trim(mb_substr((string) ($p['titel'] ?? ''), 0, 60)); }
         }
+        $inhalt = self::ebay_ohne_suchen((string) $inhalt);   // sichtbarer Linktext nie mit „suchen“: „Preis bei eBay vergleichen“
         if ($suche === '') { return esc_html((string) $inhalt); }
         $standard = ['de' => 'www.ebay.de', 'es' => 'www.ebay.es', 'fr' => 'www.ebay.fr', 'it' => 'www.ebay.it', 'co.uk' => 'www.ebay.co.uk', 'com' => 'www.ebay.com', 'ca' => 'www.ebay.ca', 'com.au' => 'www.ebay.com.au'][self::land($a['land'])] ?? 'www.ebay.es';   // ohne Angabe: eBay-Seite des Landes dieser Webseite
         $host = preg_match('/^(?:www\.)?ebay\.[a-z.]+$/i', (string) $a['host']) ? $a['host'] : $standard;
@@ -4900,6 +4912,9 @@ JS;
         register_rest_route('sab/v1', '/m', [
             'methods' => 'POST', 'permission_callback' => '__return_true', 'callback' => [__CLASS__, 'messen'],
         ]);
+        register_rest_route('sab/v1', '/rn', [
+            'methods' => 'POST', 'permission_callback' => '__return_true', 'callback' => [__CLASS__, 'rn_rest'],
+        ]);
         register_rest_route('sab/v1', '/heat', [
             'methods' => 'GET', 'permission_callback' => fn() => current_user_can('edit_posts'), 'callback' => [__CLASS__, 'heat_lesen'],
         ]);
@@ -5095,7 +5110,7 @@ JS;
     private static function alle_asins(): array {
         $c = get_transient('sab_alle_asins');
         if (is_array($c)) { return $c; }
-        $alle = array_keys(self::produkte());
+        $alle = array_merge(array_keys(self::produkte()), self::rn_pool_asins());   // Rotations-Pool: Klicks müssen zugeordnet werden
         foreach (self::ab_optionen() as $o_) { foreach (['a', 'b', 'c'] as $l_) { foreach ((array) ($o_[$l_] ?? []) as $x_) { $alle[] = (string) $x_; } } }   // A/B-Test: beide Seiten, damit Klicks gezählt werden
         foreach (self::slots() as $liste) { $alle = array_merge($alle, $liste); }
         foreach (self::tests() as $liste) { $alle = array_merge($alle, $liste); }
@@ -10110,34 +10125,7 @@ JS;
     public static function leiste_aus(): void { self::$in_leiste = false; }
 
     /** Bücher-Widgets der Seitenleiste mit der Rotation zusammenlegen? Ohne eigene Einstellung an, sobald die Rotation im Reiter eingerichtet wurde. */
-    public static function rot_buecher_an(): bool {
-        $o = get_option('sab_rot_buecher', null);
-        if ($o === '1' || $o === '0') { return $o === '1'; }
-        return (array) get_option('sab_rot_fest', []) !== [] || get_option('sab_rot_top', null) !== null;
-    }
-    private static function rot_buch_gew(): int { return max(1, min(9, (int) get_option('sab_rot_buch_gew', 1))); }
-
-    /** Feste Plätze der Rotation aus den Einstellungen (Reiter „Rotation“), nach Position. @return array<int,array{asin:string,gew:int,pos:int,marke:string,titel:string,text:string,knopf:string}> */
-    private static function rot_fest(): array {
-        $out = [];
-        foreach ((array) get_option('sab_rot_fest', []) as $f) {
-            $a = self::asin((string) ($f['asin'] ?? '')); if (strlen($a) !== 10) { continue; }
-            $out[] = ['asin' => $a, 'gew' => max(1, min(9, (int) ($f['gew'] ?? 3))), 'pos' => (int) ($f['pos'] ?? 0), 'marke' => (string) ($f['marke'] ?? ''), 'titel' => (string) ($f['titel'] ?? ''), 'text' => (string) ($f['text'] ?? ''), 'knopf' => (string) ($f['knopf'] ?? '')];
-        }
-        usort($out, fn($x, $y) => $x['pos'] <=> $y['pos']);
-        return array_slice($out, 0, 10);
-    }
-
-    /** Klicks der letzten $tage Tage je ASIN (für die Entscheidung im Reiter). @return array<string,int> */
-    private static function rot_klicks(array $asins, int $tage = 30): array {
-        global $wpdb; $out = [];
-        $asins = array_values(array_unique(array_filter(array_map('strval', $asins))));
-        if (!isset($wpdb) || !$asins) { return $out; }
-        $t = self::klicktabelle(); $ph = implode(',', array_fill(0, count($asins), '%s'));
-        foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT asin, COUNT(*) n FROM $t WHERE ts >= %s AND asin IN ($ph) GROUP BY asin", array_merge([gmdate('Y-m-d H:i:s', time() - $tage * DAY_IN_SECONDS)], $asins)), ARRAY_A) as $r) { $out[(string) $r['asin']] = (int) $r['n']; }
-        return $out;
-    }
-
+    public static function rot_buecher_an(): bool { return false; }   // ab 0.96.0 nie mehr: das Bücher-Widget bleibt, die Rotation ist ein eigener Baustein
     private static function rot_name(string $a, array $items): string {
         return (string) ((self::produkte()[$a] ?? '') ?: self::kurzname_aus_titel((string) ($items[$a]['titel'] ?? '')) ?: $a);
     }
@@ -10233,192 +10221,317 @@ JS;
         return $h . '</tbody></table>' . self::ebay_html($rows, $kl);
     }
 
-    private static function rot_html(): string {
-        $fest = self::rot_fest(); $sperre = array_values(array_unique(array_map('strtoupper', array_map('strval', (array) get_option('sab_rot_sperre', [])))));
-        $st = get_option('sab_uebersicht_stand_' . self::land('')); $items = is_array($st) ? (array) ($st['items'] ?? []) : [];
-        $ntop = max(0, min(10, (int) get_option('sab_rot_top', 5))); $tage = max(7, (int) get_option('sab_rot_tage', 30));
-        $top = $ntop > 0 ? self::rot_top(max(0, min($ntop, 10 - count($fest))), array_merge(array_column($fest, 'asin'), $sperre), $tage) : [];
-        $kl = self::rot_klicks(array_merge(array_column($fest, 'asin'), $top, $sperre), $tage);
-        $host = self::LAENDER[self::land('')][0] ?? 'www.amazon.es';
-        $nf = function (string $form, string $feld = '', string $wert = '', string $text = '', string $klasse = 'button'): string {
-            return '<form method="post" style="display:inline">' . wp_nonce_field('sab_speichern', '_wpnonce', true, false) . '<input type="hidden" name="sab_tab" value="rotation"><input type="hidden" name="sab_form" value="' . esc_attr($form) . '">' . ($feld !== '' ? '<input type="hidden" name="' . esc_attr($feld) . '" value="' . esc_attr($wert) . '">' : '') . '<button class="' . esc_attr($klasse) . '">' . esc_html($text) . '</button></form>';
-        };
-        $lk = fn(string $a): string => '<a href="' . esc_url('https://' . $host . '/dp/' . $a) . '" target="_blank" rel="noopener">bei Amazon ansehen ↗</a>';
-        $h = '<h2>Rotation: Produkte in der Seitenleiste</h2><p class="description" style="max-width:860px">Bis zu 10 Plätze wechseln sich in einem Seitenleisten-Widget ab. <strong>Feste Plätze</strong> (zum Beispiel Bücher oder eigene Produkte) kommen je nach Gewicht öfter, dazu kommen die <strong>beliebtesten Produkte dieser Seite</strong> (nach Klicks). Gesperrte Produkte werden nie automatisch gezeigt, egal wie oft sie geklickt werden. Crawler sehen nur ein Produkt pro Tag. Im Widget steht: <code>[amz_widget typ="rotation"]</code> (nimmt diese Einstellungen).</p>';
-        $h .= '<p><strong>' . (count($fest) + count($top)) . ' von 10</strong> Plätzen belegt (' . count($fest) . ' fest, ' . count($top) . ' automatisch). Klicks: letzte ' . $tage . ' Tage.</p>';
-        $h .= '<form method="post">' . wp_nonce_field('sab_speichern', '_wpnonce', true, false) . '<input type="hidden" name="sab_tab" value="rotation"><input type="hidden" name="sab_form" value="rot_speichern">';
-        $h .= '<h3>Feste Plätze</h3><table class="widefat striped" style="max-width:1150px"><thead><tr><th style="width:60px">Position</th><th>Produkt</th><th style="width:70px">Klicks</th><th style="width:80px">Gewicht</th><th>Etikett, Titel, Text, Knopf (leer = automatisch)</th><th style="width:70px">Entfernen</th></tr></thead><tbody>';
-        foreach ($fest as $i => $f) {
-            $a = $f['asin'];
-            $h .= '<tr><td><input type="number" min="1" max="99" name="rot_pos[' . esc_attr($a) . ']" value="' . (int) ($f['pos'] ?: $i + 1) . '" style="width:56px"></td><td><strong>' . esc_html(self::rot_name($a, $items)) . '</strong><br><small><code>' . esc_html($a) . '</code> · ' . $lk($a) . '</small></td><td>' . (int) ($kl[$a] ?? 0) . '</td>'
-               . '<td><select name="rot_gew[' . esc_attr($a) . ']">' . implode('', array_map(fn($g) => '<option' . ($g === $f['gew'] ? ' selected' : '') . '>' . $g . '</option>', range(1, 9))) . '</select></td>'
-               . '<td><input type="text" name="rot_marke[' . esc_attr($a) . ']" value="' . esc_attr($f['marke']) . '" placeholder="Etikett" style="width:110px"> <input type="text" name="rot_titel[' . esc_attr($a) . ']" value="' . esc_attr($f['titel']) . '" placeholder="Titel" style="width:170px"> <input type="text" name="rot_text[' . esc_attr($a) . ']" value="' . esc_attr($f['text']) . '" placeholder="Kurztext" style="width:200px"> <input type="text" name="rot_knopf[' . esc_attr($a) . ']" value="' . esc_attr($f['knopf']) . '" placeholder="Knopf" style="width:110px"></td>'
-               . '<td><input type="checkbox" name="rot_weg[]" value="' . esc_attr($a) . '"></td></tr>';
-        }
-        if (!$fest) { $h .= '<tr><td colspan="6"><em>Noch kein fester Platz.</em></td></tr>'; }
-        $h .= '</tbody></table><p><label>Produkt hinzufügen (ASIN oder Amazon-Link): <input type="text" name="rot_neu" style="width:320px"></label> <label>Gewicht <select name="rot_neu_gew">' . implode('', array_map(fn($g) => '<option' . ($g === 3 ? ' selected' : '') . '>' . $g . '</option>', range(1, 9))) . '</select></label></p>';
-        $h .= '<p><label>Automatische Top-Produkte: <input type="number" min="0" max="10" name="rot_top" value="' . $ntop . '" style="width:60px"></label> <label>aus den Klicks der letzten <input type="number" min="7" max="90" name="rot_tage" value="' . $tage . '" style="width:60px"> Tage</label> <span class="description">Gewicht 3 heißt: dreimal so oft wie ein automatisches Produkt (Gewicht 1).</span></p>';
-        $h .= '<h3>Bücher aus der Seitenleiste</h3><p><label><input type="hidden" name="rot_buecher" value="0"><input type="checkbox" name="rot_buecher" value="1"' . (self::rot_buecher_an() ? ' checked' : '') . '> Bücher-Widget der Seitenleiste mit der Rotation zusammenlegen</label> <label>Gewicht der Bücher <select name="rot_buch_gew">' . implode('', array_map(fn($g) => '<option' . ($g === self::rot_buch_gew() ? ' selected' : '') . '>' . $g . '</option>', range(1, 9))) . '</select></label></p>'
-            . '<p class="description" style="max-width:860px">Dann zeigt das Bücher-Widget (<code>[amz_widget typ="buch" …]</code>, samt den Büchern aus seinem Widget-Test) an seinem Platz abwechselnd ein Buch oder ein Produkt aus dieser Rotation. Bücher behalten ihre Texte, den Thalia-Link und den Hinweis. Klicks zählen dann für die Rotation, nicht mehr für den Widget-Test der Bücher. Ein zusätzliches Rotations-Widget auf derselben Seite bleibt leer, damit nichts doppelt erscheint. Gewicht 1 heißt: so oft wie ein automatisches Top-Produkt.</p>';
-        $h .= '<p><button class="button button-primary">Speichern</button></p></form>';
-        $h .= '<h3>Automatisch gewählte Top-Produkte (aktuell)</h3>';
-        if ($top) {
-            $h .= '<table class="widefat striped" style="max-width:900px"><thead><tr><th>Produkt</th><th style="width:70px">Klicks</th><th style="width:230px"></th></tr></thead><tbody>';
-            foreach ($top as $a) { $h .= '<tr><td><strong>' . esc_html(self::rot_name($a, $items)) . '</strong><br><small><code>' . esc_html($a) . '</code> · ' . $lk($a) . '</small></td><td>' . (int) ($kl[$a] ?? 0) . '</td><td>' . $nf('rot_sperren', 'rot_asin', $a, 'Nie empfehlen (sperren)') . ' ' . $nf('rot_fix', 'rot_asin', $a, 'Als festen Platz') . '</td></tr>'; }
-            $h .= '</tbody></table>';
-        } else { $h .= '<p class="description">Keine automatischen Produkte (Anzahl 0 oder noch keine passenden Klicks). Gezeigt werden nur lieferbare Produkte mit Bild, die in Artikeln stehen.</p>'; }
-        $h .= '<h3>Sperrliste: nie empfehlen</h3>';
-        if ($sperre) {
-            $h .= '<table class="widefat striped" style="max-width:900px"><thead><tr><th>Produkt</th><th style="width:70px">Klicks</th><th style="width:140px"></th></tr></thead><tbody>';
-            foreach ($sperre as $a) { $h .= '<tr><td><strong>' . esc_html(self::rot_name($a, $items)) . '</strong><br><small><code>' . esc_html($a) . '</code> · ' . $lk($a) . '</small></td><td>' . (int) ($kl[$a] ?? 0) . '</td><td>' . $nf('rot_frei', 'rot_asin', $a, 'Freigeben') . '</td></tr>'; }
-            $h .= '</tbody></table>';
-        } else { $h .= '<p class="description">Noch nichts gesperrt.</p>'; }
-        $h .= '<form method="post" style="margin-top:10px">' . wp_nonce_field('sab_speichern', '_wpnonce', true, false) . '<input type="hidden" name="sab_tab" value="rotation"><input type="hidden" name="sab_form" value="rot_sperre_neu"><label>Produkt sperren (ASIN oder Amazon-Link): <input type="text" name="rot_asin" style="width:320px"></label> <button class="button">Sperren</button></form>';
-        return $h;
+    // ---------- Produkt-Rotation (neu ab 0.96.0) ----------
+    // Im HTML der Seite steht nur ein leerer Platzhalter, KEIN Produkt und KEIN Link: Suchmaschinen und Roboter sehen nichts.
+    // Echte Besucher holen das Produkt, sobald der Platz im Bild erscheint (REST sab/v1/rn). Dort wird auch die Sichtung gezählt.
+
+    private static int $rn_n = 0;
+    private static bool $rn_skript = false;
+    private static array $rn_ende_post = [];
+
+    /** Einstellungen der Rotation (Reiter „Rotation“). */
+    public static function rn_set(): array {
+        $s = (array) get_option('sab_rn_set', []);
+        return [
+            'gruppe' => max(3, min(12, (int) ($s['gruppe'] ?? 8))),
+            'min'    => max(100, min(5000, (int) ($s['min'] ?? 500))),
+            's' => 1,
+            'a' => max(1, min(20, (int) ($s['w_a'] ?? 5))),
+            'e' => max(1, min(20, (int) ($s['w_e'] ?? 5))),
+            'ende'  => (string) ($s['ende'] ?? '0') === '1',
+            'tag'   => trim((string) ($s['tag'] ?? '')),
+            'ueber' => trim((string) ($s['ueber'] ?? '')),
+            'text'  => trim((string) ($s['text'] ?? '')),
+        ];
     }
 
-    private static function rot_speichern(string $form): string {
-        $fest = (array) get_option('sab_rot_fest', []); $sperre = array_values(array_unique(array_map('strtoupper', array_map('strval', (array) get_option('sab_rot_sperre', [])))));
-        $asin = self::asin_aus_text((string) wp_unslash($_POST['rot_asin'] ?? ''));
-        if ($form === 'rot_sperren' || $form === 'rot_sperre_neu') {
-            if (strlen($asin) !== 10) { return 'Keine gültige ASIN. Nichts gesperrt.'; }
-            $sperre[] = $asin; $fest = array_values(array_filter($fest, fn($f) => strtoupper((string) ($f['asin'] ?? '')) !== $asin));
-            update_option('sab_rot_sperre', array_values(array_unique($sperre)), false); update_option('sab_rot_fest', $fest, false); delete_transient('sab_rot_top_' . max(7, (int) get_option('sab_rot_tage', 30)));
-            return $asin . ' gesperrt: wird nicht mehr empfohlen (auch nicht automatisch).';
+    /** Pool (bis 20 Produkte) in Reihenfolge. Beim ersten Start werden die festen Plätze der alten Rotation übernommen. @return array<int,array{asin:string,status:string,marke:string,titel:string,text:string,knopf:string}> */
+    public static function rn_pool(): array {
+        $p = get_option('sab_rn_pool', null);
+        if (!is_array($p)) {
+            $p = [];
+            $alt = (array) get_option('sab_rot_fest', []); usort($alt, fn($x, $y) => (int) ($x['pos'] ?? 0) <=> (int) ($y['pos'] ?? 0));
+            foreach ($alt as $f) { $p[] = ['asin' => (string) ($f['asin'] ?? ''), 'status' => 'dabei', 'marke' => (string) ($f['marke'] ?? ''), 'titel' => (string) ($f['titel'] ?? ''), 'text' => (string) ($f['text'] ?? ''), 'knopf' => (string) ($f['knopf'] ?? '')]; }
         }
-        if ($form === 'rot_frei') {
-            update_option('sab_rot_sperre', array_values(array_diff($sperre, [$asin])), false);
-            return $asin . ' freigegeben.';
+        $sperre = array_map('strtoupper', array_map('strval', (array) get_option('sab_rot_sperre', []))); $out = []; $da = [];
+        foreach ($p as $x) {
+            $a = self::asin((string) ($x['asin'] ?? ''));
+            if (strlen($a) !== 10 || isset($da[$a]) || in_array($a, $sperre, true)) { continue; }
+            $da[$a] = 1;
+            $out[] = ['asin' => $a, 'status' => ($x['status'] ?? '') === 'raus' ? 'raus' : 'dabei', 'marke' => (string) ($x['marke'] ?? ''), 'titel' => (string) ($x['titel'] ?? ''), 'text' => (string) ($x['text'] ?? ''), 'knopf' => (string) ($x['knopf'] ?? '')];
         }
-        if ($form === 'rot_fix') {
-            if (strlen($asin) !== 10) { return 'Keine gültige ASIN.'; }
-            if (count($fest) >= 10) { return 'Schon 10 feste Plätze.'; }
-            foreach ($fest as $f) { if (strtoupper((string) ($f['asin'] ?? '')) === $asin) { return 'Ist schon ein fester Platz.'; } }
-            $fest[] = ['asin' => $asin, 'gew' => 3, 'pos' => count($fest) + 1, 'marke' => '', 'titel' => '', 'text' => '', 'knopf' => '']; update_option('sab_rot_fest', $fest, false);
-            return $asin . ' ist jetzt ein fester Platz.';
-        }
-        if ($form !== 'rot_speichern') { return ''; }
-        $g = fn(string $k, string $a): string => sanitize_text_field(wp_unslash((string) (((array) ($_POST[$k] ?? []))[$a] ?? '')));
-        $weg = array_map('strtoupper', array_map('strval', (array) ($_POST['rot_weg'] ?? []))); $neu = [];
-        foreach ($fest as $f) {
-            $a = strtoupper((string) ($f['asin'] ?? '')); if (strlen($a) !== 10 || in_array($a, $weg, true) || in_array($a, $sperre, true)) { continue; }
-            $neu[] = ['asin' => $a, 'gew' => max(1, min(9, (int) $g('rot_gew', $a))), 'pos' => max(1, min(99, (int) $g('rot_pos', $a))), 'marke' => $g('rot_marke', $a), 'titel' => $g('rot_titel', $a), 'text' => $g('rot_text', $a), 'knopf' => $g('rot_knopf', $a)];
-        }
-        $msg = 'Gespeichert.';
-        $na = self::asin_aus_text((string) wp_unslash($_POST['rot_neu'] ?? ''));
-        if (trim((string) ($_POST['rot_neu'] ?? '')) !== '') {
-            if (strlen($na) !== 10) { $msg .= ' Das neue Produkt war keine gültige ASIN und wurde nicht aufgenommen.'; }
-            elseif (in_array($na, $sperre, true)) { $msg .= ' ' . $na . ' steht auf der Sperrliste und wurde nicht aufgenommen.'; }
-            elseif (count($neu) >= 10) { $msg .= ' Schon 10 feste Plätze, ' . $na . ' nicht aufgenommen.'; }
-            elseif (!in_array($na, array_column($neu, 'asin'), true)) { $neu[] = ['asin' => $na, 'gew' => max(1, min(9, (int) ($_POST['rot_neu_gew'] ?? 3))), 'pos' => 99, 'marke' => '', 'titel' => '', 'text' => '', 'knopf' => '']; }
-        }
-        usort($neu, fn($x, $y) => $x['pos'] <=> $y['pos']); foreach ($neu as $i => $f) { $neu[$i]['pos'] = $i + 1; }
-        update_option('sab_rot_fest', $neu, false);
-        update_option('sab_rot_top', max(0, min(10, (int) ($_POST['rot_top'] ?? 5))), false);
-        if (isset($_POST['rot_buecher'])) { update_option('sab_rot_buecher', ($_POST['rot_buecher'] === '1') ? '1' : '0', false); }
-        if (isset($_POST['rot_buch_gew'])) { update_option('sab_rot_buch_gew', max(1, min(9, (int) $_POST['rot_buch_gew'])), false); }
-        update_option('sab_rot_tage', max(7, min(90, (int) ($_POST['rot_tage'] ?? 30))), false);
-        foreach ([7, 30, 60, 90] as $t) { delete_transient('sab_rot_top_' . $t); }
-        return $msg;
+        return array_slice($out, 0, 20);
     }
 
-    /** Beliebteste Produkte (Klicks der letzten Tage, seitenweit) für die Rotation: nur lieferbare Produkte mit Bild, die in Artikeln stehen, nie tötende, nie die Ausgeschlossenen. @param array<int,array{asin:string,n:int}> $klicks @return string[] */
-    public static function rot_top_auswahl(array $klicks, array $items, array $fund, array $aus, int $n): array {
-        $namen = self::produkte(); $out = [];
-        foreach ($klicks as $r) {
-            $a = strtoupper((string) ($r['asin'] ?? '')); if (strlen($a) !== 10 || in_array($a, $aus, true) || in_array($a, $out, true)) { continue; }
-            $x = (array) ($items[$a] ?? []); if (!$x || empty($x['bilder']) || ($x['preis'] ?? '') === '' || empty($x['lieferbar']) || ($x['status'] ?? '') === 'OUT_OF_STOCK') { continue; }
-            if (self::toetend(($namen[$a] ?? '') . ' ' . (string) ($x['titel'] ?? ''))) { continue; }
-            if (empty($fund[$a])) { continue; }   // nur Produkte, die wirklich in Artikeln stehen
-            $out[] = $a; if (count($out) >= $n) { break; }
+    public static function rn_pool_asins(): array { return array_column(self::rn_pool(), 'asin'); }
+
+    /** Die gerade gezeigten Produkte: die ersten N des Pools, die nicht aussortiert sind. Fällt eines weg, rückt das nächste aus der Reserve nach. */
+    public static function rn_gruppe(array $pool, array $set): array {
+        return array_slice(array_values(array_filter($pool, fn($x) => $x['status'] !== 'raus')), 0, (int) $set['gruppe']);
+    }
+
+    /** Gewichtete Einheiten: eine Sichtung im Artikel zählt (Standard) fünfmal so viel wie eine in der Seitenleiste. */
+    public static function rn_expo(array $n, array $set): float {
+        return (float) (($n['s'] ?? 0) * $set['s'] + ($n['a'] ?? 0) * $set['a'] + ($n['e'] ?? 0) * $set['e']);
+    }
+
+    /** Obere Grenze (Wilson, 95 %) der Klickrate. */
+    public static function rn_wilson_oben(float $k, float $e): float {
+        if ($e <= 0) { return 1.0; }
+        $z = 1.96; $p = min(1.0, $k / $e);
+        return min(1.0, ($p + $z * $z / (2 * $e) + $z * sqrt($p * (1 - $p) / $e + $z * $z / (4 * $e * $e))) / (1 + $z * $z / $e));
+    }
+
+    /** Sichtungen je Ort und Klicks je Ort pro ASIN. @return array<string,array{n:array,k:array}> */
+    private static function rn_werte(bool $frisch = false): array {
+        global $wpdb; $o = [];
+        if (!isset($wpdb)) { return $o; }
+        if (!$frisch) { $c = get_transient('sab_rn_werte'); if (is_array($c)) { return $c; } }
+        self::rn_db();
+        foreach ((array) $wpdb->get_results("SELECT asin, ort, SUM(n) n FROM " . self::rn_tabelle() . " GROUP BY asin, ort", ARRAY_A) as $r) { $o[(string) $r['asin']]['n'][(string) $r['ort']] = (int) $r['n']; }
+        foreach ((array) $wpdb->get_results("SELECT asin, slot, COUNT(*) n FROM " . self::klicktabelle() . " WHERE slot IN ('rn-s','rn-a','rn-e') GROUP BY asin, slot", ARRAY_A) as $r) { $o[(string) $r['asin']]['k'][substr((string) $r['slot'], 3)] = (int) $r['n']; }
+        set_transient('sab_rn_werte', $o, 10 * MINUTE_IN_SECONDS);
+        return $o;
+    }
+
+    private static function rn_tabelle(): string { global $wpdb; return $wpdb->prefix . 'sab_rn'; }
+
+    private static function rn_db(): void {
+        global $wpdb;
+        if (!isset($wpdb) || get_option('sab_rn_db') === '1') { return; }
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        $t = self::rn_tabelle();
+        dbDelta("CREATE TABLE $t (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            asin CHAR(10) NOT NULL,
+            ort CHAR(1) NOT NULL,
+            tag DATE NOT NULL,
+            n INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (id),
+            UNIQUE KEY zaehler (asin, ort, tag)
+        ) {$wpdb->get_charset_collate()};");
+        update_option('sab_rn_db', '1', false);
+    }
+
+    /** Welche Produkte der gezeigten Gruppe fliegen raus? Höchstens eines je Prüfung. Nur wenn mindestens drei Produkte die Mindestzahl gewichteter Einheiten haben und die OBERE Grenze der Klickrate des Produkts unter dem Median der anderen liegt. @return array<int,array{asin:string,e:float,k:int,rate:float,median:float}> */
+    public static function rn_urteil(array $gruppe_asins, array $werte, array $basis, array $set): array {
+        $rows = [];
+        foreach ($gruppe_asins as $a) {
+            $e = self::rn_expo((array) ($werte[$a]['n'] ?? []), $set) - (float) ($basis[$a]['e'] ?? 0);
+            $k = (int) array_sum((array) ($werte[$a]['k'] ?? [])) - (int) ($basis[$a]['k'] ?? 0);
+            if ($e >= $set['min']) { $rows[$a] = ['e' => $e, 'k' => max(0, $k)]; }
+        }
+        if (count($rows) < 3 || count($gruppe_asins) <= 3) { return []; }
+        $raten = array_map(fn($r) => $r['k'] / $r['e'], $rows); sort($raten); $n = count($raten);
+        $med = $n % 2 ? $raten[intdiv($n, 2)] : ($raten[$n / 2 - 1] + $raten[$n / 2]) / 2;
+        if ($med <= 0) { return []; }
+        $schlecht = null; $sr = 1.0;
+        foreach ($rows as $a => $r) {
+            $rate = $r['k'] / $r['e'];
+            if (self::rn_wilson_oben((float) $r['k'], $r['e']) < $med && $rate < $sr) { $schlecht = $a; $sr = $rate; }
+        }
+        return $schlecht === null ? [] : [['asin' => $schlecht, 'e' => $rows[$schlecht]['e'], 'k' => $rows[$schlecht]['k'], 'rate' => $sr, 'median' => $med]];
+    }
+
+    /** Aussortieren prüfen (höchstens alle sechs Stunden, beim Abruf und im Reiter). */
+    private static function rn_pruefen(bool $erzwingen = false): void {
+        if (!$erzwingen && get_transient('sab_rn_gepr')) { return; }
+        set_transient('sab_rn_gepr', 1, 6 * HOUR_IN_SECONDS);
+        $set = self::rn_set(); $pool = self::rn_pool(); $gr = self::rn_gruppe($pool, $set); $w = self::rn_werte($erzwingen);
+        $u = self::rn_urteil(array_column($gr, 'asin'), $w, (array) get_option('sab_rn_basis', []), $set);
+        if (!$u) { return; }
+        $log = (array) get_option('sab_rn_log', []);
+        foreach ($u as $x) {
+            foreach ($pool as $i => $p) { if ($p['asin'] === $x['asin']) { $pool[$i]['status'] = 'raus'; } }
+            array_unshift($log, ['ts' => gmdate('Y-m-d H:i'), 'asin' => $x['asin'], 'e' => round($x['e']), 'k' => $x['k'], 'rate' => round(100 * $x['rate'], 2), 'med' => round(100 * $x['median'], 2)]);
+        }
+        update_option('sab_rn_pool', $pool, false); update_option('sab_rn_log', array_slice($log, 0, 50), false);
+        delete_transient('sab_rn_werte');
+    }
+
+    /** Reihenfolge, in der Produkte probiert werden: zufällig, gewichtet nach der geschätzten Klickrate (neue Produkte bekommen den Durchschnitt). */
+    public static function rn_ordnung(array $asins, array $werte, array $set, array $ex = []): array {
+        $c = []; foreach ($asins as $a) { if (!in_array($a, $ex, true)) { $c[$a] = 0; } }
+        foreach ($c as $a => $_) {
+            $e = self::rn_expo((array) ($werte[$a]['n'] ?? []), $set); $k = (int) array_sum((array) ($werte[$a]['k'] ?? []));
+            $c[$a] = 1 + 100 * (($k + 0.5) / ($e + 50));
+        }
+        $out = [];
+        while ($c) {
+            $s = array_sum($c); $r = mt_rand(0, 100000) / 100000 * $s;
+            foreach ($c as $a => $w) { $r -= $w; if ($r <= 0) { break; } }
+            $out[] = $a; unset($c[$a]);
         }
         return $out;
     }
 
-    private static function rot_top(int $n, array $aus, int $tage): array {
-        $z = get_transient('sab_rot_top_' . $tage);
-        if (!is_array($z)) {
-            global $wpdb; $z = ['k' => [], 'f' => []];
-            if (isset($wpdb)) {
-                $t = self::klicktabelle();
-                $z['k'] = (array) $wpdb->get_results($wpdb->prepare("SELECT asin, COUNT(*) n FROM $t WHERE ts >= %s AND asin <> 'STARTSEITE' GROUP BY asin ORDER BY n DESC LIMIT 40", gmdate('Y-m-d H:i:s', time() - $tage * DAY_IN_SECONDS)), ARRAY_A);
-                foreach (self::fundstellen(array_map(fn($r) => (string) $r['asin'], $z['k'])) as $a => $p) { $z['f'][$a] = 1; }
-            }
-            set_transient('sab_rot_top_' . $tage, $z, 6 * HOUR_IN_SECONDS);
-        }
-        $st = get_option('sab_uebersicht_stand_' . self::land(''));
-        return self::rot_top_auswahl((array) $z['k'], is_array($st) ? (array) ($st['items'] ?? []) : [], (array) $z['f'], $aus, $n);
+    private static function rn_ort(string $o): string {
+        $o = strtolower(trim($o));
+        if (in_array($o, ['a', 'artikel', 'article', 'inhalt'], true)) { return 'a'; }
+        if (in_array($o, ['e', 'ende', 'artikelende', 'end'], true)) { return 'e'; }
+        return 's';
     }
 
-    /**
-     * Rotierendes Seitenleisten-Widget: feste Produkte (Bücher, eigener Planer) mit höherem Gewicht, dazu die beliebtesten Produkte der Seite.
-     * Besucher sehen zufällig eines (feste Produkte öfter), Crawler und Roboter immer nur das Produkt des Tages (ein Link, wechselt täglich).
-     * [amz_widget typ="rotation" asins="B0..,B0.." top="5" gewicht="3" marke="Empfehlung"]optional je Zeile: ASIN | Etikett | Titel | Text | Knopf[/amz_widget]; höchstens 10 Plätze.
-     */
-    private static function rot_widget_html(array $a, string $inhalt, array $buecher = []): string {
-        if (self::$rot_fertig) { return ''; }   // nur eine Rotation je Seite (z. B. schon mit den Büchern zusammengelegt)
-        $land = self::land((string) $a['land']); $slots = [];
-        foreach ($buecher as $b) {   // Bücher aus dem Bücher-Widget: eigene Texte, Thalia-Link und Hinweis bleiben erhalten
-            $ba = self::asin((string) ($b['asin'] ?? '')); if (strlen($ba) !== 10 || isset($slots[$ba])) { continue; }
-            $slots[$ba] = ['asin' => $ba, 'gew' => self::rot_buch_gew(), 'atts' => $b, 'marke' => '', 'titel' => '', 'text' => '', 'knopf' => ''];
-        } $fest = max(1, min(9, (int) ($a['gewicht'] !== '' ? $a['gewicht'] : 3)));
-        $zeilen = [];
-        foreach (preg_split('/\R/', trim(strip_tags($inhalt))) as $z) {
-            $t = array_map('trim', explode('|', $z)); $as = self::asin($t[0] ?? '');
-            if (strlen($as) === 10) { $zeilen[$as] = ['marke' => (string) ($t[1] ?? ''), 'titel' => (string) ($t[2] ?? ''), 'text' => (string) ($t[3] ?? ''), 'knopf' => (string) ($t[4] ?? '')]; }
-        }
-        $konfig = $a['asins'] === '' && !$zeilen;   // ohne eigene Angaben gelten die Einstellungen aus dem Reiter „Rotation“
-        $sperre = array_map('strtoupper', array_map('strval', (array) get_option('sab_rot_sperre', [])));
-        if ($konfig) {
-            foreach (self::rot_fest() as $f) { $zeilen[$f['asin']] = ['marke' => $f['marke'], 'titel' => $f['titel'], 'text' => $f['text'], 'knopf' => $f['knopf'], 'gew' => $f['gew']]; }
-            if ($a['top'] === '') { $a['top'] = (string) (int) get_option('sab_rot_top', 5); }
-            if ($a['tage'] === '') { $a['tage'] = (string) (int) get_option('sab_rot_tage', 30); }
-        }
-        $liste = array_merge(preg_split('/[\s,;]+/', (string) $a['asins'], -1, PREG_SPLIT_NO_EMPTY) ?: [], array_keys($zeilen));
-        foreach ($liste as $r) {
-            $as = self::getauscht(self::asin((string) $r)); if (strlen($as) !== 10 || isset($slots[$as]) || in_array($as, $sperre, true)) { continue; }
-            $z_ = $zeilen[self::asin((string) $r)] ?? []; $slots[$as] = ['asin' => $as, 'gew' => max(1, min(9, (int) ($z_['gew'] ?? $fest)))] + $z_ + ['marke' => '', 'titel' => '', 'text' => '', 'knopf' => ''];
-            if ($slots[$as]['marke'] === '') { $slots[$as]['marke'] = (string) $a['marke']; }
-        }
-        $slots = array_slice($slots, 0, 10, true);
-        $nt = max(0, min(10 - count($slots), (int) $a['top']));
-        if ($nt > 0) {
-            foreach (self::rot_top($nt, array_merge(array_keys($slots), $sperre), max(7, (int) ($a['tage'] !== '' ? $a['tage'] : 30))) as $as) { $slots[$as] = ['asin' => $as, 'gew' => 1, 'marke' => 'Beliebt auf dieser Seite', 'titel' => '', 'text' => '', 'knopf' => '']; }
-        }
-        if (!$slots) { return ''; }
-        $slots = array_values($slots); $panes = []; $gew = []; $id = substr(md5(implode(',', array_column($slots, 'asin'))), 0, 8);
-        self::$ab_in = true;
-        foreach ($slots as $i => $sl) {
-            $v = chr(65 + $i); self::$ab_ctx = ['slot' => 'wr-' . $id, 'var' => $v];
-            $h = isset($sl['atts']) ? self::sc_widget(['typ' => 'buch'] + (array) $sl['atts'])
-                : self::sc_widget(['typ' => 'buch', 'asin' => $sl['asin'], 'land' => $land, 'marke' => $sl['marke'], 'titel' => $sl['titel'], 'text' => $sl['text'], 'knopf' => $sl['knopf'], 'tag' => $a['tag']]);
-            if ($h !== '' && stripos($h, '<img') !== false) { $panes[$v] = $h; $gew[$v] = $sl['gew']; }   // ohne Produktbild nicht in die Rotation (sonst steht dort „nicht verfügbar“)
-        }
-        self::$ab_ctx = null; self::$ab_in = false;
-        if (!$panes) { return ''; }
-        self::$rot_fertig = true;
-        $o = ++self::$ab_n; $ks = array_keys($panes); $tv = $ks[self::ab_tagesvariante(count($ks))]; $h = '';
-        foreach ($panes as $v => $x) { $h .= $v === $tv ? '<div class="sab-rot-ep" data-v="' . $v . '" style="display:contents">' . $x . '</div>' : '<template data-v="' . $v . '">' . $x . '</template>'; }
-        if (count($panes) < 2) { return '<div class="sab-rot" style="display:contents">' . $h . '</div>'; }
-        return '<div class="sab-rot" data-sab-rot="' . $o . '" style="display:contents">' . $h . '</div><script>(function(o,W){var w=document.querySelector(\'.sab-rot[data-sab-rot="\'+o+\'"]\');if(!w)return;var f=(location.search.match(/[?&]sab_rot=([A-J])/)||[])[1];if(' . self::AB_BOT_JS . '&&!f)return;'
-            . 'var vis=w.querySelector(".sab-rot-ep"),L=[vis].concat([].slice.call(w.querySelectorAll("template"))),s=0,k,i=0;for(k=0;k<L.length;k++){s+=W[L[k].getAttribute("data-v")]||1}var r=Math.random()*s;'
-            . 'for(k=0;k<L.length;k++){r-=W[L[k].getAttribute("data-v")]||1;if(r<0){i=k;break}}if(f){for(k=0;k<L.length;k++){if(L[k].getAttribute("data-v")===f){i=k}}}'
-            . 'if(i>0){var t=L[i],d=document.createElement("div");d.className="sab-rot-ep";d.setAttribute("data-v",t.getAttribute("data-v"));d.style.display="contents";d.appendChild(t.content.cloneNode(true));w.replaceChild(d,vis)}})(' . $o . ',' . wp_json_encode($gew) . ');</script>';
+    /** Karte (und optional Überschrift mit Text) für ein Produkt. */
+    private static function rn_karte(array $p, string $ort, array $set): string {
+        self::$widget_css = true; self::$ab_in = false;
+        self::$ab_ctx = ['slot' => 'rn-' . $ort, 'var' => ''];
+        $h = self::sc_widget(['typ' => 'buch', 'asin' => $p['asin'], 'marke' => $p['marke'], 'titel' => $p['titel'], 'text' => $p['text'], 'knopf' => $p['knopf'], 'tag' => $set['tag']]);
+        self::$ab_ctx = null;
+        if ($h === '' || stripos($h, '<img') === false) { return ''; }   // ohne Produktbild nie zeigen
+        $kopf = ($set['ueber'] !== '' ? '<p class="sab-rn-h" style="margin:0 0 4px;font-weight:700">' . esc_html($set['ueber']) . '</p>' : '') . ($set['text'] !== '' ? '<p class="sab-rn-t" style="margin:0 0 8px">' . esc_html($set['text']) . '</p>' : '');
+        return $kopf . $h;
     }
 
-    /** Bücher-Widget der Seitenleiste als Rotation: die Bücher (mit allen Büchern aus seinem Widget-Test) und die Produkte aus dem Reiter „Rotation“ wechseln sich in EINEM Platz ab. Crawler sehen nur eines pro Tag. */
-    private static function rot_mit_buechern(array $a): string {
-        $buecher = [$a]; $wz = self::ab_widget(self::asin((string) $a['asin']));
-        if ($wz) {
-            foreach (['b' => 'f', 'c' => 'fc'] as $k => $fk) {
-                if ($wz[$k] === '') { continue; }
-                $b = $a; $b['asin'] = $wz[$k]; $b['alt_text'] = ''; $b['alt_url'] = '';
-                foreach (['titel', 'text', 'marke', 'knopf'] as $f) { $b[$f] = (string) ($wz[$fk][$f] ?? ''); }
-                $buecher[] = $b;
+    /** REST: wählt ein Produkt, zählt die Sichtung (nicht für Redakteure, Roboter, über der Mengengrenze) und liefert die Karte. */
+    public static function rn_rest($req) {
+        global $wpdb;
+        $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+        $leer = new WP_REST_Response(null, 204);
+        if ($ua === '' || preg_match('/bot|crawl|spider|slurp|headless|lighthouse|facebookexternalhit|preview/i', $ua)) { return $leer; }
+        $d = json_decode((string) $req->get_body(), true); if (!is_array($d)) { return $leer; }
+        $ort = self::rn_ort((string) ($d['ort'] ?? 's'));
+        $ex = []; foreach (array_slice((array) ($d['ex'] ?? []), 0, 8) as $x) { $x = strtoupper((string) $x); if (preg_match('/^[A-Z0-9]{10}$/', $x)) { $ex[] = $x; } }
+        $set = self::rn_set(); $pool = self::rn_pool(); $gr = self::rn_gruppe($pool, $set);
+        if (!$gr) { return $leer; }
+        self::rn_pruefen();
+        $pool = self::rn_pool(); $gr = self::rn_gruppe($pool, $set); if (!$gr) { return $leer; }
+        $by = []; foreach ($gr as $p) { $by[$p['asin']] = $p; }
+        foreach (self::rn_ordnung(array_keys($by), self::rn_werte(), $set, $ex) as $a) {
+            $h = self::rn_karte($by[$a], $ort, $set); if ($h === '') { continue; }
+            if (isset($wpdb) && !self::ist_redaktion() && self::messung_erlaubt()) {
+                self::rn_db();
+                $wpdb->query($wpdb->prepare("INSERT INTO " . self::rn_tabelle() . " (asin, ort, tag, n) VALUES (%s, %s, %s, 1) ON DUPLICATE KEY UPDATE n = n + 1", $a, $ort, gmdate('Y-m-d')));
             }
+            $r = new WP_REST_Response(['h' => $h, 'a' => $a], 200);
+            $r->header('Cache-Control', 'no-store, max-age=0');
+            return $r;
         }
-        $r = ['land' => $a['land'], 'asins' => '', 'top' => '', 'gewicht' => '', 'tage' => '', 'marke' => '', 'tag' => $a['tag']];
-        return self::rot_widget_html($r, '', $buecher);
+        return $leer;
+    }
+
+    /** [amz_rotation ort="seitenleiste|artikel|ende"]: leerer Platzhalter. Keine Produkte im HTML. */
+    public static function sc_rotation($a = [], $inhalt = ''): string {
+        $a = shortcode_atts(['ort' => 's'], (array) $a);
+        $set = self::rn_set();
+        if (!self::rn_gruppe(self::rn_pool(), $set)) { return ''; }
+        $css = ''; self::$genutzt = true; self::$widget_benutzt = true;
+        if (!self::$widget_css) { self::$widget_css = true; $css = '<style id="sab-widget">' . self::WIDGET_CSS . '</style>'; }
+        $h = $css . '<div class="sab-rn" data-o="' . esc_attr(self::rn_ort((string) $a['ort'])) . '" data-n="' . (++self::$rn_n) . '"></div>';
+        if (!self::$rn_skript) {
+            self::$rn_skript = true;
+            $u = esc_url_raw(rest_url('sab/v1/rn'));
+            $h .= '<script>(function(U){if(' . self::AB_BOT_JS . ')return;var ex=[],q=Promise.resolve();'
+                . 'function go(el){return fetch(U,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({ort:el.getAttribute("data-o"),ex:ex}),credentials:"same-origin"})'
+                . '.then(function(r){return r.status===200?r.json():null}).then(function(j){if(j&&j.h){el.innerHTML=j.h;ex.push(j.a)}}).catch(function(){})}'
+                . 'function ein(el){if(el.getAttribute("data-d"))return;el.setAttribute("data-d","1");q=q.then(function(){return go(el)})}'
+                . 'function init(){var L=document.querySelectorAll(".sab-rn"),i;if(!window.fetch||!window.Promise)return;'
+                . 'if(!("IntersectionObserver" in window)){for(i=0;i<L.length;i++)ein(L[i]);return}'
+                . 'var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){io.unobserve(e.target);ein(e.target)}})},{rootMargin:"200px"});'
+                . 'for(i=0;i<L.length;i++)io.observe(L[i])}'
+                . 'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init()})(' . wp_json_encode($u) . ');</script>';
+        }
+        return $h;
+    }
+
+    /** Am Artikelende, einmal je Artikel (wenn eingeschaltet und im Artikel nicht schon eine Rotation „ende“ steht). */
+    public static function rn_ende(string $c): string {
+        if (!function_exists('is_singular') || !is_singular(['post', 'page']) || !in_the_loop() || !is_main_query() || (function_exists('is_feed') && is_feed())) { return $c; }
+        $id = (int) get_the_ID();
+        if (isset(self::$rn_ende_post[$id]) || !self::rn_set()['ende'] || get_post_meta($id, '_sab_rn_aus', true) || strpos($c, 'data-o="e"') !== false) { return $c; }
+        self::$rn_ende_post[$id] = 1;
+        return $c . self::sc_rotation(['ort' => 'e']);
+    }
+
+    // ---- Reiter „Rotation“ ----
+
+    private static function rn_html(): string {
+        self::rn_db();
+        $set = self::rn_set(); $pool = self::rn_pool(); $gr = array_column(self::rn_gruppe($pool, $set), 'asin');
+        $w = self::rn_werte(true); $basis = (array) get_option('sab_rn_basis', []); $log = (array) get_option('sab_rn_log', []);
+        $sperre = array_values(array_unique(array_map('strtoupper', array_map('strval', (array) get_option('sab_rot_sperre', [])))));
+        $st = get_option('sab_uebersicht_stand_' . self::land('')); $items = is_array($st) ? (array) ($st['items'] ?? []) : [];
+        $host = self::LAENDER[self::land('')][0] ?? 'www.amazon.de';
+        $f = fn(string $form, string $extra = ''): string => '<form method="post"' . ($extra !== '' ? ' ' . $extra : '') . '>' . wp_nonce_field('sab_speichern', '_wpnonce', true, false) . '<input type="hidden" name="sab_tab" value="rotation"><input type="hidden" name="sab_form" value="' . esc_attr($form) . '">';
+        $pr = fn(float $x): string => number_format_i18n(100 * $x, 2) . ' %';
+        $h = '<h2>Rotation: Produkte wechseln, Platz überall einsetzbar</h2><p class="description" style="max-width:900px">Ein Platz zeigt ein Produkt aus dem Pool, zufällig und nach Klickrate gewichtet. <strong>Im HTML der Seite steht kein Produkt und kein Link</strong>, Suchmaschinen und Roboter sehen nichts. Besucher bekommen das Produkt erst, wenn der Platz im Bild ist; dort wird auch die Sichtung gezählt. Einsetzen: <code>[amz_rotation ort="seitenleiste"]</code> (Seitenleisten-Widget „Text“ oder „Eigenes HTML“), <code>[amz_rotation ort="artikel"]</code> mitten im Artikel, <code>[amz_rotation ort="ende"]</code> am Artikelende oder unten automatisch (Haken). Das alte <code>[amz_widget typ="rotation"]</code> funktioniert weiter und ist die Seitenleiste.</p>';
+        $h .= $f('rn_einst') . '<h3>Einstellungen</h3><table class="form-table" style="max-width:900px"><tbody>'
+            . '<tr><th>Amazon-Kennung der Rotation</th><td><input type="text" name="rn_tag" value="' . esc_attr($set['tag']) . '" class="regular-text code" placeholder="z. B. rattenhilfe-21"> <span class="description">Gilt nur für die Rotation, ersetzt die Kennung aus der Einstellung der Seite und aus der wp-config. Leer: Standardkennung der Seite.</span></td></tr>'
+            . '<tr><th>Überschrift und Text</th><td><input type="text" name="rn_ueber" value="' . esc_attr($set['ueber']) . '" class="regular-text" placeholder="Überschrift (leer = keine)"><br><input type="text" name="rn_text" value="' . esc_attr($set['text']) . '" class="large-text" placeholder="Text darunter (leer = keiner)" style="margin-top:4px"></td></tr>'
+            . '<tr><th>Gezeigte Produkte</th><td><input type="number" name="rn_gruppe" min="3" max="12" value="' . (int) $set['gruppe'] . '" style="width:70px"> von bis zu 20 im Pool. Der Rest ist Reserve und rückt nach, wenn eines aussortiert wird.</td></tr>'
+            . '<tr><th>Aussortieren ab</th><td><input type="number" name="rn_min" min="100" max="5000" step="50" value="' . (int) $set['min'] . '" style="width:80px"> gewichteten Einheiten pro Produkt. Aussortiert wird höchstens ein Produkt je Prüfung, nur wenn mindestens drei Produkte so weit sind und die obere Grenze seiner Klickrate unter dem Median der Gruppe liegt.</td></tr>'
+            . '<tr><th>Gewicht einer Sichtung</th><td>Seitenleiste 1 · Artikel <input type="number" name="rn_wa" min="1" max="20" value="' . (int) $set['a'] . '" style="width:60px"> · Artikelende <input type="number" name="rn_we" min="1" max="20" value="' . (int) $set['e'] . '" style="width:60px"> <span class="description">Eine Sichtung im Artikel zählt so oft wie eine in der Seitenleiste; die Seitenleiste wird kaum geklickt.</span></td></tr>'
+            . '<tr><th>Artikelende</th><td><label><input type="checkbox" name="rn_ende" value="1"' . ($set['ende'] ? ' checked' : '') . '> Am Ende jedes Artikels automatisch eine Rotation (einmal je Artikel; pro Artikel abschaltbar mit dem Feld <code>_sab_rn_aus</code>)</label></td></tr>'
+            . '</tbody></table><p><button class="button button-primary">Speichern</button></p></form>';
+        $h .= $f('rn_pool') . '<h3>Pool (' . count($pool) . ' von 20)</h3><table class="widefat striped" style="max-width:1250px"><thead><tr><th style="width:60px">Platz</th><th>Produkt</th><th>Status</th><th>Sichtungen S / A / E</th><th>Einheiten</th><th>Klicks</th><th>Klickrate</th><th>Etikett, Titel, Text, Knopf (leer = automatisch)</th><th style="width:60px">Weg</th></tr></thead><tbody>';
+        foreach ($pool as $i => $p) {
+            $a = $p['asin']; $n = (array) ($w[$a]['n'] ?? []); $k = (int) array_sum((array) ($w[$a]['k'] ?? [])); $e = self::rn_expo($n, $set);
+            $stt = $p['status'] === 'raus' ? 'aussortiert' : (in_array($a, $gr, true) ? 'gezeigt' : 'Reserve');
+            $h .= '<tr><td><input type="number" name="rn_pos[' . esc_attr($a) . ']" min="1" max="99" value="' . ($i + 1) . '" style="width:54px"></td>'
+                . '<td><strong>' . esc_html(self::rot_name($a, $items)) . '</strong><br><small><code>' . esc_html($a) . '</code> · <a href="' . esc_url('https://' . $host . '/dp/' . $a) . '" target="_blank" rel="noopener">bei Amazon ↗</a></small></td>'
+                . '<td>' . esc_html($stt) . ($p['status'] === 'raus' ? '<br><label><input type="checkbox" name="rn_zurueck[]" value="' . esc_attr($a) . '"> zurückholen</label>' : '') . '</td>'
+                . '<td>' . (int) ($n['s'] ?? 0) . ' / ' . (int) ($n['a'] ?? 0) . ' / ' . (int) ($n['e'] ?? 0) . '</td><td>' . (int) round($e) . '</td><td>' . $k . '</td><td>' . ($e > 0 ? $pr($k / $e) : '–') . '</td>'
+                . '<td><input type="text" name="rn_marke[' . esc_attr($a) . ']" value="' . esc_attr($p['marke']) . '" placeholder="Etikett" style="width:100px"> <input type="text" name="rn_titel[' . esc_attr($a) . ']" value="' . esc_attr($p['titel']) . '" placeholder="Titel" style="width:150px"> <input type="text" name="rn_text_p[' . esc_attr($a) . ']" value="' . esc_attr($p['text']) . '" placeholder="Kurztext" style="width:150px"> <input type="text" name="rn_knopf[' . esc_attr($a) . ']" value="' . esc_attr($p['knopf']) . '" placeholder="Knopf" style="width:100px"></td>'
+                . '<td><input type="checkbox" name="rn_weg[]" value="' . esc_attr($a) . '"></td></tr>';
+        }
+        if (!$pool) { $h .= '<tr><td colspan="9"><em>Noch kein Produkt im Pool.</em></td></tr>'; }
+        $h .= '</tbody></table><p><label>Produkt hinzufügen (ASIN oder Amazon-Link, eine pro Zeile): <br><textarea name="rn_neu" rows="3" class="large-text code" style="max-width:520px"></textarea></label></p>'
+            . '<p class="description">Einheiten = Sichtungen mit den Gewichten oben. Klicks aller Plätze zusammen. Nur lieferbare Produkte mit Bild werden gezeigt.</p><p><button class="button button-primary">Pool speichern</button></p></form>';
+        $h .= '<h3>Protokoll: automatisch aussortiert</h3>';
+        if ($log) {
+            $h .= '<table class="widefat striped" style="max-width:800px"><thead><tr><th>Wann (UTC)</th><th>Produkt</th><th>Einheiten</th><th>Klicks</th><th>Klickrate</th><th>Median</th></tr></thead><tbody>';
+            foreach (array_slice($log, 0, 20) as $l) { $h .= '<tr><td>' . esc_html((string) $l['ts']) . '</td><td>' . esc_html(self::rot_name((string) $l['asin'], $items)) . ' <code>' . esc_html((string) $l['asin']) . '</code></td><td>' . (int) $l['e'] . '</td><td>' . (int) $l['k'] . '</td><td>' . esc_html((string) $l['rate']) . ' %</td><td>' . esc_html((string) $l['med']) . ' %</td></tr>'; }
+            $h .= '</tbody></table>';
+        } else { $h .= '<p class="description">Noch nichts aussortiert.</p>'; }
+        $h .= '<h3>Sperrliste: nie empfehlen</h3>';
+        foreach ($sperre as $a) { $h .= $f('rn_frei', 'style="display:inline"') . '<input type="hidden" name="rn_asin" value="' . esc_attr($a) . '"><code>' . esc_html($a) . '</code> <button class="button button-small">Freigeben</button></form> '; }
+        if (!$sperre) { $h .= '<p class="description">Noch nichts gesperrt.</p>'; }
+        $h .= $f('rn_sperre', 'style="margin-top:10px"') . '<label>Produkt sperren (ASIN oder Link): <input type="text" name="rn_asin" style="width:320px"></label> <button class="button">Sperren</button></form>';
+        return $h;
+    }
+
+    private static function rn_speichern(string $form): string {
+        $sperre = array_values(array_unique(array_map('strtoupper', array_map('strval', (array) get_option('sab_rot_sperre', [])))));
+        $asin = self::asin_aus_text((string) wp_unslash($_POST['rn_asin'] ?? ''));
+        if ($form === 'rn_sperre') {
+            if (strlen($asin) !== 10) { return 'Keine gültige ASIN. Nichts gesperrt.'; }
+            $sperre[] = $asin; update_option('sab_rot_sperre', array_values(array_unique($sperre)), false); delete_transient('sab_rn_werte');
+            return $asin . ' gesperrt: wird nie gezeigt.';
+        }
+        if ($form === 'rn_frei') { update_option('sab_rot_sperre', array_values(array_diff($sperre, [$asin])), false); return $asin . ' freigegeben.'; }
+        if ($form === 'rn_einst') {
+            $o = ['tag' => preg_match('/^[A-Za-z0-9][A-Za-z0-9\-]{2,39}$/', trim((string) wp_unslash($_POST['rn_tag'] ?? ''))) ? trim((string) wp_unslash($_POST['rn_tag'])) : '',
+                'ueber' => sanitize_text_field(wp_unslash($_POST['rn_ueber'] ?? '')), 'text' => sanitize_text_field(wp_unslash($_POST['rn_text'] ?? '')),
+                'gruppe' => max(3, min(12, (int) ($_POST['rn_gruppe'] ?? 8))), 'min' => max(100, min(5000, (int) ($_POST['rn_min'] ?? 500))),
+                'w_a' => max(1, min(20, (int) ($_POST['rn_wa'] ?? 5))), 'w_e' => max(1, min(20, (int) ($_POST['rn_we'] ?? 5))), 'ende' => !empty($_POST['rn_ende']) ? '1' : '0'];
+            $fehler = trim((string) wp_unslash($_POST['rn_tag'] ?? '')) !== '' && $o['tag'] === '' ? ' Die Kennung war ungültig und wurde leer gelassen.' : '';
+            update_option('sab_rn_set', $o, false); delete_transient('sab_rn_werte'); delete_transient('sab_alle_asins');
+            return 'Einstellungen gespeichert.' . $fehler;
+        }
+        if ($form !== 'rn_pool') { return ''; }
+        $pool = self::rn_pool(); $weg = array_map('strtoupper', array_map('strval', (array) ($_POST['rn_weg'] ?? []))); $zur = array_map('strtoupper', array_map('strval', (array) ($_POST['rn_zurueck'] ?? [])));
+        $g = fn(string $k, string $a): string => sanitize_text_field(wp_unslash((string) (((array) ($_POST[$k] ?? []))[$a] ?? '')));
+        $w = self::rn_werte(true); $set = self::rn_set(); $basis = (array) get_option('sab_rn_basis', []); $neu = [];
+        foreach ($pool as $p) {
+            $a = $p['asin']; if (in_array($a, $weg, true)) { continue; }
+            $status = $p['status'];
+            if ($status === 'raus' && in_array($a, $zur, true)) { $status = 'dabei'; $basis[$a] = ['e' => self::rn_expo((array) ($w[$a]['n'] ?? []), $set), 'k' => (int) array_sum((array) ($w[$a]['k'] ?? []))]; }   // zurückgeholt: Zählung beginnt neu
+            $neu[] = ['asin' => $a, 'status' => $status, 'pos' => max(1, min(99, (int) $g('rn_pos', $a))), 'marke' => $g('rn_marke', $a), 'titel' => $g('rn_titel', $a), 'text' => $g('rn_text_p', $a), 'knopf' => $g('rn_knopf', $a)];
+        }
+        usort($neu, fn($x, $y) => $x['pos'] <=> $y['pos']);
+        $msg = 'Pool gespeichert.'; $sperre = array_map('strtoupper', array_map('strval', (array) get_option('sab_rot_sperre', [])));
+        foreach (preg_split('/\R/', (string) wp_unslash($_POST['rn_neu'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $z) {
+            $na = self::asin_aus_text($z);
+            if (strlen($na) !== 10) { $msg .= ' „' . esc_html(mb_substr(trim($z), 0, 40)) . '“ war keine gültige ASIN.'; continue; }
+            if (in_array($na, $sperre, true)) { $msg .= ' ' . $na . ' steht auf der Sperrliste.'; continue; }
+            if (in_array($na, array_column($neu, 'asin'), true)) { continue; }
+            if (count($neu) >= 20) { $msg .= ' Pool voll (20), ' . $na . ' nicht aufgenommen.'; continue; }
+            $neu[] = ['asin' => $na, 'status' => 'dabei', 'pos' => 99, 'marke' => '', 'titel' => '', 'text' => '', 'knopf' => ''];
+        }
+        foreach ($neu as $i => $p) { unset($neu[$i]['pos']); }
+        update_option('sab_rn_pool', array_values($neu), false); update_option('sab_rn_basis', $basis, false);
+        delete_transient('sab_rn_werte'); delete_transient('sab_alle_asins');
+        return $msg;
     }
 
     /**
@@ -10447,7 +10560,7 @@ JS;
         self::$widget_benutzt = true;
         if (!self::$widget_css) { self::$widget_css = true; $css = '<style id="sab-widget">' . self::WIDGET_CSS . '</style>'; }
         $typ = strtolower(trim((string) $a['typ']));
-        if ($typ === 'rotation') { $rh = self::rot_widget_html($a, (string) $inhalt); return $rh === '' ? '' : $css . $rh; }
+        if ($typ === 'rotation') { return self::sc_rotation(['ort' => 's']); }   // altes Seitenleisten-Widget: jetzt die neue Rotation
         if ($typ === 'tipp') {
             $u = esc_url((string) $a['url']);
             return $css . '<div class="sab-wt"><b>' . esc_html((string) $a['titel']) . '</b>' . ($a['text'] !== '' ? '<p>' . esc_html((string) $a['text']) . '</p>' : '') . ($u !== '' ? '<a href="' . $u . '">' . esc_html($a['knopf'] !== '' ? (string) $a['knopf'] : 'Mehr erfahren') . '</a>' : '') . '</div>';
@@ -10463,9 +10576,6 @@ JS;
         }
         $land = self::land($a['land']); $asin = self::getauscht(self::asin($a['asin']));
         if (strlen($asin) !== 10) { return ''; }
-        if ($typ === 'buch' && self::$in_leiste && !self::$ab_in && !self::$ab_ctx && !self::$rot_fertig && self::rot_buecher_an()) {
-            $rh = self::rot_mit_buechern($a); if ($rh !== '') { return $css . $rh; }
-        }
         if (!self::$ab_in && !self::$ab_ctx && ($wz = self::ab_widget(self::asin($a['asin'])))) { $wh = self::ab_widget_html($a, $wz); if ($wh !== '') { return $css . $wh; } }
         if (!self::$ab_in && !self::$ab_ctx && ($bw = self::bewegung_test())) { $bh = self::bewegung_html($a, $bw); if ($bh !== '') { return $css . $bh; } }
         $bild = self::sc_bild(['asin' => $asin, 'land' => $land, 'tag' => $a['tag'], 'breite' => '240'], '');
@@ -10994,8 +11104,8 @@ JS;
                 $meldung = self::bewegung_speichern();
             } elseif ($form === 'kartendesign') {
                 $meldung = self::kd_speichern();
-            } elseif (strpos((string) $form, 'rot_') === 0) {
-                $meldung = self::rot_speichern((string) $form);
+            } elseif (strpos((string) $form, 'rn_') === 0) {
+                $meldung = self::rn_speichern((string) $form);
             } elseif ($form === 'laender') {
                 $meldung = self::laender_speichern();
             } elseif ($form === 'laender_pruefen') {
@@ -11419,7 +11529,7 @@ JS;
         } elseif ($tab === 'partner') {
             echo self::partner_html();
         } elseif ($tab === 'rotation') {
-            echo self::rot_html();
+            echo self::rn_html();
         } elseif ($tab === 'laender') {
             echo self::laender_html();
         } elseif ($tab === 'lernen') {
