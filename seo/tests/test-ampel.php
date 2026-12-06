@@ -13,6 +13,7 @@ function get_the_title( $p ) { return $p->post_title; }
 function get_permalink( $p ) { return 'https://www.beispiel.test/' . $p->post_name . '/'; }
 function get_edit_post_link( $i, $c ) { return 'https://www.beispiel.test/wp-admin/post.php?post=' . $i; }
 function get_posts( $a ) { return $GLOBALS['posts']; }
+function ab_seo_robots_dateien() { return array(); }
 function ab_seo_profil() { return array( 'name' => 'Testhilfe' ); }
 function ab_seo_autor_daten( $u ) { return array( 'name' => 'A', 'text' => 'T', 'link' => 'https://x/', 'bild' => '', 'bild_id' => 0 ); }
 function is_wp_error( $x ) { return false; }
@@ -79,6 +80,15 @@ foreach ( $g['eintraege'] as $x ) { $nach[ $x['titel'] ] = $x['farbe']; }
 pruefe( 'Lauf: Seite 500 → rot', 'rot' === $nach['Seiten erreichbar (Stichprobe)'] );
 pruefe( 'Lauf: robots gelb', 'gelb' === $nach['robots.txt'] );
 pruefe( 'Lauf: llms grün', 'gruen' === $nach['llms.txt für KI-Assistenten'] );
+
+// Meldungen: Grün darf nie den Problemtext tragen (0.6.1).
+$text = array();
+foreach ( $g['eintraege'] as $x ) { $text[ $x['titel'] ] = $x; }
+pruefe( 'Text: Doppelte Titel grün, ohne "teilen sich"', 'gruen' === $text['Doppelte Titel']['farbe'] && false === strpos( $text['Doppelte Titel']['text'], 'teilen sich' ) && 0 === strpos( $text['Doppelte Titel']['text'], 'Alle 2 Seiten haben einen eigenen Titel' ) );
+pruefe( 'Text: Aktualität grün, ohne "nicht geändert"', 'gruen' === $text['Aktualität (in 2 Jahren überarbeitet)']['farbe'] && false === strpos( $text['Aktualität (in 2 Jahren überarbeitet)']['text'], 'nicht geändert' ) );
+pruefe( 'Text: grüne Einträge ohne Tipp', '' === $text['Doppelte Titel']['tipp'] );
+pruefe( 'Text: Titellänge rot/gelb nennt Problem', false !== strpos( $text['Titellänge (30 bis 70 Zeichen)']['text'], 'von 2 Seiten haben einen zu kurzen' ) );
+pruefe( 'Text: robots-Tipp ohne echte Datei erklärt Herkunft', false !== strpos( $text['robots.txt']['tipp'], 'woanders her' ) );
 $w = ab_seo_ampel_wertung( $g['eintraege'] );
 pruefe( 'Wertung 0–100', $w['punkte'] >= 0 && $w['punkte'] <= 100 && $w['gruen'] + $w['gelb'] + $w['rot'] === count( $g['eintraege'] ) );
 echo "\n" . ( $fehler ? "$fehler Fehler\n" : "Alles in Ordnung\n" );

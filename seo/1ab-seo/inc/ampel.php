@@ -339,8 +339,9 @@ function ab_seo_ampel_pruefen() {
 		}
 		return $ok / $anzahl;
 	};
-	$satz = function ( $schlecht, $was ) use ( $anzahl ) {
-		return 0 === $schlecht ? 'Alle ' . $anzahl . ' Seiten: ' . $was . '.' : $schlecht . ' von ' . $anzahl . ' Seiten: ' . $was . '.';
+	// $problem beschreibt den schlechten Fall (Gelb/Rot), $gut den guten Fall (wenn kein Problem).
+	$satz = function ( $schlecht, $problem, $gut ) use ( $anzahl ) {
+		return 0 === $schlecht ? 'Alle ' . $anzahl . ' Seiten ' . $gut . '.' : $schlecht . ' von ' . $anzahl . ' Seiten ' . $problem . '.';
 	};
 
 	// ---- Grundlagen der Website.
@@ -364,7 +365,7 @@ function ab_seo_ampel_pruefen() {
 	$bad = count( $liste( function ( $a ) use ( $f_titel ) {
 		return ! $f_titel( $a );
 	} ) );
-	$e[] = ab_seo_ampel_eintrag( 'seo', 'Titellänge (30 bis 70 Zeichen)', ab_seo_ampel_farbe( $anteil_ok( $f_titel ) ), $satz( $bad, 'Titel zu kurz oder zu lang' ), 'Im Feld „SEO-Titel“ kürzen oder ergänzen. Zu lange Titel werden in Google abgeschnitten.', $liste( function ( $a ) use ( $f_titel ) {
+	$e[] = ab_seo_ampel_eintrag( 'seo', 'Titellänge (30 bis 70 Zeichen)', ab_seo_ampel_farbe( $anteil_ok( $f_titel ) ), $satz( $bad, 'haben einen zu kurzen oder zu langen Titel', 'haben einen Titel mit guter Länge' ), 'Im Feld „SEO-Titel“ kürzen oder ergänzen. Zu lange Titel werden in Google abgeschnitten.', $liste( function ( $a ) use ( $f_titel ) {
 		return ! $f_titel( $a );
 	} ) );
 
@@ -377,14 +378,14 @@ function ab_seo_ampel_pruefen() {
 	};
 	$e[] = ab_seo_ampel_eintrag( 'seo', 'Doppelte Titel', ab_seo_ampel_farbe( $anteil_ok( function ( $a ) use ( $doppelt_t ) {
 		return ! $doppelt_t( $a );
-	} ), 0.99, 0.95 ), $satz( count( $liste( $doppelt_t ) ), 'teilen sich einen Titel mit einer anderen Seite' ), 'Jede Seite braucht einen eigenen Titel, sonst konkurrieren sie bei Google miteinander.', $liste( $doppelt_t ) );
+	} ), 0.99, 0.95 ), $satz( count( $liste( $doppelt_t ) ), 'teilen sich einen Titel mit einer anderen Seite', 'haben einen eigenen Titel' ), 'Jede Seite braucht einen eigenen Titel, sonst konkurrieren sie bei Google miteinander.', $liste( $doppelt_t ) );
 
 	$f_beschr = function ( $a ) {
 		return mb_strlen( $a['beschr'] ) >= 70;
 	};
 	$e[] = ab_seo_ampel_eintrag( 'seo', 'Meta-Beschreibung vorhanden', ab_seo_ampel_farbe( $anteil_ok( $f_beschr ) ), $satz( count( $liste( function ( $a ) use ( $f_beschr ) {
 		return ! $f_beschr( $a );
-	} ) ), 'ohne brauchbare Beschreibung' ), 'Auszug oder Feld „Beschreibung für Suchergebnisse“ ausfüllen (120 bis 160 Zeichen).', $liste( function ( $a ) use ( $f_beschr ) {
+	} ) ), 'haben keine brauchbare Beschreibung', 'haben eine brauchbare Beschreibung' ), 'Auszug oder Feld „Beschreibung für Suchergebnisse“ ausfüllen (120 bis 160 Zeichen).', $liste( function ( $a ) use ( $f_beschr ) {
 		return ! $f_beschr( $a );
 	} ) );
 	$eigene = count( $liste( function ( $a ) {
@@ -405,14 +406,14 @@ function ab_seo_ampel_pruefen() {
 	};
 	$e[] = ab_seo_ampel_eintrag( 'seo', 'Doppelte Beschreibungen', ab_seo_ampel_farbe( $anteil_ok( function ( $a ) use ( $doppelt_b ) {
 		return ! $doppelt_b( $a );
-	} ), 0.99, 0.95 ), $satz( count( $liste( $doppelt_b ) ), 'haben dieselbe Beschreibung wie eine andere Seite' ), 'Beschreibungen unterscheiden.', $liste( $doppelt_b ) );
+	} ), 0.99, 0.95 ), $satz( count( $liste( $doppelt_b ) ), 'haben dieselbe Beschreibung wie eine andere Seite', 'haben eine eigene Beschreibung' ), 'Beschreibungen unterscheiden.', $liste( $doppelt_b ) );
 
 	$f_h1 = function ( $a ) {
 		return 0 === $a['h1'];
 	};
 	$e[] = ab_seo_ampel_eintrag( 'seo', 'Genau eine H1 (Überschrift 1)', ab_seo_ampel_farbe( $anteil_ok( $f_h1 ), 0.99, 0.9 ), $satz( count( $liste( function ( $a ) use ( $f_h1 ) {
 		return ! $f_h1( $a );
-	} ) ), 'haben im Text selbst eine H1, obwohl das Theme den Titel schon als H1 setzt' ), 'Im Text die H1 in eine H2 umwandeln.', $liste( function ( $a ) use ( $f_h1 ) {
+	} ) ), 'haben im Text selbst eine H1, obwohl das Theme den Titel schon als H1 setzt', 'haben keine zusätzliche H1 im Text' ), 'Im Text die H1 in eine H2 umwandeln.', $liste( function ( $a ) use ( $f_h1 ) {
 		return ! $f_h1( $a );
 	} ) );
 
@@ -421,7 +422,7 @@ function ab_seo_ampel_pruefen() {
 	};
 	$e[] = ab_seo_ampel_eintrag( 'seo', 'Zwischenüberschriften', ab_seo_ampel_farbe( $anteil_ok( $f_gl ), 0.9, 0.7 ), $satz( count( $liste( function ( $a ) use ( $f_gl ) {
 		return ! $f_gl( $a );
-	} ) ), 'sind lang ohne H2 oder springen von H2 auf H4' ), 'Lange Texte mit H2 gliedern, keine Ebene überspringen.', $liste( function ( $a ) use ( $f_gl ) {
+	} ) ), 'sind lang ohne H2 oder springen von H2 auf H4', 'sind sauber gegliedert' ), 'Lange Texte mit H2 gliedern, keine Ebene überspringen.', $liste( function ( $a ) use ( $f_gl ) {
 		return ! $f_gl( $a );
 	} ) );
 
@@ -440,7 +441,7 @@ function ab_seo_ampel_pruefen() {
 	};
 	$e[] = ab_seo_ampel_eintrag( 'seo', 'Interne Links im Text', ab_seo_ampel_farbe( $anteil_ok( $f_int ), 0.9, 0.6 ), $satz( count( $liste( function ( $a ) use ( $f_int ) {
 		return ! $f_int( $a );
-	} ) ), 'verlinken auf keine andere eigene Seite' ), 'Mindestens einen passenden Artikel verlinken (Linktext = echter Titel, keine Themen vermischen).', $liste( function ( $a ) use ( $f_int ) {
+	} ) ), 'verlinken auf keine andere eigene Seite', 'verlinken auf mindestens eine andere eigene Seite' ), 'Mindestens einen passenden Artikel verlinken (Linktext = echter Titel, keine Themen vermischen).', $liste( function ( $a ) use ( $f_int ) {
 		return ! $f_int( $a );
 	} ) );
 	$f_wai = function ( $a ) use ( $ziele ) {
@@ -448,7 +449,7 @@ function ab_seo_ampel_pruefen() {
 	};
 	$e[] = ab_seo_ampel_eintrag( 'seo', 'Waisenseiten (von keiner Seite verlinkt)', ab_seo_ampel_farbe( $anteil_ok( $f_wai ), 0.9, 0.7 ), $satz( count( $liste( function ( $a ) use ( $f_wai ) {
 		return ! $f_wai( $a );
-	} ) ), 'werden im Text keiner anderen Seite verlinkt' ), 'Von einem verwandten Artikel aus verlinken. Menü und „Weiterlesen“-Karten zählen hier nicht mit.', $liste( function ( $a ) use ( $f_wai ) {
+	} ) ), 'werden im Text keiner anderen Seite verlinkt', 'werden von mindestens einer anderen Seite verlinkt' ), 'Von einem verwandten Artikel aus verlinken. Menü und „Weiterlesen“-Karten zählen hier nicht mit.', $liste( function ( $a ) use ( $f_wai ) {
 		return ! $f_wai( $a );
 	} ) );
 
@@ -457,7 +458,7 @@ function ab_seo_ampel_pruefen() {
 	};
 	$e[] = ab_seo_ampel_eintrag( 'seo', 'Dünne Inhalte (unter 300 Wörter)', ab_seo_ampel_farbe( $anteil_ok( $f_due ), 0.9, 0.75 ), $satz( count( $liste( function ( $a ) use ( $f_due ) {
 		return ! $f_due( $a );
-	} ) ), 'haben weniger als 300 Wörter' ), 'Ausbauen oder mit einem verwandten Artikel zusammenführen.', $liste( function ( $a ) use ( $f_due ) {
+	} ) ), 'haben weniger als 300 Wörter', 'haben mindestens 300 Wörter' ), 'Ausbauen oder mit einem verwandten Artikel zusammenführen.', $liste( function ( $a ) use ( $f_due ) {
 		return ! $f_due( $a );
 	} ) );
 
@@ -540,8 +541,9 @@ function ab_seo_ampel_pruefen() {
 		// Startseite: Organisation, WebSite.
 		$s0 = $live[0][1];
 		if ( $s0 ) {
-			$e[] = ab_seo_ampel_eintrag( 'geo', 'Organisation und WebSite als Schema auf der Startseite', ( in_array( 'Organization', $s0['typen'], true ) && in_array( 'WebSite', $s0['typen'], true ) ) ? 'gruen' : 'rot', in_array( 'Organization', $s0['typen'], true ) ? 'Organisation ist hinterlegt.' : 'Keine Organisation im Schema der Startseite.', 'Plugin-Schema aktivieren; Name, Logo und Profile (Social) in den Einstellungen pflegen.' );
-			$e[] = ab_seo_ampel_eintrag( 'geo', 'Autor als Person (Schema)', ( in_array( 'Person', $s0['typen'], true ) || ( isset( $live[1][1]['typen'] ) && in_array( 'Person', $live[1][1]['typen'], true ) ) ) ? 'gruen' : 'gelb', 'KI-Suchen zitieren lieber Quellen mit erkennbarem Autor.', 'Autor im Benutzerprofil mit Name, Kurztext und Foto pflegen; Seite „Über mich“ verlinken.' );
+			$person = in_array( 'Person', $s0['typen'], true ) || ( isset( $live[1][1]['typen'] ) && in_array( 'Person', $live[1][1]['typen'], true ) );
+			$e[] = ab_seo_ampel_eintrag( 'geo', 'Organisation und WebSite als Schema auf der Startseite', ( in_array( 'Organization', $s0['typen'], true ) && in_array( 'WebSite', $s0['typen'], true ) ) ? 'gruen' : 'rot', ( in_array( 'Organization', $s0['typen'], true ) && in_array( 'WebSite', $s0['typen'], true ) ) ? 'Organisation und WebSite sind im Schema der Startseite hinterlegt.' : ( in_array( 'Organization', $s0['typen'], true ) ? 'Im Schema der Startseite fehlt WebSite.' : 'Keine Organisation im Schema der Startseite.' ), 'Plugin-Schema aktivieren; Name, Logo und Profile (Social) in den Einstellungen pflegen.' );
+			$e[] = ab_seo_ampel_eintrag( 'geo', 'Autor als Person (Schema)', $person ? 'gruen' : 'gelb', $person ? 'Der Autor ist als Person im Schema hinterlegt.' : 'Kein Autor als Person im Schema gefunden. KI-Suchen zitieren lieber Quellen mit erkennbarem Autor.', 'Autor im Benutzerprofil mit Name, Kurztext und Foto pflegen; Seite „Über mich“ verlinken.' );
 		}
 	}
 
@@ -551,7 +553,7 @@ function ab_seo_ampel_pruefen() {
 	};
 	$e[] = ab_seo_ampel_eintrag( 'geo', 'Klare Antwort am Artikelanfang', ab_seo_ampel_farbe( $anteil_ok( $f_antwort ), 0.8, 0.5 ), $satz( count( $liste( function ( $a ) use ( $f_antwort ) {
 		return ! $f_antwort( $a );
-	} ) ), 'beginnen nicht mit einer kurzen Antwort (80 bis 400 Zeichen oder „Kurz gesagt“)' ), 'Vor der ersten Überschrift die Kernantwort in 2 bis 3 Sätzen geben. KI-Suchen zitieren genau diese Stelle.', $liste( function ( $a ) use ( $f_antwort ) {
+	} ) ), 'beginnen nicht mit einer kurzen Antwort (80 bis 400 Zeichen oder „Kurz gesagt“)', 'beginnen mit einer kurzen Antwort' ), 'Vor der ersten Überschrift die Kernantwort in 2 bis 3 Sätzen geben. KI-Suchen zitieren genau diese Stelle.', $liste( function ( $a ) use ( $f_antwort ) {
 		return ! $f_antwort( $a );
 	} ) );
 	$f_faq = function ( $a ) {
@@ -565,7 +567,7 @@ function ab_seo_ampel_pruefen() {
 	};
 	$e[] = ab_seo_ampel_eintrag( 'geo', 'Überschriften als Fragen', ab_seo_ampel_farbe( $anteil_ok( $f_fr ), 0.6, 0.3 ), $satz( count( $liste( function ( $a ) use ( $f_fr ) {
 		return ! $f_fr( $a );
-	} ) ), 'haben keine Überschrift in Frageform' ), 'Mindestens eine H2/H3 als echte Nutzerfrage formulieren („Was hilft gegen …?“).', $liste( function ( $a ) use ( $f_fr ) {
+	} ) ), 'haben keine Überschrift in Frageform', 'haben eine Überschrift in Frageform oder sind kurz' ), 'Mindestens eine H2/H3 als echte Nutzerfrage formulieren („Was hilft gegen …?“).', $liste( function ( $a ) use ( $f_fr ) {
 		return ! $f_fr( $a );
 	} ) );
 	$f_qu = function ( $a ) {
@@ -573,7 +575,7 @@ function ab_seo_ampel_pruefen() {
 	};
 	$e[] = ab_seo_ampel_eintrag( 'geo', 'Quellen genannt', ab_seo_ampel_farbe( $anteil_ok( $f_qu ), 0.8, 0.5 ), $satz( count( $liste( function ( $a ) use ( $f_qu ) {
 		return ! $f_qu( $a );
-	} ) ), 'nennen keine Quellen (Abschnitt „Quellen“ mit Links)' ), 'Quellen als H2 „Quellen“ mit Adressen ergänzen. Belegte Aussagen werden eher zitiert.', $liste( function ( $a ) use ( $f_qu ) {
+	} ) ), 'nennen keine Quellen (Abschnitt „Quellen“ mit Links)', 'nennen Quellen oder sind kurz' ), 'Quellen als H2 „Quellen“ mit Adressen ergänzen. Belegte Aussagen werden eher zitiert.', $liste( function ( $a ) use ( $f_qu ) {
 		return ! $f_qu( $a );
 	} ) );
 	$f_ak = function ( $a ) {
@@ -581,11 +583,11 @@ function ab_seo_ampel_pruefen() {
 	};
 	$e[] = ab_seo_ampel_eintrag( 'geo', 'Aktualität (in 2 Jahren überarbeitet)', ab_seo_ampel_farbe( $anteil_ok( $f_ak ), 0.8, 0.5 ), $satz( count( $liste( function ( $a ) use ( $f_ak ) {
 		return ! $f_ak( $a );
-	} ) ), 'wurden seit über 2 Jahren nicht geändert' ), 'Durchsehen und mit „Aktualisiert am“ erneuern.', $liste( function ( $a ) use ( $f_ak ) {
+	} ) ), 'wurden seit über 2 Jahren nicht geändert', 'wurden in den letzten 2 Jahren überarbeitet' ), 'Durchsehen und mit „Aktualisiert am“ erneuern.', $liste( function ( $a ) use ( $f_ak ) {
 		return ! $f_ak( $a );
 	} ) );
 	$aut = ab_seo_autor_daten( $beitr ? (int) $beitr[0]->post_author : 0 );
-	$e[] = ab_seo_ampel_eintrag( 'geo', 'Autorenangaben (Name, Text, Seite „Über mich“)', ( '' !== $aut['name'] && '' !== $aut['text'] && '' !== $aut['link'] ) ? 'gruen' : 'gelb', ( '' !== $aut['link'] ) ? 'Autor „' . $aut['name'] . '“ mit Verlinkung gefunden.' : 'Keine Seite „Über mich“ für den Autor gefunden.', 'Seite „Über mich“ anlegen, Kurztext im Benutzerprofil eintragen.' );
+	$e[] = ab_seo_ampel_eintrag( 'geo', 'Autorenangaben (Name, Text, Seite „Über mich“)', ( '' !== $aut['name'] && '' !== $aut['text'] && '' !== $aut['link'] ) ? 'gruen' : 'gelb', ( '' !== $aut['name'] && '' !== $aut['text'] && '' !== $aut['link'] ) ? 'Autor „' . $aut['name'] . '“ mit Kurztext und Verlinkung gefunden.' : 'Beim Autor fehlt: ' . implode( ', ', array_filter( array( '' === $aut['name'] ? 'Name' : '', '' === $aut['text'] ? 'Kurztext' : '', '' === $aut['link'] ? 'Seite „Über mich“' : '' ) ) ) . '.', 'Seite „Über mich“ anlegen, Kurztext im Benutzerprofil eintragen.' );
 
 	// ---- Dateien.
 	$rb   = ab_seo_ampel_laden( home_url( '/robots.txt' ) );
@@ -609,13 +611,13 @@ function ab_seo_ampel_pruefen() {
 			$msg[] = 'Crawl-delay ' . $ri['crawl_delay'] . ' bremst Crawler unnötig';
 		}
 	}
-	$e[]  = ab_seo_ampel_eintrag( 'seo', 'robots.txt', $farbe, $msg ? 'robots.txt ' . implode( ', ', $msg ) . '.' : 'robots.txt ist erreichbar, mit Sitemap-Zeile.', 'Datei ersetzen (siehe Einstellungen > 1AB SEO & Social > „Alte robots.txt sichern und ersetzen“).' );
+	$e[]  = ab_seo_ampel_eintrag( 'seo', 'robots.txt', $farbe, $msg ? 'robots.txt ' . implode( ', ', $msg ) . '.' : 'robots.txt ist erreichbar, mit Sitemap-Zeile.', ( function_exists( 'ab_seo_robots_dateien' ) && ab_seo_robots_dateien() ) ? 'Es liegt eine echte robots.txt im Hauptordner. Unter Einstellungen > 1AB SEO & Social gibt es dafür den Knopf „Alte robots.txt sichern und ersetzen“.' : 'Es liegt keine echte Datei im Hauptordner, die Datei kommt also woanders her (Cloudflare, Hoster oder ein anderes Plugin). Dort anpassen oder abschalten, dann liefert WordPress sie mit Sitemap-Zeile.' );
 	$sm   = ab_seo_ampel_laden( home_url( '/wp-sitemap.xml' ) );
 	$e[]  = ab_seo_ampel_eintrag( 'seo', 'Sitemap', 200 === $sm['code'] ? 'gruen' : 'rot', 200 === $sm['code'] ? 'wp-sitemap.xml ist erreichbar.' : 'wp-sitemap.xml liefert Status ' . $sm['code'] . '.', 'Permalinks neu speichern; prüfen, ob ein Plugin die Sitemap abschaltet; in der Search Console einreichen.' );
 	$ll   = ab_seo_ampel_laden( home_url( '/llms.txt' ) );
-	$e[]  = ab_seo_ampel_eintrag( 'geo', 'llms.txt für KI-Assistenten', ( 200 === $ll['code'] && strlen( $ll['body'] ) > 100 ) ? 'gruen' : 'rot', 200 === $ll['code'] ? 'llms.txt ist erreichbar (' . substr_count( $ll['body'], "\n- [" ) . ' Seiten gelistet).' : 'llms.txt liefert Status ' . $ll['code'] . '.', 'Plugin-Teil für llms.txt aktiv lassen; Cloudflare-Regeln prüfen.' );
+	$e[]  = ab_seo_ampel_eintrag( 'geo', 'llms.txt für KI-Assistenten', ( 200 === $ll['code'] && strlen( $ll['body'] ) > 100 ) ? 'gruen' : 'rot', ( 200 === $ll['code'] && strlen( $ll['body'] ) > 100 ) ? 'llms.txt ist erreichbar (' . substr_count( $ll['body'], "\n- [" ) . ' Seiten gelistet).' : ( 200 === $ll['code'] ? 'llms.txt ist erreichbar, aber fast leer.' : 'llms.txt liefert Status ' . $ll['code'] . '.' ), 'Plugin-Teil für llms.txt aktiv lassen; Cloudflare-Regeln prüfen.' );
 	if ( 200 === $rb['code'] ) {
-		$e[] = ab_seo_ampel_eintrag( 'geo', 'KI-Crawler zugelassen', ( $ri['ki_gesperrt'] || $ri['alles_gesperrt'] ) ? 'rot' : 'gruen', $ri['ki_gesperrt'] ? 'Gesperrt: ' . implode( ', ', $ri['ki_gesperrt'] ) . '.' : 'robots.txt sperrt keinen bekannten KI-Crawler.', 'Nur sperren, wenn gewollt: wer gesperrt ist, wird in KI-Antworten nicht zitiert.' );
+		$e[] = ab_seo_ampel_eintrag( 'geo', 'KI-Crawler zugelassen', ( $ri['ki_gesperrt'] || $ri['alles_gesperrt'] ) ? 'rot' : 'gruen', $ri['ki_gesperrt'] ? 'Gesperrt: ' . implode( ', ', $ri['ki_gesperrt'] ) . '.' : ( $ri['alles_gesperrt'] ? 'robots.txt sperrt alle Crawler, auch die KI-Crawler.' : 'robots.txt sperrt keinen bekannten KI-Crawler.' ), 'Nur sperren, wenn gewollt: wer gesperrt ist, wird in KI-Antworten nicht zitiert.' );
 	}
 
 	return array(

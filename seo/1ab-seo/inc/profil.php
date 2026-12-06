@@ -47,14 +47,14 @@ function ab_seo_profil() {
 			'schwester_name' => 'rathelp.net (English)',
 			'youtube'      => 'https://www.youtube.com/channel/UCAHVc_3hxDldWlGPcwMRs1g',
 			'youtube_name' => 'Rattenhilfe auf YouTube',
-			'affiliate_tag' => 'rattenabwehr-21',
-			'amazon_url'   => 'https://www.amazon.de/?tag=rattenabwehr-21',
-			'amazon_text'  => 'Bei Amazon einkaufen',
+			'affiliate_tag' => 'rattenhilfe-21',
+			'amazon_url'   => 'https://www.amazon.de/?tag=rattenhilfe-21',
+			'amazon_text'  => 'Amazon-Link zur Unterstützung',
 			'ebay_url'     => 'https://www.ebay.de/?mkcid=1&mkrid=707-53477-19255-0&siteid=77&campid=5338684933&toolid=11800&mkevt=1',
-			'ebay_text'    => 'Bei eBay einkaufen',
+			'ebay_text'    => 'eBay-Link zur Unterstützung',
 			'affiliate_titel' => 'Unterstützung – ganz unkompliziert',
 			'affiliate_text'  => 'Einige Links auf dieser Seite sind Affiliate-Links, unter anderem zu Amazon und eBay. Wenn Du darüber einkaufst, erhalte ich eine kleine Provision – für Dich bleibt der Preis gleich. Rattenhilfe steht für achtsamen Konsum und möglichst regionale Lösungen. Doch nicht alles ist immer vor Ort verfügbar. Wenn Du ohnehin bei Amazon oder eBay bestellst, kannst Du über diese Links ganz nebenbei diese unabhängigen Inhalte unterstützen. Speichere Dir die Links gern als Lesezeichen und nutze sie als Startpunkt für Deine Einkäufe – so stärkst Du Rattenhilfe dauerhaft, ohne Mehrkosten und ohne zusätzlichen Konsum.',
-			'affiliate_nach'  => 'Gleicher Preis für Dich – ein Teil geht an den Naturschutz statt an Amazon und eBay. Zu wissen, dass Du da bist, macht mich glücklich. Großes Danke für Dein Vertrauen und Deinen bewussten Umgang mit Natur und Ressourcen.',
+			'affiliate_nach'  => 'Nur, wenn Du ohnehin bestellst, und für Dich kostet es nichts extra',
 			'affiliate_pflicht' => 'Als Amazon-Partner verdiene ich an qualifizierten Verkäufen.',
 			'natur_titel'  => 'Natur und Tiere unterstützen',
 			'natur_text'   => 'Diese Organisationen setzen sich für Arten, Lebensräume und Tiere ein. Jede Hilfe zählt.',
@@ -129,6 +129,26 @@ function ab_seo_profil() {
 		);
 	}
 	$profil['host'] = $host;
+	// Einstellungen im Admin (1AB SEO & Social) gehen vor den festen Werten; leer = Standard. So überschreibt ein Update nichts.
+	$opt = array(
+		'ab_seo_amazon_text'  => 'amazon_text',
+		'ab_seo_ebay_text'    => 'ebay_text',
+		'ab_seo_ebay_url'     => 'ebay_url',
+		'ab_seo_affiliate_nach' => 'affiliate_nach',
+	);
+	foreach ( $opt as $option => $schluessel ) {
+		$wert = trim( (string) get_option( $option, '' ) );
+		if ( '' !== $wert ) {
+			$profil[ $schluessel ] = $wert;
+		}
+	}
+	$tag = trim( (string) get_option( 'ab_seo_amazon_tag', '' ) );
+	if ( '' !== $tag ) {
+		$profil['affiliate_tag'] = $tag;
+	}
+	if ( '' !== $profil['affiliate_tag'] && false !== strpos( $profil['amazon_url'], 'amazon.' ) ) {
+		$profil['amazon_url'] = 'https://' . ( $de ? 'www.amazon.de' : 'www.amazon.com' ) . '/?tag=' . rawurlencode( $profil['affiliate_tag'] );
+	}
 	$profil = apply_filters( 'ab_seo_profil', $profil );
 	return $profil;
 }

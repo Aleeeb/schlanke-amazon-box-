@@ -319,6 +319,11 @@ add_action(
 	function () {
 		register_setting( 'ab_seo', 'ab_seo_social', array( 'sanitize_callback' => 'sanitize_textarea_field' ) );
 		register_setting( 'ab_seo', 'ab_seo_og_bild', array( 'sanitize_callback' => 'absint' ) );
+		register_setting( 'ab_seo', 'ab_seo_amazon_text', array( 'sanitize_callback' => 'sanitize_text_field' ) );
+		register_setting( 'ab_seo', 'ab_seo_ebay_text', array( 'sanitize_callback' => 'sanitize_text_field' ) );
+		register_setting( 'ab_seo', 'ab_seo_amazon_tag', array( 'sanitize_callback' => 'sanitize_text_field' ) );
+		register_setting( 'ab_seo', 'ab_seo_ebay_url', array( 'sanitize_callback' => 'esc_url_raw' ) );
+		register_setting( 'ab_seo', 'ab_seo_affiliate_nach', array( 'sanitize_callback' => 'sanitize_text_field' ) );
 	}
 );
 
@@ -349,6 +354,19 @@ function ab_seo_einstellungen() {
 	echo '<textarea name="ab_seo_social" rows="6" class="large-text code">' . esc_textarea( (string) get_option( 'ab_seo_social', '' ) ) . '</textarea>';
 	echo '<h2>Standardbild zum Teilen</h2><p>Nummer eines Bildes aus der Mediathek. Es erscheint bei Facebook, WhatsApp und in der Suche, wenn eine Seite kein Beitragsbild hat. Leer = Logo.</p>';
 	echo '<input type="number" min="0" name="ab_seo_og_bild" value="' . esc_attr( (string) get_option( 'ab_seo_og_bild', '' ) ) . '" class="regular-text">';
+	$p = ab_seo_profil();
+	echo '<h2>Affiliate-Knöpfe (Seitenleiste und Fuß)</h2><p>Leer lassen = Standardwert des Plugins. Was hier steht, bleibt bei Updates erhalten.</p><table class="form-table"><tbody>';
+	$felder = array(
+		'ab_seo_amazon_text'    => array( 'Text Amazon-Knopf', $p['amazon_text'] ),
+		'ab_seo_ebay_text'      => array( 'Text eBay-Knopf', $p['ebay_text'] ),
+		'ab_seo_amazon_tag'     => array( 'Amazon-Partner-ID', $p['affiliate_tag'] ),
+		'ab_seo_ebay_url'       => array( 'eBay-Adresse (mit Partner-Parametern)', $p['ebay_url'] ),
+		'ab_seo_affiliate_nach' => array( 'Satz unter den Knöpfen', $p['affiliate_nach'] ),
+	);
+	foreach ( $felder as $name => $f ) {
+		echo '<tr><th><label for="' . esc_attr( $name ) . '">' . esc_html( $f[0] ) . '</label></th><td><input type="text" class="large-text" id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( (string) get_option( $name, '' ) ) . '" placeholder="' . esc_attr( $f[1] ) . '"></td></tr>';
+	}
+	echo '</tbody></table>';
 	do_action( 'ab_seo_einstellungen_felder' ); // 0.5.0: z. B. Weiterleitungen (inc/weiterleitungen.php).
 	submit_button();
 	echo '</form><hr><h2>Prüfen</h2><p><a href="' . esc_url( home_url( '/wp-sitemap.xml' ) ) . '" target="_blank" rel="noopener">Sitemap</a> · <a href="' . esc_url( home_url( '/llms.txt' ) ) . '" target="_blank" rel="noopener">llms.txt</a> · <a href="' . esc_url( home_url( '/robots.txt' ) ) . '" target="_blank" rel="noopener">robots.txt</a></p><hr><form method="post">';
