@@ -1,6 +1,6 @@
 # 1AB SEO & Social (Unterordner `seo/`)
 
-Version 0.2.0 (Stand 2026-12-01). ZIP: `seo/1ab-seo.zip` (Ordner `1ab-seo/`, Hauptdatei `1ab-seo.php`), Quelltext lesbar in `seo/1ab-seo/`. sha256 des ZIPs: 9eb40bda71d8270fb488cbc50711ff1404aa4db85f5e2a1c755286afae999578
+Version 0.6.0 (Stand 2026-12-06: SEO-Ampel und GEO-Check unter Einstellungen > SEO-Ampel, inc/ampel.php, Test: tests/test-ampel.php). ZIP: `seo/1ab-seo.zip` (Ordner `1ab-seo/`, Hauptdatei `1ab-seo.php`), Quelltext lesbar in `seo/1ab-seo/`. sha256 des ZIPs: 9eb40bda71d8270fb488cbc50711ff1404aa4db85f5e2a1c755286afae999578
 
 ## Was drin ist (Stufe 1, läuft auf rattenhilfe.net)
 - Profil DE/EN (`inc/profil.php`): Name, Slogan, Affiliate-Text wie Federhilfe, Organisationen mit Logos
