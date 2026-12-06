@@ -453,6 +453,22 @@ function ab_seo_ampel_pruefen() {
 		return ! $f_wai( $a );
 	} ) );
 
+	$kwz = array();
+	foreach ( $beitr as $s ) {
+		$k = mb_strtolower( trim( (string) get_post_meta( $s->ID, '_ab_seo_keyword', true ) ) );
+		if ( '' !== $k ) {
+			$kwz[ $k ][] = array( wp_strip_all_tags( get_the_title( $s ) ), get_edit_post_link( $s->ID, 'raw' ) );
+		}
+	}
+	$kw_dopp = array();
+	foreach ( $kwz as $k => $l ) {
+		if ( count( $l ) > 1 ) {
+			foreach ( $l as $x ) {
+				$kw_dopp[] = array( $x[0] . ' (' . $k . ')', $x[1] );
+			}
+		}
+	}
+	$e[] = ab_seo_ampel_eintrag( 'seo', 'Haupt-Keyword nur einmal vergeben', $kw_dopp ? 'rot' : 'gruen', $kw_dopp ? count( $kw_dopp ) . ' Artikel teilen sich ein Haupt-Keyword und konkurrieren in Google miteinander.' : 'Kein Haupt-Keyword wird von zwei Artikeln genutzt (' . count( $kwz ) . ' Artikel haben eins gesetzt).', 'Pro Thema einen Artikel: einen der beiden auf ein anderes Keyword ausrichten oder zusammenführen.', $kw_dopp );
 	$f_due = function ( $a ) {
 		return $a['woerter'] >= 300;
 	};

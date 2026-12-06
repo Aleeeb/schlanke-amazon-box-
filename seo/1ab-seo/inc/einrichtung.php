@@ -325,6 +325,7 @@ function ab_seo_reiter( $aktiv ) {
 	$r = array(
 		'einstellungen' => 'Einstellungen',
 		'ampel'         => 'SEO-Ampel und GEO-Check',
+		'links'         => 'Interne Links',
 	);
 	echo '<h2 class="nav-tab-wrapper" style="margin-bottom:12px">';
 	foreach ( $r as $k => $t ) {
@@ -340,6 +341,8 @@ function ab_seo_haupt() {
 	$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'einstellungen'; // phpcs:ignore WordPress.Security.NonceVerification
 	if ( 'ampel' === $tab && function_exists( 'ab_seo_ampel_seite' ) ) {
 		ab_seo_ampel_seite();
+	} elseif ( 'links' === $tab && function_exists( 'ab_seo_links_seite' ) ) {
+		ab_seo_links_seite();
 	} else {
 		ab_seo_einstellungen();
 	}
