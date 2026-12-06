@@ -55,7 +55,7 @@ function ab_seo_feld_zeigen( $post ) {
 	echo '<div id="ab-seo-vorschau" style="border:1px solid #dcdcde;border-radius:6px;padding:10px 14px;margin-bottom:12px;background:#fff;max-width:640px"></div>';
 	echo '<p><label for="ab_seo_titel"><strong>SEO-Titel</strong> <span id="ab-seo-tz" class="description"></span><br><span class="description">Leer = Seitentitel mit Seitenname.</span></label><input type="text" class="widefat" id="ab_seo_titel" name="ab_seo_titel" maxlength="90" value="' . esc_attr( $t ) . '"></p>';
 	echo '<p><label for="ab_seo_beschr"><strong>Beschreibung für Suchergebnisse</strong> <span id="ab-seo-bz" class="description"></span><br><span class="description">Leer = Auszug, sonst erster Absatz. Gut sind 110 bis 160 Zeichen.</span></label><textarea class="widefat" rows="3" id="ab_seo_beschr" name="ab_seo_beschr" maxlength="300">' . esc_textarea( $b ) . '</textarea></p>';
-	echo '<p><label for="ab_seo_slug"><strong>Adresse (Slug)</strong><br><span class="description">Bei einem veröffentlichten Artikel legt das Plugin beim Ändern selbst eine Weiterleitung von der alten Adresse an.</span></label><input type="text" class="widefat" id="ab_seo_slug" name="ab_seo_slug" value="' . esc_attr( $post->post_name ) . '"></p>';
+	echo '<p><label for="ab_seo_slug"><strong>Adresse (Slug)</strong><br><span class="description">Bei einem veröffentlichten Artikel legt das Plugin beim Ändern selbst eine Weiterleitung von der alten Adresse an.</span></label><input type="text" class="widefat" id="ab_seo_slug" name="ab_seo_slug" value="' . esc_attr( $post->post_name ) . '"><input type="hidden" name="ab_seo_slug_alt" value="' . esc_attr( $post->post_name ) . '"></p>';
 	echo '<hr><p><label for="ab_seo_keyword"><strong>Haupt-Keyword</strong></label><input type="text" class="widefat" id="ab_seo_keyword" name="ab_seo_keyword" value="' . esc_attr( $k['kw'] ) . '" placeholder="z. B. Ratten im Garten"></p>';
 	echo '<p><label for="ab_seo_synonyme"><strong>Synonyme zum Haupt-Keyword</strong> (mit Komma getrennt)</label><input type="text" class="widefat" id="ab_seo_synonyme" name="ab_seo_synonyme" value="' . esc_attr( implode( ', ', $k['syn'] ) ) . '" placeholder="z. B. Ratten im Beet, Rattenbefall Garten"></p>';
 	echo '<p><label for="ab_seo_zusatz"><strong>Weitere Keywords</strong> (eine Zeile je Keyword, Synonyme nach einem Doppelpunkt)</label><textarea class="widefat" rows="3" id="ab_seo_zusatz" name="ab_seo_zusatz" placeholder="Rattenfalle: Lebendfalle, Schlagfalle">' . esc_textarea( implode( "\n", $k['zusatz'] ) ) . '</textarea></p>';
@@ -109,7 +109,9 @@ function ab_seo_feld_speichern( $id ) {
 			update_post_meta( $id, '_ab_seo_canonical', $can );
 		}
 		// Adresse (Slug) ändern; die Weiterleitung legt inc/indexierung.php an.
-		if ( isset( $_POST['ab_seo_slug'] ) ) {
+		// Nur ändern, wenn das Feld in dieser Box wirklich bearbeitet wurde (sonst überschreibt es eine Änderung in der WordPress-Seitenleiste).
+		$alt = isset( $_POST['ab_seo_slug_alt'] ) ? sanitize_title( wp_unslash( $_POST['ab_seo_slug_alt'] ) ) : null;
+		if ( isset( $_POST['ab_seo_slug'] ) && null !== $alt && sanitize_title( wp_unslash( $_POST['ab_seo_slug'] ) ) !== $alt ) {
 			$slug = sanitize_title( wp_unslash( $_POST['ab_seo_slug'] ) );
 			$post = get_post( $id );
 			if ( $post && '' !== $slug && $slug !== $post->post_name && ! wp_is_post_revision( $id ) ) {
