@@ -1,0 +1,16 @@
+/* Tierhilfe – Unterschriftenliste (Baustein, nur geladen mit Widget oder Shortcode). Klassen th-petition*. */
+.th-petition{border:1px solid var(--th-linie,#ddd);border-radius:var(--th-radius,10px);padding:1rem 1.2rem;margin:1.5em 0;background:var(--th-flaeche,#f4efe4)}
+.th-petition label{display:block;margin:.7em 0 .2em;font-weight:600}
+.th-petition input[type=text],.th-petition input[type=email]{width:100%;max-width:26rem;padding:.5rem .6rem;border:1px solid var(--th-linie,#bbb);border-radius:6px;background:#fff}
+.th-petition .th-petition__kasten{font-weight:400;display:flex;gap:.5rem;align-items:flex-start;font-size:.92em}
+.th-petition .th-petition__kasten input{margin-top:.3em}
+.th-petition__falle{position:absolute;left:-9999px}
+.th-petition__zahl{margin:0 0 .35rem}
+.th-petition__balken{height:.75rem;background:rgba(0,0,0,.1);border-radius:.4rem;overflow:hidden}
+.th-petition__balken span{display:block;height:100%;background:var(--th-akzent,#c0392b)}
+.th-petition__meldung{border-left:4px solid;padding:.5rem .8rem;background:#fff;margin:0 0 1rem}
+.th-petition__knopf{display:inline-block;margin-top:.9rem;padding:.6rem 1.1rem;border:0;border-radius:999px;background:var(--th-leit);color:var(--th-leit-text);font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.th-petition__knopf:hover{filter:brightness(1.1)}
+.th-petition-liste table{width:100%;border-collapse:collapse}
+.th-petition-liste th,.th-petition-liste td{text-align:left;padding:.35rem .5rem;border-top:1px solid var(--th-linie,#e5e5e5)}
+.th-petition-widget .th-petition__knopf{margin-top:.6rem}
