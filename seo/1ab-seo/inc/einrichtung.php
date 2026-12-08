@@ -370,13 +370,8 @@ function ab_seo_einstellungen() {
 	if ( isset( $_POST['ab_seo_sb'] ) && check_admin_referer( 'ab_seo_sb', '_wpnonce_sb' ) && function_exists( 'ab_seo_seitenleiste_setzen' ) ) {
 		echo '<div class="notice notice-success"><p>' . esc_html( ab_seo_seitenleiste_setzen() ) . '</p></div>';
 	}
-	if ( isset( $_POST['ab_seo_robots'] ) && check_admin_referer( 'ab_seo_robots' ) ) {
-		echo '<div class="notice notice-info"><p>' . esc_html( ab_seo_robots_sichern() ) . '</p></div>';
-	}
-	if ( ab_seo_robots_dateien() ) {
-		echo '<div class="notice notice-warning"><p>Im Hauptordner liegt eine echte <code>robots.txt</code>. Sie verdeckt die von WordPress (mit Sitemap-Zeile). <form method="post" style="display:inline">';
-		wp_nonce_field( 'ab_seo_robots' );
-		echo '<button class="button" name="ab_seo_robots" value="1">Alte robots.txt sichern und ersetzen</button></form></p></div>';
+	if ( function_exists( 'ab_seo_robots_hinweis' ) ) {
+		ab_seo_robots_hinweis();
 	}
 	if ( isset( $_POST['ab_seo_neu'] ) && check_admin_referer( 'ab_seo_neu' ) ) {
 		ab_seo_einrichten();

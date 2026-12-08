@@ -151,6 +151,7 @@ function ab_seo_ampel_robots_pruefen( $text ) {
 	$neu     = true;
 	$sitemap = false;
 	$delay   = 0;
+	$css_js  = false;
 	foreach ( preg_split( '/\r\n|\r|\n/', (string) $text ) as $zeile ) {
 		$zeile = trim( preg_replace( '/#.*/', '', $zeile ) );
 		if ( '' === $zeile || false === strpos( $zeile, ':' ) ) {
@@ -175,6 +176,9 @@ function ab_seo_ampel_robots_pruefen( $text ) {
 				if ( 'crawl-delay' === $k && '*' === $ua ) {
 					$delay = (int) $w;
 				}
+				if ( 'disallow' === $k && '*' === $ua && ( 0 === strpos( $w, '/wp-includes' ) || 0 === strpos( $w, '/wp-content' ) ) ) {
+					$css_js = true;
+				}
 			}
 		}
 	}
@@ -189,6 +193,7 @@ function ab_seo_ampel_robots_pruefen( $text ) {
 		'alles_gesperrt' => ! empty( $gruppen['*'] ),
 		'crawl_delay'    => $delay,
 		'ki_gesperrt'    => $ki,
+		'css_js'         => $css_js,
 	);
 }
 
@@ -630,8 +635,12 @@ function ab_seo_ampel_pruefen() {
 			$farbe = 'rot' === $farbe ? 'rot' : 'gelb';
 			$msg[] = 'Crawl-delay ' . $ri['crawl_delay'] . ' bremst Crawler unnötig';
 		}
+		if ( ! empty( $ri['css_js'] ) ) {
+			$farbe = 'rot' === $farbe ? 'rot' : 'gelb';
+			$msg[] = 'sperrt /wp-includes/ oder /wp-content/ (Google braucht CSS und JavaScript, um die Seite richtig zu sehen)';
+		}
 	}
-	$e[]  = ab_seo_ampel_eintrag( 'seo', 'robots.txt', $farbe, $msg ? 'robots.txt ' . implode( ', ', $msg ) . '.' : 'robots.txt ist erreichbar, mit Sitemap-Zeile.', ( function_exists( 'ab_seo_robots_dateien' ) && ab_seo_robots_dateien() ) ? 'Es liegt eine echte robots.txt im Hauptordner. Unter Einstellungen > 1AB SEO & Social gibt es dafür den Knopf „Alte robots.txt sichern und ersetzen“.' : 'Es liegt keine echte Datei im Hauptordner, die Datei kommt also woanders her (Cloudflare, Hoster oder ein anderes Plugin). Dort anpassen oder abschalten, dann liefert WordPress sie mit Sitemap-Zeile.' );
+	$e[]  = ab_seo_ampel_eintrag( 'seo', 'robots.txt', $farbe, $msg ? 'robots.txt ' . implode( ', ', $msg ) . '.' : 'robots.txt ist erreichbar, mit Sitemap-Zeile.', 'Unter Einstellungen > 1AB SEO & Social den Knopf „SEO- und GEO-freundliche robots.txt anlegen“ drücken. Er legt eine echte Datei im Hauptordner an; die hat Vorrang vor Standard-Dateien des Hosters (z. B. DreamHost) und vor fremden Dateien.' );
 	$sm   = ab_seo_ampel_laden( home_url( '/wp-sitemap.xml' ) );
 	$e[]  = ab_seo_ampel_eintrag( 'seo', 'Sitemap', 200 === $sm['code'] ? 'gruen' : 'rot', 200 === $sm['code'] ? 'wp-sitemap.xml ist erreichbar.' : 'wp-sitemap.xml liefert Status ' . $sm['code'] . '.', 'Permalinks neu speichern; prüfen, ob ein Plugin die Sitemap abschaltet; in der Search Console einreichen.' );
 	$ll   = ab_seo_ampel_laden( home_url( '/llms.txt' ) );

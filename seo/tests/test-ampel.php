@@ -88,7 +88,7 @@ pruefe( 'Text: Doppelte Titel grün, ohne "teilen sich"', 'gruen' === $text['Dop
 pruefe( 'Text: Aktualität grün, ohne "nicht geändert"', 'gruen' === $text['Aktualität (in 2 Jahren überarbeitet)']['farbe'] && false === strpos( $text['Aktualität (in 2 Jahren überarbeitet)']['text'], 'nicht geändert' ) );
 pruefe( 'Text: grüne Einträge ohne Tipp', '' === $text['Doppelte Titel']['tipp'] );
 pruefe( 'Text: Titellänge rot/gelb nennt Problem', false !== strpos( $text['Titellänge (30 bis 70 Zeichen)']['text'], 'von 2 Seiten haben einen zu kurzen' ) );
-pruefe( 'Text: robots-Tipp ohne echte Datei erklärt Herkunft', false !== strpos( $text['robots.txt']['tipp'], 'woanders her' ) );
+pruefe( 'Text: robots-Tipp nennt den Knopf', false !== strpos( $text['robots.txt']['tipp'], 'robots.txt anlegen' ) );
 $w = ab_seo_ampel_wertung( $g['eintraege'] );
 pruefe( 'Wertung 0–100', $w['punkte'] >= 0 && $w['punkte'] <= 100 && $w['gruen'] + $w['gelb'] + $w['rot'] === count( $g['eintraege'] ) );
 echo "\n" . ( $fehler ? "$fehler Fehler\n" : "Alles in Ordnung\n" );

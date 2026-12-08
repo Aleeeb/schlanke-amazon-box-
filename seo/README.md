@@ -1,6 +1,6 @@
 # 1AB SEO & Social (Unterordner `seo/`)
 
-Version 0.6.2 (eBay-Kampagne 5339273684 als Standard; davor 0.6.1: Stand 2026-12-06: Affiliate-Knöpfe als Einstellungen statt fest in profil.php, Ampel-Meldungen für Grün korrigiert, robots-Hinweis korrigiert. Davor 0.6.0: SEO-Ampel und GEO-Check unter Einstellungen > SEO-Ampel, inc/ampel.php, Test: tests/test-ampel.php). ZIP: `seo/1ab-seo.zip` (Ordner `1ab-seo/`, Hauptdatei `1ab-seo.php`), Quelltext lesbar in `seo/1ab-seo/`. sha256 des ZIPs: f60af45aa92eedfb214f1a213ae79576563c16126a0d1fd65702edbb5854304a
+Version 0.9.0 (robots.txt als echte Datei, SEO- und GEO-freundlich, Knopf unter Einstellungen; Ampel erkennt gesperrtes /wp-includes/; Test: tests/test-robots.php). Davor 0.6.2 (eBay-Kampagne 5339273684 als Standard; davor 0.6.1: Stand 2026-12-06: Affiliate-Knöpfe als Einstellungen statt fest in profil.php, Ampel-Meldungen für Grün korrigiert, robots-Hinweis korrigiert. Davor 0.6.0: SEO-Ampel und GEO-Check unter Einstellungen > SEO-Ampel, inc/ampel.php, Test: tests/test-ampel.php). ZIP: `seo/1ab-seo.zip` (Ordner `1ab-seo/`, Hauptdatei `1ab-seo.php`), Quelltext lesbar in `seo/1ab-seo/`. sha256 des ZIPs: f60af45aa92eedfb214f1a213ae79576563c16126a0d1fd65702edbb5854304a
 
 ## Was drin ist (Stufe 1, läuft auf rattenhilfe.net)
 - Profil DE/EN (`inc/profil.php`): Name, Slogan, Affiliate-Text wie Federhilfe, Organisationen mit Logos
