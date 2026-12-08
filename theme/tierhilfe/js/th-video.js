@@ -7,18 +7,22 @@ if(performance.now()>2500)return; /* Seite lud langsam (auch iPhone ohne Netzang
 setTimeout(function(){
 var l=(d.thVideos||'').split(' '),i=0,z,w=d.thWebm,f=document.querySelector('.th-fuss[data-th-fuss-video]'),
 film=function(ort,kl,quellen,knopfKl,box){
-var v=document.createElement('video'),p=document.createElement('button'),an=0,s,
-los=function(j){j?v.play().catch(function(){}):v.pause()};
+var v=document.createElement('video'),p=document.createElement('button'),an=0,s,e1=box&&'thFussEinmal' in d,da=0,
+los=function(j){j&&(!e1||da&&!v.ended)?v.play().catch(function(){}):v.pause()},
+zeig=function(){p.setAttribute('aria-pressed',!an);p.setAttribute('aria-label',an?d.thPause:d.thAbspielen)};
 v.className=kl;
-v.muted=v.loop=v.playsInline=v.autoplay=!0;
+v.muted=v.playsInline=!0;v.loop=v.autoplay=!e1;
 'muted playsinline aria-hidden'.split(' ').forEach(function(a){v.setAttribute(a,a>'b'?'':'true')});
 quellen.forEach(function(q){if(q[1]){s=document.createElement('source');s.type='video/'+q[0];s.src=q[1];v.append(s)}});
 v.onplaying=function(){ort.classList.add('ist-video')};
 if(box){v.preload='auto';v.onloadeddata=v.onplaying}
 p.type='button';p.className=knopfKl;
-p.onclick=function(){an=!an;los(an);p.setAttribute('aria-pressed',!an);p.setAttribute('aria-label',an?d.thPause:d.thAbspielen)};
+p.onclick=function(x){an=!an;if(x&&an&&e1){da=1;v.play().catch(function(){})}else los(an);zeig()};
+/* nur einmal: am Ende bleibt das letzte Bild stehen, der Knopf spielt es noch einmal ab */
+v.onended=function(){an=0;zeig()};
+if(e1){v.onpause=function(){ort.classList.add('ist-still')};v.onplay=function(){ort.classList.remove('ist-still')}}
 p.onclick();(box||ort).prepend(v);ort.append(p);
-new IntersectionObserver(function(e){if(an)los(e[0].isIntersecting)}).observe(ort);
+new IntersectionObserver(function(e){da=e[0].isIntersecting;if(an)los(da)},e1?{rootMargin:'0px 0px -20% 0px'}:{}).observe(ort);
 };
 if(l[1]){
 if(d.thFest)i=0;else{i=Math.random()*l.length|0;

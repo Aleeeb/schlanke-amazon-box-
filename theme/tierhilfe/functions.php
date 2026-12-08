@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$tierhilfe_teile = array( 'werte', 'einrichtung', 'laden', 'bausteine', 'schriften', 'hero', 'zusatz-css', 'vorlagen', 'muster', 'widget-favoriten', 'petition', 'seitenleiste-mix', 'leiste-wachsen', 'kopf-schmal', 'inhaltsverzeichnis', 'einbettung', 'customizer' );
+$tierhilfe_teile = array( 'werte', 'einrichtung', 'laden', 'bausteine', 'schriften', 'hero', 'zusatz-css', 'vorlagen', 'muster', 'widget-favoriten', 'petition', 'seitenleiste-mix', 'leiste-wachsen', 'kopf-schmal', 'karten-bild', 'inhaltsverzeichnis', 'einbettung', 'customizer' );
 if ( is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 	$tierhilfe_teile[] = 'updater';
 	$tierhilfe_teile[] = 'vorheriges-css';

@@ -11,7 +11,7 @@ return array(
 	'domain'       => 'tierhilfe',
 	'plural-forms' => 'nplurals=2; plural=n != 1;',
 	'language'     => 'de_DE',
-	'messages'     => array(
+	'messages'     => array('Footer video plays only once when it comes into view, then stays as a still image'=>'Footer-Video spielt nur einmal, wenn es ins Bild kommt, und bleibt dann als Standbild stehen',
 		'%s comment'                                       => '%s Kommentar' . "\0" . '%s Kommentare',
 		'Accent colour (labels, wave lines)'               => 'Akzentfarbe (Etiketten, Wellenlinien)',
 		'Affiliate links: the price stays the same for you.' => 'Partnerlinks: Für dich ändert sich nichts am Preis.',
