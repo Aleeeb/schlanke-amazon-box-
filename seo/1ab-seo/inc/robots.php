@@ -62,13 +62,13 @@ function ab_seo_robots_inhalt() {
 	$t .= "# die interne Suche und Antwort-Links von Kommentaren (doppelte Inhalte).\n";
 	$t .= "# CSS, JavaScript und Bilder bleiben frei, damit Google die Seiten richtig sieht.\n\n";
 	$t .= "User-agent: *\n" . $regeln . "\n";
-	$t .= "# KI-Suchen und Assistenten: ausdrücklich erlaubt, damit Artikel zitiert werden können.\n";
+	$t .= "# KI-Suchen und Assistenten: ausdruecklich erlaubt, damit Artikel zitiert werden koennen.\n";
 	foreach ( ab_seo_robots_ki_bots() as $bot ) {
 		$t .= 'User-agent: ' . $bot . "\n";
 	}
 	$t .= $regeln . "\n";
 	$t .= 'Sitemap: ' . home_url( '/wp-sitemap.xml' ) . "\n";
-	$t .= '# Übersicht für KI-Assistenten: ' . home_url( '/llms.txt' ) . "\n";
+	$t .= '# Uebersicht fuer KI-Assistenten: ' . home_url( '/llms.txt' ) . "\n";
 	return $t;
 }
 

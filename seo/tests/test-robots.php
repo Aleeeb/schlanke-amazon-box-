@@ -1,7 +1,7 @@
 <?php
 // Offline-Test robots.txt: php seo/tests/test-robots.php
 $tmp = sys_get_temp_dir() . '/abseo-' . getmypid() . '/'; @mkdir( $tmp );
-define( 'ABSPATH', $tmp ); define( 'AB_SEO_VERSION', '0.9.0' );
+define( 'ABSPATH', $tmp ); define( 'AB_SEO_VERSION', '0.9.1' );
 $_SERVER['DOCUMENT_ROOT'] = rtrim( $tmp, '/' );
 $GLOBALS['opt'] = array( 'blog_public' => 1 );
 function add_action( ...$a ) {} function add_filter( ...$a ) {}

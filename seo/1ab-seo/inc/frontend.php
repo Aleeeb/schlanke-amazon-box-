@@ -156,17 +156,75 @@ add_filter(
 		$d['title_reply']          = $de ? 'Deine Erfahrung oder Frage' : 'Your experience or question';
 		$d['title_reply_to']       = $de ? 'Antworten an %s' : 'Reply to %s';
 		$d['label_submit']         = $de ? 'Kommentar senden' : 'Send comment';
-		$d['comment_notes_before'] = '<p class="ab-kommentar-hinweis">' . ( $de ? 'Schön, dass du mitdenkst. Bitte bleib freundlich und sachlich – Tipps zu Gift und Gewalt veröffentliche ich nicht. Deine E-Mail-Adresse wird nicht veröffentlicht.' : 'Thanks for joining in. Please stay kind and factual – tips involving poison or violence will not be published. Your email address will not be published.' ) . '</p>';
+		$d['comment_notes_before'] = '<p class="ab-kommentar-hinweis">' . ( $de ? 'Schön, dass du mitdenkst. Bitte bleib freundlich und sachlich – Tipps zu Gift und Gewalt veröffentliche ich nicht. Nur der Kommentar ist Pflicht, alles andere ist freiwillig.' : 'Thanks for joining in. Please stay kind and factual – tips involving poison or violence will not be published. Only the comment is required, everything else is optional.' ) . '</p>';
 		$d['class_submit']         = 'submit ab-btn ab-btn--primaer';
 		$d['comment_field']        = '<p class="comment-form-comment"><label for="comment">' . ( $de ? 'Dein Kommentar' : 'Your comment' ) . '</label><textarea id="comment" name="comment" cols="45" rows="6" maxlength="65525" required placeholder="' . esc_attr( $de ? 'Was beschäftigt dich? Wie leben deine Tiere oder Nachbarn mit Ratten und Mäusen?' : 'What is on your mind? How do you live with rats and mice?' ) . '"></textarea></p>';
 		return $d;
 	}
 );
+/**
+ * Name, E-Mail und Webseite sind freiwillig; nur der Kommentar ist Pflicht (ab 0.9.1).
+ * Das Häkchen für Cookies entfällt: ohne Häkchen setzt WordPress keine Kommentar-Cookies.
+ */
+add_filter( 'pre_option_require_name_email', '__return_zero' );
+
+/**
+ * Adresse der Datenschutzerklärung (WordPress-Einstellung, sonst Seite „datenschutz“ / „privacy“).
+ *
+ * @return string
+ */
+function ab_seo_datenschutz_url() {
+	$url = function_exists( 'get_privacy_policy_url' ) ? get_privacy_policy_url() : '';
+	if ( '' === $url ) {
+		foreach ( array( 'datenschutz', 'datenschutzerklaerung', 'privacy-policy', 'privacy' ) as $slug ) {
+			$seite = get_page_by_path( $slug );
+			if ( $seite && 'publish' === $seite->post_status ) {
+				return get_permalink( $seite );
+			}
+		}
+	}
+	return $url;
+}
+
 add_filter(
 	'comment_form_default_fields',
 	function ( $f ) {
-		unset( $f['url'], $f['cookies'] );
+		$de = ab_seo_ist_deutsch();
+		$k  = wp_get_current_commenter();
+		$fw = $de ? 'freiwillig' : 'optional';
+		$f  = array(
+			'author' => '<p class="comment-form-author"><label for="author">' . ( $de ? 'Name' : 'Name' ) . ' <span class="ab-freiwillig">(' . $fw . ')</span></label><input id="author" name="author" type="text" value="' . esc_attr( $k['comment_author'] ) . '" size="30" maxlength="245" autocomplete="name"></p>',
+			'email'  => '<p class="comment-form-email"><label for="email">' . ( $de ? 'E-Mail' : 'Email' ) . ' <span class="ab-freiwillig">(' . $fw . ( $de ? ', wird nicht veröffentlicht' : ', never published' ) . ')</span></label><input id="email" name="email" type="email" value="' . esc_attr( $k['comment_author_email'] ) . '" size="30" maxlength="100" autocomplete="email"></p>',
+			'url'    => '<p class="comment-form-url"><label for="url">' . ( $de ? 'Webseite' : 'Website' ) . ' <span class="ab-freiwillig">(' . $fw . ')</span></label><input id="url" name="url" type="url" value="' . esc_attr( $k['comment_author_url'] ) . '" size="30" maxlength="200" autocomplete="url"></p>',
+		);
 		return $f;
+	}
+);
+
+/**
+ * Aufklappbarer Datenschutzhinweis mit Link zur Datenschutzerklärung, direkt über dem Absendeknopf.
+ */
+add_filter(
+	'comment_form_submit_field',
+	function ( $feld ) {
+		$de  = ab_seo_ist_deutsch();
+		$url = ab_seo_datenschutz_url();
+		if ( $de ) {
+			$text = 'Gespeichert werden dein Kommentar, die freiwilligen Angaben (Name, E-Mail, Webseite) sowie Zeitpunkt und IP-Adresse, damit Missbrauch und Spam abgewehrt werden können. Veröffentlicht werden nur Kommentar, Name und Webseite, nie die E-Mail-Adresse. Es werden keine Cookies gesetzt. Du kannst jederzeit verlangen, dass dein Kommentar gelöscht wird.';
+			if ( get_option( 'show_avatars' ) ) {
+				$text .= ' Wenn du eine E-Mail-Adresse angibst, wird aus ihr eine verschlüsselte Zeichenfolge an den Dienst Gravatar geschickt, um ein Profilbild anzuzeigen.';
+			}
+			$link = $url ? ' <a href="' . esc_url( $url ) . '">Mehr in der Datenschutzerklärung</a>.' : '';
+			$sum  = 'Hinweise zum Datenschutz';
+		} else {
+			$text = 'We store your comment, the optional details (name, email, website) and the time and IP address to prevent abuse and spam. Only the comment, name and website are published, never the email address. No cookies are set. You can ask for your comment to be deleted at any time.';
+			if ( get_option( 'show_avatars' ) ) {
+				$text .= ' If you enter an email address, a hashed string made from it is sent to the Gravatar service to show a profile picture.';
+			}
+			$link = $url ? ' <a href="' . esc_url( $url ) . '">More in the privacy policy</a>.' : '';
+			$sum  = 'Privacy notice';
+		}
+		return '<details class="ab-datenschutz"><summary>' . esc_html( $sum ) . '</summary><p>' . esc_html( $text ) . $link . '</p></details>' . $feld;
 	}
 );
 
