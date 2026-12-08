@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Speed & Care
  * Description: Schlankes Lazy Load für Bilder, Hintergrundbilder, Videos und Iframes (ersetzt a3 Lazy Load; YouTube-Klickvorschau ohne Datenabfrage vor dem Klick), Inline-CSS als Datei, Hauptbild vorladen, Bilder als WebP/AVIF (Reiter Bilder), Testmodus, Übersicht, Aufräumen, Auswertung mit Bilder-Check.
- * Version: 0.9.5
+ * Version: 0.9.6
  * Requires at least: 5.0
  * Requires PHP: 7.4
  * Author: 1AB
@@ -11,7 +11,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'ABSPEED_VER', '0.9.5' );
+define( 'ABSPEED_VER', '0.9.6' );
 define( 'ABSPEED_REPO', 'https://github.com/Aleeeb/schlanke-amazon-box-/' );
 define( 'ABSPEED_JSON', 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-1ab-speed.json' );
 
@@ -22,7 +22,8 @@ function abspeed_defaults() {
 		'skip_first'  => 1, // erstes Bild (LCP) nie verzögern, fetchpriority=high
 		'iframes'     => 1, // loading=lazy für Iframes
 		'youtube'     => 1, // YouTube/Vimeo als Klickvorschau
-		'yt_thumb'    => 0, // Vorschaubild von YouTube laden (Datenschutz: nein)
+		'yt_thumb'    => 0, // Vorschaubild direkt von YouTube laden (Datenschutz: nein)
+		'yt_local'    => 1, // Vorschaubild einmal auf den eigenen Server holen und von dort zeigen (Besucher verbinden sich nicht mit Google)
 		'video'       => 1, // <video> preload=none
 		'dims'        => 1, // fehlende Breite/Höhe an Bildern aus der Mediathek ergänzen (damit natives Lazy Load greift, kein Layout-Sprung)
 		'emojis'      => 1, // WordPress-Emoji-Script/-Styles entfernen (spart 1 Script + CSS pro Seite)
@@ -275,11 +276,49 @@ function abspeed_iframe( $m ) {
 	}
 	$bg = '';
 	/* Ein einziges style-Attribut (vorher zwei: der Browser nahm nur das erste, das Vorschaubild erschien nie) */
-	if ( $provider === 'yt' && abspeed_opt( 'yt_thumb' ) ) { $bg = ';background-image:url(https://i.ytimg.com/vi/' . esc_attr( $id ) . '/hqdefault.jpg)'; }
+	if ( $provider === 'yt' ) {
+		$thumb = abspeed_opt( 'yt_local' ) ? abspeed_yt_local_thumb( $id ) : '';
+		if ( $thumb === '' && abspeed_opt( 'yt_thumb' ) ) { $thumb = 'https://i.ytimg.com/vi/' . $id . '/hqdefault.jpg'; }
+		if ( $thumb !== '' ) { $bg = ';background-image:url(' . esc_url( $thumb ) . ')'; }
+	}
 	$GLOBALS['abspeed_facade'] = true;
 	return '<div class="abspeed-fc" data-embed="' . esc_attr( $embed ) . '" data-title="' . esc_attr( $title ) . '" style="aspect-ratio:' . $w . '/' . $h . $bg . '">'
 		. '<button type="button" class="abspeed-play" aria-label="' . esc_attr( $title ) . ' (Video abspielen)"><svg viewBox="0 0 68 48" width="68" height="48" aria-hidden="true"><path d="M66.5 7.7a8 8 0 0 0-5.6-5.7C56 .7 34 .7 34 .7s-22 0-26.900 1.300A8 8 0 0 0 1.500 7.700C.2 12.600.2 24 .2 24s0 11.400 1.300 16.300a8 8 0 0 0 5.600 5.700C12 47.300 34 47.300 34 47.300s22 0 26.900-1.300a8 8 0 0 0 5.600-5.700C67.800 35.400 67.800 24 67.800 24s0-11.400-1.300-16.300z" fill="#212121" fill-opacity=".85"/><path d="M45 24 27 14v20z" fill="#fff"/></svg></button>'
 		. '<noscript><a href="' . esc_url( $embed ) . '">' . esc_html( $title ) . '</a></noscript></div>';
+}
+
+/**
+ * YouTube-Vorschaubild lokal: Der Server holt das Bild einmal von YouTube und legt es in
+ * uploads/1ab-speed/yt/<ID>.jpg ab. Besucher laden es danach nur noch von der eigenen Seite
+ * (keine Verbindung zu Google beim Seitenaufruf). Fehlschläge werden 1 Tag gemerkt,
+ * pro Seitenaufruf werden höchstens 3 Bilder neu geholt.
+ */
+function abspeed_yt_local_thumb( $id ) {
+	if ( ! preg_match( '/^[A-Za-z0-9_-]{6,15}$/', $id ) ) { return ''; }
+	$up = wp_upload_dir( null, false );
+	if ( ! empty( $up['error'] ) ) { return ''; }
+	$dir  = trailingslashit( $up['basedir'] ) . '1ab-speed/yt';
+	$file = $dir . '/' . $id . '.jpg';
+	$url  = trailingslashit( $up['baseurl'] ) . '1ab-speed/yt/' . $id . '.jpg';
+	if ( is_file( $file ) && filesize( $file ) > 1000 ) { return set_url_scheme( $url ); }
+	if ( get_transient( 'abspeed_ytf_' . $id ) ) { return ''; }
+	if ( ! isset( $GLOBALS['abspeed_yt_fetches'] ) ) { $GLOBALS['abspeed_yt_fetches'] = 0; }
+	if ( $GLOBALS['abspeed_yt_fetches'] >= 3 ) { return ''; }
+	$GLOBALS['abspeed_yt_fetches']++;
+	if ( ! wp_mkdir_p( $dir ) ) { set_transient( 'abspeed_ytf_' . $id, 1, DAY_IN_SECONDS ); return ''; }
+	if ( ! is_file( $dir . '/index.html' ) ) { @file_put_contents( $dir . '/index.html', '' ); }
+	$body = '';
+	foreach ( array( 'hqdefault', 'mqdefault' ) as $size ) {
+		$r = wp_remote_get( 'https://i.ytimg.com/vi/' . $id . '/' . $size . '.jpg', array( 'timeout' => 4, 'redirection' => 2 ) );
+		if ( ! is_wp_error( $r ) && (int) wp_remote_retrieve_response_code( $r ) === 200 ) {
+			$b = wp_remote_retrieve_body( $r );
+			if ( strlen( $b ) > 1000 && substr( $b, 0, 3 ) === "\xFF\xD8\xFF" ) { $body = $b; break; }
+		}
+	}
+	if ( $body === '' ) { set_transient( 'abspeed_ytf_' . $id, 1, DAY_IN_SECONDS ); return ''; }
+	$tmp = $file . '.tmp' . wp_rand( 1000, 9999 );
+	if ( @file_put_contents( $tmp, $body ) === false || ! @rename( $tmp, $file ) ) { @unlink( $tmp ); set_transient( 'abspeed_ytf_' . $id, 1, DAY_IN_SECONDS ); return ''; }
+	return set_url_scheme( $url );
 }
 
 /* Facade-CSS + Klick-Skript nur wenn nötig (klein, inline) */
@@ -305,7 +344,7 @@ add_action( 'admin_init', function () {
 } );
 function abspeed_sanitize( $in ) {
 	$out = array();
-	foreach ( array( 'images', 'skip_first', 'iframes', 'youtube', 'yt_thumb', 'video', 'dims', 'emojis', 'page', 'avatars', 'bg', 'css_file', 'jq_migrate', 'testmode', 'preload', 'spec', 'xmlrpc', 'embeds', 'head_clean', 'heartbeat', 'vgw_css' ) as $k ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
+	foreach ( array( 'images', 'skip_first', 'iframes', 'youtube', 'yt_local', 'yt_thumb', 'video', 'dims', 'emojis', 'page', 'avatars', 'bg', 'css_file', 'jq_migrate', 'testmode', 'preload', 'spec', 'xmlrpc', 'embeds', 'head_clean', 'heartbeat', 'vgw_css' ) as $k ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
 	/* Bild-Einstellungen (Reiter Bilder): fehlen sie im Formular, bleiben die gespeicherten Werte */
 	$old = get_option( 'abspeed_options', array() );
 	if ( function_exists( 'abspeed_img_sanitize' ) ) { $out = array_merge( $out, abspeed_img_sanitize( $in, $old ) ); }
@@ -364,7 +403,8 @@ function abspeed_settings_page() {
 		'skip_first' => 'Erstes Bild im Beitrag sofort laden (schnellere Hauptbild-Anzeige)',
 		'iframes'    => 'Andere Iframes (Karten, Audio, …) verzögert laden',
 		'youtube'    => 'YouTube/Vimeo erst nach Klick laden (youtube-nocookie, spart viel Ladezeit)',
-		'yt_thumb'   => 'YouTube-Vorschaubild laden (schöner, aber verbindet beim Seitenaufruf mit Google)',
+		'yt_local'   => 'YouTube-Vorschaubild über die eigene Seite zeigen (wird einmal vom Server geholt und gespeichert; Besucher verbinden sich nicht mit Google)',
+		'yt_thumb'   => 'Falls kein eigenes Vorschaubild da ist: direkt von YouTube laden (verbindet beim Seitenaufruf mit Google)',
 		'video'      => 'Eigene Videos: erst beim Abspielen laden (preload=none)',
 		'dims'       => 'Fehlende Breite/Höhe an Mediathek-Bildern ergänzen (damit Lazy Load sauber greift, weniger Layout-Sprung)',
 		'emojis'     => 'WordPress-Emoji-Script und -Styles entfernen (ersetzt das Plugin „Disable Emojis“; normale Emojis im Text bleiben sichtbar)',

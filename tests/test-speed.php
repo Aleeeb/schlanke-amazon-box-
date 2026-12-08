@@ -35,7 +35,9 @@ function current_user_can( $c ) { return true; }
 function sanitize_text_field( $t ) { return trim( strip_tags( (string) $t ) ); } function sanitize_textarea_field( $t ) { return trim( strip_tags( (string) $t ) ); }
 function wp_get_custom_css() { return $GLOBALS['custom_css'] ?? ''; }
 function is_wp_error( $x ) { return false; }
-function wp_remote_get( $u, $a = array() ) { return $GLOBALS['http_res']; }
+function wp_remote_get( $u, $a = array() ) { $GLOBALS['http_urls'][] = $u; return $GLOBALS['http_res'] ?? array( 'code' => 404, 'ct' => 'text/html', 'body' => '' ); }
+if ( ! function_exists( 'trailingslashit' ) ) { function trailingslashit( $s ) { return rtrim( $s, '/\\' ) . '/'; } }
+if ( ! function_exists( 'wp_rand' ) ) { function wp_rand( $a = 0, $b = 0 ) { return mt_rand( $a, $b ); } }
 function wp_remote_retrieve_response_code( $r ) { return $r['code']; } function wp_remote_retrieve_header( $r, $h ) { return $r['ct']; } function wp_remote_retrieve_body( $r ) { return $r['body']; }
 class FakeDep { public $handle; public $src; public $deps = array(); public $ver = false; public $extra = array();
 	function __construct( $h, $src, $deps = array() ) { $this->handle = $h; $this->src = $src; $this->deps = $deps; } }
@@ -245,8 +247,35 @@ ok( in_array( 'jquery-migrate', $GLOBALS['wsc']->registered['alt-skript']->deps,
 
 /* a3-Teil im eigenen Prozess */
 /* Übernahmen aus speed-css-lazyload-alt */
-opts( array( 'yt_thumb' => 1 ) ); $h = abspeed_content( '<iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe>' );
+opts( array( 'yt_thumb' => 1, 'yt_local' => 0 ) ); $h = abspeed_content( '<iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe>' );
 ok( substr_count( $h, ' style=' ) === 1 && strpos( $h, 'aspect-ratio:16/9;background-image:url(https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg)' ) !== false, 'YouTube-Vorschau: nur ein style-Attribut, Vorschaubild sichtbar' );
+/* 0.9.6: Vorschaubild lokal */
+$GLOBALS['tr'] = array(); $GLOBALS['abspeed_yt_fetches'] = 0; $GLOBALS['http_urls'] = array();
+$jpg = "\xFF\xD8\xFF\xE0" . str_repeat( 'x', 5000 );
+$GLOBALS['http_res'] = array( 'code' => 200, 'ct' => 'image/jpeg', 'body' => $jpg );
+opts( array() ); $h = abspeed_content( '<iframe src="https://www.youtube.com/embed/lIT4qlc6rVU" width="560" height="315"></iframe>' );
+ok( strpos( $h, 'background-image:url(https://x.test/wp-content/uploads/1ab-speed/yt/lIT4qlc6rVU.jpg)' ) !== false && substr_count( $h, ' style=' ) === 1, 'Lokales Vorschaubild: Standard an, Bild von der eigenen Seite' );
+ok( is_file( $GLOBALS['up'] . '/1ab-speed/yt/lIT4qlc6rVU.jpg' ) && filesize( $GLOBALS['up'] . '/1ab-speed/yt/lIT4qlc6rVU.jpg' ) === strlen( $jpg ), 'Lokales Vorschaubild: Datei gespeichert' );
+ok( strpos( $h, 'i.ytimg.com' ) === false, 'Lokales Vorschaubild: keine Google-Adresse im HTML' );
+$GLOBALS['http_urls'] = array(); $GLOBALS['abspeed_yt_fetches'] = 0;
+$h = abspeed_content( '<iframe src="https://www.youtube.com/embed/lIT4qlc6rVU"></iframe>' );
+ok( count( $GLOBALS['http_urls'] ) === 0 && strpos( $h, '/1ab-speed/yt/lIT4qlc6rVU.jpg' ) !== false, 'Lokales Vorschaubild: zweiter Aufruf ohne neuen Download' );
+$GLOBALS['http_res'] = array( 'code' => 404, 'ct' => 'text/html', 'body' => 'nope' ); $GLOBALS['http_urls'] = array(); $GLOBALS['abspeed_yt_fetches'] = 0;
+$h = abspeed_content( '<iframe src="https://www.youtube.com/embed/zzzzzzzzzzz"></iframe>' );
+ok( strpos( $h, 'background-image' ) === false && strpos( $h, 'abspeed-fc' ) !== false && ! empty( $GLOBALS['tr']['abspeed_ytf_zzzzzzzzzzz'] ), 'Lokales Vorschaubild: Fehler => Vorschau ohne Bild, Fehlschlag gemerkt' );
+$n = count( $GLOBALS['http_urls'] ); $h = abspeed_content( '<iframe src="https://www.youtube.com/embed/zzzzzzzzzzz"></iframe>' );
+ok( count( $GLOBALS['http_urls'] ) === $n, 'Lokales Vorschaubild: gemerkter Fehlschlag => kein neuer Download' );
+opts( array( 'yt_thumb' => 1 ) ); $h = abspeed_content( '<iframe src="https://www.youtube.com/embed/zzzzzzzzzzz"></iframe>' );
+ok( strpos( $h, 'https://i.ytimg.com/vi/zzzzzzzzzzz/hqdefault.jpg' ) !== false, 'Lokal nicht möglich + YouTube-Bild erlaubt => Rückfall auf YouTube' );
+$GLOBALS['http_res'] = array( 'code' => 200, 'ct' => 'text/html', 'body' => '<html>' . str_repeat( 'x', 5000 ) ); $GLOBALS['abspeed_yt_fetches'] = 0;
+opts( array() ); $h = abspeed_content( '<iframe src="https://www.youtube.com/embed/hhhhhhhhhhh"></iframe>' );
+ok( strpos( $h, 'background-image' ) === false && ! is_file( $GLOBALS['up'] . '/1ab-speed/yt/hhhhhhhhhhh.jpg' ), 'Lokales Vorschaubild: keine Bilddatei (HTML) => nicht gespeichert' );
+$GLOBALS['http_res'] = array( 'code' => 200, 'ct' => 'image/jpeg', 'body' => $jpg ); $GLOBALS['abspeed_yt_fetches'] = 0; $GLOBALS['http_urls'] = array();
+$h = abspeed_content( '<iframe src="https://www.youtube.com/embed/aaaaaaaaaa1"></iframe><iframe src="https://www.youtube.com/embed/aaaaaaaaaa2"></iframe><iframe src="https://www.youtube.com/embed/aaaaaaaaaa3"></iframe><iframe src="https://www.youtube.com/embed/aaaaaaaaaa4"></iframe>' );
+ok( substr_count( $h, 'background-image' ) === 3, 'Lokales Vorschaubild: höchstens 3 Downloads pro Seitenaufruf' );
+opts( array( 'yt_local' => 0 ) ); $h = abspeed_content( '<iframe src="https://www.youtube.com/embed/lIT4qlc6rVU"></iframe>' );
+ok( strpos( $h, 'background-image' ) === false, 'Lokales Vorschaubild aus und YouTube-Bild aus => schwarze Vorschau wie bisher' );
+ok( abspeed_sanitize( array( 'yt_local' => '1' ) )['yt_local'] === 1 && abspeed_sanitize( array() )['yt_local'] === 0, 'Einstellung yt_local wird gespeichert' );
 opts( array( 'youtube' => 0 ) ); $h = abspeed_content( '<iframe src="https://karte.test/x"></iframe><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe>' );
 ok( strpos( $h, 'abspeed-fc' ) === false && substr_count( $h, 'loading="lazy"' ) >= 2, 'Klickvorschau aus: Iframes werden trotzdem verzögert' );
 opts( array( 'bg' => 1 ) ); ob_start(); abspeed_bg_head(); $hd = ob_get_clean(); ob_start(); abspeed_bg_footer(); $ft = ob_get_clean();
@@ -271,7 +300,7 @@ ok( $rc2 === 0, 'REST-Teil bestanden' );
 
 
 /* ===================== 0.8 ===================== */
-ok( ABSPEED_VER === '0.8.0' && strpos( file_get_contents( dirname( __DIR__ ) . '/speed/1ab-speed.php' ), ' * Version: 0.8.0' ) !== false, '0.8: Version in Kopfzeile und Konstante' );
+ok( strpos( file_get_contents( dirname( __DIR__ ) . '/speed/1ab-speed.php' ), ' * Version: ' . ABSPEED_VER . "\n" ) !== false, 'Version in Kopfzeile und Konstante gleich' );
 $d = abspeed_defaults();
 $neu = array( 'testmode', 'preload', 'spec', 'xmlrpc', 'embeds', 'head_clean', 'heartbeat', 'max_px', 'srcset_old', 'webp', 'webp_old', 'vgw_css' );
 $alle0 = true; foreach ( $neu as $k ) { if ( ! array_key_exists( $k, $d ) || $d[ $k ] !== 0 ) { $alle0 = false; } }
