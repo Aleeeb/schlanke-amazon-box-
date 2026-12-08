@@ -271,8 +271,11 @@ $GLOBALS['http_res'] = array( 'code' => 200, 'ct' => 'text/html', 'body' => '<ht
 opts( array() ); $h = abspeed_content( '<iframe src="https://www.youtube.com/embed/hhhhhhhhhhh"></iframe>' );
 ok( strpos( $h, 'background-image' ) === false && ! is_file( $GLOBALS['up'] . '/1ab-speed/yt/hhhhhhhhhhh.jpg' ), 'Lokales Vorschaubild: keine Bilddatei (HTML) => nicht gespeichert' );
 $GLOBALS['http_res'] = array( 'code' => 200, 'ct' => 'image/jpeg', 'body' => $jpg ); $GLOBALS['abspeed_yt_fetches'] = 0; $GLOBALS['http_urls'] = array();
-$h = abspeed_content( '<iframe src="https://www.youtube.com/embed/aaaaaaaaaa1"></iframe><iframe src="https://www.youtube.com/embed/aaaaaaaaaa2"></iframe><iframe src="https://www.youtube.com/embed/aaaaaaaaaa3"></iframe><iframe src="https://www.youtube.com/embed/aaaaaaaaaa4"></iframe>' );
-ok( substr_count( $h, 'background-image' ) === 3, 'Lokales Vorschaubild: höchstens 3 Downloads pro Seitenaufruf' );
+$many = ''; for ( $i = 10; $i < 24; $i++ ) { $many .= '<iframe src="https://www.youtube.com/embed/aaaaaaaaa' . $i . '"></iframe>'; }
+unset( $GLOBALS['abspeed_yt_t0'] ); $h = abspeed_content( $many );
+ok( substr_count( $h, 'background-image' ) === 12, 'Lokales Vorschaubild: höchstens 12 Downloads pro Seitenaufruf (14 Videos => 12 mit Bild)' );
+$GLOBALS['abspeed_yt_fetches'] = 0; $GLOBALS['abspeed_yt_t0'] = microtime( true ) - 10; $h = abspeed_content( '<iframe src="https://www.youtube.com/embed/bbbbbbbbbb1"></iframe>' );
+ok( strpos( $h, 'background-image' ) === false, 'Lokales Vorschaubild: Zeitbudget 6 s überschritten => kein weiterer Download' );
 opts( array( 'yt_local' => 0 ) ); $h = abspeed_content( '<iframe src="https://www.youtube.com/embed/lIT4qlc6rVU"></iframe>' );
 ok( strpos( $h, 'background-image' ) === false, 'Lokales Vorschaubild aus und YouTube-Bild aus => schwarze Vorschau wie bisher' );
 ok( abspeed_sanitize( array( 'yt_local' => '1' ) )['yt_local'] === 1 && abspeed_sanitize( array() )['yt_local'] === 0, 'Einstellung yt_local wird gespeichert' );

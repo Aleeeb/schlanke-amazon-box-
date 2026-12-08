@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Speed & Care
  * Description: Schlankes Lazy Load für Bilder, Hintergrundbilder, Videos und Iframes (ersetzt a3 Lazy Load; YouTube-Klickvorschau ohne Datenabfrage vor dem Klick), Inline-CSS als Datei, Hauptbild vorladen, Bilder als WebP/AVIF (Reiter Bilder), Testmodus, Übersicht, Aufräumen, Auswertung mit Bilder-Check.
- * Version: 0.9.6
+ * Version: 0.9.7
  * Requires at least: 5.0
  * Requires PHP: 7.4
  * Author: 1AB
@@ -11,7 +11,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'ABSPEED_VER', '0.9.6' );
+define( 'ABSPEED_VER', '0.9.7' );
 define( 'ABSPEED_REPO', 'https://github.com/Aleeeb/schlanke-amazon-box-/' );
 define( 'ABSPEED_JSON', 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-1ab-speed.json' );
 
@@ -290,8 +290,9 @@ function abspeed_iframe( $m ) {
 /**
  * YouTube-Vorschaubild lokal: Der Server holt das Bild einmal von YouTube und legt es in
  * uploads/1ab-speed/yt/<ID>.jpg ab. Besucher laden es danach nur noch von der eigenen Seite
- * (keine Verbindung zu Google beim Seitenaufruf). Fehlschläge werden 1 Tag gemerkt,
- * pro Seitenaufruf werden höchstens 3 Bilder neu geholt.
+ * (keine Verbindung zu Google beim Seitenaufruf). Fehlschläge werden 1 Tag gemerkt.
+ * Pro Seitenaufruf höchstens 12 neue Bilder und höchstens 6 Sekunden, damit auch Seiten mit
+ * vielen Videos beim ersten Aufruf vollständig sind (sonst speichert der Seiten-Cache eine halbe Fassung).
  */
 function abspeed_yt_local_thumb( $id ) {
 	if ( ! preg_match( '/^[A-Za-z0-9_-]{6,15}$/', $id ) ) { return ''; }
@@ -303,13 +304,14 @@ function abspeed_yt_local_thumb( $id ) {
 	if ( is_file( $file ) && filesize( $file ) > 1000 ) { return set_url_scheme( $url ); }
 	if ( get_transient( 'abspeed_ytf_' . $id ) ) { return ''; }
 	if ( ! isset( $GLOBALS['abspeed_yt_fetches'] ) ) { $GLOBALS['abspeed_yt_fetches'] = 0; }
-	if ( $GLOBALS['abspeed_yt_fetches'] >= 3 ) { return ''; }
+	if ( ! isset( $GLOBALS['abspeed_yt_t0'] ) ) { $GLOBALS['abspeed_yt_t0'] = microtime( true ); }
+	if ( $GLOBALS['abspeed_yt_fetches'] >= 12 || microtime( true ) - $GLOBALS['abspeed_yt_t0'] > 6 ) { return ''; }
 	$GLOBALS['abspeed_yt_fetches']++;
 	if ( ! wp_mkdir_p( $dir ) ) { set_transient( 'abspeed_ytf_' . $id, 1, DAY_IN_SECONDS ); return ''; }
 	if ( ! is_file( $dir . '/index.html' ) ) { @file_put_contents( $dir . '/index.html', '' ); }
 	$body = '';
 	foreach ( array( 'hqdefault', 'mqdefault' ) as $size ) {
-		$r = wp_remote_get( 'https://i.ytimg.com/vi/' . $id . '/' . $size . '.jpg', array( 'timeout' => 4, 'redirection' => 2 ) );
+		$r = wp_remote_get( 'https://i.ytimg.com/vi/' . $id . '/' . $size . '.jpg', array( 'timeout' => 3, 'redirection' => 2 ) );
 		if ( ! is_wp_error( $r ) && (int) wp_remote_retrieve_response_code( $r ) === 200 ) {
 			$b = wp_remote_retrieve_body( $r );
 			if ( strlen( $b ) > 1000 && substr( $b, 0, 3 ) === "\xFF\xD8\xFF" ) { $body = $b; break; }
