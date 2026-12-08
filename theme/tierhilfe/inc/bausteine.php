@@ -102,7 +102,7 @@ function tierhilfe_bausteine() {
 	};
 	$tiere     = $finde( '/\bsm-crawl\b/' );
 	$bausteine = array(
-		'hero'            => tierhilfe_hat_hero() || $finde( '/\bth-hero\b/' ),
+		'hero'            => tierhilfe_hat_hero() || tierhilfe_fuss_video() || $finde( '/\bth-hero\b/' ),
 		'start'           => $theme && ( tierhilfe_wert( 'start_kacheln' ) || tierhilfe_wert( 'start_schritte' ) ),
 		'titelbild'       => $einzeln && $id && has_post_thumbnail( $id ),
 		'verzeichnis'     => ( $einzeln && tierhilfe_wert( 'toc_aktiv' ) ) || is_active_widget( false, false, 'tierhilfe_toc', true ),

@@ -23,7 +23,7 @@ for ( $tierhilfe_i = 1; $tierhilfe_i <= $tierhilfe_spalten; $tierhilfe_i++ ) {
 ?>
 </main>
 <?php $tierhilfe_fuss_video = tierhilfe_fuss_video(); ?>
-<footer class="th-fuss<?php echo $tierhilfe_fuss_video ? ' th-fuss--video' : ''; ?>"<?php echo $tierhilfe_fuss_video ? ' data-th-fuss-video' : ''; ?>>
+<footer class="th-fuss<?php echo $tierhilfe_fuss_video ? ' th-fuss--video' : ''; ?>"<?php echo $tierhilfe_fuss_video ? ' data-th-fuss-video' . tierhilfe_fuss_video_daten() : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Teil für Teil escapt. ?>>
 	<?php tierhilfe_welle( 'th-welle--fuss' ); ?>
 	<div class="th-breit">
 		<?php if ( $tierhilfe_aktiv ) : ?>

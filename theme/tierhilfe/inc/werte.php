@@ -589,6 +589,12 @@ function tierhilfe_optionen() {
 			'bereich'  => 'hero',
 			'label'    => __( 'Footer video plays only once when it comes into view, then stays as a still image', 'tierhilfe' ),
 		),
+		'hero_video_fuss_ueberall' => array(
+			'typ'      => 'janein',
+			'standard' => false,
+			'bereich'  => 'hero',
+			'label'    => __( 'Footer video on every page, not only on pages with a hero video (needs the footer video)', 'tierhilfe' ),
+		),
 		'hero_video_fest'  => array(
 			'typ'      => 'janein',
 			'standard' => false,

@@ -68,13 +68,13 @@ function tierhilfe_hero_weitere_videos() {
 }
 
 /**
- * Soll der Fuß ein Video zeigen? Nur auf Seiten mit Video-Kopf, wenn die Option an ist
- * und es mindestens zwei Videos gibt (oben eins, unten ein anderes).
+ * Soll der Fuß ein Video zeigen? Wenn die Option an ist und es mindestens zwei Videos gibt
+ * (oben eins, unten ein anderes). Ohne Video-Kopf nur mit der Option „hero_video_fuss_ueberall“.
  *
  * @return bool
  */
 function tierhilfe_fuss_video() {
-	if ( ! tierhilfe_wert( 'hero_video_fuss' ) || ! tierhilfe_hat_hero() ) {
+	if ( ! tierhilfe_wert( 'hero_video_fuss' ) || ( ! tierhilfe_hat_hero() && ! tierhilfe_wert( 'hero_video_fuss_ueberall' ) ) ) {
 		return false;
 	}
 	$videos = tierhilfe_hero_videos();
@@ -82,10 +82,29 @@ function tierhilfe_fuss_video() {
 }
 
 /**
- * Video-Skript nur laden, wenn auf dieser Seite ein Hero mit Video steht.
+ * data-Attribute für den Fuß auf Seiten ohne Video-Kopf (sonst liest js/th-video.js sie am Kopf).
+ *
+ * @return string Fertig escapt.
+ */
+function tierhilfe_fuss_video_daten() {
+	if ( tierhilfe_hat_hero() ) {
+		return '';
+	}
+	$videos = tierhilfe_hero_videos();
+	$alle   = array_map( 'esc_url', array_merge( array( $videos['mp4'] ), tierhilfe_hero_weitere_videos() ) );
+	$daten  = ' data-th-videos="' . esc_attr( implode( ' ', $alle ) ) . '"';
+	$daten .= tierhilfe_wert( 'hero_video_fest' ) ? ' data-th-fest="1"' : '';
+	$daten .= tierhilfe_wert( 'hero_video_fuss_einmal' ) ? ' data-th-fuss-einmal="1"' : '';
+	$daten .= ' data-th-video-ab="' . esc_attr( tierhilfe_wert( 'hero_video_handy' ) ? '0' : (string) (int) tierhilfe_wert( 'hero_video_ab' ) ) . '"';
+	$daten .= ' data-th-pause="' . esc_attr__( 'Pause video', 'tierhilfe' ) . '" data-th-abspielen="' . esc_attr__( 'Play video', 'tierhilfe' ) . '"';
+	return $daten;
+}
+
+/**
+ * Video-Skript nur laden, wenn auf dieser Seite ein Video im Kopf oder im Fuß steht.
  */
 function tierhilfe_hero_skript() {
-	if ( ! tierhilfe_hat_hero() || ! tierhilfe_hero_videos() ) {
+	if ( ! tierhilfe_fuss_video() && ( ! tierhilfe_hat_hero() || ! tierhilfe_hero_videos() ) ) {
 		return;
 	}
 	wp_enqueue_script(
