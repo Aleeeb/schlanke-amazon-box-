@@ -142,6 +142,7 @@ function tierhilfe_hero( $args = array() ) {
 		if ( $weitere && isset( $videos['mp4'] ) ) {
 			$daten .= ' data-th-videos="' . esc_attr( implode( ' ', array_map( 'esc_url', array_merge( array( $videos['mp4'] ), $weitere ) ) ) ) . '"';
 		}
+		$daten .= tierhilfe_wert( 'hero_video_fest' ) ? ' data-th-fest="1"' : '';
 		$daten .= ' data-th-video-ab="' . esc_attr( tierhilfe_wert( 'hero_video_handy' ) ? '0' : (string) (int) tierhilfe_wert( 'hero_video_ab' ) ) . '"';
 		$daten .= ' data-th-pause="' . esc_attr__( 'Pause video', 'tierhilfe' ) . '" data-th-abspielen="' . esc_attr__( 'Play video', 'tierhilfe' ) . '"';
 	}

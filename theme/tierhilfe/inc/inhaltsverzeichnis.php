@@ -172,8 +172,27 @@ function tierhilfe_toc_titel() {
 function tierhilfe_toc_kasten( array $eintraege ) {
 	$titel = tierhilfe_toc_titel();
 	$zu    = (int) tierhilfe_wert( 'toc_zu' );
-	$offen = 0 === $zu || count( $eintraege ) <= $zu;
-	return '<div id="th-toc" class="th-toc' . ( $offen ? '' : ' th-toc--lang' ) . '" role="navigation" aria-label="' . esc_attr( $titel ) . '" data-nosnippet><details' . ( $offen ? ' open' : '' ) . '><summary class="th-toc__kopf"><span class="th-toc__titel">' . esc_html( $titel ) . '</span> <span class="th-toc__schalter" aria-hidden="true">[<span class="th-toc__aus">' . esc_html__( 'hide', 'tierhilfe' ) . '</span><span class="th-toc__an">' . esc_html__( 'show', 'tierhilfe' ) . '</span>]</span></summary>' . tierhilfe_toc_liste( $eintraege ) . '</details></div>';
+	$klapp = (bool) tierhilfe_wert( 'toc_klapp' ); // beta.44: offen, Unterpunkte hinter Pfeilen.
+	$offen = $klapp || 0 === $zu || count( $eintraege ) <= $zu;
+	$html  = '<div id="th-toc" class="th-toc' . ( $offen ? '' : ' th-toc--lang' ) . ( $klapp ? ' th-toc--klapp' : '' ) . '" data-zeigen="' . esc_attr__( 'show', 'tierhilfe' ) . '" role="navigation" aria-label="' . esc_attr( $titel ) . '" data-nosnippet><details' . ( $offen ? ' open' : '' ) . '><summary class="th-toc__kopf"><span class="th-toc__titel">' . esc_html( $titel ) . '</span> <span class="th-toc__schalter" aria-hidden="true">[<span class="th-toc__aus">' . esc_html__( 'hide', 'tierhilfe' ) . '</span><span class="th-toc__an">' . esc_html__( 'show', 'tierhilfe' ) . '</span>]</span></summary>' . tierhilfe_toc_liste( $eintraege ) . '</details></div>';
+	return $klapp ? $html . wp_get_inline_script_tag( tierhilfe_toc_klapp_js() ) : $html;
+}
+
+/**
+ * Skript direkt hinter dem Kasten: je Hauptpunkt mit Unterpunkten ein Pfeil-Knopf. Ohne Skript bleibt alles sichtbar.
+ *
+ * @return string
+ */
+function tierhilfe_toc_klapp_js() {
+	return <<<'JS'
+(function(){var t=document.getElementById('th-toc');if(!t){return;}
+t.querySelectorAll(':scope>details>.th-toc__liste>li').forEach(function(li,i){var u=li.querySelector(':scope>.th-toc__liste');if(!u){return;}
+u.hidden=true;u.id='th-toc-unter-'+i;li.classList.add('th-hat-unter');
+var b=document.createElement('button');b.type='button';b.className='th-toc__pfeil';b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls',u.id);
+b.setAttribute('aria-label',t.dataset.zeigen+': '+li.querySelector(':scope>a').textContent.replace(/^[\d.]+\s*/,''));
+b.addEventListener('click',function(){u.hidden=!u.hidden;b.setAttribute('aria-expanded',String(!u.hidden));});
+li.insertBefore(b,u);});})();
+JS;
 }
 
 /**

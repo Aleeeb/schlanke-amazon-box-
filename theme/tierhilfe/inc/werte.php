@@ -583,6 +583,12 @@ function tierhilfe_optionen() {
 			'bereich'  => 'hero',
 			'label'    => __( 'Footer video: the footer shows one of the other videos (needs at least two; loads only when the footer comes near)', 'tierhilfe' ),
 		),
+		'hero_video_fest'  => array(
+			'typ'      => 'janein',
+			'standard' => false,
+			'bereich'  => 'hero',
+			'label'    => __( 'Fixed order: video 1 always on top, video 2 always in the footer (no random change)', 'tierhilfe' ),
+		),
 		'hero_video_webm'   => array(
 			'typ'      => 'video',
 			'standard' => 0,
@@ -734,6 +740,12 @@ function tierhilfe_optionen() {
 			'bereich'  => 'layout',
 			'label'    => __( 'Author box photo (empty = initial letter)', 'tierhilfe' ),
 		),
+		'leiste_wachsen'    => array(
+			'typ'      => 'janein',
+			'standard' => false,
+			'bereich'  => 'layout',
+			'label'    => __( 'Sidebar grows with long articles (more recommendations, at most 5 products)', 'tierhilfe' ),
+		),
 		'toc_aktiv'         => array(
 			'typ'      => 'janein',
 			'standard' => true,
@@ -763,6 +775,18 @@ function tierhilfe_optionen() {
 			'schritt'  => 1,
 			'bereich'  => 'layout',
 			'label'    => __( 'Table of contents starts collapsed above this many entries (0 = always open)', 'tierhilfe' ),
+		),
+		'kopf_schmal'       => array(
+			'typ'      => 'janein',
+			'standard' => false,
+			'bereich'  => 'layout',
+			'label'    => __( 'Header shrinks while scrolling', 'tierhilfe' ),
+		),
+		'toc_klapp'         => array(
+			'typ'      => 'janein',
+			'standard' => false,
+			'bereich'  => 'layout',
+			'label'    => __( 'Table of contents: open, subheadings folded behind arrows', 'tierhilfe' ),
 		),
 		'toc_ebenen'        => array(
 			'typ'      => 'auswahl',

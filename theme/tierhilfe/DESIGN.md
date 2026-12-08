@@ -14,6 +14,7 @@ Alles Sichtbare hängt an den Design-Werten unten. Wer sie ändert (Customizer, 
 | `css/*.css` | Baustein-CSS: nur geladen, wenn der Baustein vorkommt (Tabelle in Abschnitt 9) |
 | `functions.php` | Lädt nur die Teile aus `inc/` |
 | `inc/werte.php` | **Die eine Quelle:** Design-Werte, Farbpakete, Optionen, Prüffunktionen, CSS-Variablen |
+| `inc/petition.php` | Unterschriftenliste: Shortcodes `[th_petition]`, `[th_petition_liste]`, `[th_petition_zahl]`, Widget „Tierhilfe: Unterschriftenliste“, Verwaltung unter Werkzeuge > Unterschriften (Double-Opt-in, E-Mail nach Bestätigung gelöscht, Honeypot, Begrenzung) |
 | `inc/widget-favoriten.php` | Widget „Tierhilfe: Lieblingsartikel“ (bis zu vier gewählte Artikel mit kleinem Bild, für den Fuß) |
 | `inc/inhaltsverzeichnis.php` | Inhaltsverzeichnis vom Theme (Ersatz für Table of Contents Plus): Sprungmarken, Kasten vor der ersten Überschrift, `[no_toc]`, Widget „Tierhilfe: Inhaltsverzeichnis“ |
 | `inc/einrichtung.php` | Theme-Funktionen, Menüpositionen, Widget-Bereiche, Körper-Klassen, Seitenleisten-Position |
@@ -160,6 +161,7 @@ Automatisch nimmt maulwurfhilfe.de Variante 1; jede Variante ist im Customizer m
 | `th_toc_zu` | zahl 0–40 | 10 | layout | Verzeichnis ab so vielen Einträgen zunächst zugeklappt (0 = immer offen); lange Listen scrollen innen |
 | `th_toc_ebenen` | 2, 3, 4 | 3 | layout | Tiefste Überschriftenebene (h2, h2–h3, h2–h4) |
 | `th_titel_unter_bild` | janein | an | layout | Titelbild über dem Titel (aus: Titel zuerst, dann das Bild) |
+| `th_leiste_wachsen` | janein | aus | layout | Seitenleiste wächst bei langen Artikeln mit (inc/leiste-wachsen.php, js/th-leiste.js), höchstens 5 Produktplätze |
 | `th_autorenbox` | janein | an | layout | Autorenbox unter Beiträgen (nur mit Profiltext des Autors; ersetzt StarBox, bei laufender StarBox still) |
 | `th_autorenbox_foto` | bild | leer | layout | Foto der Autorenbox (Mediathek-ID); leer = Anfangsbuchstabe. Nie von Gravatar geladen |
 | `th_toc_titel` | text | leer | layout | Titel des Verzeichnisses (leer = „Contents“ übersetzt) |
@@ -289,6 +291,7 @@ Filter `tierhilfe_bausteine` (einzelne erzwingen) und `tierhilfe_bausteine_buend
 | `kopf.css` | 1,5 KB | immer: Desktop-Kopfzeile, Menüpunkt mit Pfeil als eine Fläche, Such-Knopf kreisrund |
 | `oben.css` | 1,0 KB | Einstellung „Nach oben“-Knopf an (Standard): der Knopf `th-oben` (44 px, halbtransparent, unten rechts); Skript `js/th-oben.js` (eigene kleine Datei, nur wenn an) |
 | `seitenleiste.css` | 2,7 KB | Seitenleiste ist an: Aufbau der Spalte, mitlaufende Widgets und Handy-Auswahl (früher im Kern, dort Platz gespart), dazu weiße Karten mit weichem Schatten, Widget-Titel mit Farbstreifen, Pfeil-Listen, runde Suche (Farben aus `--th-leit`/`--th-akzent`) |
+| `petition.css` | 1,6 KB | Unterschriftenliste: Shortcode `[th_petition…]` im Text oder Widget „Tierhilfe: Unterschriftenliste“ aktiv |
 | `favoriten.css` | 1,2 KB | Widget „Tierhilfe: Lieblingsartikel“ (`th-favoriten`) ist aktiv: kleine Vorschaubilder neben dem Titel |
 | `knoepfe.css` | 2,6 KB | zuletzt geladen, sobald Hinweis-Widget, Produktkarten, Endblock, Kommentare oder die Seitenleiste vorkommen: einheitliche Knöpfe (`uh-btn`, `sab-karte-btn`, `th-knopf`), Farben der Produktknöpfe bleiben |
 

@@ -125,6 +125,7 @@ function tierhilfe_bausteine() {
 		'toc'             => ( $einzeln && class_exists( 'toc' ) ) || is_active_widget( false, false, 'toc-widget' ) || $finde( '/\[toc|\btoc_/' ),
 		'seitenleiste'    => 'aus' !== tierhilfe_seitenleiste_position(),
 		'favoriten'       => is_active_widget( false, false, 'tierhilfe_favoriten', true ) || ( tierhilfe_mix_aktiv() && (bool) tierhilfe_mix_top() ),
+		'petition'        => is_active_widget( false, false, 'tierhilfe_petition', true ) || $finde( '/\\[th_petition|\\bth-petition\\b/' ),
 		'fuss'            => true,
 		'oben'            => (bool) tierhilfe_wert( 'nach_oben' ),
 		'kopf'            => true,

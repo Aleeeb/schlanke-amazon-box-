@@ -31,3 +31,22 @@
 .th-toc--lang{font-size:.9em}
 .th-toc--lang .th-toc__kopf{margin:0}
 .th-toc--lang details[open] .th-toc__kopf{margin-bottom:.35rem}
+/* beta.44: offen mit Hauptüberschriften, Unterpunkte per Pfeil (Option toc_klapp) */
+.th-toc--klapp{font-size:.9em}
+.th-toc--klapp>details>.th-toc__liste{max-height:none;overflow:visible}
+.th-toc--klapp li.th-hat-unter{position:relative}
+.th-toc--klapp li.th-hat-unter>a{padding-right:2.6rem}
+.th-toc__liste .th-toc__liste[hidden]{display:none}
+.th-toc__pfeil{position:absolute;right:0;top:0;width:36px;height:32px;display:flex;align-items:center;justify-content:center;margin:0;padding:0;min-height:0;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+.th-toc__pfeil:hover,.th-toc__pfeil:focus-visible{background:color-mix(in srgb,var(--th-leit) 14%,transparent)}
+.th-toc__pfeil::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.th-toc__pfeil[aria-expanded="true"]::before{transform:translateY(2px) rotate(225deg)}
+@media (pointer:coarse){.th-toc__pfeil{height:40px}}
+@media (max-width:600px){
+.th-toc.th-toc--klapp{display:block;padding:.8rem .5rem .9rem .75rem}
+.th-toc--klapp .th-toc__liste{padding:0}
+.th-toc--klapp .th-toc__liste .th-toc__liste{padding-left:1rem}
+.th-toc--klapp .th-toc__liste a{line-height:1.35}
+.th-toc--klapp li.th-hat-unter>a{padding-right:2.1rem}
+.th-toc--klapp .th-toc__pfeil{right:-3px;width:34px}
+}
