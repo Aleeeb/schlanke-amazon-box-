@@ -222,9 +222,8 @@ function ab_seo_umzug_wert( $feld, $roh, $post ) {
 			return implode( "\n", $zeilen );
 		case 'og_bild':
 		case 'tw_bild':
-			return (string) absint( $roh );
 		case 'haupt':
-			return (string) absint( $roh );
+			return absint( $roh ) ? (string) absint( $roh ) : '';
 		case 'eckpfeiler':
 			return '1' === $roh ? '1' : '';
 		case 'canonical':
@@ -313,7 +312,9 @@ function ab_seo_umzug_bestand() {
 			}
 			$zaehler[ $f ]['yoast']++;
 			$ist = (string) get_post_meta( $id, $def[1], true );
-			if ( 'titel' === $f && $neu === ab_seo_umzug_auto_titel( $post ) ) {
+			if ( in_array( $f, array( 'og_bild', 'tw_bild' ), true ) && (int) $neu === (int) get_post_meta( $id, '_thumbnail_id', true ) ) {
+				$status = 'gleich'; // Gleich wie das Beitragsbild, das 1AB SEO ohnehin nimmt.
+			} elseif ( 'titel' === $f && $neu === ab_seo_umzug_auto_titel( $post ) ) {
 				$status = 'gleich'; // Bringt nichts, der automatische Titel ist identisch.
 			} elseif ( trim( $ist ) === $neu ) {
 				$status = 'gleich';
@@ -446,8 +447,10 @@ function ab_seo_umzug_website() {
 
 	// Organisation oder Person.
 	$wer = (string) ab_seo_umzug_opt( 'wpseo_titles', 'company_or_person' );
-	if ( 'company' === $wer ) {
+	if ( 'company' === $wer && '' !== trim( (string) ab_seo_umzug_opt( 'wpseo_titles', 'company_name' ) ) ) {
 		$add( 'Organisation', (string) ab_seo_umzug_opt( 'wpseo_titles', 'company_name' ), 'Schema: Organisation (Name)', 'ab_seo_org_name', (string) ab_seo_umzug_opt( 'wpseo_titles', 'company_name' ) );
+	}
+	if ( 'company' === $wer ) {
 		$logo = absint( ab_seo_umzug_opt( 'wpseo_titles', 'company_logo_id' ) );
 		if ( $logo ) {
 			$add( 'Logo der Organisation', wp_get_attachment_url( $logo ), 'Schema-Logo (Bild ' . $logo . ')', 'ab_seo_logo', (string) $logo );

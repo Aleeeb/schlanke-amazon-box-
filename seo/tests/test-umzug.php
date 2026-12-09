@@ -80,6 +80,8 @@ $GLOBALS['pm'][2] = array(
 	'_yoast_wpseo_title' => 'Ceniza contra babosas %%sep%% %%primary_category%%',
 	'_yoast_wpseo_meta-robots-noindex' => '1',
 	'_yoast_wpseo_canonical' => 'https://x.test/otra/',
+	'_yoast_wpseo_opengraph-image-id' => '0',
+	'_yoast_wpseo_twitter-image-id' => '0',
 	'_ab_seo_titel' => 'Mi propio título',
 );
 $GLOBALS['pm'][3] = array( '_yoast_wpseo_redirect' => 'https://x.test/nueva/' );
@@ -115,6 +117,7 @@ pruefe( 'Beitrag 1: Hauptkategorie, Eckpfeiler', '11' === $p1['haupt']['neu'] &&
 $p2 = $b['beitraege'][2];
 pruefe( 'Beitrag 2: eigener 1AB-Titel = belegt', 'belegt' === $p2['titel']['status'] );
 pruefe( 'Beitrag 2: noindex, canonical', '1' === $p2['noindex']['neu'] && 'https://x.test/otra/' === $p2['canonical']['neu'] );
+pruefe( 'Bild-ID 0 wird ignoriert', ! isset( $p2['og_bild'] ) && ! isset( $p2['tw_bild'] ) );
 pruefe( 'Term: Titel aufgelöst, noindex', 'Cerveza - Ayuda Babosas' === $b['terme'][11]['felder']['titel']['neu'] && '1' === $b['terme'][11]['felder']['noindex']['neu'] );
 $w = array(); foreach ( $b['website'] as $e ) { $w[ $e['label'] ] = $e; }
 pruefe( 'Website: Startseitentitel aufgelöst', 'Ayuda Babosas - Ayuda sin veneno' === $w['Titel der Startseite']['wert'] );
