@@ -119,6 +119,76 @@ function ab_seo_autorenbox( $inhalt ) {
 add_filter( 'the_content', 'ab_seo_autorenbox', 30 );
 
 /**
+ * Schlusskarte („Hat Dir dieser Artikel weitergeholfen?“) nach der Autorenbox, vor den Kommentaren.
+ * Texte aus dem Profil (Gruppe „Schlusskarte“); leere Frage = keine Karte. Nach dem Vorbild der Karte auf federhilfe.de.
+ *
+ * @param string $inhalt Inhalt.
+ * @return string
+ */
+function ab_seo_schlusskarte( $inhalt ) {
+	if ( ! ab_seo_ist_artikel() || ! in_the_loop() || ! is_main_query() ) {
+		return $inhalt;
+	}
+	// Steht schon eine handgebaute Karte im Text (wie auf Federhilfe), keine zweite.
+	if ( false !== strpos( $inhalt, 'sh-danke' ) || false !== strpos( $inhalt, 'ab-dank' ) ) {
+		return $inhalt;
+	}
+	$p = ab_seo_profil();
+	$frage = isset( $p['dank_frage'] ) ? trim( (string) $p['dank_frage'] ) : '';
+	if ( '' === $frage ) {
+		return $inhalt;
+	}
+	$feld = function ( $k ) use ( $p ) {
+		return isset( $p[ $k ] ) ? trim( (string) $p[ $k ] ) : '';
+	};
+	$de   = ab_seo_ist_deutsch();
+	$html = '<section class="ab-dank" aria-label="' . esc_attr( $de ? 'Zum Schluss' : 'Finally' ) . '">';
+	$konsum = $feld( 'dank_konsum' );
+	if ( '' !== $konsum ) {
+		$teile = explode( ':', $konsum, 2 );
+		$zeile = 2 === count( $teile ) ? '<strong>' . esc_html( $teile[0] ) . ':</strong>' . esc_html( $teile[1] ) : esc_html( $konsum );
+		$html .= '<p class="ab-dank__konsum"><span class="ab-dank__blatt" aria-hidden="true">🌿</span><span>' . $zeile . '</span></p>';
+	}
+	$html .= '<div class="ab-dank__kern"><p class="ab-dank__frage">' . esc_html( $frage ) . '</p>';
+	if ( '' !== $feld( 'dank_text' ) ) {
+		$html .= '<p>' . esc_html( $feld( 'dank_text' ) ) . '</p>';
+	}
+	if ( '' !== $feld( 'dank_knopf' ) && comments_open() ) {
+		$html .= '<p class="ab-dank__knoepfe"><a class="ab-dank__knopf" href="#respond">' . esc_html( $feld( 'dank_knopf' ) ) . '</a></p>';
+	}
+	$html .= '</div>';
+	$teilen  = $feld( 'dank_teilen' );
+	$schluss = $feld( 'dank_schluss' );
+	if ( '' !== $teilen || '' !== $schluss ) {
+		$html .= '<div class="ab-dank__dank">';
+		if ( '' !== $teilen ) {
+			$url   = get_permalink();
+			$titel = wp_strip_all_tags( get_the_title() );
+			$bild  = get_the_post_thumbnail_url( null, 'large' );
+			$ziele = array(
+				'WhatsApp'  => 'https://wa.me/?text=' . rawurlencode( $titel . ' ' . $url ),
+				'Facebook'  => 'https://www.facebook.com/sharer/sharer.php?u=' . rawurlencode( $url ),
+				'Pinterest' => 'https://www.pinterest.com/pin/create/button/?url=' . rawurlencode( $url ) . ( $bild ? '&media=' . rawurlencode( $bild ) : '' ) . '&description=' . rawurlencode( $titel ),
+				'E-Mail'    => 'mailto:?subject=' . rawurlencode( $titel ) . '&body=' . rawurlencode( $url ),
+			);
+			$html .= '<p class="ab-dank__gross">' . esc_html( $teilen ) . '</p><p class="ab-dank__knoepfe">';
+			foreach ( $ziele as $name => $ziel ) {
+				$extern = 0 !== strpos( $ziel, 'mailto:' );
+				$html  .= '<a class="ab-dank__knopf ab-dank__knopf--leicht" href="' . esc_url( $ziel, array( 'https', 'mailto' ) ) . '"' . ( $extern ? ' target="_blank" rel="noopener nofollow"' : '' ) . '>' . esc_html( $name ) . '</a>';
+			}
+			$html .= '</p>';
+		}
+		if ( '' !== $schluss ) {
+			$html .= '<p class="ab-dank__schluss">' . esc_html( $schluss ) . '</p>';
+		}
+		$html .= '</div>';
+	}
+	$html .= '</section>';
+	return $inhalt . $html;
+}
+add_filter( 'the_content', 'ab_seo_schlusskarte', 31 );
+
+/**
  * Shortcode [ab_karten kategorie="praevention" anzahl="6"]: Artikelkarten.
  */
 add_shortcode(

@@ -72,6 +72,12 @@ function ab_seo_profil_vorlage_rattenhilfe( $de ) {
 			'menue_alle'   => 'Alle Artikel',
 			'menue_alle_kat' => 'Alle Artikel dieser Kategorie',
 			'menue_ueber'  => 'Über mich',
+			'dank_konsum'  => 'Achtsamer Konsum: Kaufe bitte nur, was Dir oder der Natur wirklich guttut.',
+			'dank_frage'   => 'Hat Dir dieser Artikel weitergeholfen?',
+			'dank_text'    => 'Wenn etwas fehlt oder Du eine Frage hast, schreib gern einen kurzen Kommentar. Jede Rückmeldung hilft, den Artikel zu ergänzen.',
+			'dank_knopf'   => 'Kommentar schreiben',
+			'dank_teilen'  => 'Teile diesen Artikel gern mit Deinen Freunden und verlinke ihn auf Deiner Webseite, in Foren oder in den sozialen Netzen. Vielen Dank für Deine Unterstützung!',
+			'dank_schluss' => 'Schön, dass es Dich gibt!',
 			'artikel_seite' => 'artikel',
 		);
 	} else {
@@ -118,6 +124,12 @@ function ab_seo_profil_vorlage_rattenhilfe( $de ) {
 			'menue_alle'   => 'All articles',
 			'menue_alle_kat' => 'All articles in this category',
 			'menue_ueber'  => 'About me',
+			'dank_konsum'  => 'Mindful consumption: please only buy what is truly good for you or for nature.',
+			'dank_frage'   => 'Did this article help you?',
+			'dank_text'    => 'If something is missing or you have a question, feel free to leave a short comment. Every reply helps to improve the article.',
+			'dank_knopf'   => 'Write a comment',
+			'dank_teilen'  => 'Feel free to share this article with your friends and link to it on your website, in forums or on social media. Thank you for your support!',
+			'dank_schluss' => 'Glad you are here!',
 			'artikel_seite' => 'articles',
 		);
 	}
@@ -195,6 +207,12 @@ function ab_seo_profil_vorlage_neutral() {
 		'menue_alle_kat' => $w[9],
 		'menue_ueber'    => $w[10],
 		'artikel_seite'  => $w[12],
+		'dank_konsum'    => '',
+		'dank_frage'     => '',
+		'dank_text'      => '',
+		'dank_knopf'     => '',
+		'dank_teilen'    => '',
+		'dank_schluss'   => '',
 	);
 }
 
@@ -254,6 +272,12 @@ function ab_seo_profil_felder_def() {
 		'menue_alle_kat'    => array( 'Menü: Alle Artikel dieser Kategorie', 'text', 'Menüs', '' ),
 		'menue_ueber'       => array( 'Menü: Über mich', 'text', 'Menüs', '' ),
 		'artikel_seite'     => array( 'Adresse der Übersicht „Alle Artikel“ (Slug)', 'text', 'Menüs', '' ),
+		'dank_konsum'       => array( 'Schlusskarte: Zeile oben', 'text', 'Schlusskarte', 'Der Teil vor dem ersten Doppelpunkt wird fett. Leer = Zeile weglassen.' ),
+		'dank_frage'        => array( 'Schlusskarte: Frage', 'text', 'Schlusskarte', 'Leer = keine Schlusskarte. Die Karte steht in jedem Artikel nach der Autorenbox und vor den Kommentaren.' ),
+		'dank_text'         => array( 'Schlusskarte: Text unter der Frage', 'textarea', 'Schlusskarte', '' ),
+		'dank_knopf'        => array( 'Schlusskarte: Knopf zum Kommentar', 'text', 'Schlusskarte', 'Erscheint nur, wenn Kommentare offen sind.' ),
+		'dank_teilen'       => array( 'Schlusskarte: Bitte ums Teilen', 'textarea', 'Schlusskarte', 'Darunter stehen Knöpfe für WhatsApp, Facebook, Pinterest und E-Mail. Leer = ohne Teilen-Teil.' ),
+		'dank_schluss'      => array( 'Schlusskarte: letzter Satz', 'text', 'Schlusskarte', '' ),
 	);
 }
 

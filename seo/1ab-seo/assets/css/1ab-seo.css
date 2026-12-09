@@ -73,3 +73,24 @@
 .ab-datenschutz summary a{color:var(--th-akzent,#1d6b4a);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .ab-datenschutz details>p{margin:8px 0 0;padding:14px 16px;color:var(--th-text,#445149);background:var(--th-flaeche,#eef7f1);border-left:4px solid var(--th-akzent,#2f7d4f);border-radius:8px 12px 12px 8px;font-size:.92rem;line-height:1.58}
 .ab-datenschutz details>p a{color:var(--th-akzent,#1d6b4a);font-weight:700}
+
+/* Schlusskarte (ab 0.12.0): Farben aus dem Tierhilfe-Theme, sonst die Blautöne von Federhilfe */
+.ab-dank{--dk-a:var(--th-leit,#1e73be);--dk-ah:color-mix(in srgb,var(--dk-a) 82%,#000);--dk-akzent:var(--th-akzent,#ff7a59);--dk-dark:var(--th-fuss,#10345a);--dk-line:var(--th-linie,#dbe5f6);--dk-g1:var(--th-hintergrund,#f8fafd);--dk-g2:var(--th-flaeche,#eef3fb);--dk-g3:#fff1dc;--dk-band:color-mix(in srgb,var(--dk-a) 7%,transparent);--dk-text:var(--th-text,#3b3b3b);--dk-knopf-hell:#fff;clear:both;margin:2.4rem 0 1.6rem;border-radius:24px;overflow:hidden;border:1px solid var(--dk-line);background:linear-gradient(160deg,var(--dk-g1) 0,var(--dk-g2) 55%,var(--dk-g3) 100%);box-shadow:0 14px 36px rgba(0,0,0,.08);position:relative;text-align:left}
+.ab-dank::before{content:"";display:block;height:5px;background:linear-gradient(90deg,#ffd470,var(--dk-akzent),var(--dk-a))}
+.ab-dank p{margin:0}
+.ab-dank__konsum{display:flex;align-items:center;gap:12px;padding:16px 26px;background:var(--dk-band);border-bottom:1px solid var(--dk-line);color:var(--dk-text);font-size:.98rem}
+.ab-dank__blatt{font-size:1.5rem;line-height:1}
+.ab-dank__kern{padding:28px 30px 8px}
+.ab-dank__frage{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-size:clamp(1.3rem,3vw,1.7rem);line-height:1.25;color:var(--dk-dark);margin-bottom:10px!important}
+.ab-dank__kern p{color:var(--dk-text);line-height:1.65}
+.ab-dank__knoepfe{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 18px!important}
+.ab-dank a.ab-dank__knopf{display:inline-flex;align-items:center;padding:11px 22px;border-radius:999px;background:var(--dk-a);color:#fff!important;font-weight:600;font-size:.95rem;text-decoration:none!important;box-shadow:0 8px 18px rgba(0,0,0,.14);transition:background .2s,transform .2s}
+.ab-dank a.ab-dank__knopf:hover,.ab-dank a.ab-dank__knopf:focus-visible{background:var(--dk-ah);transform:translateY(-2px);color:#fff!important}
+.ab-dank a.ab-dank__knopf--leicht{background:var(--dk-knopf-hell);color:var(--dk-a)!important;border:1.5px solid var(--dk-line);box-shadow:none}
+.ab-dank a.ab-dank__knopf--leicht:hover,.ab-dank a.ab-dank__knopf--leicht:focus-visible{background:var(--dk-a);color:#fff!important;border-color:var(--dk-a)}
+.ab-dank__dank{padding:20px 30px 28px;margin-top:6px;border-top:1px dashed var(--dk-line);text-align:center}
+.ab-dank__gross{color:var(--dk-dark);font-weight:600;font-size:1.05rem;line-height:1.55}
+.ab-dank__dank .ab-dank__knoepfe{justify-content:center}
+.ab-dank__schluss{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-style:italic;font-size:1.35rem;color:var(--dk-a)}
+@media (max-width:640px){.ab-dank__kern{padding:22px 18px 4px}.ab-dank__dank{padding:18px 18px 24px}.ab-dank__konsum{padding:14px 18px}}
+@media (prefers-color-scheme:dark){.wp-theme-tierhilfe .ab-dank{--dk-dark:var(--th-text,#e8e6e3);--dk-g3:#2b2420;--dk-band:rgba(255,255,255,.04);--dk-knopf-hell:transparent;--dk-a:color-mix(in srgb,var(--th-leit,#b4373f) 75%,#fff);box-shadow:none}.wp-theme-tierhilfe .ab-dank a.ab-dank__knopf:not(.ab-dank__knopf--leicht){background:var(--th-leit,#b4373f)}}
