@@ -84,6 +84,10 @@ function ab_seo_beschreibung( $post = null ) {
 		}
 	}
 	if ( is_category() || is_tag() || is_tax() ) {
+		$eigen = trim( (string) get_term_meta( get_queried_object_id(), '_ab_seo_beschr', true ) );
+		if ( '' !== $eigen ) {
+			return ab_seo_kuerzen( $eigen, 170 );
+		}
 		$t = term_description();
 		if ( '' !== trim( wp_strip_all_tags( $t ) ) ) {
 			return ab_seo_kuerzen( $t, 170 );
@@ -127,7 +131,17 @@ function ab_seo_bild( $post = null ) {
 add_filter(
 	'pre_get_document_title',
 	function ( $titel ) {
-		if ( ab_seo_fremdes_seo() || ! is_singular() ) {
+		if ( ab_seo_fremdes_seo() ) {
+			return $titel;
+		}
+		if ( is_front_page() && '' !== trim( (string) get_option( 'ab_seo_start_titel', '' ) ) ) {
+			return trim( (string) get_option( 'ab_seo_start_titel' ) );
+		}
+		if ( is_category() || is_tag() || is_tax() ) {
+			$hand = trim( (string) get_term_meta( get_queried_object_id(), '_ab_seo_titel', true ) );
+			return '' !== $hand ? $hand : $titel;
+		}
+		if ( ! is_singular() ) {
 			return $titel;
 		}
 		$hand = trim( (string) get_post_meta( get_queried_object_id(), '_ab_seo_titel', true ) );
@@ -172,13 +186,33 @@ add_action(
 		$url   = is_singular() ? get_permalink( $post ) : ( is_front_page() ? home_url( '/' ) : '' );
 		$typ   = ( $post instanceof WP_Post && ab_seo_ist_artikel() ) ? 'article' : 'website';
 		$bild  = ab_seo_bild( $post );
+		// 0.10.0: eigene Angaben zum Teilen (z. B. aus dem Yoast-Umzug), je Beitrag oder Kategorie.
+		$quelle = $post instanceof WP_Post ? array( 'post', $post->ID ) : ( ( is_category() || is_tag() || is_tax() ) ? array( 'term', get_queried_object_id() ) : null );
+		$eigen  = function ( $k ) use ( $quelle ) {
+			if ( ! $quelle ) {
+				return '';
+			}
+			return trim( (string) ( 'post' === $quelle[0] ? get_post_meta( $quelle[1], '_ab_seo_' . $k, true ) : get_term_meta( $quelle[1], '_ab_seo_' . $k, true ) ) );
+		};
+		$og_t  = '' !== $eigen( 'og_titel' ) ? $eigen( 'og_titel' ) : $titel;
+		$og_b  = '' !== $eigen( 'og_beschr' ) ? $eigen( 'og_beschr' ) : $besch;
+		$tw_t  = '' !== $eigen( 'tw_titel' ) ? $eigen( 'tw_titel' ) : $og_t;
+		$tw_b  = '' !== $eigen( 'tw_beschr' ) ? $eigen( 'tw_beschr' ) : $og_b;
+		$bild_daten = function ( $id ) {
+			$b = $id ? wp_get_attachment_image_src( (int) $id, 'large' ) : null;
+			return ( $b && ! empty( $b[0] ) ) ? array( 'url' => $b[0], 'breite' => (int) $b[1], 'hoehe' => (int) $b[2] ) : null;
+		};
+		$og_bild = $bild_daten( absint( $eigen( 'og_bild' ) ) );
+		$bild    = $og_bild ? $og_bild : $bild;
+		$tw_bild = $bild_daten( absint( $eigen( 'tw_bild' ) ) );
+		$tw_bild = $tw_bild ? $tw_bild : $bild;
 
 		$m   = array();
 		$m[] = array( 'name', 'description', $besch );
 		$m[] = array( 'property', 'og:locale', $p['locale'] );
 		$m[] = array( 'property', 'og:type', $typ );
-		$m[] = array( 'property', 'og:title', $titel );
-		$m[] = array( 'property', 'og:description', $besch );
+		$m[] = array( 'property', 'og:title', $og_t );
+		$m[] = array( 'property', 'og:description', $og_b );
 		if ( '' !== $url ) {
 			$m[] = array( 'property', 'og:url', $url );
 		}
@@ -194,11 +228,11 @@ add_action(
 			$m[] = array( 'property', 'article:published_time', get_post_time( 'c', true, $post ) );
 			$m[] = array( 'property', 'article:modified_time', get_post_modified_time( 'c', true, $post ) );
 		}
-		$m[] = array( 'name', 'twitter:card', $bild ? 'summary_large_image' : 'summary' );
-		$m[] = array( 'name', 'twitter:title', $titel );
-		$m[] = array( 'name', 'twitter:description', $besch );
-		if ( $bild ) {
-			$m[] = array( 'name', 'twitter:image', $bild['url'] );
+		$m[] = array( 'name', 'twitter:card', $tw_bild ? 'summary_large_image' : 'summary' );
+		$m[] = array( 'name', 'twitter:title', $tw_t );
+		$m[] = array( 'name', 'twitter:description', $tw_b );
+		if ( $tw_bild ) {
+			$m[] = array( 'name', 'twitter:image', $tw_bild['url'] );
 		}
 		foreach ( $m as $z ) {
 			if ( '' === (string) $z[2] ) {

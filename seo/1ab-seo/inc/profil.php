@@ -135,6 +135,8 @@ function ab_seo_profil() {
 		'ab_seo_ebay_text'    => 'ebay_text',
 		'ab_seo_ebay_url'     => 'ebay_url',
 		'ab_seo_affiliate_nach' => 'affiliate_nach',
+		'ab_seo_name'           => 'name', // 0.10.0: z. B. aus dem Yoast-Umzug.
+		'ab_seo_beschreibung'   => 'beschreibung',
 	);
 	foreach ( $opt as $option => $schluessel ) {
 		$wert = trim( (string) get_option( $option, '' ) );

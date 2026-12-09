@@ -64,6 +64,12 @@
 .ab-autor__text p{margin:.4em 0}
 
 .ab-freiwillig{font-weight:400;font-size:.85em;color:var(--th-text-leise,#545e58)}
-.ab-datenschutz{margin:.6rem 0 1rem;font-size:.9rem;color:var(--th-text-leise,#545e58)}
-.ab-datenschutz summary{cursor:pointer;display:inline-block}
-.ab-datenschutz p{margin:.5rem 0 0}
+.ab-datenschutz{margin:16px 0 0;color:var(--th-text-leise,#5f6f66);font-size:.85rem;line-height:1.5}
+.ab-datenschutz summary{cursor:pointer;list-style:none}
+.ab-datenschutz summary::-webkit-details-marker{display:none}
+.ab-datenschutz summary::before{content:"\25B8  "}
+.ab-datenschutz details[open] summary::before{content:"\25BE  "}
+.ab-datenschutz summary>span:first-child{text-decoration:underline;text-underline-offset:3px}
+.ab-datenschutz summary a{color:var(--th-akzent,#1d6b4a);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.ab-datenschutz details>p{margin:8px 0 0;padding:14px 16px;color:var(--th-text,#445149);background:var(--th-flaeche,#eef7f1);border-left:4px solid var(--th-akzent,#2f7d4f);border-radius:8px 12px 12px 8px;font-size:.92rem;line-height:1.58}
+.ab-datenschutz details>p a{color:var(--th-akzent,#1d6b4a);font-weight:700}

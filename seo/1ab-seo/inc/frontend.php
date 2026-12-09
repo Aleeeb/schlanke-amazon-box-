@@ -202,29 +202,69 @@ add_filter(
 );
 
 /**
- * Aufklappbarer Datenschutzhinweis mit Link zur Datenschutzerklärung, direkt über dem Absendeknopf.
+ * Ist ein Plugin aktiv, dessen Ordner- oder Dateiname den Begriff enthält?
+ *
+ * @param string $teil Teil des Plugin-Pfads.
+ * @return bool
+ */
+function ab_seo_plugin_aktiv( $teil ) {
+	foreach ( (array) get_option( 'active_plugins', array() ) as $p ) {
+		if ( false !== stripos( $p, $teil ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Datenschutz unter dem Absendeknopf, wie auf den Schwesterseiten:
+ * eine Zeile „Datenschutz · Datenschutzerklärung“ zum Aufklappen (ab 0.9.2).
+ * Der Text richtet sich nach dem, was auf der Seite wirklich läuft (Prüfung vor Freigabe, Spamschutz, Gravatar).
  */
 add_filter(
 	'comment_form_submit_field',
 	function ( $feld ) {
-		$de  = ab_seo_ist_deutsch();
-		$url = ab_seo_datenschutz_url();
+		$de   = ab_seo_ist_deutsch();
+		$url  = ab_seo_datenschutz_url();
+		$satz = array();
 		if ( $de ) {
-			$text = 'Gespeichert werden dein Kommentar, die freiwilligen Angaben (Name, E-Mail, Webseite) sowie Zeitpunkt und IP-Adresse, damit Missbrauch und Spam abgewehrt werden können. Veröffentlicht werden nur Kommentar, Name und Webseite, nie die E-Mail-Adresse. Es werden keine Cookies gesetzt. Du kannst jederzeit verlangen, dass dein Kommentar gelöscht wird.';
-			if ( get_option( 'show_avatars' ) ) {
-				$text .= ' Wenn du eine E-Mail-Adresse angibst, wird aus ihr eine verschlüsselte Zeichenfolge an den Dienst Gravatar geschickt, um ein Profilbild anzuzeigen.';
+			$satz[] = 'Du kannst deinen Kommentar ohne Name, E-Mail-Adresse und Webseite absenden – diese Angaben sind freiwillig.';
+			$satz[] = 'Gespeichert werden dein Kommentar, Zeitpunkt und IP-Adresse sowie das, was du freiwillig einträgst.';
+			$satz[] = 'Kommentar, Name und Webseite sind öffentlich sichtbar, die E-Mail-Adresse nie.';
+			if ( get_option( 'comment_moderation' ) ) {
+				$satz[] = 'Kommentare werden vor der Veröffentlichung geprüft.';
 			}
-			$link = $url ? ' <a href="' . esc_url( $url ) . '">Mehr in der Datenschutzerklärung</a>.' : '';
-			$sum  = 'Hinweise zum Datenschutz';
+			if ( ab_seo_plugin_aktiv( 'akismet' ) ) {
+				$satz[] = 'Zur Spam-Abwehr kann Akismet (Automattic) den Kommentar prüfen.';
+			} elseif ( ab_seo_plugin_aktiv( 'spamschutz' ) ) {
+				$satz[] = 'Der Spamschutz prüft jeden Kommentar auf dem eigenen Server, ohne externe Dienste.';
+			}
+			$satz[] = get_option( 'show_avatars' ) ? 'Wenn du eine E-Mail-Adresse angibst, wird daraus eine verschlüsselte Zeichenfolge an Gravatar geschickt, um ein Profilbild zu zeigen.' : 'Es werden keine Profilbilder von Gravatar geladen und keine Cookies gesetzt.';
+			$satz[] = 'Du kannst jederzeit verlangen, dass dein Kommentar gelöscht wird.';
+			$z_a = 'Datenschutz';
+			$z_b = 'Datenschutzerklärung';
+			$mehr = 'Mehr dazu in der';
 		} else {
-			$text = 'We store your comment, the optional details (name, email, website) and the time and IP address to prevent abuse and spam. Only the comment, name and website are published, never the email address. No cookies are set. You can ask for your comment to be deleted at any time.';
-			if ( get_option( 'show_avatars' ) ) {
-				$text .= ' If you enter an email address, a hashed string made from it is sent to the Gravatar service to show a profile picture.';
+			$satz[] = 'You can send your comment without name, email address and website – these details are optional.';
+			$satz[] = 'We store your comment, the time and your IP address, plus anything you enter voluntarily.';
+			$satz[] = 'Comment, name and website are public, the email address never.';
+			if ( get_option( 'comment_moderation' ) ) {
+				$satz[] = 'Comments are checked before they are published.';
 			}
-			$link = $url ? ' <a href="' . esc_url( $url ) . '">More in the privacy policy</a>.' : '';
-			$sum  = 'Privacy notice';
+			if ( ab_seo_plugin_aktiv( 'akismet' ) ) {
+				$satz[] = 'Akismet (Automattic) may check the comment for spam.';
+			} elseif ( ab_seo_plugin_aktiv( 'spamschutz' ) ) {
+				$satz[] = 'The spam filter checks every comment on our own server, without outside services.';
+			}
+			$satz[] = get_option( 'show_avatars' ) ? 'If you enter an email address, a hashed string made from it is sent to Gravatar to show a profile picture.' : 'No Gravatar pictures are loaded and no cookies are set.';
+			$satz[] = 'You can ask for your comment to be deleted at any time.';
+			$z_a = 'Privacy';
+			$z_b = 'Privacy policy';
+			$mehr = 'More in the';
 		}
-		return '<details class="ab-datenschutz"><summary>' . esc_html( $sum ) . '</summary><p>' . esc_html( $text ) . $link . '</p></details>' . $feld;
+		$link = $url ? ' <span class="ab-ds-sep">·</span> <a href="' . esc_url( $url ) . '">' . esc_html( $z_b ) . '</a>' : '';
+		$ende = $url ? ' ' . esc_html( $mehr ) . ' <a href="' . esc_url( $url ) . '">' . esc_html( $z_b ) . '</a>.' : '';
+		return $feld . '<div class="ab-datenschutz"><details><summary><span>' . esc_html( $z_a ) . '</span>' . $link . '</summary><p>' . esc_html( implode( ' ', $satz ) ) . $ende . '</p></details></div>';
 	}
 );
 

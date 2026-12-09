@@ -328,6 +328,9 @@ function ab_seo_reiter( $aktiv ) {
 		'links'         => 'Interne Links',
 		'kannibal'      => 'Kannibalisierung',
 	);
+	if ( function_exists( 'ab_seo_umzug_yoast_daten' ) && ab_seo_umzug_yoast_daten() ) {
+		$r['umzug'] = 'Umzug von Yoast';
+	}
 	echo '<h2 class="nav-tab-wrapper" style="margin-bottom:12px">';
 	foreach ( $r as $k => $t ) {
 		echo '<a class="nav-tab' . ( $k === $aktiv ? ' nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=ab-seo&tab=' . $k ) ) . '">' . esc_html( $t ) . '</a>';
@@ -344,6 +347,8 @@ function ab_seo_haupt() {
 		ab_seo_ampel_seite();
 	} elseif ( 'kannibal' === $tab && function_exists( 'ab_seo_kb_seite' ) ) {
 		ab_seo_kb_seite();
+	} elseif ( 'umzug' === $tab && function_exists( 'ab_seo_umzug_seite' ) ) {
+		ab_seo_umzug_seite();
 	} elseif ( 'links' === $tab && function_exists( 'ab_seo_links_seite' ) ) {
 		ab_seo_links_seite();
 	} else {

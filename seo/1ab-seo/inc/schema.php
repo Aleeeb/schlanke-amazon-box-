@@ -66,7 +66,7 @@ function ab_seo_schema_graph() {
 	$org  = $home . '#organization';
 	$site = $home . '#website';
 
-	$logo_id  = (int) get_theme_mod( 'custom_logo' );
+	$logo_id  = (int) get_option( 'ab_seo_logo', 0 ) ? (int) get_option( 'ab_seo_logo' ) : (int) get_theme_mod( 'custom_logo' );
 	$logo     = $logo_id ? wp_get_attachment_image_src( $logo_id, 'full' ) : null;
 	$sameas   = array();
 	foreach ( ab_seo_social_links() as $l ) {
@@ -80,7 +80,7 @@ function ab_seo_schema_graph() {
 	$orgnode = array(
 		'@type' => 'Organization',
 		'@id'   => $org,
-		'name'  => $p['name'],
+		'name'  => '' !== trim( (string) get_option( 'ab_seo_org_name', '' ) ) ? (string) get_option( 'ab_seo_org_name' ) : $p['name'],
 		'url'   => $home,
 	);
 	if ( $logo ) {
@@ -100,7 +100,9 @@ function ab_seo_schema_graph() {
 	}
 	$graph[] = $orgnode;
 
-	$graph[] = array(
+	$alt_name = trim( (string) get_option( 'ab_seo_name_alt', '' ) );
+	$graph[]  = array_filter(
+		array(
 		'@type'           => 'WebSite',
 		'@id'             => $site,
 		'url'             => $home,
@@ -116,6 +118,8 @@ function ab_seo_schema_graph() {
 			),
 			'query-input' => 'required name=search_term_string',
 		),
+		'alternateName'   => $alt_name,
+		)
 	);
 
 	if ( ! is_singular() ) {
