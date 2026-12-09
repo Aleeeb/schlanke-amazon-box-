@@ -243,7 +243,7 @@ add_action(
 		// Sprachversion der Schwesterseite: nur für die Startseite, weil die Artikeladressen unterschiedlich heißen.
 		if ( is_front_page() && ! empty( $p['schwester'] ) ) {
 			echo '<link rel="alternate" hreflang="' . esc_attr( $p['sprache'] ) . '" href="' . esc_url( home_url( '/' ) ) . '" />' . "\n";
-			echo '<link rel="alternate" hreflang="' . esc_attr( 'de' === $p['sprache'] ? 'en' : 'de' ) . '" href="' . esc_url( $p['schwester'] ) . '" />' . "\n";
+			echo '<link rel="alternate" hreflang="' . esc_attr( ! empty( $p['schwester_sprache'] ) ? $p['schwester_sprache'] : ( 'de' === $p['sprache'] ? 'en' : 'de' ) ) . '" href="' . esc_url( $p['schwester'] ) . '" />' . "\n";
 		}
 	},
 	5

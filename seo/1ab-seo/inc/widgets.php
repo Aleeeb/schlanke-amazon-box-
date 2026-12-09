@@ -74,9 +74,11 @@ class AB_SEO_Widget_Natur extends WP_Widget {
 			if ( ! isset( $p['orgs'][ $schluessel ] ) ) {
 				continue;
 			}
-			list( $name, $kurz, $mitglied, $spende ) = $p['orgs'][ $schluessel ];
-			$logos = (array) get_option( 'ab_seo_logos', array() );
-			$logo  = ! empty( $logos[ $schluessel ] ) ? wp_get_attachment_image( (int) $logos[ $schluessel ], 'medium', false, array( 'class' => 'ab-org__logo', 'loading' => 'lazy', 'alt' => $name ) ) : '';
+			$o = array_pad( array_values( (array) $p['orgs'][ $schluessel ] ), 5, '' );
+			list( $name, $kurz, $mitglied, $spende ) = $o;
+			$logos   = (array) get_option( 'ab_seo_logos', array() );
+			$logo_id = ctype_digit( (string) $o[4] ) && (int) $o[4] ? (int) $o[4] : ( ! empty( $logos[ $schluessel ] ) ? (int) $logos[ $schluessel ] : 0 );
+			$logo    = $logo_id ? wp_get_attachment_image( $logo_id, 'medium', false, array( 'class' => 'ab-org__logo', 'loading' => 'lazy', 'alt' => $name ) ) : '';
 			echo '<li class="ab-org">' . ( $logo ? '<span class="ab-org__logobox">' . $logo . '</span>' : '' ) . '<strong class="ab-org__name">' . esc_html( $name ) . '</strong><span class="ab-org__kurz">' . esc_html( $kurz ) . '</span><span class="ab-btn-reihe">';
 			echo ab_seo_button( $mitglied, $p['mitglied'], 'sekundaer' ) . ab_seo_button( $spende, $mitglied ? $p['spenden'] : $p['unterstuetzen'], 'spende' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in ab_seo_button.
 			echo '</span></li>';

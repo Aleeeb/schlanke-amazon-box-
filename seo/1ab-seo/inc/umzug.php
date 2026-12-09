@@ -815,6 +815,19 @@ function ab_seo_umzug_zeige( $f, $v ) {
 }
 
 /**
+ * Reiter-Leiste im Umzugsmodus (Umzug und Profil).
+ *
+ * @param string $aktiv Aktiver Reiter.
+ */
+function ab_seo_umzug_reiter( $aktiv ) {
+	echo '<h2 class="nav-tab-wrapper" style="margin-bottom:12px">';
+	foreach ( array( 'umzug' => 'Umzug von Yoast', 'profil' => 'Profil' ) as $k => $t ) {
+		echo '<a class="nav-tab' . ( $k === $aktiv ? ' nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=ab-seo&tab=' . $k ) ) . '">' . esc_html( $t ) . '</a>';
+	}
+	echo '</h2>';
+}
+
+/**
  * Der Reiter „Umzug von Yoast“.
  */
 function ab_seo_umzug_seite() {
@@ -832,6 +845,8 @@ function ab_seo_umzug_seite() {
 	echo '<div class="wrap"><h1>1AB SEO &amp; Social</h1>';
 	if ( function_exists( 'ab_seo_reiter' ) ) {
 		ab_seo_reiter( 'umzug' );
+	} else {
+		ab_seo_umzug_reiter( 'umzug' );
 	}
 	if ( $meldung ) {
 		echo '<div class="notice notice-success"><p>' . esc_html( $meldung ) . '</p></div>';
@@ -954,9 +969,8 @@ function ab_seo_umzug_seite() {
 		echo '<p>Letzte Übernahme: ' . esc_html( wp_date( 'd.m.Y H:i', (int) $stand['zeit'] ) ) . '. <button class="button" name="ab_seo_umzug_zurueck" value="1">Letzte Übernahme rückgängig machen</button></p>';
 	}
 	echo '</form>';
-	$host = preg_replace( '/^www\./', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
-	if ( ! in_array( $host, array( 'rattenhilfe.net', 'rathelp.net' ), true ) ) {
-		echo '<div class="notice notice-error inline" style="max-width:860px"><p><strong>Noch nicht Yoast abschalten:</strong> Das Profil von 1AB SEO (Autorenbox, Fußzeile, Naturschutz-Kästen, Affiliate-Texte, Schwesterseite, YouTube) ist noch auf Rattenhilfe/Rathelp zugeschnitten. Erst wenn es für ' . esc_html( $host ) . ' eingestellt ist, Yoast deaktivieren. Übernehmen kann man schon jetzt, das ändert an der Seite nichts.</p></div>';
+	if ( ! ab_seo_profil_ist_rattenhilfe() && ! get_option( 'ab_seo_profil_fertig' ) ) {
+		echo '<div class="notice notice-warning inline" style="max-width:860px"><p><strong>Vor dem Abschalten von Yoast:</strong> Im Reiter <a href="' . esc_url( admin_url( 'admin.php?page=ab-seo&tab=profil' ) ) . '">Profil</a> Autor, Unterstützung, Naturschutz und Fußzeile für diese Seite eintragen und speichern. Übernehmen kann man schon jetzt, das ändert an der Seite nichts.</p></div>';
 	}
 	echo '<h2>Danach</h2><ol style="max-width:860px"><li>Yoast unter Plugins deaktivieren (nicht löschen, dann bleiben die Daten als Sicherung).</li><li>Unter „SEO-Ampel und GEO-Check“ neu prüfen.</li><li>In der Google Search Console die Sitemap <code>' . esc_html( home_url( '/wp-sitemap.xml' ) ) . '</code> einreichen.</li></ol>';
 	echo '</div>';

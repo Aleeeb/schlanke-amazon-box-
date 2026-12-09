@@ -47,7 +47,7 @@ function ab_seo_org_logos() {
 	require_once ABSPATH . 'wp-admin/includes/image.php';
 	$ids = (array) get_option( 'ab_seo_logos', array() );
 	foreach ( ab_seo_profil()['orgs'] as $key => $o ) {
-		if ( empty( $o[4] ) || ( ! empty( $ids[ $key ] ) && get_post( $ids[ $key ] ) ) ) {
+		if ( empty( $o[4] ) || ctype_digit( (string) $o[4] ) || ( ! empty( $ids[ $key ] ) && get_post( $ids[ $key ] ) ) ) {
 			continue;
 		}
 		$tmp = download_url( 'https://federhilfe.de/wp-content/uploads/' . $o[4], 30 );
@@ -324,6 +324,7 @@ add_action(
 function ab_seo_reiter( $aktiv ) {
 	$r = array(
 		'einstellungen' => 'Einstellungen',
+		'profil'        => 'Profil',
 		'ampel'         => 'SEO-Ampel und GEO-Check',
 		'links'         => 'Interne Links',
 		'kannibal'      => 'Kannibalisierung',
@@ -347,6 +348,8 @@ function ab_seo_haupt() {
 		ab_seo_ampel_seite();
 	} elseif ( 'kannibal' === $tab && function_exists( 'ab_seo_kb_seite' ) ) {
 		ab_seo_kb_seite();
+	} elseif ( 'profil' === $tab && function_exists( 'ab_seo_profil_seite' ) ) {
+		ab_seo_profil_seite();
 	} elseif ( 'umzug' === $tab && function_exists( 'ab_seo_umzug_seite' ) ) {
 		ab_seo_umzug_seite();
 	} elseif ( 'links' === $tab && function_exists( 'ab_seo_links_seite' ) ) {
@@ -360,11 +363,6 @@ add_action(
 	function () {
 		register_setting( 'ab_seo', 'ab_seo_social', array( 'sanitize_callback' => 'sanitize_textarea_field' ) );
 		register_setting( 'ab_seo', 'ab_seo_og_bild', array( 'sanitize_callback' => 'absint' ) );
-		register_setting( 'ab_seo', 'ab_seo_amazon_text', array( 'sanitize_callback' => 'sanitize_text_field' ) );
-		register_setting( 'ab_seo', 'ab_seo_ebay_text', array( 'sanitize_callback' => 'sanitize_text_field' ) );
-		register_setting( 'ab_seo', 'ab_seo_amazon_tag', array( 'sanitize_callback' => 'sanitize_text_field' ) );
-		register_setting( 'ab_seo', 'ab_seo_ebay_url', array( 'sanitize_callback' => 'esc_url_raw' ) );
-		register_setting( 'ab_seo', 'ab_seo_affiliate_nach', array( 'sanitize_callback' => 'sanitize_text_field' ) );
 	}
 );
 
@@ -391,19 +389,7 @@ function ab_seo_einstellungen() {
 	echo '<textarea name="ab_seo_social" rows="6" class="large-text code">' . esc_textarea( (string) get_option( 'ab_seo_social', '' ) ) . '</textarea>';
 	echo '<h2>Standardbild zum Teilen</h2><p>Nummer eines Bildes aus der Mediathek. Es erscheint bei Facebook, WhatsApp und in der Suche, wenn eine Seite kein Beitragsbild hat. Leer = Logo.</p>';
 	echo '<input type="number" min="0" name="ab_seo_og_bild" value="' . esc_attr( (string) get_option( 'ab_seo_og_bild', '' ) ) . '" class="regular-text">';
-	$p = ab_seo_profil();
-	echo '<h2>Affiliate-Knöpfe (Seitenleiste und Fuß)</h2><p>Leer lassen = Standardwert des Plugins. Was hier steht, bleibt bei Updates erhalten.</p><table class="form-table"><tbody>';
-	$felder = array(
-		'ab_seo_amazon_text'    => array( 'Text Amazon-Knopf', $p['amazon_text'] ),
-		'ab_seo_ebay_text'      => array( 'Text eBay-Knopf', $p['ebay_text'] ),
-		'ab_seo_amazon_tag'     => array( 'Amazon-Partner-ID', $p['affiliate_tag'] ),
-		'ab_seo_ebay_url'       => array( 'eBay-Adresse (mit Partner-Parametern)', $p['ebay_url'] ),
-		'ab_seo_affiliate_nach' => array( 'Satz unter den Knöpfen', $p['affiliate_nach'] ),
-	);
-	foreach ( $felder as $name => $f ) {
-		echo '<tr><th><label for="' . esc_attr( $name ) . '">' . esc_html( $f[0] ) . '</label></th><td><input type="text" class="large-text" id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( (string) get_option( $name, '' ) ) . '" placeholder="' . esc_attr( $f[1] ) . '"></td></tr>';
-	}
-	echo '</tbody></table>';
+	echo '<h2>Name, Texte, Autor, Affiliate und Naturschutz</h2><p>Stehen seit 0.11.0 im Reiter <a href="' . esc_url( admin_url( 'admin.php?page=ab-seo&tab=profil' ) ) . '">Profil</a>.</p>';
 	do_action( 'ab_seo_einstellungen_felder' ); // 0.5.0: z. B. Weiterleitungen (inc/weiterleitungen.php).
 	submit_button();
 	echo '</form><hr><h2>Prüfen</h2><p><a href="' . esc_url( home_url( '/wp-sitemap.xml' ) ) . '" target="_blank" rel="noopener">Sitemap</a> · <a href="' . esc_url( home_url( '/llms.txt' ) ) . '" target="_blank" rel="noopener">llms.txt</a> · <a href="' . esc_url( home_url( '/robots.txt' ) ) . '" target="_blank" rel="noopener">robots.txt</a></p><hr><form method="post">';

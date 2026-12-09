@@ -20,19 +20,12 @@ function ab_seo_ist_deutsch() {
 }
 
 /**
- * Das Profil der Seite.
+ * Vorlage Rattenhilfe (Deutsch) / Rathelp (Englisch): die ursprünglichen festen Werte.
  *
+ * @param bool $de Deutsch.
  * @return array
  */
-function ab_seo_profil() {
-	static $profil = null;
-	if ( null !== $profil ) {
-		return $profil;
-	}
-	$de = ab_seo_ist_deutsch();
-	$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-	$host = preg_replace( '/^www\./', '', $host );
-
+function ab_seo_profil_vorlage_rattenhilfe( $de ) {
 	if ( $de ) {
 		$profil = array(
 			'sprache'      => 'de',
@@ -128,15 +121,208 @@ function ab_seo_profil() {
 			'artikel_seite' => 'articles',
 		);
 	}
+	$profil['schwester_sprache'] = $de ? 'en' : 'de';
+	return $profil;
+}
+
+
+/**
+ * Sprache der Seite als Kürzel (de, en, es, fr …).
+ *
+ * @return string
+ */
+function ab_seo_sprache() {
+	return strtolower( substr( (string) get_locale(), 0, 2 ) );
+}
+
+/**
+ * Neutrale Vorlage für jede andere Seite: nimmt, was WordPress schon weiß (Name, Untertitel, Autor),
+ * und lässt alles Persönliche leer, bis es im Reiter „Profil“ eingetragen ist.
+ *
+ * @return array
+ */
+function ab_seo_profil_vorlage_neutral() {
+	$sp   = ab_seo_sprache();
+	$name = wp_strip_all_tags( (string) get_bloginfo( 'name' ) );
+	$desc = wp_strip_all_tags( (string) get_bloginfo( 'description' ) );
+	$admins = get_users( array( 'role' => 'administrator', 'number' => 1, 'orderby' => 'ID', 'fields' => array( 'display_name' ) ) );
+	$autor  = $admins ? $admins[0]->display_name : '';
+	$t = array(
+		'de' => array( 'Unterstützung – ganz unkompliziert', 'Natur und Tiere unterstützen', 'Diese Organisationen setzen sich für Arten, Lebensräume und Tiere ein. Jede Hilfe zählt.', 'Mitglied werden', 'Spenden', 'Unterstützen', 'Start', 'Mehr', 'Alle Artikel', 'Alle Artikel dieser Kategorie', 'Über mich', 'ueber-mich', 'artikel', 'Wofür ' . $name . ' steht', 'Über ' . $name, 'Als Amazon-Partner verdiene ich an qualifizierten Verkäufen.' ),
+		'es' => array( 'Apoyo – muy sencillo', 'Apoyar la naturaleza y los animales', 'Estas organizaciones trabajan por las especies, los hábitats y los animales. Toda ayuda cuenta.', 'Hazte socio', 'Donar', 'Apoyar', 'Inicio', 'Más', 'Todos los artículos', 'Todos los artículos de esta categoría', 'Sobre mí', 'sobre-mi', 'articulos', 'Lo que defiende ' . $name, 'Sobre ' . $name, 'Como Afiliado de Amazon, obtengo ingresos por las compras adscritas que cumplen los requisitos aplicables.' ),
+		'fr' => array( 'Soutien – tout simplement', 'Soutenir la nature et les animaux', 'Ces organisations agissent pour les espèces, les habitats et les animaux. Chaque aide compte.', 'Devenir membre', 'Faire un don', 'Soutenir', 'Accueil', 'Plus', 'Tous les articles', 'Tous les articles de cette catégorie', 'À propos', 'a-propos', 'articles', 'Ce que défend ' . $name, 'À propos de ' . $name, 'En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises.' ),
+		'en' => array( 'Support – quite simply', 'Support nature and animals', 'These organisations work for species, habitats and animals. Every bit of help counts.', 'Become a member', 'Donate', 'Support', 'Home', 'More', 'All articles', 'All articles in this category', 'About me', 'about', 'articles', 'What ' . $name . ' stands for', 'About ' . $name, 'As an Amazon Associate I earn from qualifying purchases.' ),
+	);
+	$w = isset( $t[ $sp ] ) ? $t[ $sp ] : $t['en'];
+	return array(
+		'sprache'        => $sp,
+		'locale'         => (string) get_locale(),
+		'name'           => $name,
+		'slogan'         => $desc,
+		'beschreibung'   => $desc,
+		'autor'          => $autor,
+		'autor_text'     => '',
+		'autor_seite'    => $w[11],
+		'schwester'      => '',
+		'schwester_name' => '',
+		'schwester_sprache' => '',
+		'youtube'        => '',
+		'youtube_name'   => '',
+		'affiliate_tag'  => '',
+		'amazon_url'     => '',
+		'amazon_text'    => '',
+		'ebay_url'       => '',
+		'ebay_text'      => '',
+		'affiliate_titel' => $w[0],
+		'affiliate_text' => '',
+		'affiliate_nach' => '',
+		'affiliate_pflicht' => $w[15],
+		'natur_titel'    => $w[1],
+		'natur_text'     => $w[2],
+		'mitglied'       => $w[3],
+		'spenden'        => $w[4],
+		'unterstuetzen'  => $w[5],
+		'orgs'           => array(),
+		'fuss_titel'     => $w[13],
+		'fuss_werte'     => array(),
+		'fuss_ueber'     => $w[14],
+		'fuss_slogan'    => '',
+		'fuss_text'      => '',
+		'fuss_unterstuetzen' => $w[5],
+		'menue_start'    => $w[6],
+		'menue_mehr'     => $w[7],
+		'menue_alle'     => $w[8],
+		'menue_alle_kat' => $w[9],
+		'menue_ueber'    => $w[10],
+		'artikel_seite'  => $w[12],
+	);
+}
+
+/**
+ * Nutzt diese Seite die feste Vorlage Rattenhilfe/Rathelp?
+ *
+ * @return bool
+ */
+function ab_seo_profil_ist_rattenhilfe() {
+	$host = preg_replace( '/^www\./', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+	return in_array( $host, array( 'rattenhilfe.net', 'rathelp.net' ), true );
+}
+
+/**
+ * Felder des Profils für den Reiter „Profil“: Schlüssel => array( Beschriftung, Art, Gruppe, Hilfe ).
+ * Arten: text, textarea, url, zeilen (Liste, eine Zeile je Eintrag), orgs.
+ *
+ * @return array
+ */
+function ab_seo_profil_felder_def() {
+	return array(
+		'name'              => array( 'Name der Website', 'text', 'Website', 'Erscheint im Schema, in der Teilen-Vorschau, in der llms.txt und im Titel.' ),
+		'slogan'            => array( 'Untertitel / Slogan', 'text', 'Website', '' ),
+		'beschreibung'      => array( 'Beschreibung der Website', 'textarea', 'Website', 'Beschreibung der Startseite für Google, Teilen und KI-Suchen (110 bis 160 Zeichen).' ),
+		'autor'             => array( 'Autor (Name)', 'text', 'Autor', 'Ersatz, wenn im Benutzerprofil kein Name steht.' ),
+		'autor_text'        => array( 'Autor (Kurztext für die Autorenbox)', 'textarea', 'Autor', 'Ersatz, wenn im Benutzerprofil keine Biografie steht.' ),
+		'autor_seite'       => array( 'Adresse der Seite „Über mich“ (Slug)', 'text', 'Autor', 'z. B. ueber-mich' ),
+		'schwester'         => array( 'Schwesterseite (andere Sprache)', 'url', 'Verbindungen', 'Leer, wenn es keine gibt.' ),
+		'schwester_name'    => array( 'Name der Schwesterseite', 'text', 'Verbindungen', 'z. B. slughelp.com (English)' ),
+		'schwester_sprache' => array( 'Sprache der Schwesterseite (Kürzel)', 'text', 'Verbindungen', 'z. B. en, de, es, fr' ),
+		'youtube'           => array( 'YouTube-Kanal', 'url', 'Verbindungen', '' ),
+		'youtube_name'      => array( 'Name des YouTube-Kanals', 'text', 'Verbindungen', '' ),
+		'affiliate_tag'     => array( 'Amazon-Partner-ID', 'text', 'Unterstützung', 'z. B. meineseite-21' ),
+		'amazon_url'        => array( 'Amazon-Adresse', 'url', 'Unterstützung', 'Leer = Amazon-Startseite mit Partner-ID.' ),
+		'amazon_text'       => array( 'Text Amazon-Knopf', 'text', 'Unterstützung', '' ),
+		'ebay_url'          => array( 'eBay-Adresse (mit Partner-Parametern)', 'url', 'Unterstützung', '' ),
+		'ebay_text'         => array( 'Text eBay-Knopf', 'text', 'Unterstützung', '' ),
+		'affiliate_titel'   => array( 'Überschrift Unterstützung', 'text', 'Unterstützung', '' ),
+		'affiliate_text'    => array( 'Text Unterstützung / Affiliate-Hinweis', 'textarea', 'Unterstützung', '' ),
+		'affiliate_nach'    => array( 'Satz unter den Knöpfen', 'text', 'Unterstützung', '' ),
+		'affiliate_pflicht' => array( 'Pflichthinweis Amazon', 'text', 'Unterstützung', '' ),
+		'natur_titel'       => array( 'Überschrift Naturschutz-Kasten', 'text', 'Naturschutz', '' ),
+		'natur_text'        => array( 'Text Naturschutz-Kasten', 'textarea', 'Naturschutz', '' ),
+		'orgs'              => array( 'Organisationen', 'orgs', 'Naturschutz', 'Eine Zeile je Organisation: Kürzel | Name | Kurztext | Adresse „Mitglied werden“ | Adresse „Spenden“ | Logo (Nummer aus der Mediathek). Leere Teile dürfen bleiben, z. B. ohne Mitglied-Adresse.' ),
+		'mitglied'          => array( 'Knopf „Mitglied werden“', 'text', 'Naturschutz', '' ),
+		'spenden'           => array( 'Knopf „Spenden“', 'text', 'Naturschutz', '' ),
+		'unterstuetzen'     => array( 'Knopf „Unterstützen“', 'text', 'Naturschutz', '' ),
+		'fuss_titel'        => array( 'Fußzeile: Überschrift Werte', 'text', 'Fußzeile', '' ),
+		'fuss_werte'        => array( 'Fußzeile: Werte', 'zeilen', 'Fußzeile', 'Eine Zeile je Wert.' ),
+		'fuss_slogan'       => array( 'Fußzeile: Slogan', 'text', 'Fußzeile', '' ),
+		'fuss_text'         => array( 'Fußzeile: Satz darunter', 'text', 'Fußzeile', '' ),
+		'fuss_ueber'        => array( 'Fußzeile: Überschrift „Über …“', 'text', 'Fußzeile', '' ),
+		'fuss_unterstuetzen' => array( 'Fußzeile: Überschrift Unterstützen', 'text', 'Fußzeile', '' ),
+		'menue_start'       => array( 'Menü: Start', 'text', 'Menüs', '' ),
+		'menue_mehr'        => array( 'Menü: Mehr', 'text', 'Menüs', '' ),
+		'menue_alle'        => array( 'Menü: Alle Artikel', 'text', 'Menüs', '' ),
+		'menue_alle_kat'    => array( 'Menü: Alle Artikel dieser Kategorie', 'text', 'Menüs', '' ),
+		'menue_ueber'       => array( 'Menü: Über mich', 'text', 'Menüs', '' ),
+		'artikel_seite'     => array( 'Adresse der Übersicht „Alle Artikel“ (Slug)', 'text', 'Menüs', '' ),
+	);
+}
+
+/**
+ * Organisationen aus Textzeilen lesen.
+ *
+ * @param string $text Zeilen.
+ * @return array Kürzel => array( Name, Kurztext, Mitglied, Spende, Logo )
+ */
+function ab_seo_profil_orgs_lesen( $text ) {
+	$orgs = array();
+	foreach ( preg_split( '/\R/', (string) $text ) as $z ) {
+		$t = array_map( 'trim', explode( '|', $z ) );
+		if ( count( $t ) < 2 || '' === $t[0] || '' === $t[1] ) {
+			continue;
+		}
+		$t = array_pad( $t, 6, '' );
+		$orgs[ sanitize_key( $t[0] ) ] = array( $t[1], $t[2], esc_url_raw( $t[3] ), esc_url_raw( $t[4] ), $t[5] );
+	}
+	return $orgs;
+}
+
+/**
+ * Organisationen als Textzeilen.
+ *
+ * @param array $orgs Organisationen.
+ * @return string
+ */
+function ab_seo_profil_orgs_text( $orgs ) {
+	$z = array();
+	foreach ( (array) $orgs as $k => $o ) {
+		$o   = array_pad( array_values( (array) $o ), 5, '' );
+		$z[] = implode( ' | ', array( $k, $o[0], $o[1], $o[2], $o[3], $o[4] ) );
+	}
+	return implode( "\n", $z );
+}
+
+/**
+ * Grundwerte (Vorlage), bevor die eigenen Einträge darübergelegt werden.
+ *
+ * @return array
+ */
+function ab_seo_profil_vorlage() {
+	return ab_seo_profil_ist_rattenhilfe() ? ab_seo_profil_vorlage_rattenhilfe( ab_seo_ist_deutsch() ) : ab_seo_profil_vorlage_neutral();
+}
+
+/**
+ * Das Profil der Seite: Vorlage, dann ältere Einzeloptionen, dann die Einträge aus dem Reiter „Profil“.
+ *
+ * @return array
+ */
+function ab_seo_profil() {
+	static $profil = null;
+	if ( null !== $profil ) {
+		return $profil;
+	}
+	$de     = ab_seo_ist_deutsch();
+	$host   = preg_replace( '/^www\./', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+	$profil = ab_seo_profil_vorlage();
 	$profil['host'] = $host;
-	// Einstellungen im Admin (1AB SEO & Social) gehen vor den festen Werten; leer = Standard. So überschreibt ein Update nichts.
+	// Ältere Einzeloptionen (bis 0.10) und Werte aus dem Yoast-Umzug.
 	$opt = array(
-		'ab_seo_amazon_text'  => 'amazon_text',
-		'ab_seo_ebay_text'    => 'ebay_text',
-		'ab_seo_ebay_url'     => 'ebay_url',
+		'ab_seo_amazon_text'    => 'amazon_text',
+		'ab_seo_ebay_text'      => 'ebay_text',
+		'ab_seo_ebay_url'       => 'ebay_url',
 		'ab_seo_affiliate_nach' => 'affiliate_nach',
-		'ab_seo_name'           => 'name', // 0.10.0: z. B. aus dem Yoast-Umzug.
+		'ab_seo_name'           => 'name',
 		'ab_seo_beschreibung'   => 'beschreibung',
+		'ab_seo_amazon_tag'     => 'affiliate_tag',
 	);
 	foreach ( $opt as $option => $schluessel ) {
 		$wert = trim( (string) get_option( $option, '' ) );
@@ -144,12 +330,19 @@ function ab_seo_profil() {
 			$profil[ $schluessel ] = $wert;
 		}
 	}
-	$tag = trim( (string) get_option( 'ab_seo_amazon_tag', '' ) );
-	if ( '' !== $tag ) {
-		$profil['affiliate_tag'] = $tag;
+	// Eigene Einträge aus dem Reiter „Profil“ (ab 0.11.0). Leere Felder = Vorlage.
+	foreach ( (array) get_option( 'ab_seo_profil', array() ) as $k => $v ) {
+		if ( is_array( $v ) ? ! empty( $v ) : '' !== trim( (string) $v ) ) {
+			$profil[ $k ] = $v;
+		}
 	}
-	if ( '' !== $profil['affiliate_tag'] && false !== strpos( $profil['amazon_url'], 'amazon.' ) ) {
-		$profil['amazon_url'] = 'https://' . ( $de ? 'www.amazon.de' : 'www.amazon.com' ) . '/?tag=' . rawurlencode( $profil['affiliate_tag'] );
+	if ( '' !== $profil['affiliate_tag'] && ( '' === $profil['amazon_url'] || preg_match( '~^https://www\.amazon\.[a-z.]+/?(\?tag=.*)?$~', $profil['amazon_url'] ) ) ) {
+		$tld = array( 'de' => 'de', 'es' => 'es', 'fr' => 'fr', 'it' => 'it' );
+		$sp  = isset( $profil['sprache'] ) ? $profil['sprache'] : 'en';
+		$profil['amazon_url'] = 'https://www.amazon.' . ( isset( $tld[ $sp ] ) ? $tld[ $sp ] : 'com' ) . '/?tag=' . rawurlencode( $profil['affiliate_tag'] );
+	}
+	if ( empty( $profil['schwester_sprache'] ) && ! empty( $profil['schwester'] ) ) {
+		$profil['schwester_sprache'] = $de ? 'en' : 'de';
 	}
 	$profil = apply_filters( 'ab_seo_profil', $profil );
 	return $profil;

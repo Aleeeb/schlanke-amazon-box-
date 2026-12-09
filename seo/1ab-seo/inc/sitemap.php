@@ -97,10 +97,15 @@ function ab_seo_llms_text() {
 	ksort( $gruppen );
 	$t  = '# ' . $p['name'] . "\n\n";
 	$t .= '> ' . $p['beschreibung'] . "\n\n";
-	$t .= ( 'de' === $p['sprache'] ? 'Sprache: Deutsch. ' : 'Language: English. ' );
-	$t .= ( 'de' === $p['sprache'] ? 'Alle Artikel nennen ihre Quellen am Ende. Autor: ' : 'Every article lists its sources at the end. Author: ' ) . $p['autor'] . ".\n";
+	$sprachen = array( 'de' => array( 'Deutsch', 'German' ), 'en' => array( 'Englisch', 'English' ), 'es' => array( 'Spanisch', 'Spanish' ), 'fr' => array( 'Französisch', 'French' ), 'it' => array( 'Italienisch', 'Italian' ) );
+	$de_l     = 'de' === $p['sprache'];
+	$sp_name  = function ( $k ) use ( $sprachen, $de_l ) {
+		return isset( $sprachen[ $k ] ) ? $sprachen[ $k ][ $de_l ? 0 : 1 ] : $k;
+	};
+	$t .= ( $de_l ? 'Sprache: ' : 'Language: ' ) . $sp_name( $p['sprache'] ) . '. ';
+	$t .= ( $de_l ? 'Alle Artikel nennen ihre Quellen am Ende.' : 'Every article lists its sources at the end.' ) . ( '' !== (string) $p['autor'] ? ( $de_l ? ' Autor: ' : ' Author: ' ) . $p['autor'] . '.' : '' ) . "\n";
 	if ( ! empty( $p['schwester'] ) ) {
-		$t .= ( 'de' === $p['sprache'] ? 'Englische Fassung: ' : 'German version: ' ) . $p['schwester'] . "\n";
+		$t .= ( $de_l ? 'Fassung auf ' : 'Version in ' ) . $sp_name( ! empty( $p['schwester_sprache'] ) ? $p['schwester_sprache'] : ( $de_l ? 'en' : 'de' ) ) . ': ' . $p['schwester'] . "\n";
 	}
 	$t .= "\n";
 	foreach ( $gruppen as $name => $zeilen ) {

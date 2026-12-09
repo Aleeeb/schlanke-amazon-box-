@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB SEO & Social
  * Description: Schlanker Ersatz für Yoast: SEO-Titel und Beschreibung, Open Graph, Schema.org, Sitemap, hreflang, GEO (llms.txt), Social-Profile, Autorenbox, Kommentarfeld, Widgets (Affiliate-Hinweis, Naturschutz-Boxen) und Ersteinrichtung (Logo, Menüs, Seitenleiste, Fußzeile), Weiterleitungen, SEO-Ampel und GEO-Check, Editor-Prüfung mit Keywords und Synonymen, Lesbarkeit, GEO je Artikel, interne Links, Kannibalisierungsschutz, Weiterleitung bei Adressänderung, noindex und IndexNow.
- * Version: 0.10.1
+ * Version: 0.11.0
  * Author: Alexander Böckmann
  * License: GPL-2.0-or-later
  * Text Domain: 1ab-seo
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AB_SEO_VERSION', '0.10.1' );
+define( 'AB_SEO_VERSION', '0.11.0' );
 define( 'AB_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AB_SEO_URL', plugin_dir_url( __FILE__ ) );
 
@@ -44,6 +44,7 @@ function ab_seo_nur_umzug() {
 }
 
 require_once AB_SEO_DIR . 'inc/profil.php';
+require_once AB_SEO_DIR . 'inc/profil-seite.php';
 if ( ab_seo_nur_umzug() ) {
 	require_once AB_SEO_DIR . 'inc/seo.php';
 	require_once AB_SEO_DIR . 'inc/weiterleitungen.php';
@@ -51,7 +52,18 @@ if ( ab_seo_nur_umzug() ) {
 	add_action(
 		'admin_menu',
 		function () {
-			add_menu_page( '1AB SEO & Social', '1AB SEO', 'manage_options', 'ab-seo', 'ab_seo_umzug_seite', 'dashicons-search', '58.7' );
+			add_menu_page(
+				'1AB SEO & Social',
+				'1AB SEO',
+				'manage_options',
+				'ab-seo',
+				function () {
+					$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+					'profil' === $tab ? ab_seo_profil_seite() : ab_seo_umzug_seite();
+				},
+				'dashicons-search',
+				'58.7'
+			);
 		}
 	);
 	add_action(
