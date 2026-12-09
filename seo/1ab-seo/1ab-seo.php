@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB SEO & Social
  * Description: Schlanker Ersatz für Yoast: SEO-Titel und Beschreibung, Open Graph, Schema.org, Sitemap, hreflang, GEO (llms.txt), Social-Profile, Autorenbox, Schlusskarte, Kommentarfeld, Widgets (Affiliate-Hinweis, Naturschutz-Boxen) und Ersteinrichtung (Logo, Menüs, Seitenleiste, Fußzeile), Weiterleitungen, SEO-Ampel und GEO-Check, Editor-Prüfung mit Keywords und Synonymen, Lesbarkeit, GEO je Artikel, interne Links, Kannibalisierungsschutz, Weiterleitung bei Adressänderung, noindex und IndexNow.
- * Version: 0.13.1
+ * Version: 0.13.2
  * Author: Alexander Böckmann
  * License: GPL-2.0-or-later
  * Text Domain: 1ab-seo
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AB_SEO_VERSION', '0.13.1' );
+define( 'AB_SEO_VERSION', '0.13.2' );
 define( 'AB_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AB_SEO_URL', plugin_dir_url( __FILE__ ) );
 
@@ -84,6 +84,10 @@ if ( ab_seo_vorschau() ) {
 						}
 					}
 				}
+			}
+			// Yoast nimmt den <title> von WordPress heraus und gibt ihn selbst aus; in der Vorschau wieder einsetzen.
+			if ( current_theme_supports( 'title-tag' ) && false === has_action( 'wp_head', '_wp_render_title_tag' ) ) {
+				add_action( 'wp_head', '_wp_render_title_tag', 1 );
 			}
 		},
 		99
