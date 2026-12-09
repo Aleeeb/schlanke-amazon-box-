@@ -815,6 +815,35 @@ function ab_seo_umzug_zeige( $f, $v ) {
 }
 
 /**
+ * Vorschau-Cookie setzen oder löschen. Muss vor jeder Ausgabe laufen, deshalb in admin_init.
+ */
+add_action(
+	'admin_init',
+	function () {
+		if ( ! current_user_can( 'manage_options' ) || ( ! isset( $_POST['ab_seo_vorschau_an'] ) && ! isset( $_POST['ab_seo_vorschau_aus'] ) ) ) {
+			return;
+		}
+		check_admin_referer( 'ab_seo_umzug' );
+		$pfad = COOKIEPATH ? COOKIEPATH : '/';
+		if ( isset( $_POST['ab_seo_vorschau_an'] ) ) {
+			$k = (string) get_option( 'ab_seo_vorschau_schluessel', '' );
+			if ( strlen( $k ) < 32 ) {
+				$k = wp_generate_password( 40, false, false );
+				update_option( 'ab_seo_vorschau_schluessel', $k, false );
+			}
+			setcookie( 'ab_seo_vorschau', $k, array( 'expires' => time() + 4 * HOUR_IN_SECONDS, 'path' => $pfad, 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
+			$an = 'an';
+		} else {
+			setcookie( 'ab_seo_vorschau', '', array( 'expires' => time() - 3600, 'path' => $pfad, 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
+			delete_option( 'ab_seo_vorschau_schluessel' );
+			$an = 'aus';
+		}
+		wp_safe_redirect( admin_url( 'admin.php?page=ab-seo&tab=umzug&ab_vorschau=' . $an ) );
+		exit;
+	}
+);
+
+/**
  * Reiter-Leiste im Umzugsmodus (Umzug und Profil).
  *
  * @param string $aktiv Aktiver Reiter.
@@ -842,19 +871,8 @@ function ab_seo_umzug_seite() {
 	if ( isset( $_POST['ab_seo_umzug_zurueck'] ) && check_admin_referer( 'ab_seo_umzug' ) ) {
 		$meldung = ab_seo_umzug_zurueck();
 	}
-	if ( isset( $_POST['ab_seo_vorschau_an'] ) && check_admin_referer( 'ab_seo_umzug' ) ) {
-		$k = (string) get_option( 'ab_seo_vorschau_schluessel', '' );
-		if ( strlen( $k ) < 32 ) {
-			$k = wp_generate_password( 40, false, false );
-			update_option( 'ab_seo_vorschau_schluessel', $k, false );
-		}
-		setcookie( 'ab_seo_vorschau', $k, array( 'expires' => time() + 4 * HOUR_IN_SECONDS, 'path' => COOKIEPATH ? COOKIEPATH : '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
-		$meldung = 'Vorschau eingeschaltet (4 Stunden, nur in diesem Browser). Besucher sehen weiter die Seite mit Yoast.';
-	}
-	if ( isset( $_POST['ab_seo_vorschau_aus'] ) && check_admin_referer( 'ab_seo_umzug' ) ) {
-		setcookie( 'ab_seo_vorschau', '', array( 'expires' => time() - 3600, 'path' => COOKIEPATH ? COOKIEPATH : '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
-		delete_option( 'ab_seo_vorschau_schluessel' );
-		$meldung = 'Vorschau beendet.';
+	if ( isset( $_GET['ab_vorschau'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+		$meldung = 'an' === $_GET['ab_vorschau'] ? 'Vorschau eingeschaltet (4 Stunden, nur in diesem Browser). Besucher sehen weiter die Seite mit Yoast.' : 'Vorschau beendet.'; // phpcs:ignore WordPress.Security.NonceVerification
 	}
 	echo '<div class="wrap"><h1>1AB SEO &amp; Social</h1>';
 	if ( function_exists( 'ab_seo_reiter' ) ) {
