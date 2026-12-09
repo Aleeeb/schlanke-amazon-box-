@@ -242,8 +242,7 @@ function ab_seo_brotkrumen_html() {
 	if ( is_front_page() ) {
 		return '';
 	}
-	$de     = ab_seo_ist_deutsch();
-	$teile  = array( array( $de ? 'Start' : 'Home', home_url( '/' ) ) );
+	$teile  = array( array( ab_seo_tx( array( 'de' => 'Start', 'en' => 'Home', 'es' => 'Inicio', 'fr' => 'Accueil' ) ), home_url( '/' ) ) );
 	$krume  = function ( $id, $typ ) {
 		$k = trim( (string) ( 'post' === $typ ? get_post_meta( $id, '_ab_seo_krume', true ) : get_term_meta( $id, '_ab_seo_krume', true ) ) );
 		return $k;
@@ -268,9 +267,9 @@ function ab_seo_brotkrumen_html() {
 		$name    = $krume( $t->term_id, 'term' );
 		$teile[] = array( '' !== $name ? $name : $t->name, '' );
 	} elseif ( is_search() ) {
-		$teile[] = array( ( $de ? 'Suche: ' : 'Search: ' ) . get_search_query(), '' );
+		$teile[] = array( ab_seo_tx( array( 'de' => 'Suche: ', 'en' => 'Search: ', 'es' => 'Búsqueda: ', 'fr' => 'Recherche : ' ) ) . get_search_query(), '' );
 	} elseif ( is_404() ) {
-		$teile[] = array( $de ? 'Nicht gefunden' : 'Not found', '' );
+		$teile[] = array( ab_seo_tx( array( 'de' => 'Nicht gefunden', 'en' => 'Not found', 'es' => 'No encontrado', 'fr' => 'Introuvable' ) ), '' );
 	} else {
 		$teile[] = array( wp_strip_all_tags( get_the_archive_title() ), '' );
 	}

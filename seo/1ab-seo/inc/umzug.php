@@ -842,6 +842,20 @@ function ab_seo_umzug_seite() {
 	if ( isset( $_POST['ab_seo_umzug_zurueck'] ) && check_admin_referer( 'ab_seo_umzug' ) ) {
 		$meldung = ab_seo_umzug_zurueck();
 	}
+	if ( isset( $_POST['ab_seo_vorschau_an'] ) && check_admin_referer( 'ab_seo_umzug' ) ) {
+		$k = (string) get_option( 'ab_seo_vorschau_schluessel', '' );
+		if ( strlen( $k ) < 32 ) {
+			$k = wp_generate_password( 40, false, false );
+			update_option( 'ab_seo_vorschau_schluessel', $k, false );
+		}
+		setcookie( 'ab_seo_vorschau', $k, array( 'expires' => time() + 4 * HOUR_IN_SECONDS, 'path' => COOKIEPATH ? COOKIEPATH : '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
+		$meldung = 'Vorschau eingeschaltet (4 Stunden, nur in diesem Browser). Besucher sehen weiter die Seite mit Yoast.';
+	}
+	if ( isset( $_POST['ab_seo_vorschau_aus'] ) && check_admin_referer( 'ab_seo_umzug' ) ) {
+		setcookie( 'ab_seo_vorschau', '', array( 'expires' => time() - 3600, 'path' => COOKIEPATH ? COOKIEPATH : '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
+		delete_option( 'ab_seo_vorschau_schluessel' );
+		$meldung = 'Vorschau beendet.';
+	}
 	echo '<div class="wrap"><h1>1AB SEO &amp; Social</h1>';
 	if ( function_exists( 'ab_seo_reiter' ) ) {
 		ab_seo_reiter( 'umzug' );
@@ -971,6 +985,11 @@ function ab_seo_umzug_seite() {
 	echo '</form>';
 	if ( ! ab_seo_profil_ist_rattenhilfe() && ! get_option( 'ab_seo_profil_fertig' ) ) {
 		echo '<div class="notice notice-warning inline" style="max-width:860px"><p><strong>Vor dem Abschalten von Yoast:</strong> Im Reiter <a href="' . esc_url( admin_url( 'admin.php?page=ab-seo&tab=profil' ) ) . '">Profil</a> Autor, Unterstützung, Naturschutz und Fußzeile für diese Seite eintragen und speichern. Übernehmen kann man schon jetzt, das ändert an der Seite nichts.</p></div>';
+	}
+	if ( defined( 'WPSEO_VERSION' ) ) {
+		echo '<h2>Vorschau ohne Yoast</h2><p style="max-width:860px">Zeigt die Seite so, wie sie mit 1AB SEO statt Yoast aussehen würde: Titel, Beschreibungen, Schema, Autorenbox, Schlusskarte, Kommentarformular. <strong>Nur in diesem Browser</strong>, für 4 Stunden; Besucher sehen weiter Yoast. Unten links steht dann ein grünes Schild.</p><form method="post">';
+		wp_nonce_field( 'ab_seo_umzug' );
+		echo '<button class="button" name="ab_seo_vorschau_an" value="1">Vorschau einschalten</button> <button class="button" name="ab_seo_vorschau_aus" value="1">Vorschau beenden</button> <a class="button" href="' . esc_url( home_url( '/' ) ) . '" target="_blank">Startseite öffnen</a></form>';
 	}
 	echo '<h2>Danach</h2><ol style="max-width:860px"><li>Yoast unter Plugins deaktivieren (nicht löschen, dann bleiben die Daten als Sicherung).</li><li>Unter „SEO-Ampel und GEO-Check“ neu prüfen.</li><li>In der Google Search Console die Sitemap <code>' . esc_html( home_url( '/wp-sitemap.xml' ) ) . '</code> einreichen.</li></ol>';
 	echo '</div>';

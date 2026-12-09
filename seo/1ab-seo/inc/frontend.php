@@ -52,7 +52,7 @@ function ab_seo_karte( $id ) {
 		$kurz = get_the_excerpt( $id );
 	}
 	$kurz = wp_trim_words( wp_strip_all_tags( (string) $kurz ), 22, '…' );
-	$mehr = ab_seo_ist_deutsch() ? 'Weiterlesen' : 'Read more';
+	$mehr = ab_seo_tx( array( 'de' => 'Weiterlesen', 'en' => 'Read more', 'es' => 'Seguir leyendo', 'fr' => 'Lire la suite' ) );
 	return '<a class="ab-karte" href="' . esc_url( get_permalink( $id ) ) . '">'
 		. ( $bild ? '<span class="ab-karte__medium">' . $bild . '</span>' : '' )
 		. '<span class="ab-karte__text"><strong class="ab-karte__titel">' . esc_html( get_the_title( $id ) ) . '</strong>'
@@ -110,8 +110,8 @@ function ab_seo_autorenbox( $inhalt ) {
 		$logo = (int) get_theme_mod( 'custom_logo' );
 		$bild = $logo ? wp_get_attachment_image( $logo, 'thumbnail', false, array( 'class' => $klasse, 'loading' => 'lazy' ) ) : '';
 	}
-	$mehr  = ab_seo_ist_deutsch() ? 'Mehr über mich' : 'More about me';
-	$titel = ab_seo_ist_deutsch() ? 'Über den Autor' : 'About the author';
+	$mehr  = ab_seo_tx( array( 'de' => 'Mehr über mich', 'en' => 'More about me', 'es' => 'Más sobre mí', 'fr' => 'En savoir plus sur moi' ) );
+	$titel = ab_seo_tx( array( 'de' => 'Über den Autor', 'en' => 'About the author', 'es' => 'Sobre el autor', 'fr' => 'À propos de l’auteur' ) );
 	$box   = '<aside class="ab-autor" aria-label="' . esc_attr( $titel ) . '"><div class="ab-autor__medium">' . $bild . '</div><div class="ab-autor__text"><p class="ab-autor__kopf">' . esc_html( $titel ) . '</p><p class="ab-autor__name">' . esc_html( $a['name'] ) . '</p>' . wpautop( esc_html( $a['text'] ) )
 		. ( $a['link'] ? '<p><a class="ab-btn ab-btn--sekundaer" href="' . esc_url( $a['link'] ) . '">' . esc_html( $mehr ) . '</a></p>' : '' ) . '</div></aside>';
 	return $inhalt . $box;
@@ -142,7 +142,7 @@ function ab_seo_schlusskarte( $inhalt ) {
 		return isset( $p[ $k ] ) ? trim( (string) $p[ $k ] ) : '';
 	};
 	$de   = ab_seo_ist_deutsch();
-	$html = '<section class="ab-dank" aria-label="' . esc_attr( $de ? 'Zum Schluss' : 'Finally' ) . '">';
+	$html = '<section class="ab-dank" aria-label="' . esc_attr( ab_seo_tx( array( 'de' => 'Zum Schluss', 'en' => 'Finally', 'es' => 'Para terminar', 'fr' => 'Pour finir' ) ) ) . '">';
 	$konsum = $feld( 'dank_konsum' );
 	if ( '' !== $konsum ) {
 		$teile = explode( ':', $konsum, 2 );
@@ -223,12 +223,20 @@ add_filter(
 	'comment_form_defaults',
 	function ( $d ) {
 		$de = ab_seo_ist_deutsch();
-		$d['title_reply']          = $de ? 'Deine Erfahrung oder Frage' : 'Your experience or question';
-		$d['title_reply_to']       = $de ? 'Antworten an %s' : 'Reply to %s';
-		$d['label_submit']         = $de ? 'Kommentar senden' : 'Send comment';
-		$d['comment_notes_before'] = '<p class="ab-kommentar-hinweis">' . ( $de ? 'Schön, dass du mitdenkst. Bitte bleib freundlich und sachlich – Tipps zu Gift und Gewalt veröffentliche ich nicht. Nur der Kommentar ist Pflicht, alles andere ist freiwillig.' : 'Thanks for joining in. Please stay kind and factual – tips involving poison or violence will not be published. Only the comment is required, everything else is optional.' ) . '</p>';
+		$d['title_reply']          = ab_seo_tx( array( 'de' => 'Deine Erfahrung oder Frage', 'en' => 'Your experience or question', 'es' => 'Tu experiencia o tu pregunta', 'fr' => 'Ton expérience ou ta question' ) );
+		$d['title_reply_to']       = ab_seo_tx( array( 'de' => 'Antworten an %s', 'en' => 'Reply to %s', 'es' => 'Responder a %s', 'fr' => 'Répondre à %s' ) );
+		$d['label_submit']         = ab_seo_tx( array( 'de' => 'Kommentar senden', 'en' => 'Send comment', 'es' => 'Enviar comentario', 'fr' => 'Envoyer le commentaire' ) );
+		$d['comment_notes_before'] = '<p class="ab-kommentar-hinweis">' . esc_html( ab_seo_tx( array(
+			'de' => 'Schön, dass du mitdenkst. Bitte bleib freundlich und sachlich – Tipps zu Gift und Gewalt veröffentliche ich nicht. Nur der Kommentar ist Pflicht, alles andere ist freiwillig.',
+			'en' => 'Thanks for joining in. Please stay kind and factual – tips involving poison or violence will not be published. Only the comment is required, everything else is optional.',
+			'es' => 'Gracias por participar. Por favor, sé amable y objetivo: no publico consejos con veneno ni violencia. Solo el comentario es obligatorio, todo lo demás es voluntario.',
+			'fr' => 'Merci de participer. Reste aimable et factuel, s’il te plaît : je ne publie pas de conseils avec du poison ou de la violence. Seul le commentaire est obligatoire, tout le reste est facultatif.',
+		) ) ) . '</p>';
 		$d['class_submit']         = 'submit ab-btn ab-btn--primaer';
-		$d['comment_field']        = '<p class="comment-form-comment"><label for="comment">' . ( $de ? 'Dein Kommentar' : 'Your comment' ) . '</label><textarea id="comment" name="comment" cols="45" rows="6" maxlength="65525" required placeholder="' . esc_attr( $de ? 'Was beschäftigt dich? Wie leben deine Tiere oder Nachbarn mit Ratten und Mäusen?' : 'What is on your mind? How do you live with rats and mice?' ) . '"></textarea></p>';
+		$ph = ab_seo_profil_ist_rattenhilfe()
+			? ab_seo_tx( array( 'de' => 'Was beschäftigt dich? Wie leben deine Tiere oder Nachbarn mit Ratten und Mäusen?', 'en' => 'What is on your mind? How do you live with rats and mice?' ) )
+			: ab_seo_tx( array( 'de' => 'Was beschäftigt dich? Erzähl gern von deinen Erfahrungen.', 'en' => 'What is on your mind? Feel free to share your experience.', 'es' => '¿Qué te preocupa? Cuéntanos tu experiencia.', 'fr' => 'Qu’est-ce qui te préoccupe ? Raconte-nous ton expérience.' ) );
+		$d['comment_field']        = '<p class="comment-form-comment"><label for="comment">' . esc_html( ab_seo_tx( array( 'de' => 'Dein Kommentar', 'en' => 'Your comment', 'es' => 'Tu comentario', 'fr' => 'Ton commentaire' ) ) ) . '</label><textarea id="comment" name="comment" cols="45" rows="6" maxlength="65525" required placeholder="' . esc_attr( $ph ) . '"></textarea></p>';
 		return $d;
 	}
 );
@@ -261,11 +269,11 @@ add_filter(
 	function ( $f ) {
 		$de = ab_seo_ist_deutsch();
 		$k  = wp_get_current_commenter();
-		$fw = $de ? 'freiwillig' : 'optional';
+		$fw = ab_seo_tx( array( 'de' => 'freiwillig', 'en' => 'optional', 'es' => 'opcional', 'fr' => 'facultatif' ) );
 		$f  = array(
-			'author' => '<p class="comment-form-author"><label for="author">' . ( $de ? 'Name' : 'Name' ) . ' <span class="ab-freiwillig">(' . $fw . ')</span></label><input id="author" name="author" type="text" value="' . esc_attr( $k['comment_author'] ) . '" size="30" maxlength="245" autocomplete="name"></p>',
-			'email'  => '<p class="comment-form-email"><label for="email">' . ( $de ? 'E-Mail' : 'Email' ) . ' <span class="ab-freiwillig">(' . $fw . ( $de ? ', wird nicht veröffentlicht' : ', never published' ) . ')</span></label><input id="email" name="email" type="email" value="' . esc_attr( $k['comment_author_email'] ) . '" size="30" maxlength="100" autocomplete="email"></p>',
-			'url'    => '<p class="comment-form-url"><label for="url">' . ( $de ? 'Webseite' : 'Website' ) . ' <span class="ab-freiwillig">(' . $fw . ')</span></label><input id="url" name="url" type="url" value="' . esc_attr( $k['comment_author_url'] ) . '" size="30" maxlength="200" autocomplete="url"></p>',
+			'author' => '<p class="comment-form-author"><label for="author">' . esc_html( ab_seo_tx( array( 'de' => 'Name', 'en' => 'Name', 'es' => 'Nombre', 'fr' => 'Nom' ) ) ) . ' <span class="ab-freiwillig">(' . $fw . ')</span></label><input id="author" name="author" type="text" value="' . esc_attr( $k['comment_author'] ) . '" size="30" maxlength="245" autocomplete="name"></p>',
+			'email'  => '<p class="comment-form-email"><label for="email">' . esc_html( ab_seo_tx( array( 'de' => 'E-Mail', 'en' => 'Email', 'es' => 'Correo electrónico', 'fr' => 'E-mail' ) ) ) . ' <span class="ab-freiwillig">(' . $fw . esc_html( ab_seo_tx( array( 'de' => ', wird nicht veröffentlicht', 'en' => ', never published', 'es' => ', no se publica', 'fr' => ', jamais publié' ) ) ) . ')</span></label><input id="email" name="email" type="email" value="' . esc_attr( $k['comment_author_email'] ) . '" size="30" maxlength="100" autocomplete="email"></p>',
+			'url'    => '<p class="comment-form-url"><label for="url">' . esc_html( ab_seo_tx( array( 'de' => 'Webseite', 'en' => 'Website', 'es' => 'Sitio web', 'fr' => 'Site web' ) ) ) . ' <span class="ab-freiwillig">(' . $fw . ')</span></label><input id="url" name="url" type="url" value="' . esc_attr( $k['comment_author_url'] ) . '" size="30" maxlength="200" autocomplete="url"></p>',
 		);
 		return $f;
 	}
@@ -294,44 +302,26 @@ function ab_seo_plugin_aktiv( $teil ) {
 add_filter(
 	'comment_form_submit_field',
 	function ( $feld ) {
-		$de   = ab_seo_ist_deutsch();
 		$url  = ab_seo_datenschutz_url();
 		$satz = array();
-		if ( $de ) {
-			$satz[] = 'Du kannst deinen Kommentar ohne Name, E-Mail-Adresse und Webseite absenden – diese Angaben sind freiwillig.';
-			$satz[] = 'Gespeichert werden dein Kommentar, Zeitpunkt und IP-Adresse sowie das, was du freiwillig einträgst.';
-			$satz[] = 'Kommentar, Name und Webseite sind öffentlich sichtbar, die E-Mail-Adresse nie.';
-			if ( get_option( 'comment_moderation' ) ) {
-				$satz[] = 'Kommentare werden vor der Veröffentlichung geprüft.';
-			}
-			if ( ab_seo_plugin_aktiv( 'akismet' ) ) {
-				$satz[] = 'Zur Spam-Abwehr kann Akismet (Automattic) den Kommentar prüfen.';
-			} elseif ( ab_seo_plugin_aktiv( 'spamschutz' ) ) {
-				$satz[] = 'Der Spamschutz prüft jeden Kommentar auf dem eigenen Server, ohne externe Dienste.';
-			}
-			$satz[] = get_option( 'show_avatars' ) ? 'Wenn du eine E-Mail-Adresse angibst, wird daraus eine verschlüsselte Zeichenfolge an Gravatar geschickt, um ein Profilbild zu zeigen.' : 'Es werden keine Profilbilder von Gravatar geladen und keine Cookies gesetzt.';
-			$satz[] = 'Du kannst jederzeit verlangen, dass dein Kommentar gelöscht wird.';
-			$z_a = 'Datenschutz';
-			$z_b = 'Datenschutzerklärung';
-			$mehr = 'Mehr dazu in der';
-		} else {
-			$satz[] = 'You can send your comment without name, email address and website – these details are optional.';
-			$satz[] = 'We store your comment, the time and your IP address, plus anything you enter voluntarily.';
-			$satz[] = 'Comment, name and website are public, the email address never.';
-			if ( get_option( 'comment_moderation' ) ) {
-				$satz[] = 'Comments are checked before they are published.';
-			}
-			if ( ab_seo_plugin_aktiv( 'akismet' ) ) {
-				$satz[] = 'Akismet (Automattic) may check the comment for spam.';
-			} elseif ( ab_seo_plugin_aktiv( 'spamschutz' ) ) {
-				$satz[] = 'The spam filter checks every comment on our own server, without outside services.';
-			}
-			$satz[] = get_option( 'show_avatars' ) ? 'If you enter an email address, a hashed string made from it is sent to Gravatar to show a profile picture.' : 'No Gravatar pictures are loaded and no cookies are set.';
-			$satz[] = 'You can ask for your comment to be deleted at any time.';
-			$z_a = 'Privacy';
-			$z_b = 'Privacy policy';
-			$mehr = 'More in the';
+		$satz[] = ab_seo_tx( array( 'de' => 'Du kannst deinen Kommentar ohne Name, E-Mail-Adresse und Webseite absenden – diese Angaben sind freiwillig.', 'en' => 'You can send your comment without name, email address and website – these details are optional.', 'es' => 'Puedes enviar tu comentario sin nombre, correo electrónico ni sitio web: estos datos son voluntarios.', 'fr' => 'Tu peux envoyer ton commentaire sans nom, adresse e-mail ni site web : ces informations sont facultatives.' ) );
+		$satz[] = ab_seo_tx( array( 'de' => 'Gespeichert werden dein Kommentar, Zeitpunkt und IP-Adresse sowie das, was du freiwillig einträgst.', 'en' => 'We store your comment, the time and your IP address, plus anything you enter voluntarily.', 'es' => 'Se guardan tu comentario, la fecha y hora y tu dirección IP, además de lo que indiques voluntariamente.', 'fr' => 'Sont enregistrés ton commentaire, la date et l’heure, ton adresse IP ainsi que ce que tu indiques volontairement.' ) );
+		$satz[] = ab_seo_tx( array( 'de' => 'Kommentar, Name und Webseite sind öffentlich sichtbar, die E-Mail-Adresse nie.', 'en' => 'Comment, name and website are public, the email address never.', 'es' => 'El comentario, el nombre y el sitio web son públicos; el correo electrónico, nunca.', 'fr' => 'Le commentaire, le nom et le site web sont publics, l’adresse e-mail jamais.' ) );
+		if ( get_option( 'comment_moderation' ) ) {
+			$satz[] = ab_seo_tx( array( 'de' => 'Kommentare werden vor der Veröffentlichung geprüft.', 'en' => 'Comments are checked before they are published.', 'es' => 'Los comentarios se revisan antes de publicarse.', 'fr' => 'Les commentaires sont vérifiés avant d’être publiés.' ) );
 		}
+		if ( ab_seo_plugin_aktiv( 'akismet' ) ) {
+			$satz[] = ab_seo_tx( array( 'de' => 'Zur Spam-Abwehr kann Akismet (Automattic) den Kommentar prüfen.', 'en' => 'Akismet (Automattic) may check the comment for spam.', 'es' => 'Para evitar el spam, Akismet (Automattic) puede revisar el comentario.', 'fr' => 'Pour lutter contre le spam, Akismet (Automattic) peut vérifier le commentaire.' ) );
+		} elseif ( ab_seo_plugin_aktiv( 'spamschutz' ) ) {
+			$satz[] = ab_seo_tx( array( 'de' => 'Der Spamschutz prüft jeden Kommentar auf dem eigenen Server, ohne externe Dienste.', 'en' => 'The spam filter checks every comment on our own server, without outside services.', 'es' => 'El filtro antispam revisa cada comentario en el propio servidor, sin servicios externos.', 'fr' => 'Le filtre anti-spam vérifie chaque commentaire sur notre propre serveur, sans service externe.' ) );
+		}
+		$satz[] = get_option( 'show_avatars' )
+			? ab_seo_tx( array( 'de' => 'Wenn du eine E-Mail-Adresse angibst, wird daraus eine verschlüsselte Zeichenfolge an Gravatar geschickt, um ein Profilbild zu zeigen.', 'en' => 'If you enter an email address, a hashed string made from it is sent to Gravatar to show a profile picture.', 'es' => 'Si indicas un correo electrónico, se envía a Gravatar una cadena cifrada generada a partir de él para mostrar una foto de perfil.', 'fr' => 'Si tu indiques une adresse e-mail, une chaîne chiffrée créée à partir de celle-ci est envoyée à Gravatar pour afficher une photo de profil.' ) )
+			: ab_seo_tx( array( 'de' => 'Es werden keine Profilbilder von Gravatar geladen und keine Cookies gesetzt.', 'en' => 'No Gravatar pictures are loaded and no cookies are set.', 'es' => 'No se cargan fotos de perfil de Gravatar ni se instalan cookies.', 'fr' => 'Aucune photo de profil Gravatar n’est chargée et aucun cookie n’est déposé.' ) );
+		$satz[] = ab_seo_tx( array( 'de' => 'Du kannst jederzeit verlangen, dass dein Kommentar gelöscht wird.', 'en' => 'You can ask for your comment to be deleted at any time.', 'es' => 'Puedes pedir en cualquier momento que se borre tu comentario.', 'fr' => 'Tu peux demander à tout moment la suppression de ton commentaire.' ) );
+		$z_a  = ab_seo_tx( array( 'de' => 'Datenschutz', 'en' => 'Privacy', 'es' => 'Privacidad', 'fr' => 'Confidentialité' ) );
+		$z_b  = ab_seo_tx( array( 'de' => 'Datenschutzerklärung', 'en' => 'Privacy policy', 'es' => 'Política de privacidad', 'fr' => 'Politique de confidentialité' ) );
+		$mehr = ab_seo_tx( array( 'de' => 'Mehr dazu in der', 'en' => 'More in the', 'es' => 'Más información en la', 'fr' => 'Plus d’informations dans la' ) );
 		$link = $url ? ' <span class="ab-ds-sep">·</span> <a href="' . esc_url( $url ) . '">' . esc_html( $z_b ) . '</a>' : '';
 		$ende = $url ? ' ' . esc_html( $mehr ) . ' <a href="' . esc_url( $url ) . '">' . esc_html( $z_b ) . '</a>.' : '';
 		return $feld . '<div class="ab-datenschutz"><details><summary><span>' . esc_html( $z_a ) . '</span>' . $link . '</summary><p>' . esc_html( implode( ' ', $satz ) ) . $ende . '</p></details></div>';
@@ -360,7 +350,7 @@ function ab_seo_fussnoten( $inhalt ) {
 			preg_match_all( '~\[S(\d+)\]~', $m[0], $z );
 			$links = array();
 			foreach ( $z[1] as $n ) {
-				$links[] = '<a href="#quelle-s' . (int) $n . '" class="ab-fn__link" aria-label="Quelle ' . (int) $n . '">' . (int) $n . '</a>';
+				$links[] = '<a href="#quelle-s' . (int) $n . '" class="ab-fn__link" aria-label="' . esc_attr( ab_seo_tx( array( 'de' => 'Quelle', 'en' => 'Source', 'es' => 'Fuente', 'fr' => 'Source' ) ) ) . ' ' . (int) $n . '">' . (int) $n . '</a>';
 			}
 			return '<sup class="ab-fn">' . implode( ', ', $links ) . '</sup>';
 		},
@@ -378,7 +368,7 @@ function ab_seo_fussnoten( $inhalt ) {
 				},
 				$m[2]
 			);
-			return '<p class="ab-quelle" id="quelle-s' . $n . '"><span class="ab-quelle__nr">' . $n . '</span><span class="ab-quelle__text">' . $txt . ' <a class="ab-quelle__zurueck" href="#top" aria-label="Zurück zum Text" onclick="history.back();return false;">↩</a></span></p>';
+			return '<p class="ab-quelle" id="quelle-s' . $n . '"><span class="ab-quelle__nr">' . $n . '</span><span class="ab-quelle__text">' . $txt . ' <a class="ab-quelle__zurueck" href="#top" aria-label="' . esc_attr( ab_seo_tx( array( 'de' => 'Zurück zum Text', 'en' => 'Back to the text', 'es' => 'Volver al texto', 'fr' => 'Retour au texte' ) ) ) . '" onclick="history.back();return false;">↩</a></span></p>';
 		},
 		$liste
 	);

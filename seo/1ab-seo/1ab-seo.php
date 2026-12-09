@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB SEO & Social
  * Description: Schlanker Ersatz für Yoast: SEO-Titel und Beschreibung, Open Graph, Schema.org, Sitemap, hreflang, GEO (llms.txt), Social-Profile, Autorenbox, Schlusskarte, Kommentarfeld, Widgets (Affiliate-Hinweis, Naturschutz-Boxen) und Ersteinrichtung (Logo, Menüs, Seitenleiste, Fußzeile), Weiterleitungen, SEO-Ampel und GEO-Check, Editor-Prüfung mit Keywords und Synonymen, Lesbarkeit, GEO je Artikel, interne Links, Kannibalisierungsschutz, Weiterleitung bei Adressänderung, noindex und IndexNow.
- * Version: 0.12.0
+ * Version: 0.13.0
  * Author: Alexander Böckmann
  * License: GPL-2.0-or-later
  * Text Domain: 1ab-seo
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AB_SEO_VERSION', '0.12.0' );
+define( 'AB_SEO_VERSION', '0.13.0' );
 define( 'AB_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AB_SEO_URL', plugin_dir_url( __FILE__ ) );
 
@@ -43,9 +43,59 @@ function ab_seo_nur_umzug() {
 	return $ja;
 }
 
+/**
+ * Vorschau ohne Yoast (ab 0.13.0): Im Umzugsmodus kann der Admin im Reiter „Umzug von Yoast“ eine Vorschau einschalten.
+ * Sie gilt nur für den Browser mit dem passenden Cookie (zufälliger Schlüssel), nur im Frontend, und wird nie zwischengespeichert.
+ *
+ * @return bool
+ */
+function ab_seo_vorschau() {
+	static $ja = null;
+	if ( null === $ja ) {
+		$schluessel = (string) get_option( 'ab_seo_vorschau_schluessel', '' );
+		$cookie     = isset( $_COOKIE['ab_seo_vorschau'] ) ? (string) wp_unslash( $_COOKIE['ab_seo_vorschau'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$ja         = ab_seo_nur_umzug() && strlen( $schluessel ) >= 32 && hash_equals( $schluessel, $cookie ) && ! is_admin() && ! wp_doing_ajax() && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST );
+	}
+	return $ja;
+}
+
 require_once AB_SEO_DIR . 'inc/profil.php';
 require_once AB_SEO_DIR . 'inc/profil-seite.php';
-if ( ab_seo_nur_umzug() ) {
+if ( ab_seo_vorschau() ) {
+	// Nicht zwischenspeichern und Yoasts Kopf-Ausgabe abschalten, damit nur 1AB SEO zu sehen ist.
+	add_action( 'send_headers', 'nocache_headers' );
+	add_filter( 'wpseo_frontend_presenters', '__return_empty_array', 99 );
+	add_filter( 'wpseo_json_ld_output', '__return_false', 99 );
+	// Yoasts Titel-Filter entfernen (Klassen mit Yoast/WPSEO im Namen), damit der Titel von 1AB SEO zu sehen ist.
+	add_action(
+		'wp',
+		function () {
+			global $wp_filter;
+			foreach ( array( 'pre_get_document_title', 'document_title_parts', 'wp_title', 'document_title_separator' ) as $hook ) {
+				if ( empty( $wp_filter[ $hook ] ) ) {
+					continue;
+				}
+				foreach ( $wp_filter[ $hook ]->callbacks as $prio => $liste ) {
+					foreach ( $liste as $cb ) {
+						$f = $cb['function'];
+						$klasse = is_array( $f ) && is_object( $f[0] ) ? get_class( $f[0] ) : ( is_array( $f ) && is_string( $f[0] ) ? $f[0] : '' );
+						if ( '' !== $klasse && preg_match( '/yoast|wpseo/i', $klasse ) ) {
+							remove_filter( $hook, $f, $prio );
+						}
+					}
+				}
+			}
+		},
+		99
+	);
+	add_action(
+		'wp_footer',
+		function () {
+			echo '<div style="position:fixed;left:12px;bottom:12px;z-index:99999;background:#1d6b4a;color:#fff;padding:8px 12px;border-radius:8px;font:14px/1.3 sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25)">Vorschau 1AB SEO ohne Yoast – nur für dich sichtbar</div>';
+		}
+	);
+}
+if ( ab_seo_nur_umzug() && ! ab_seo_vorschau() ) {
 	require_once AB_SEO_DIR . 'inc/seo.php';
 	require_once AB_SEO_DIR . 'inc/weiterleitungen.php';
 	require_once AB_SEO_DIR . 'inc/umzug.php';

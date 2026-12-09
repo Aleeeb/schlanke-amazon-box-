@@ -148,6 +148,17 @@ function ab_seo_sprache() {
 }
 
 /**
+ * Text in der Sprache der Seite (de, en, es, fr; sonst Englisch).
+ *
+ * @param array $t Sprache => Text.
+ * @return string
+ */
+function ab_seo_tx( $t ) {
+	$sp = ab_seo_sprache();
+	return isset( $t[ $sp ] ) ? $t[ $sp ] : ( isset( $t['en'] ) ? $t['en'] : (string) reset( $t ) );
+}
+
+/**
  * Neutrale Vorlage für jede andere Seite: nimmt, was WordPress schon weiß (Name, Untertitel, Autor),
  * und lässt alles Persönliche leer, bis es im Reiter „Profil“ eingetragen ist.
  *

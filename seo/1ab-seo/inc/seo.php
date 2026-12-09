@@ -16,6 +16,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return bool
  */
 function ab_seo_fremdes_seo() {
+	if ( function_exists( 'ab_seo_vorschau' ) && ab_seo_vorschau() ) {
+		return false; // Vorschau ohne Yoast (nur im Browser des Admins, siehe 1ab-seo.php).
+	}
 	return defined( 'WPSEO_VERSION' ) || defined( 'RANK_MATH_VERSION' ) || defined( 'SEOPRESS_VERSION' );
 }
 
