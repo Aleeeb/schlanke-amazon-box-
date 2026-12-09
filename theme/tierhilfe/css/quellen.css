@@ -3,3 +3,14 @@
 .th-quelle-zurueck__link{display:inline-block;margin-left:.35em;padding:.05em .45em;border-radius:.5em;background:color-mix(in srgb,var(--th-leit) 12%,#fff);font-weight:700;text-decoration:none;line-height:1.4}
 .th-quelle-zurueck__link:hover,.th-quelle-zurueck__link:focus-visible{background:color-mix(in srgb,var(--th-leit) 24%,#fff)}
 :target{scroll-margin-top:5rem}
+/* beta.51–53: Bildnachweis (Foto, Lizenz, Quelle) klein unten rechts im Bild statt unter der Bildunterschrift.
+   Gilt für <figure><img><figcaption>…<span class="rh-quelle|th-bildnachweis">…</span></figcaption></figure>.
+   Ohne :has() (sehr alte Browser) bleibt der Nachweis wie bisher unter der Bildunterschrift. */
+figure:has(>figcaption>:is(.rh-quelle,.th-bildnachweis))>img{display:block}
+figure>figcaption:has(>:is(.rh-quelle,.th-bildnachweis)){position:relative;margin-top:.45rem}
+figure>figcaption>:is(.rh-quelle,.th-bildnachweis){position:absolute;right:6px;bottom:calc(100% + .45rem + 6px);max-width:calc(100% - 12px);margin:0!important;padding:.1em .5em;border-radius:4px;background:rgba(0,0,0,.38);color:rgba(255,255,255,.88);font-size:11px!important;line-height:1.35!important;font-weight:400;text-align:right;opacity:1!important;transition:background-color .2s}
+figure>figcaption>:is(.rh-quelle,.th-bildnachweis) a{color:inherit;text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-underline-offset:2px}
+figure>figcaption>:is(.rh-quelle,.th-bildnachweis):is(:hover,:focus-within){background:rgba(0,0,0,.72);color:#fff}
+@media (max-width:600px){figure>figcaption>:is(.rh-quelle,.th-bildnachweis){font-size:10px!important;right:4px;bottom:calc(100% + .45rem + 4px);max-width:calc(100% - 8px)}}
+/* Nachtmodus im Zusätzlichen CSS färbt Inhaltslinks mit hoher Gewichtung; die Nachweis-Links bleiben trotzdem hell */
+figure>figcaption>:is(.rh-quelle,.th-bildnachweis) a:not(#x):not(#y){color:inherit!important}
