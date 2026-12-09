@@ -26,6 +26,20 @@
 	var titel = vorrat.getAttribute('data-titel').split('|');
 	var muster = leiste.querySelector('.widget_nav_menu h2, .widget_nav_menu h3, .widget h2, .widget h3');
 	var produkte = leiste.querySelectorAll('.sab-rn').length;
+	// Wie viele sichtbare Blöcke stehen seit dem letzten Amazon-Kasten (Produkt oder Amazon-Knopf)?
+	var AMZ = '.sab-rn, .sab-wbtn, a[href*="amzn."], a[href*="amazon."]';
+	function seitAmazon() {
+		var n = 0;
+		for (var e = leiste.lastElementChild; e; e = e.previousElementSibling) {
+			if (e.matches(AMZ) || e.querySelector(AMZ)) {
+				return n;
+			}
+			if (e.offsetHeight || e.classList.contains('th-zusatz')) {
+				n++;
+			}
+		}
+		return n;
+	}
 	var neu = [];
 	for (var i = 0; i < titel.length && links.length >= 2; i++) {
 		var box = document.createElement('section');
@@ -41,8 +55,8 @@
 			break;
 		}
 		neu.push(box);
-		// Höchstens 5 Produktplätze in der ganzen Leiste, je ein zusätzlicher nach drei Blöcken (nur bei sehr langen Artikeln alle).
-		if (i % 3 === 2 && produkte > 0 && produkte < 5) {
+		// Höchstens 5 Produktplätze in der ganzen Leiste; ein neuer erst, wenn seit dem letzten Amazon-Kasten mindestens 5 andere Blöcke stehen.
+		if (produkte > 0 && produkte < 5 && seitAmazon() >= 5) {
 			var platz = document.createElement('section');
 			platz.className = 'th-zusatz';
 			platz.innerHTML = '<div class="sab-rn" data-o="s"></div>';
