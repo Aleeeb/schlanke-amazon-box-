@@ -245,7 +245,7 @@ add_action(
 		$kw       = sanitize_text_field( (string) $g( 'ab_seo_keyword' ) );
 		$syn      = array_values( array_filter( array_map( 'trim', explode( ',', sanitize_text_field( (string) $g( 'ab_seo_synonyme' ) ) ) ) ) );
 		$zusatz   = array_values( array_filter( array_map( 'trim', preg_split( '/\R/', sanitize_textarea_field( (string) $g( 'ab_seo_zusatz' ) ) ) ) ) );
-		$auto_t   = $ptitel . ' – ' . $p['name'];
+		$auto_t   = $ptitel . ' ' . ab_seo_trenner() . ' ' . $p['name'];
 		$text     = ab_seo_pr_text( $inhalt );
 		$auto_b   = '' !== trim( $auszug ) ? $auszug : ab_seo_erster_absatz( $inhalt );
 		$besch    = '' !== $beschr_h ? $beschr_h : ab_seo_kuerzen( $auto_b, 170 );

@@ -159,6 +159,21 @@ function ab_seo_tx( $t ) {
 }
 
 /**
+ * Trennzeichen zwischen Seitentitel und Name der Website (ab 0.14.0).
+ * Reihenfolge: eigener Eintrag im Profil, dann Wert aus dem Yoast-Umzug, sonst „|“.
+ *
+ * @return string
+ */
+function ab_seo_trenner() {
+	$own = (array) get_option( 'ab_seo_profil', array() );
+	if ( isset( $own['trenner'] ) && '' !== trim( (string) $own['trenner'] ) ) {
+		return trim( (string) $own['trenner'] );
+	}
+	$alt = trim( (string) get_option( 'ab_seo_trenner', '' ) );
+	return '' !== $alt ? $alt : '|';
+}
+
+/**
  * Neutrale Vorlage für jede andere Seite: nimmt, was WordPress schon weiß (Name, Untertitel, Autor),
  * und lässt alles Persönliche leer, bis es im Reiter „Profil“ eingetragen ist.
  *
@@ -248,6 +263,7 @@ function ab_seo_profil_felder_def() {
 		'name'              => array( 'Name der Website', 'text', 'Website', 'Erscheint im Schema, in der Teilen-Vorschau, in der llms.txt und im Titel.' ),
 		'slogan'            => array( 'Untertitel / Slogan', 'text', 'Website', '' ),
 		'beschreibung'      => array( 'Beschreibung der Website', 'textarea', 'Website', 'Beschreibung der Startseite für Google, Teilen und KI-Suchen (110 bis 160 Zeichen).' ),
+		'trenner'           => array( 'Trennzeichen im Seitentitel', 'text', 'Website', 'Zwischen Seitentitel und Name, z. B. | oder – oder -. Leer = |.' ),
 		'autor'             => array( 'Autor (Name)', 'text', 'Autor', 'Ersatz, wenn im Benutzerprofil kein Name steht.' ),
 		'autor_text'        => array( 'Autor (Kurztext für die Autorenbox)', 'textarea', 'Autor', 'Ersatz, wenn im Benutzerprofil keine Biografie steht.' ),
 		'autor_seite'       => array( 'Adresse der Seite „Über mich“ (Slug)', 'text', 'Autor', 'z. B. ueber-mich' ),

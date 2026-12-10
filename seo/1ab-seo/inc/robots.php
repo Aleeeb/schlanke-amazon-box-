@@ -67,7 +67,9 @@ function ab_seo_robots_inhalt() {
 		$t .= 'User-agent: ' . $bot . "\n";
 	}
 	$t .= $regeln . "\n";
-	$t .= 'Sitemap: ' . home_url( '/wp-sitemap.xml' ) . "\n";
+	// Solange Yoast läuft, ist dessen Sitemap die gültige; danach die von WordPress.
+	$sitemap = ( defined( 'WPSEO_VERSION' ) && ! ( function_exists( 'ab_seo_vorschau' ) && ab_seo_vorschau() ) ) ? '/sitemap_index.xml' : '/wp-sitemap.xml';
+	$t .= 'Sitemap: ' . home_url( $sitemap ) . "\n";
 	$t .= '# Uebersicht fuer KI-Assistenten: ' . home_url( '/llms.txt' ) . "\n";
 	return $t;
 }
@@ -154,13 +156,12 @@ function ab_seo_robots_schreiben() {
 add_action(
 	'admin_init',
 	function () {
-		if ( get_option( 'ab_seo_robots_version' ) === AB_SEO_VERSION || ! current_user_can( 'manage_options' ) ) {
+		// Eigene Datei angleichen, sobald sich der Inhalt ändert (Plugin-Update, Yoast an/aus). Fremde Dateien bleiben unberührt.
+		if ( ! current_user_can( 'manage_options' ) || wp_doing_ajax() ) {
 			return;
 		}
 		if ( 'veraltet' === ab_seo_robots_stand() ) {
 			ab_seo_robots_schreiben();
-		} else {
-			update_option( 'ab_seo_robots_version', AB_SEO_VERSION, false );
 		}
 	}
 );

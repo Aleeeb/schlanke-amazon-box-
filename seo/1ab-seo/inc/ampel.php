@@ -304,7 +304,7 @@ function ab_seo_ampel_pruefen() {
 		$a                = ab_seo_ampel_inhalt_analysieren( $s->post_content );
 		$hand_t           = trim( (string) get_post_meta( $s->ID, '_ab_seo_titel', true ) );
 		$hand_b           = trim( (string) get_post_meta( $s->ID, '_ab_seo_beschr', true ) );
-		$a['titel']       = '' !== $hand_t ? $hand_t : wp_strip_all_tags( get_the_title( $s ) ) . ' – ' . $name;
+		$a['titel']       = '' !== $hand_t ? $hand_t : wp_strip_all_tags( get_the_title( $s ) ) . ' ' . ab_seo_trenner() . ' ' . $name;
 		$a['beschr']      = '' !== $hand_b ? $hand_b : ( '' !== trim( (string) $s->post_excerpt ) ? ab_seo_ampel_text( $s->post_excerpt ) : $a['erster'] );
 		$a['eigene']      = '' !== $hand_b || '' !== trim( (string) $s->post_excerpt );
 		$a['s']           = array( wp_strip_all_tags( get_the_title( $s ) ), get_permalink( $s ) );

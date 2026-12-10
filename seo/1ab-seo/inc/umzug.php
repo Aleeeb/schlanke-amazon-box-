@@ -257,8 +257,7 @@ function ab_seo_umzug_bild_id( $id, $url ) {
  */
 function ab_seo_umzug_auto_titel( $post ) {
 	// Nach der Übernahme gilt Yoasts Trennzeichen (Option ab_seo_trenner), sonst das Standard-Trennzeichen.
-	$sep = trim( (string) get_option( 'ab_seo_trenner', '' ) );
-	$sep = '' !== $sep ? $sep : ( ab_seo_umzug_yoast_daten() ? ab_seo_umzug_trenner() : apply_filters( 'document_title_separator', '–' ) );
+	$sep = function_exists( 'ab_seo_trenner' ) ? ab_seo_trenner() : ab_seo_umzug_trenner();
 	return trim( wp_strip_all_tags( get_the_title( $post ) ) . ' ' . $sep . ' ' . get_bloginfo( 'name' ) );
 }
 
@@ -1003,6 +1002,13 @@ function ab_seo_umzug_seite() {
 	echo '</form>';
 	if ( ! ab_seo_profil_ist_rattenhilfe() && ! get_option( 'ab_seo_profil_fertig' ) ) {
 		echo '<div class="notice notice-warning inline" style="max-width:860px"><p><strong>Vor dem Abschalten von Yoast:</strong> Im Reiter <a href="' . esc_url( admin_url( 'admin.php?page=ab-seo&tab=profil' ) ) . '">Profil</a> Autor, Unterstützung, Naturschutz und Fußzeile für diese Seite eintragen und speichern. Übernehmen kann man schon jetzt, das ändert an der Seite nichts.</p></div>';
+	}
+	if ( function_exists( 'ab_seo_robots_hinweis' ) ) {
+		echo '<h2>robots.txt</h2>';
+		ab_seo_robots_hinweis();
+		if ( 'aktuell' === ab_seo_robots_stand() ) {
+			echo '<p>Die robots.txt im Hauptordner stammt von 1AB SEO und ist aktuell.</p>';
+		}
 	}
 	if ( defined( 'WPSEO_VERSION' ) ) {
 		echo '<h2>Vorschau ohne Yoast</h2><p style="max-width:860px">Zeigt die Seite so, wie sie mit 1AB SEO statt Yoast aussehen würde: Titel, Beschreibungen, Schema, Autorenbox, Schlusskarte, Kommentarformular. <strong>Nur in diesem Browser</strong>, für 4 Stunden; Besucher sehen weiter Yoast. Unten links steht dann ein grünes Schild.</p><form method="post">';

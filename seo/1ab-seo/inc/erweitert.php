@@ -20,8 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 add_filter(
 	'document_title_separator',
 	function ( $sep ) {
-		$eigen = trim( (string) get_option( 'ab_seo_trenner', '' ) );
-		return ( '' !== $eigen && ! ab_seo_fremdes_seo() ) ? $eigen : $sep;
+		return ab_seo_fremdes_seo() ? $sep : ab_seo_trenner();
 	},
 	999 // Spät, damit Theme oder andere Plugins das eigene Trennzeichen nicht überschreiben.
 );

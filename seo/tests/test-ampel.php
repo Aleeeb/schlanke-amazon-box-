@@ -7,6 +7,7 @@ function add_filter( ...$a ) {}
 function wp_strip_all_tags( $s ) { return strip_tags( $s ); }
 function wp_parse_url( $u, $c = -1 ) { return parse_url( $u, $c ); }
 function home_url( $p = '/' ) { return 'https://www.beispiel.test' . $p; }
+if ( ! function_exists( 'ab_seo_trenner' ) ) { function ab_seo_trenner() { return '–'; } }
 function get_option( $k, $d = false ) { return $k === 'blog_public' ? 1 : ( $k === 'permalink_structure' ? '/%postname%/' : $d ); }
 function get_post_meta( $i, $k, $s = false ) { return $GLOBALS['meta'][$i][$k] ?? ''; }
 function get_the_title( $p ) { return $p->post_title; }
