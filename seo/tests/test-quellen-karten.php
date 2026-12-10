@@ -91,5 +91,11 @@ pruefe( 'Inhalt ohne Karten bleibt unverändert', '<p>Nichts.</p>' === ab_seo_ka
 $fremd = '<a class="ab-karte" href="/artikel/unbekannt/"><span>X</span></a>';
 pruefe( 'unbekanntes Ziel bleibt stehen', $fremd === ab_seo_karten_auffrischen( $fremd ) );
 
+echo "\nQuellen-Marken\n";
+$h2 = ab_seo_fussnoten( '<p>T [S1]</p><h2 id="quellen">Q</h2><p id="quelle-s1">[S1] <strong>X</strong>, mehr in [S2].</p><p id="quelle-s2">[S2] <strong>Y</strong></p>' );
+pruefe( 'Format quelle-sN: [S1] wird [1]', false !== strpos( $h2, '<p id="quelle-s1">[1] <strong>X</strong>' ) );
+pruefe( 'Verweis [S2] in der Quellenliste wird Sprunglink', false !== strpos( $h2, '<a href="#quelle-s2" class="ab-fn__link">[2]</a>' ) );
+pruefe( 'kein [S…] mehr sichtbar', ! preg_match( '~\[S\d+\]~', $h2 ) );
+
 echo $fehler ? "\n$fehler Prüfung(en) fehlgeschlagen\n" : "\nAlle Prüfungen bestanden\n";
 exit( $fehler ? 1 : 0 );

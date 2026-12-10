@@ -438,6 +438,16 @@ function ab_seo_fussnoten( $inhalt ) {
 		},
 		$liste
 	);
+	// Quellen im Format <p id="quelle-sN">[SN] …: Marke als Nummer zeigen.
+	$liste = preg_replace( '~(<p[^>]*id="quelle-s(\d+)"[^>]*>)\[S\2\]~', '$1[$2]', $liste );
+	// Verweise innerhalb der Quellenliste ([S2]) als Sprung zur Quelle.
+	$liste = preg_replace_callback(
+		'~\[S(\d+)\]~',
+		function ( $z ) {
+			return '<a href="#quelle-s' . (int) $z[1] . '" class="ab-fn__link">[' . (int) $z[1] . ']</a>';
+		},
+		$liste
+	);
 	return $text . $liste;
 }
 add_filter( 'the_content', 'ab_seo_fussnoten', 15 );
