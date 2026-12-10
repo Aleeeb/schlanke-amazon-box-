@@ -315,6 +315,15 @@ add_action(
 			}
 			return $html;
 		}
+		/*
+		 * Themes wie Neve fragen nach function_exists( 'yoast_breadcrumb' ) direkt
+		 * WPSEO_Options::get( 'breadcrumbs-enable' ) ab, ohne zu prüfen, ob es die Klasse gibt.
+		 * Ohne Yoast wäre das ein Fehler 500 auf allen Seiten mit Seitentitel. Der Ersatz liest
+		 * die von Yoast gespeicherten Einstellungen (bleiben beim Deaktivieren erhalten).
+		 */
+		if ( ! class_exists( 'WPSEO_Options' ) ) {
+			require_once __DIR__ . '/wpseo-options-ersatz.php';
+		}
 	},
 	99
 );
