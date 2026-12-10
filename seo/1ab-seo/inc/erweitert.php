@@ -23,7 +23,7 @@ add_filter(
 		$eigen = trim( (string) get_option( 'ab_seo_trenner', '' ) );
 		return ( '' !== $eigen && ! ab_seo_fremdes_seo() ) ? $eigen : $sep;
 	},
-	20
+	999 // Spät, damit Theme oder andere Plugins das eigene Trennzeichen nicht überschreiben.
 );
 
 /**
@@ -148,6 +148,10 @@ add_action(
 	function () {
 		if ( ab_seo_fremdes_seo() ) {
 			return;
+		}
+		// Startseite mit Beitragsliste: WordPress gibt dort selbst keine Canonical-Adresse aus (Yoast schon).
+		if ( is_front_page() && is_home() ) {
+			echo '<link rel="canonical" href="' . esc_url( is_paged() ? get_pagenum_link( (int) get_query_var( 'paged' ) ) : home_url( '/' ) ) . '" />' . "\n";
 		}
 		if ( is_category() || is_tag() || is_tax() ) {
 			$c = trim( (string) get_term_meta( get_queried_object_id(), '_ab_seo_canonical', true ) );
