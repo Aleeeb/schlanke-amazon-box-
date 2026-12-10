@@ -267,20 +267,20 @@ add_filter(
 	'comment_form_defaults',
 	function ( $d ) {
 		$de = ab_seo_ist_deutsch();
-		$d['title_reply']          = ab_seo_tx( array( 'de' => 'Deine Erfahrung oder Frage', 'en' => 'Your experience or question', 'es' => 'Tu experiencia o tu pregunta', 'fr' => 'Ton expérience ou ta question' ) );
+		$d['title_reply']          = ab_seo_tx( array( 'de' => 'Deine Erfahrung oder Frage', 'en' => 'Your experience or question', 'es' => 'Tu experiencia o tu pregunta', 'fr' => 'Votre expérience ou votre question' ) );
 		$d['title_reply_to']       = ab_seo_tx( array( 'de' => 'Antworten an %s', 'en' => 'Reply to %s', 'es' => 'Responder a %s', 'fr' => 'Répondre à %s' ) );
 		$d['label_submit']         = ab_seo_tx( array( 'de' => 'Kommentar senden', 'en' => 'Send comment', 'es' => 'Enviar comentario', 'fr' => 'Envoyer le commentaire' ) );
 		$d['comment_notes_before'] = '<p class="ab-kommentar-hinweis">' . esc_html( ab_seo_tx( array(
 			'de' => 'Schön, dass du mitdenkst. Bitte bleib freundlich und sachlich – Tipps zu Gift und Gewalt veröffentliche ich nicht. Nur der Kommentar ist Pflicht, alles andere ist freiwillig.',
 			'en' => 'Thanks for joining in. Please stay kind and factual – tips involving poison or violence will not be published. Only the comment is required, everything else is optional.',
 			'es' => 'Gracias por participar. Por favor, sé amable y objetivo: no publico consejos con veneno ni violencia. Solo el comentario es obligatorio, todo lo demás es voluntario.',
-			'fr' => 'Merci de participer. Reste aimable et factuel, s’il te plaît : je ne publie pas de conseils avec du poison ou de la violence. Seul le commentaire est obligatoire, tout le reste est facultatif.',
+			'fr' => 'Merci de participer. Restez aimable et factuel, s’il vous plaît : je ne publie pas de conseils avec du poison ou de la violence. Seul le commentaire est obligatoire, tout le reste est facultatif.',
 		) ) ) . '</p>';
 		$d['class_submit']         = 'submit ab-btn ab-btn--primaer';
 		$ph = ab_seo_profil_ist_rattenhilfe()
 			? ab_seo_tx( array( 'de' => 'Was beschäftigt dich? Wie leben deine Tiere oder Nachbarn mit Ratten und Mäusen?', 'en' => 'What is on your mind? How do you live with rats and mice?' ) )
-			: ab_seo_tx( array( 'de' => 'Was beschäftigt dich? Erzähl gern von deinen Erfahrungen.', 'en' => 'What is on your mind? Feel free to share your experience.', 'es' => '¿Qué te preocupa? Cuéntanos tu experiencia.', 'fr' => 'Qu’est-ce qui te préoccupe ? Raconte-nous ton expérience.' ) );
-		$d['comment_field']        = '<p class="comment-form-comment"><label for="comment">' . esc_html( ab_seo_tx( array( 'de' => 'Dein Kommentar', 'en' => 'Your comment', 'es' => 'Tu comentario', 'fr' => 'Ton commentaire' ) ) ) . '</label><textarea id="comment" name="comment" cols="45" rows="6" maxlength="65525" required placeholder="' . esc_attr( $ph ) . '"></textarea></p>';
+			: ab_seo_tx( array( 'de' => 'Was beschäftigt dich? Erzähl gern von deinen Erfahrungen.', 'en' => 'What is on your mind? Feel free to share your experience.', 'es' => '¿Qué te preocupa? Cuéntanos tu experiencia.', 'fr' => 'Qu’est-ce qui vous préoccupe ? Racontez-nous votre expérience.' ) );
+		$d['comment_field']        = '<p class="comment-form-comment"><label for="comment">' . esc_html( ab_seo_tx( array( 'de' => 'Dein Kommentar', 'en' => 'Your comment', 'es' => 'Tu comentario', 'fr' => 'Votre commentaire' ) ) ) . '</label><textarea id="comment" name="comment" cols="45" rows="6" maxlength="65525" required placeholder="' . esc_attr( $ph ) . '"></textarea></p>';
 		return $d;
 	}
 );
@@ -348,8 +348,8 @@ add_filter(
 	function ( $feld ) {
 		$url  = ab_seo_datenschutz_url();
 		$satz = array();
-		$satz[] = ab_seo_tx( array( 'de' => 'Du kannst deinen Kommentar ohne Name, E-Mail-Adresse und Webseite absenden – diese Angaben sind freiwillig.', 'en' => 'You can send your comment without name, email address and website – these details are optional.', 'es' => 'Puedes enviar tu comentario sin nombre, correo electrónico ni sitio web: estos datos son voluntarios.', 'fr' => 'Tu peux envoyer ton commentaire sans nom, adresse e-mail ni site web : ces informations sont facultatives.' ) );
-		$satz[] = ab_seo_tx( array( 'de' => 'Gespeichert werden dein Kommentar, Zeitpunkt und IP-Adresse sowie das, was du freiwillig einträgst.', 'en' => 'We store your comment, the time and your IP address, plus anything you enter voluntarily.', 'es' => 'Se guardan tu comentario, la fecha y hora y tu dirección IP, además de lo que indiques voluntariamente.', 'fr' => 'Sont enregistrés ton commentaire, la date et l’heure, ton adresse IP ainsi que ce que tu indiques volontairement.' ) );
+		$satz[] = ab_seo_tx( array( 'de' => 'Du kannst deinen Kommentar ohne Name, E-Mail-Adresse und Webseite absenden – diese Angaben sind freiwillig.', 'en' => 'You can send your comment without name, email address and website – these details are optional.', 'es' => 'Puedes enviar tu comentario sin nombre, correo electrónico ni sitio web: estos datos son voluntarios.', 'fr' => 'Vous pouvez envoyer votre commentaire sans nom, adresse e-mail ni site web : ces informations sont facultatives.' ) );
+		$satz[] = ab_seo_tx( array( 'de' => 'Gespeichert werden dein Kommentar, Zeitpunkt und IP-Adresse sowie das, was du freiwillig einträgst.', 'en' => 'We store your comment, the time and your IP address, plus anything you enter voluntarily.', 'es' => 'Se guardan tu comentario, la fecha y hora y tu dirección IP, además de lo que indiques voluntariamente.', 'fr' => 'Sont enregistrés votre commentaire, la date et l’heure, votre adresse IP ainsi que ce que vous indiquez volontairement.' ) );
 		$satz[] = ab_seo_tx( array( 'de' => 'Kommentar, Name und Webseite sind öffentlich sichtbar, die E-Mail-Adresse nie.', 'en' => 'Comment, name and website are public, the email address never.', 'es' => 'El comentario, el nombre y el sitio web son públicos; el correo electrónico, nunca.', 'fr' => 'Le commentaire, le nom et le site web sont publics, l’adresse e-mail jamais.' ) );
 		if ( get_option( 'comment_moderation' ) ) {
 			$satz[] = ab_seo_tx( array( 'de' => 'Kommentare werden vor der Veröffentlichung geprüft.', 'en' => 'Comments are checked before they are published.', 'es' => 'Los comentarios se revisan antes de publicarse.', 'fr' => 'Les commentaires sont vérifiés avant d’être publiés.' ) );
@@ -360,9 +360,9 @@ add_filter(
 			$satz[] = ab_seo_tx( array( 'de' => 'Der Spamschutz prüft jeden Kommentar auf dem eigenen Server, ohne externe Dienste.', 'en' => 'The spam filter checks every comment on our own server, without outside services.', 'es' => 'El filtro antispam revisa cada comentario en el propio servidor, sin servicios externos.', 'fr' => 'Le filtre anti-spam vérifie chaque commentaire sur notre propre serveur, sans service externe.' ) );
 		}
 		$satz[] = get_option( 'show_avatars' )
-			? ab_seo_tx( array( 'de' => 'Wenn du eine E-Mail-Adresse angibst, wird daraus eine verschlüsselte Zeichenfolge an Gravatar geschickt, um ein Profilbild zu zeigen.', 'en' => 'If you enter an email address, a hashed string made from it is sent to Gravatar to show a profile picture.', 'es' => 'Si indicas un correo electrónico, se envía a Gravatar una cadena cifrada generada a partir de él para mostrar una foto de perfil.', 'fr' => 'Si tu indiques une adresse e-mail, une chaîne chiffrée créée à partir de celle-ci est envoyée à Gravatar pour afficher une photo de profil.' ) )
+			? ab_seo_tx( array( 'de' => 'Wenn du eine E-Mail-Adresse angibst, wird daraus eine verschlüsselte Zeichenfolge an Gravatar geschickt, um ein Profilbild zu zeigen.', 'en' => 'If you enter an email address, a hashed string made from it is sent to Gravatar to show a profile picture.', 'es' => 'Si indicas un correo electrónico, se envía a Gravatar una cadena cifrada generada a partir de él para mostrar una foto de perfil.', 'fr' => 'Si vous indiquez une adresse e-mail, une chaîne chiffrée créée à partir de celle-ci est envoyée à Gravatar pour afficher une photo de profil.' ) )
 			: ab_seo_tx( array( 'de' => 'Es werden keine Profilbilder von Gravatar geladen und keine Cookies gesetzt.', 'en' => 'No Gravatar pictures are loaded and no cookies are set.', 'es' => 'No se cargan fotos de perfil de Gravatar ni se instalan cookies.', 'fr' => 'Aucune photo de profil Gravatar n’est chargée et aucun cookie n’est déposé.' ) );
-		$satz[] = ab_seo_tx( array( 'de' => 'Du kannst jederzeit verlangen, dass dein Kommentar gelöscht wird.', 'en' => 'You can ask for your comment to be deleted at any time.', 'es' => 'Puedes pedir en cualquier momento que se borre tu comentario.', 'fr' => 'Tu peux demander à tout moment la suppression de ton commentaire.' ) );
+		$satz[] = ab_seo_tx( array( 'de' => 'Du kannst jederzeit verlangen, dass dein Kommentar gelöscht wird.', 'en' => 'You can ask for your comment to be deleted at any time.', 'es' => 'Puedes pedir en cualquier momento que se borre tu comentario.', 'fr' => 'Vous pouvez demander à tout moment la suppression de votre commentaire.' ) );
 		$z_a  = ab_seo_tx( array( 'de' => 'Datenschutz', 'en' => 'Privacy', 'es' => 'Privacidad', 'fr' => 'Confidentialité' ) );
 		$z_b  = ab_seo_tx( array( 'de' => 'Datenschutzerklärung', 'en' => 'Privacy policy', 'es' => 'Política de privacidad', 'fr' => 'Politique de confidentialité' ) );
 		$mehr = ab_seo_tx( array( 'de' => 'Mehr dazu in der', 'en' => 'More in the', 'es' => 'Más información en la', 'fr' => 'Plus d’informations dans la' ) );
