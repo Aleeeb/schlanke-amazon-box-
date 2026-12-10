@@ -95,6 +95,20 @@ function ab_seo_beschreibung( $post = null ) {
 		if ( '' !== trim( wp_strip_all_tags( $t ) ) ) {
 			return ab_seo_kuerzen( $t, 170 );
 		}
+		// Ohne eigene Beschreibung: eigener Satz je Kategorie statt der (doppelten) Startseiten-Beschreibung (ab 0.14.2).
+		$name = single_term_title( '', false );
+		return sprintf(
+			ab_seo_tx(
+				array(
+					'de' => 'Alle Artikel zum Thema „%1$s“ auf %2$s.',
+					'en' => 'All articles about “%1$s” on %2$s.',
+					'es' => 'Todos los artículos sobre «%1$s» en %2$s.',
+					'fr' => 'Tous les articles sur le thème « %1$s » sur %2$s.',
+				)
+			),
+			$name,
+			$p['name']
+		);
 	}
 	return $p['beschreibung'];
 }

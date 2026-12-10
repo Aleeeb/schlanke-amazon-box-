@@ -154,6 +154,11 @@ add_action(
 		}
 		if ( is_category() || is_tag() || is_tax() ) {
 			$c = trim( (string) get_term_meta( get_queried_object_id(), '_ab_seo_canonical', true ) );
+			if ( '' === $c ) {
+				// Eigene Adresse der Kategorie (ab 0.14.2), bei Folgeseiten mit Seitenzahl.
+				$c = is_paged() ? get_pagenum_link( (int) get_query_var( 'paged' ) ) : get_term_link( get_queried_object() );
+				$c = is_wp_error( $c ) ? '' : $c;
+			}
 			if ( '' !== $c ) {
 				echo '<link rel="canonical" href="' . esc_url( $c ) . '" />' . "\n";
 			}
