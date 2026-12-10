@@ -40,6 +40,32 @@ add_action(
 );
 
 /**
+ * Kurztext einer Karte: SEO-Beschreibung, sonst Auszug, sonst erster Absatz,
+ * und erst ganz zuletzt das alte Feld rh_description.
+ *
+ * @param int $id Seiten-ID.
+ * @return string
+ */
+function ab_seo_karte_kurztext( $id ) {
+	$quellen = array(
+		(string) get_post_meta( $id, '_ab_seo_beschr', true ),
+		(string) get_the_excerpt( $id ),
+	);
+	$inhalt = get_post_field( 'post_content', $id );
+	if ( $inhalt && preg_match( '~<p[^>]*>(.*?)</p>~s', (string) $inhalt, $m ) ) {
+		$quellen[] = $m[1];
+	}
+	$quellen[] = (string) get_post_meta( $id, 'rh_description', true );
+	foreach ( $quellen as $quelle ) {
+		$text = trim( wp_strip_all_tags( $quelle ) );
+		if ( '' !== $text ) {
+			return wp_trim_words( $text, 22, '…' );
+		}
+	}
+	return '';
+}
+
+/**
  * Karte für einen Artikel: Bild, Titel, Kurztext.
  *
  * @param int $id Seiten-ID.
@@ -47,11 +73,7 @@ add_action(
  */
 function ab_seo_karte( $id ) {
 	$bild = get_the_post_thumbnail( $id, 'medium', array( 'loading' => 'lazy', 'decoding' => 'async', 'class' => 'ab-karte__bild' ) );
-	$kurz = get_post_meta( $id, 'rh_description', true );
-	if ( ! $kurz ) {
-		$kurz = get_the_excerpt( $id );
-	}
-	$kurz = wp_trim_words( wp_strip_all_tags( (string) $kurz ), 22, '…' );
+	$kurz = ab_seo_karte_kurztext( $id );
 	$mehr = ab_seo_tx( array( 'de' => 'Weiterlesen', 'en' => 'Read more', 'es' => 'Seguir leyendo', 'fr' => 'Lire la suite' ) );
 	return '<a class="ab-karte" href="' . esc_url( get_permalink( $id ) ) . '">'
 		. ( $bild ? '<span class="ab-karte__medium">' . $bild . '</span>' : '' )
@@ -59,6 +81,28 @@ function ab_seo_karte( $id ) {
 		. ( $kurz ? '<span class="ab-karte__kurz">' . esc_html( $kurz ) . '</span>' : '' )
 		. '<span class="ab-karte__mehr">' . esc_html( $mehr ) . ' →</span></span></a>';
 }
+
+/**
+ * Fest im Text stehende Karten werden beim Anzeigen frisch aus dem Ziel-Artikel
+ * gebaut, damit Titel, Bild und Kurztext nicht veralten.
+ *
+ * @param string $inhalt Inhalt.
+ * @return string
+ */
+function ab_seo_karten_auffrischen( $inhalt ) {
+	if ( ! is_singular() || ! in_the_loop() || ! is_main_query() || false === strpos( $inhalt, 'ab-karte' ) ) {
+		return $inhalt;
+	}
+	return preg_replace_callback(
+		'~<a class="ab-karte"[^>]*href="([^"]+)"[^>]*>.*?</a>~s',
+		function ( $m ) {
+			$id = url_to_postid( 0 === strpos( $m[1], 'http' ) ? $m[1] : home_url( $m[1] ) );
+			return $id ? ab_seo_karte( $id ) : $m[0];
+		},
+		$inhalt
+	);
+}
+add_filter( 'the_content', 'ab_seo_karten_auffrischen', 19 );
 
 /**
  * Wandelt die Liste unter „Weiterführende Artikel“ in Karten um.
@@ -329,6 +373,34 @@ add_filter(
 );
 
 /**
+ * Macht nackte Internetadressen anklickbar – aber nur dort, wo sie wirklich als
+ * Text stehen. Adressen innerhalb von Tags (etwa in href="…") und innerhalb
+ * bereits vorhandener Links bleiben unangetastet, sonst erscheint der Link-Code
+ * sichtbar im Artikel.
+ *
+ * @param string $html Ausschnitt mit möglichen Adressen.
+ * @return string
+ */
+function ab_seo_adressen_verlinken( $html ) {
+	$teile = preg_split( '~(<a\b[^>]*>.*?</a>|<[^>]+>)~is', (string) $html, -1, PREG_SPLIT_DELIM_CAPTURE );
+	$raus  = '';
+	foreach ( $teile as $i => $teil ) {
+		if ( 1 === $i % 2 ) {
+			$raus .= $teil;
+			continue;
+		}
+		$raus .= preg_replace_callback(
+			'~(https?://[^\s<]+?)([.,;)]*)(?=\s|$|\s–\s)~',
+			function ( $u ) {
+				return '<a href="' . esc_url( $u[1] ) . '" rel="noopener" target="_blank">' . esc_html( $u[1] ) . '</a>' . $u[2];
+			},
+			$teil
+		);
+	}
+	return $raus;
+}
+
+/**
  * Quellenangaben wie in wissenschaftlichen Texten: [S1] im Text wird zu einer kleinen verlinkten Hochzahl,
  * die Quellenliste bekommt Nummern, Sprungmarken und anklickbare Adressen.
  *
@@ -361,13 +433,7 @@ function ab_seo_fussnoten( $inhalt ) {
 		'~<p>\[S(\d+)\]:\s*(.*?)</p>~s',
 		function ( $m ) {
 			$n    = (int) $m[1];
-			$txt  = preg_replace_callback(
-				'~(https?://[^\s<]+?)([.,;)]*)(?=\s|<|$| – )~',
-				function ( $u ) {
-					return '<a href="' . esc_url( $u[1] ) . '" rel="noopener" target="_blank">' . esc_html( $u[1] ) . '</a>' . $u[2];
-				},
-				$m[2]
-			);
+			$txt  = ab_seo_adressen_verlinken( $m[2] );
 			return '<p class="ab-quelle" id="quelle-s' . $n . '"><span class="ab-quelle__nr">' . $n . '</span><span class="ab-quelle__text">' . $txt . ' <a class="ab-quelle__zurueck" href="#top" aria-label="' . esc_attr( ab_seo_tx( array( 'de' => 'Zurück zum Text', 'en' => 'Back to the text', 'es' => 'Volver al texto', 'fr' => 'Retour au texte' ) ) ) . '" onclick="history.back();return false;">↩</a></span></p>';
 		},
 		$liste
