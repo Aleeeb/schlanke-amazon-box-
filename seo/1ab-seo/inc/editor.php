@@ -314,6 +314,7 @@ add_action(
 		$namen  = array( 'seo' => 'SEO', 'lesen' => 'Lesbarkeit', 'links' => 'Links', 'kannibal' => 'Kannibalisierung', 'geo' => 'GEO (KI-Suche)' );
 		$html   = $kb_rot ? '<div style="border-left:4px solid #c0392b;background:#fcf0ef;padding:8px 12px;margin-bottom:10px"><strong>Warnung Kannibalisierung:</strong> Ein anderer Artikel hat dasselbe Haupt-Keyword. Siehe Abschnitt „Kannibalisierung“ unten.</div>' : '';
 		$html  .= '<p><strong>Gesamtwertung: ' . (int) $er['wertung'] . ' von 100</strong> <span class="description">(' . (int) $er['zahl']['gruen'] . ' grün, ' . (int) $er['zahl']['gelb'] . ' gelb, ' . (int) $er['zahl']['rot'] . ' rot. Eine Schreibhilfe, Google bewertet das nicht.)</span></p>';
+		$html  .= '<details open style="margin-bottom:8px"><summary style="cursor:pointer;font-weight:600">Keyword-Ampel</summary><div style="margin-top:6px">' . ab_seo_ku_tabelle( ab_seo_pr_kw_ampel( $titel, $besch, $inhalt, $kw, $syn, $zusatz ) ) . '</div></details>';
 		foreach ( $namen as $g_k => $g_n ) {
 			$z = array_filter(
 				$er['punkte'],

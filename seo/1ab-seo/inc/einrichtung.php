@@ -327,6 +327,7 @@ function ab_seo_reiter( $aktiv ) {
 		'profil'        => 'Profil',
 		'ampel'         => 'SEO-Ampel und GEO-Check',
 		'links'         => 'Interne Links',
+		'keywords'      => 'Keyword-Übersicht',
 		'kannibal'      => 'Kannibalisierung',
 	);
 	if ( function_exists( 'ab_seo_umzug_yoast_daten' ) && ab_seo_umzug_yoast_daten() ) {
@@ -352,6 +353,8 @@ function ab_seo_haupt() {
 		ab_seo_profil_seite();
 	} elseif ( 'umzug' === $tab && function_exists( 'ab_seo_umzug_seite' ) ) {
 		ab_seo_umzug_seite();
+	} elseif ( 'keywords' === $tab && function_exists( 'ab_seo_ku_seite' ) ) {
+		ab_seo_ku_seite();
 	} elseif ( 'links' === $tab && function_exists( 'ab_seo_links_seite' ) ) {
 		ab_seo_links_seite();
 	} else {

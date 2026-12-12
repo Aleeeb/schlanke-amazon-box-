@@ -121,6 +121,109 @@ function ab_seo_pr_punkt( $gruppe, $farbe, $text ) {
 }
 
 /**
+ * Keyword-Ampel: je ein Eintrag für das Haupt-Keyword und jedes weitere Keyword.
+ *
+ * Haupt-Keyword: grün = im Text, im SEO-Titel und in einer Überschrift oder im ersten Absatz; gelb = im Text, aber Titel oder Überschrift fehlen; rot = kommt im Text nicht vor.
+ * Weiteres Keyword: muss nicht den ganzen Artikel prägen. Grün = in einer Überschrift, im Titel oder in der Beschreibung, oder mindestens 2x im Text; gelb = nur 1x im Text; rot = fehlt.
+ *
+ * @param string   $titel  SEO-Titel (oder automatischer Titel).
+ * @param string   $beschr Beschreibung.
+ * @param string   $html   Inhalt (HTML).
+ * @param string   $kw     Haupt-Keyword.
+ * @param string[] $syn    Synonyme des Haupt-Keywords.
+ * @param string[] $zusatz Zeilen „Keyword: Synonym, Synonym“.
+ * @return array[] Liste mit name, art (haupt|weitere), n, wo (Liste), farbe, text.
+ */
+function ab_seo_pr_kw_ampel( $titel, $beschr, $html, $kw, $syn, $zusatz ) {
+	$text = ab_seo_pr_text( $html );
+	$ueb  = array();
+	if ( preg_match_all( '~<h([2-4])\b[^>]*>(.*?)</h\1>~is', (string) $html, $m ) ) {
+		foreach ( $m[2] as $x ) {
+			$ueb[] = ab_seo_pr_text( $x );
+		}
+	}
+	$erster = '';
+	if ( preg_match_all( '~<p\b[^>]*>(.*?)</p>~is', (string) $html, $m ) ) {
+		foreach ( $m[1] as $x ) {
+			$t = ab_seo_pr_text( $x );
+			if ( mb_strlen( $t ) >= 40 ) {
+				$erster = $t;
+				break;
+			}
+		}
+	}
+	$zeilen = array();
+	$kw     = trim( (string) $kw );
+	if ( '' !== $kw ) {
+		$zeilen[] = array( 'haupt', $kw, array_values( array_filter( array_merge( array( $kw ), array_map( 'trim', (array) $syn ) ) ) ) );
+	}
+	foreach ( (array) $zusatz as $z ) {
+		$z = trim( (string) $z );
+		if ( '' === $z ) {
+			continue;
+		}
+		$teile = explode( ':', $z, 2 );
+		$name  = trim( $teile[0] );
+		$f     = array_values( array_filter( array_merge( array( $name ), isset( $teile[1] ) ? array_map( 'trim', explode( ',', $teile[1] ) ) : array() ) ) );
+		if ( $f ) {
+			$zeilen[] = array( 'weitere', $name, $f );
+		}
+	}
+	$aus = array();
+	foreach ( $zeilen as $zl ) {
+		list( $art, $name, $f ) = $zl;
+		$n    = ab_seo_pr_zaehlen( $text, $f );
+		$wo   = array();
+		$i_t  = ab_seo_pr_zaehlen( $titel, $f ) > 0;
+		$i_b  = ab_seo_pr_zaehlen( $beschr, $f ) > 0;
+		$i_u  = false;
+		foreach ( $ueb as $u ) {
+			if ( ab_seo_pr_zaehlen( $u, $f ) ) {
+				$i_u = true;
+				break;
+			}
+		}
+		$i_e = '' !== $erster && ab_seo_pr_zaehlen( $erster, $f ) > 0;
+		if ( $i_t ) {
+			$wo[] = 'Titel';
+		}
+		if ( $i_b ) {
+			$wo[] = 'Beschreibung';
+		}
+		if ( $i_u ) {
+			$wo[] = 'Überschrift';
+		}
+		if ( $i_e ) {
+			$wo[] = 'erster Absatz';
+		}
+		if ( 'haupt' === $art ) {
+			if ( 0 === $n ) {
+				$farbe = 'rot';
+			} elseif ( $i_t && ( $i_u || $i_e ) ) {
+				$farbe = 'gruen';
+			} else {
+				$farbe = 'gelb';
+			}
+		} elseif ( 0 === $n ) {
+			$farbe = 'rot';
+		} elseif ( $i_u || $i_t || $i_b || $n >= 2 ) {
+			$farbe = 'gruen';
+		} else {
+			$farbe = 'gelb';
+		}
+		$aus[] = array(
+			'name'  => $name,
+			'art'   => $art,
+			'n'     => $n,
+			'wo'    => $wo,
+			'farbe' => $farbe,
+			'text'  => 0 === $n ? 'kommt im Text nicht vor.' : $n . 'x im Text' . ( $wo ? ', auch in: ' . implode( ', ', $wo ) . '.' : '.' ),
+		);
+	}
+	return $aus;
+}
+
+/**
  * Ganze Prüfung.
  *
  * Eingabe: titel (SEO-Titel, leer = auto), titel_auto, beschr, slug, inhalt, kw, syn (Liste), zusatz (Liste von Zeilen „Keyword: Synonym, Synonym“),
@@ -247,34 +350,11 @@ function ab_seo_pruefung( $a ) {
 			$p[] = ab_seo_pr_punkt( 'seo', 'gruen', 'Kein anderer Artikel nutzt dieses Haupt-Keyword.' );
 		}
 	}
-	// Weitere Keywords: je ein kurzer Check.
-	foreach ( (array) $a['zusatz'] as $z ) {
-		$z = trim( $z );
-		if ( '' === $z ) {
-			continue;
+	// Weitere Keywords: je ein kurzer Check (Regeln siehe ab_seo_pr_kw_ampel).
+	foreach ( ab_seo_pr_kw_ampel( $titel, $beschr, $html, $kw, $a['syn'], $a['zusatz'] ) as $k ) {
+		if ( 'weitere' === $k['art'] ) {
+			$p[] = ab_seo_pr_punkt( 'seo', $k['farbe'], 'Weiteres Keyword „' . $k['name'] . '“: ' . $k['text'] );
 		}
-		$teile = explode( ':', $z, 2 );
-		$name  = trim( $teile[0] );
-		$f     = array_values( array_filter( array_merge( array( $name ), isset( $teile[1] ) ? array_map( 'trim', explode( ',', $teile[1] ) ) : array() ) ) );
-		if ( ! $f ) {
-			continue;
-		}
-		$n   = ab_seo_pr_zaehlen( $text, $f );
-		$wo  = array();
-		if ( ab_seo_pr_zaehlen( $titel, $f ) ) {
-			$wo[] = 'Titel';
-		}
-		if ( ab_seo_pr_zaehlen( $beschr, $f ) ) {
-			$wo[] = 'Beschreibung';
-		}
-		foreach ( $ueb as $u ) {
-			if ( ab_seo_pr_zaehlen( $u, $f ) ) {
-				$wo[] = 'Zwischenüberschrift';
-				break;
-			}
-		}
-		$farbe = 0 === $n ? 'rot' : ( $wo ? 'gruen' : 'gelb' );
-		$p[]   = ab_seo_pr_punkt( 'seo', $farbe, 'Weiteres Keyword „' . $name . '“: ' . ( 0 === $n ? 'kommt im Text nicht vor.' : $n . 'x im Text' . ( $wo ? ', auch in: ' . implode( ', ', $wo ) . '.' : ', aber nicht in Titel, Beschreibung oder Überschrift.' ) ) );
 	}
 
 	// ---- Links und Bilder.
