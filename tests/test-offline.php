@@ -1659,7 +1659,7 @@ $GLOBALS['opt']['sab_tags'] = "de=de-21\nco.uk=uk-21";
 [$e1x, $e1n] = SAB::seitenlinks_ergaenzen('<p><a href="https://www.amazon.de/" class="b">Amazon</a> <a href="https://www.amazon.co.uk/product-reviews/B0ABCDEFGH" rel="nofollow">Rezensionen</a> <a href="https://www.amazon.de/dp/B0ABCDEFGH">Produkt</a> <a href="https://www.amazon.de/?tag=de-21" rel="sponsored nofollow noopener">ok</a></p>');
 ok($e1n === 2 && strpos($e1x, 'href="https://www.amazon.de/?tag=de-21" class="b" rel="sponsored nofollow noopener"') !== false && strpos($e1x, 'product-reviews/B0ABCDEFGH?tag=uk-21" rel="nofollow sponsored noopener"') !== false && strpos($e1x, '/dp/B0ABCDEFGH">Produkt') !== false, 'Startseiten- und Rezensionslinks: Tag je Land und rel ergänzt, Produktlink unberührt (' . $e1x . ')');
 $rz = $GLOBALS['sc']['amz_rezension'](['asin' => 'B0ABCDEFGH', 'land' => 'co.uk'], 'Rezensionen ansehen');
-ok(strpos($rz, 'amazon.co.uk/product-reviews/B0ABCDEFGH?tag=uk-21') !== false && strpos($rz, 'sponsored') !== false, 'Baustein [amz_rezension]');
+ok(strpos($rz, 'amazon.co.uk/dp/B0ABCDEFGH?tag=uk-21#customerReviews') !== false && strpos($rz, 'sponsored') !== false, 'Baustein [amz_rezension] (seit 0.92.99: Sprungmarke #customerReviews auf der Produktseite, /product-reviews/ verlangt bei Amazon die Anmeldung)');
 unset($GLOBALS['opt']['sab_tags']);
 // 0.89.39: Knopf „Jetzt tauschen“ direkt unter dem Bild jedes Vorschlags
 ok(preg_match('#sab_einzeln" value="\' \. esc_attr\(\$alt\) \. \'" onclick="this\.closest#', file_get_contents(dirname(__DIR__) . '/1ab-affiliate-help.php')) === 1, 'Austausch: Tausch-Knopf unter dem Bild jeder Karte');
@@ -2395,6 +2395,10 @@ $cases = [
 ];
 foreach ($cases as $nm => $cc) {
     SAB::$umbau_abw = []; SAB::$paare_log = []; [$o2, $n2] = SAB::paare_zu_einzelkarten($cc);
+    if ($nm === 'WordPress-Spalten') {   // seit 0.92.99 („Zweierkarte, echter Umbau“): Paar in einer WordPress-Spalte wird an Ort und Stelle zur Karte, die Spalten bleiben
+        ok($n2 === 1 && strpos($o2, 'wp-block-columns') !== false && strpos($o2, '[amz_karte asin="B0SPAL0002" land="es" titel="Mein Titel"') !== false && substr_count($o2, 'wp-block-column"') === 2, 'Spalten: WordPress-Spalten: Paar wird in der Spalte zur Karte, Spalten bleiben (seit 0.92.99)');
+        continue;
+    }
     ok($n2 === 0 && $o2 === $cc && SAB::$umbau_abw, 'Spalten: ' . $nm . ' bleibt unverändert und wird als Problemfall gemeldet');
 }
 SAB::$umbau_abw = []; SAB::$paare_log = []; [$o3, $n3] = SAB::paare_zu_einzelkarten($cases['Tabelle'] . $paar('B0SPAL0006'));
@@ -2523,7 +2527,7 @@ ok($rr !== null && substr_count($rr, '[amz_karte ') === 2 && substr_count($rr, '
 $rfremd = str_replace('asin="B0REZ00002"]Rezensionen', 'asin="B0REZ00001"]Rezensionen', $rt);
 ok(SAB::tabelle_zu_karten_platzhalter($rfremd) === null, 'Rezensionslink eines anderen Produkts: Tabelle bleibt');
 $rh = SAB::sc_karten([], '[amz_karte asin="B0REZ00001" land="de" rez="1" rez_text="Rezensionen"][amz_karte asin="B0REZ00002" land="de"]');
-ok(substr_count($rh, 'product-reviews/B0REZ00001') === 1 && substr_count($rh, 'sab-karte-rez') === 1 && strpos($rh, 'product-reviews/B0REZ00002') === false, 'Karte mit rez=1 zeigt Rezensions-Link, ohne rez keinen');
+ok(preg_match_all('#/dp/B0REZ00001[^"\']*\#customerReviews#', $rh) === 1 && substr_count($rh, 'sab-karte-rez') === 1 && !preg_match('#/dp/B0REZ00002[^"\']*\#customerReviews#', $rh), 'Karte mit rez=1 zeigt Rezensions-Link (#customerReviews, seit 0.92.99), ohne rez keinen');
 // ---- 0.92.97: dasselbe Produkt steht kurz danach noch einmal ----
 unset($GLOBALS['opt']['sab_paar_ohne_titel'], $GLOBALS['opt']['sab_paar_titel'], $GLOBALS['opt']['sab_umbau_ok'], $GLOBALS['opt']['sab_paar_wahl']);
 $blk = fn($t) => '<hr /><p style="text-align: center;"><strong>' . $t . '</strong></p><p style="text-align: center;">[amz_bild asin="B00OCCJ00I" land="de" breite="360"][/amz_bild]</p><p style="text-align: center;">Klick auf das Bild leitet zum [amz_link asin="B00OCCJ00I" land="de"]Angebot bei Amazon[/amz_link].</p>';
