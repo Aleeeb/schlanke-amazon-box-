@@ -89,7 +89,7 @@ function tierhilfe_video_skript() {
 		return;
 	}
 	wp_enqueue_script(
-		'tierhilfe-video',
+		'tierhilfe-youtube',
 		get_template_directory_uri() . '/js/th-youtube.js',
 		array(),
 		tierhilfe_version(),
