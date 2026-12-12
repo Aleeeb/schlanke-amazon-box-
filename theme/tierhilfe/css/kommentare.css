@@ -1,0 +1,16 @@
+/* Tierhilfe – Baustein kommentare.css: Kommentarliste und Kommentarformular (nur Beiträge/Seiten mit Kommentaren oder offenem Formular).
+   Geladen von inc/bausteine.php nur, wenn der Baustein auf der Seite vorkommt. Übersicht: DESIGN.md, Abschnitt 5. */
+
+.reply a,.comment-reply-link{display:inline-flex;align-items:center;min-height:var(--th-tipp)}
+.th-kommentare{margin-top:calc(var(--th-abstand) * 2);max-width:var(--th-lesebreite)}
+.th-kommentarliste, .th-kommentarliste .children{list-style:none;margin:0;padding:0}
+.th-kommentarliste .children{padding-left:clamp(.75rem, 4vw, 2rem)}
+.th-kommentarliste .comment-body{margin-bottom:1rem;padding:1rem 1.2rem;background:var(--th-flaeche);border-radius:var(--th-radius)}
+.comment-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .7rem;margin-bottom:.5rem;font-size:.88em}
+.comment-meta .avatar{float:left;margin-right:.7rem;border-radius:50%}
+.comment-metadata a{color:var(--th-text-leise);text-decoration:none}
+.comment-author .says{display:none}
+.reply a, .comment-reply-link{font-weight:600;font-size:.9em}
+.comment-form label{display:block;margin-bottom:.3rem;font-weight:600}
+.comment-form-cookies-consent input{width:1.4rem;height:1.4rem;vertical-align:middle}
+.comment-form-cookies-consent label{display:inline;font-weight:400}

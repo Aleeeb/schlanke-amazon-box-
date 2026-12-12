@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!-- Tierhilfe – Regeln für den Code-Check (WordPress-Coding-Standards mit Sicherheitsteil, PHP 7.4 bis 8.4).
+     Aufruf im Repo: phpcs mit standard=theme/pruefung/phpcs.xml auf theme/tierhilfe -->
+<ruleset name="Tierhilfe">
+	<arg name="extensions" value="php"/>
+	<rule ref="WordPress"/>
+	<rule ref="PHPCompatibilityWP"/>
+	<config name="testVersion" value="7.4-8.4"/>
+	<config name="minimum_wp_version" value="6.5"/>
+	<rule ref="WordPress.WP.I18n">
+		<properties><property name="text_domain" type="array"><element value="tierhilfe"/></property></properties>
+	</rule>
+	<!-- Sprachdateien müssen so heißen, wie WordPress sie sucht (de_DE.l10n.php). -->
+	<rule ref="WordPress.Files.FileName.NotHyphenatedLowercase"><exclude-pattern>*/languages/*</exclude-pattern></rule>
+</ruleset>

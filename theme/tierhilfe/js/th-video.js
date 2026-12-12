@@ -1,0 +1,48 @@
+/* Tierhilfe – Hero-Video, bis 3 zufällig (inc/hero.php); auf Wunsch ein anderes Video im Fuß (footer.php) */
+(function(){
+var h=document.querySelector('.th-hero[data-th-video]'),f=document.querySelector('.th-fuss[data-th-fuss-video]'),
+q=h||f&&f.dataset.thVideos&&f,n=navigator.connection||{},d=q&&q.dataset;
+if(!q||n.saveData||/2g|3g/.test(n.effectiveType)||innerWidth<+d.thVideoAb||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+addEventListener('load',function(){
+if(performance.now()>2500)return; /* Seite lud langsam (auch iPhone ohne Netzangabe): kein Video */
+setTimeout(function(){
+var l=(d.thVideos||'').split(' '),i=0,z,w=d.thWebm,
+film=function(ort,kl,quellen,knopfKl,box){
+var v=document.createElement('video'),p=document.createElement('button'),an=0,s,e1=box&&'thFussEinmal' in d,da=0,
+los=function(j){j&&(!e1||da&&!v.ended)?v.play().catch(function(){}):v.pause()},
+zeig=function(){p.setAttribute('aria-pressed',!an);p.setAttribute('aria-label',an?d.thPause:d.thAbspielen)};
+v.className=kl;
+v.muted=v.playsInline=!0;v.loop=v.autoplay=!e1;
+'muted playsinline aria-hidden'.split(' ').forEach(function(a){v.setAttribute(a,a>'b'?'':'true')});
+quellen.forEach(function(q){if(q[1]){s=document.createElement('source');s.type='video/'+q[0];s.src=q[1];v.append(s)}});
+v.onplaying=function(){ort.classList.add('ist-video')};
+if(box){v.preload='auto';v.onloadeddata=v.onplaying}
+p.type='button';p.className=knopfKl;
+p.onclick=function(x){an=!an;if(x&&an&&e1){da=1;v.play().catch(function(){})}else los(an);zeig()};
+/* nur einmal: am Ende bleibt das letzte Bild stehen, der Knopf spielt es noch einmal ab */
+v.onended=function(){an=0;zeig()};
+if(e1){v.onpause=function(){ort.classList.add('ist-still')};v.onplay=function(){ort.classList.remove('ist-still')}}
+p.onclick();(box||ort).prepend(v);ort.append(p);
+new IntersectionObserver(function(e){da=e[0].isIntersecting;if(an)los(da)},e1?{rootMargin:'0px 0px -20% 0px'}:{}).observe(ort);
+};
+if(!h)i=-1; /* Seite ohne Video-Kopf: nur der Fuß */
+else{
+if(l[1]){
+if(d.thFest)i=0;else{i=Math.random()*l.length|0;
+try{z=localStorage;if(i==z['th-hv'])i=(i+1)%l.length;z['th-hv']=i}catch(e){}}
+if(i)w='';
+d.thVideoNr=i+1;
+}
+film(h,'th-hero__video',[['webm',w],['mp4',l[i]||d.thVideo]],'th-hero__pause');
+}
+/* Fuß: eines der anderen Videos, lädt rechtzeitig vor dem Fuß und zeigt schon das erste Bild, ohne Umspringen */
+if(f&&l[1]){
+var rest=!h&&d.thFest?[l[1]]:l.filter(function(u,k){return k!=i}),u=rest[Math.random()*rest.length|0],
+b=new IntersectionObserver(function(e){if(e[0].isIntersecting){b.disconnect();
+var box=document.createElement('div');box.className='th-fuss__film';f.prepend(box);
+film(f,'th-fuss__video',[['mp4',u]],'th-hero__pause th-fuss__pause',box);
+}},{rootMargin:(h?2000:600)+'px 0px'});
+b.observe(f);
+}
+},300)});
+}());

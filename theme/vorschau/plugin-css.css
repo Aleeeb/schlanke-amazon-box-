@@ -1,0 +1,113 @@
+/* Nur für die statische Vorschau: Kopie des CSS, das die Plugins im Frontend selbst ausgeben
+   (1AB Affiliate Help 0.93.4: KARTEN_CSS und KARTE_CSS; Mini-Statistik 0.55.4 Weiterlesen/Popup).
+   Nicht Teil des Themes. Stand 30.11.2026. */
+/* sab */
+.sab-produkt{margin:1.4em 0;--sab-akzent:#ffa41c;--sab-akzent-dunkel:#fa8900}
+.sab-link{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;max-width:560px;margin:0 auto;padding:18px;border:1px solid #e3e6e6;border-radius:12px;text-decoration:none!important;color:inherit;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.06);transition:box-shadow .15s,transform .15s}
+.sab-link:hover{box-shadow:0 6px 18px rgba(0,0,0,.12);transform:translateY(-1px)}
+.sab-bildbox{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:100%;max-width:150px}
+.sab-bildbox img{max-width:100%;max-height:150px;width:auto;height:auto;object-fit:contain}
+.sab-info{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;min-width:0;flex:1}
+.sab-name{font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.sab-preis{font-size:1.3em;font-weight:700;color:#b12704}
+.sab-preis small{font-size:.6em;font-weight:400;color:#666}
+.sab-text{display:inline-block;padding:.6em 1.3em;border:1px solid #e08a00;border-radius:999px;background:var(--sab-akzent);color:#111;font-weight:600;line-height:1.2;transition:background .15s}
+.sab-link:hover .sab-text{background:var(--sab-akzent-dunkel)}
+.sab-fav{position:absolute;top:-10px;left:14px;padding:2px 10px;border-radius:999px;background:#2e7d32;color:#fff;font-size:.78em;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+@media(min-width:560px){.sab-link{flex-direction:row;text-align:left;gap:22px}
+.sab-bildbox{width:170px}
+.sab-info{align-items:flex-start;text-align:left}
+}
+.sab-hinweis{color:#666}
+.sab-vortitel{text-align:center;font-weight:600;font-size:1.08em;line-height:1.35;color:#2d3b2d;margin:1.6em 0 .5em}
+.sab-karte{position:relative}
+.sab-kr{position:absolute;top:8px;left:8px;z-index:3;min-width:34px;height:34px;padding:0 3px;box-sizing:border-box;border-radius:999px;display:flex;align-items:center;justify-content:center;font:700 10px/1 system-ui,sans-serif;color:#fff;background:#8a8f8a;box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:help}
+.sab-kr-gr{background:#2e8b57}
+.sab-kr-y{background:#d4a017}
+.sab-kr-r{background:#c0392b}
+.sab-kr-n{position:absolute;top:45px;left:6px;z-index:3;padding:1px 5px;border-radius:6px;background:rgba(255,255,255,.92);color:#444;font:600 10px/1.3 system-ui,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.15);white-space:nowrap;pointer-events:none}
+.sab-karte.sab-karte-einzel{max-width:680px;margin:1em auto;border:0;border-radius:0;box-shadow:none;background:transparent;padding:6px 16px 8px;gap:10px}
+.sab-karte-einzel a.sab-bild{gap:12px}
+.sab-karte-einzel .sab-karte-cta{margin-top:2px;gap:8px 14px}
+.sab-karte-einzel .sab-bild img{border-radius:10px;background:transparent;mix-blend-mode:multiply}
+.sab-karte-einzel .sab-karte-titel{display:block;-webkit-line-clamp:unset;font-size:1.1em;font-weight:700;margin:0 0 2px;color:#1a1a1a}
+.sab-karte-einzel .sab-bild img{height:300px!important}
+.sab-karte-cta{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:.88em;line-height:1.35;color:#555;text-align:center;align-self:center;width:100%}
+.sab-karte-cta-l{display:inline-flex;align-items:center;justify-content:center;padding:.55em 1.1em;min-height:40px;box-sizing:border-box;border:1px solid #0f3d2e;border-radius:999px;background:#0f3d2e;color:#fff!important;font-weight:600;font-size:1.05em;text-decoration:none!important;white-space:nowrap}
+.sab-karte-cta-l:after{content:" \2192";white-space:pre}
+.sab-karten{display:grid;gap:10px;margin:1.2em 0;align-items:stretch}
+.sab-karte{display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px 16px 22px;border:1px solid #eceeea;border-radius:14px;background:#fff;text-align:center;min-width:0}
+.sab-karte .sab-bild{display:block;width:100%}
+.sab-karte .sab-bild img{display:block;width:100%;height:220px!important;max-height:none;object-fit:contain;margin:0 auto}
+.sab-karte-titel{font-size:.9em;line-height:1.3;color:#333;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}
+.sab-karte-btn{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;box-sizing:border-box;padding:.55em .4em;min-height:40px;border:1px solid #0f3d2e;border-radius:999px;background:#0f3d2e;color:#fff!important;font-size:.92em;font-weight:600;text-decoration:none!important}
+.sab-karte-btn:after{content:" \2192"}
+.sab-karte-btn:hover{background:#17533f}
+.sab-karte-ebay{font-size:.8em;color:#666!important}
+.sab-karte a.sab-bild{display:flex;flex:1 1 auto;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;text-decoration:none!important;color:inherit}
+span.sab-karte-btn{display:flex;margin-top:auto}
+.sab-karte>.sab-karte-btn{margin-top:auto}
+@media(max-width:599px){.sab-etikett{position:static;align-self:center;margin:0 0 2px}
+.sab-karte.sab-karte-einzel{padding:6px 8px 10px;gap:10px}
+.sab-karte .sab-bild img{height:160px!important}
+.sab-karte-einzel .sab-bild img{height:230px!important}
+.sab-karte{padding:14px 10px 16px}
+.sab-karte-btn{font-size:.8em;padding:.55em .5em;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
+}
+@media(min-width:600px){.sab-karte-einzel .sab-karte-cta{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:10px 14px}
+.sab-karte{padding:14px;gap:10px}
+.sab-karte-titel{font-size:.95em}
+}
+@media(max-width:320px){.sab-karten{grid-template-columns:1fr!important}
+}
+.sab-etikett{position:absolute;top:8px;right:8px;z-index:2;background:#e8590c;color:#fff;font:700 12px/1 system-ui,sans-serif;letter-spacing:.02em;padding:6px 10px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.18);pointer-events:none}
+.sab-karten[style*="repeat(1,"]{max-width:300px;margin-left:auto;margin-right:auto}
+.sab-karten.sab-karten-einzel,.sab-karten[style*="repeat(1,"]:has(.sab-karte-einzel){max-width:none!important}
+.sab-karte.sab-karte-einzel{width:100%;box-sizing:border-box}
+.sab-karte-einzel .sab-karte-titel{text-align:center}
+.sab-karte-einzel .sab-karte-cta{width:100%}
+.sab-karten:has(.sab-karte-ebay) .sab-karte:not(:has(.sab-karte-ebay))::after{content:"\00a0";display:block;font-size:.8em}
+
+/* ab1wl */
+.ab1wl{margin:2.5em 0;clear:both}
+.ab1wl h2{font-size:1.3em;margin:0 0 .8em}
+.ab1wl ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;box-sizing:border-box;max-width:100%}
+.ab1wl li{margin:0;padding:0;min-width:0;max-width:100%}
+.ab1wl,.ab1wl *{box-sizing:border-box}
+.ab1wl li[hidden]{display:none}
+.ab1wl a{display:block;text-decoration:none;color:inherit;border:1px solid rgba(0,0,0,.1);border-radius:12px;overflow:hidden;background:#fff;height:100%;transition:box-shadow .2s,transform .2s}
+.ab1wl a:hover,.ab1wl a:focus{box-shadow:0 6px 18px rgba(0,0,0,.12);transform:translateY(-2px)}
+.ab1wl img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
+.ab1wl.ab1wl-t img{display:none}
+.ab1wl span{display:block;padding:10px 12px;font-weight:600;line-height:1.3}
+.ab1wl.ab1wl{container-type:inline-size}
+@container (max-width:859px){.ab1wl.ab1wl ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.ab1wl.ab1wl span{hyphens:manual;word-break:normal;overflow-wrap:break-word}
+@container (max-width:480px){.ab1wl.ab1wl span{font-size:14px;line-height:1.25;padding:8px 9px;hyphens:auto}
+}
+.ab1wl.ab1wl li{min-width:0}
+.ab1wl.ab1wl,.ab1wl.ab1wl *{box-sizing:border-box}
+.ab1wl-tz{margin:1.5em 0;padding:12px 16px;background:#f4f8f2;border-left:4px solid #6a9a5b;border-radius:6px}
+@media(prefers-reduced-motion:reduce){.ab1wl a{transition:none}
+}
+
+/* ab1p */
+#ab1p{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(20,30,20,.55);opacity:0;transition:opacity .25s}
+#ab1p.an{opacity:1}
+#ab1p[hidden]{display:none}
+.ab1p-box{position:relative;max-width:460px;width:100%;background:#fff;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:22px 22px 16px;transform:translateY(12px);transition:transform .25s}
+#ab1p.an .ab1p-box{transform:none}
+.ab1p-h{font-size:1.25em;font-weight:700;margin:0 28px 12px 0;color:#2d4a26}
+.ab1p-x{position:absolute;top:8px;right:10px;border:0;background:none;font-size:28px;line-height:1;cursor:pointer;color:#666;padding:4px 8px}
+.ab1p-karte{display:block;text-decoration:none;color:inherit;border-radius:12px;overflow:hidden;border:1px solid rgba(0,0,0,.1)}
+.ab1p-karte img{display:block;width:100%;height:auto;aspect-ratio:8/5;object-fit:cover}
+.ab1p-t{display:block;padding:12px 14px 4px;font-weight:700;font-size:1.05em;line-height:1.3}
+.ab1p-k{display:block;padding:0 14px 14px;color:#2f7d32;font-weight:600}
+.ab1p-liste{list-style:none;margin:0;padding:0}
+.ab1p-liste li{margin:0;border-top:1px solid rgba(0,0,0,.08)}
+.ab1p-liste li:first-child{border-top:0}
+.ab1p-liste a{display:block;padding:12px 4px;font-weight:600;text-decoration:none;color:#2f7d32}
+.ab1p-n{display:block;margin-top:12px;font-size:.8em;color:#777;text-align:center}
+@media(prefers-reduced-motion:reduce){#ab1p,.ab1p-box{transition:none}
+}

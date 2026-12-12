@@ -1,0 +1,19 @@
+/* Tierhilfe – Baustein karten.css: Kartenraster für Blog, Archive, Suche, 404 und die Theme-Startseite.
+   Geladen von inc/bausteine.php nur, wenn der Baustein auf der Seite vorkommt. Übersicht: DESIGN.md, Abschnitt 5. */
+
+.th-karten{display:grid;grid-template-columns:repeat(auto-fill, minmax(min(100%, 16rem), 1fr));gap:var(--th-abstand)}
+.th-karte{position:relative;display:flex;flex-direction:column;overflow:hidden;background:var(--th-flaeche);border-radius:var(--th-radius);transition:box-shadow var(--th-uebergang), transform var(--th-uebergang)}
+.th-karte:hover, .th-karte:focus-within{box-shadow:var(--th-schatten);transform:translateY(-2px)}
+.th-karte__bild img{display:block;width:100%;aspect-ratio:3 / 2;object-fit:cover}
+.th-karte__text{padding:1rem 1.15rem 1.25rem}
+.th-karte__titel{margin:0 0 .4rem;font-size:1.15rem;line-height:1.3}
+.th-karte__link{color:var(--th-text);text-decoration:none}
+.th-karte__link::after{content:"";position:absolute;inset:0}
+.th-karte__link:hover{color:var(--th-leit)}
+.th-karte__auszug{margin:0;font-size:.92em;color:var(--th-text-leise)}
+.th-archiv-liste .th-karten{grid-template-columns:minmax(0, 1fr)}
+@media (min-width: 600px){.th-archiv-liste .th-karte{flex-direction:row} .th-archiv-liste .th-karte__bild{flex:0 0 13rem} .th-archiv-liste .th-karte__bild img{height:100%}}
+.th-listenkopf{margin-bottom:calc(var(--th-abstand) * 1.2)}
+.th-listenkopf__text{color:var(--th-text-leise);max-width:var(--th-lesebreite)}
+.th-leer{padding-block:1rem 3rem}
+.th-leer .th-suche{max-width:30rem;margin-bottom:1.5rem}

@@ -1,0 +1,17 @@
+/* Tierhilfe – Baustein kopf.css: Desktop-Kopfzeile. Menüpunkt und Aufklapp-Pfeil als eine Fläche, Such-Knopf kreisrund.
+   Immer geladen (inc/bausteine.php). Übersicht: DESIGN.md, Abschnitt 9. */
+
+@media (min-width: 1100px) {
+	.th-menue > li.menu-item-has-children{border-radius:var(--th-radius-klein)}
+	.th-menue > li.menu-item-has-children:hover,.th-menue > li.menu-item-has-children:focus-within,.th-menue > li.menu-item-has-children.ist-offen,.th-menue > li.menu-item-has-children.current-menu-item,.th-menue > li.menu-item-has-children.current-menu-ancestor{background:var(--th-leit-hell)}
+	.th-menue > li.menu-item-has-children > a,.th-menue > li.menu-item-has-children > .th-unter-knopf{background:transparent}
+	.th-menue > li.menu-item-has-children:hover > a,.th-menue > li.menu-item-has-children:hover > .th-unter-knopf{color:var(--th-leit)}
+
+	/* Zugeklappt ein Kreis (44 x 44 px), beim Zeigen oder Tippen klappt das Feld auf wie bisher. */
+	.th-kopf__suche{width:var(--th-tipp)}
+	.th-kopf__suche .th-suche{width:var(--th-tipp);height:var(--th-tipp);border:0;box-shadow:inset 0 0 0 2px var(--th-linie)}
+	.th-kopf__suche .th-suche__feld{width:0;min-height:0;height:100%;padding-block:0}
+	.th-kopf__suche .th-suche__knopf{flex:none;width:var(--th-tipp);min-width:var(--th-tipp);height:var(--th-tipp);padding:0;border-radius:50%}
+	.th-kopf__suche .th-suche:hover,.th-kopf__suche .th-suche:focus-within{width:14rem}
+	.th-kopf__suche .th-suche:hover .th-suche__feld,.th-kopf__suche .th-suche:focus-within .th-suche__feld{width:auto}
+}

@@ -1,0 +1,14 @@
+/* Tierhilfe – Baustein sm.css: Seitenfarben-Blöcke sm-* (Grundgestalt, damit das alte Zusätzliche CSS wegfallen kann).
+   Geladen von inc/bausteine.php nur, wenn der Baustein auf der Seite vorkommt. Übersicht: DESIGN.md, Abschnitt 5. */
+
+.sm-pbtns a{display:inline-flex;align-items:center;justify-content:center;min-height:var(--th-tipp);min-width:var(--th-tipp)}
+.sm-box{margin:2em 0;padding:1.25rem;background:var(--th-flaeche);border-radius:var(--th-radius)}
+.sm-kicker{display:inline-block;margin:0 0 .7rem;padding:.1rem .75rem;border-radius:999px;background:var(--th-akzent);color:var(--th-akzent-text);font-size:.8rem;font-weight:700;text-transform:uppercase}
+.sm-prods{display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 13rem), 1fr));gap:var(--th-abstand)}
+.sm-prod{display:flex;flex-direction:column;align-items:center;gap:.5rem;padding:1rem;background:var(--th-hintergrund);border-radius:var(--th-radius-klein);text-align:center}
+.sm-pimg img{max-height:200px;width:auto}
+.sm-ptitle{margin:0;font-weight:600}
+.sm-pbtns{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem .8rem;margin:0}
+.sm-btn{padding:0 1.2rem;border-radius:999px;background:var(--th-leit);color:var(--th-leit-text) !important;font-weight:600;text-decoration:none}
+.sm-hint{margin:.9rem 0 0;font-size:.85em;color:var(--th-text-leise)}
+.sm-world{max-width:100%;overflow:hidden}

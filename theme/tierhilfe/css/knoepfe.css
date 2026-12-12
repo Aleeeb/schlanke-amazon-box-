@@ -1,0 +1,24 @@
+/* Tierhilfe – Baustein knoepfe.css: einheitlich schöne Knöpfe (runde Form, weicher Schatten, leichtes Anheben, Pfeil rückt vor, deutlicher Tastatur-Fokus).
+   Gilt für die Knöpfe im Hinweis-Widget (uh-btn), die Produktknöpfe (sab-karte-btn) und die Theme-Knöpfe (th-knopf). Farben der Produktknöpfe bleiben, wie das Plugin sie testet.
+   Geladen von inc/bausteine.php nach den anderen Bausteinen, sobald einer dieser Knöpfe vorkommen kann. Übersicht: DESIGN.md, Abschnitt 9. */
+
+.uh-box a.uh-btn,.sab-karte-btn,.th-knopf{--k-schatten:0 1px 0 rgb(255 255 255 / .22) inset,0 2px 4px rgb(20 40 30 / .16),0 10px 18px -8px rgb(20 40 30 / .5);box-shadow:var(--k-schatten);transition:transform var(--th-uebergang),box-shadow var(--th-uebergang),filter var(--th-uebergang),background var(--th-uebergang),color var(--th-uebergang)}
+.uh-box a.uh-btn:hover,.sab-karte-btn:hover,.th-knopf:hover{transform:translateY(-2px);filter:brightness(1.07);box-shadow:0 1px 0 rgb(255 255 255 / .25) inset,0 4px 8px rgb(20 40 30 / .18),0 14px 22px -8px rgb(20 40 30 / .55)}
+.uh-box a.uh-btn:active,.sab-karte-btn:active,.th-knopf:active{transform:translateY(0);filter:none;box-shadow:0 1px 2px rgb(20 40 30 / .25)}
+.uh-box a.uh-btn:focus-visible,.sab-karte-btn:focus-visible,.th-knopf:focus-visible{outline:3px solid color-mix(in srgb,var(--th-akzent) 75%,#fff);outline-offset:2px}
+
+/* Hinweis-Widget: Hauptknopf mit sanftem Verlauf, zweiter Knopf als Umriss */
+.uh-box a.uh-btn{display:flex;align-items:center;justify-content:center;gap:.1em;min-height:var(--th-tipp);padding:11px 18px;background:linear-gradient(180deg,color-mix(in srgb,var(--uh-a) 86%,#fff),var(--uh-a));font-weight:650;letter-spacing:.01em}
+.uh-box a.uh-btn::after{content:"\2192";display:inline-block;margin-left:.45em;transition:transform var(--th-uebergang)}
+.uh-box a.uh-btn:hover::after{transform:translateX(4px)}
+.uh-box a.uh-btn:hover{background:linear-gradient(180deg,var(--uh-a),var(--uh-ah));border-color:var(--uh-ah)}
+.uh-box a.uh-btn-2{background:#fff;border-width:1.5px;box-shadow:0 1px 3px rgb(20 40 30 / .1)}
+.uh-box a.uh-btn-2:hover{background:var(--uh-tint);color:var(--uh-ah);border-color:var(--uh-ah);filter:none;box-shadow:0 8px 16px -8px rgb(20 40 30 / .4)}
+
+/* Produktknöpfe: Form und Bewegung, Farbe unverändert */
+.sab-karte-btn{font-weight:650;letter-spacing:.01em}
+
+/* Theme-Knöpfe (Kommentar senden, Suche u. a.) */
+.th-knopf{border-radius:999px}
+
+@media (prefers-reduced-motion:reduce){.uh-box a.uh-btn,.sab-karte-btn,.th-knopf,.uh-box a.uh-btn::after{transition:none}.uh-box a.uh-btn:hover,.sab-karte-btn:hover,.th-knopf:hover{transform:none}}

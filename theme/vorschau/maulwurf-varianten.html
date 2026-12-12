@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- Statische Vorschau des Themes Tierhilfe: die drei Farbvarianten für maulwurfhilfe.de nebeneinander.
+     Jede Spalte zeigt die echte Vorschau (index.html bzw. beitrag.html) mit dem jeweiligen Farbpaket. Nicht Teil des Themes. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vorschau Tierhilfe – Maulwurf: drei Farbvarianten</title>
+<style>
+	:root { --hg: #f6f4f0; --text: #1f2a24; }
+	* { box-sizing: border-box; }
+	body { margin: 0; padding: 24px 16px 40px; background: var(--hg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+	h1 { margin: 0 0 4px; font-size: 1.6rem; }
+	.hinweis { margin: 0 0 20px; max-width: 70ch; color: #545e58; }
+	.raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 20px; }
+	.variante { background: #fff; border-radius: 16px; padding: 14px; box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
+	.variante h2 { margin: 0 0 2px; font-size: 1.15rem; }
+	.variante p { margin: 0 0 10px; color: #545e58; font-size: .92rem; }
+	.farben { display: flex; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+	.farben li { flex: 1; height: 34px; border-radius: 8px; border: 1px solid rgb(0 0 0 / .08); font-size: .72rem; display: flex; align-items: flex-end; padding: 3px 5px; }
+	.rahmen { position: relative; width: 100%; aspect-ratio: 1366 / 1500; overflow: hidden; border-radius: 10px; border: 1px solid #e2dccf; margin-bottom: 10px; }
+	.rahmen iframe { position: absolute; top: 0; left: 0; width: 1366px; height: 1500px; border: 0; transform-origin: 0 0; }
+	.handy { aspect-ratio: 390 / 760; max-width: 220px; }
+	.handy iframe { width: 390px; height: 760px; }
+	a { color: #155a96; }
+</style>
+</head>
+<body>
+<h1>Maulwurfhilfe: drei Farbvarianten</h1>
+<p class="hinweis">Alle drei erfüllen WCAG AA (schwächstes Paar mindestens 5,8 : 1). Im Customizer unter Farben &gt; Farbpaket mit einem Klick wählbar und danach frei anpassbar.
+Einzeln ansehen: <a href="index.html#paket=maulwurf">Erdbraun</a>, <a href="index.html#paket=maulwurf_petrol">Petrol</a>, <a href="index.html#paket=maulwurf_schiefer">Schiefer</a>.</p>
+<div class="raster">
+	<section class="variante">
+		<h2>1 · Erdbraun</h2>
+		<p>Warm und erdig, nah am Tier. Akzent Klee-Grün.</p>
+		<ul class="farben"><li style="background:#6b4a2e;color:#fff">#6b4a2e</li><li style="background:#7bb662">#7bb662</li><li style="background:#f5eee5">#f5eee5</li><li style="background:#3a2818;color:#fff">#3a2818</li></ul>
+		<div class="rahmen"><iframe src="index.html#paket=maulwurf&amp;leiste=aus" title="Startseite Erdbraun" loading="lazy"></iframe></div>
+		<div class="rahmen handy"><iframe src="beitrag.html#paket=maulwurf&amp;leiste=aus" title="Beitrag am Handy Erdbraun" loading="lazy"></iframe></div>
+	</section>
+	<section class="variante">
+		<h2>2 · Petrol</h2>
+		<p>Modern und ruhig, tiefes Petrolgrün. Akzent Ocker.</p>
+		<ul class="farben"><li style="background:#17605a;color:#fff">#17605a</li><li style="background:#dda15e">#dda15e</li><li style="background:#edf3f1">#edf3f1</li><li style="background:#0f3a37;color:#fff">#0f3a37</li></ul>
+		<div class="rahmen"><iframe src="index.html#paket=maulwurf_petrol&amp;leiste=aus" title="Startseite Petrol" loading="lazy"></iframe></div>
+		<div class="rahmen handy"><iframe src="beitrag.html#paket=maulwurf_petrol&amp;leiste=aus" title="Beitrag am Handy Petrol" loading="lazy"></iframe></div>
+	</section>
+	<section class="variante">
+		<h2>3 · Schiefer</h2>
+		<p>Warmes Schiefergrau, sachlich und hell. Akzent Klee-Grün.</p>
+		<ul class="farben"><li style="background:#4f565d;color:#fff">#4f565d</li><li style="background:#7bb662">#7bb662</li><li style="background:#f1efeb">#f1efeb</li><li style="background:#2c3136;color:#fff">#2c3136</li></ul>
+		<div class="rahmen"><iframe src="index.html#paket=maulwurf_schiefer&amp;leiste=aus" title="Startseite Schiefer" loading="lazy"></iframe></div>
+		<div class="rahmen handy"><iframe src="beitrag.html#paket=maulwurf_schiefer&amp;leiste=aus" title="Beitrag am Handy Schiefer" loading="lazy"></iframe></div>
+	</section>
+</div>
+<script>
+/* Skaliert die Vorschau-Rahmen auf die Spaltenbreite. */
+(function () {
+	var passe = function () {
+		document.querySelectorAll('.rahmen').forEach(function (r) {
+			var f = r.querySelector('iframe');
+			f.style.transform = 'scale(' + (r.clientWidth / f.offsetWidth) + ')';
+		});
+	};
+	addEventListener('resize', passe);
+	passe();
+}());
+</script>
+</body>
+</html>

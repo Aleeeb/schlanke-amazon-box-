@@ -1,0 +1,5 @@
+/* Tierhilfe – Baustein fuss-wunsch.css: Schlusswunsch im Fuß (mittig, kursiv, volle Breite unter dem Fußmenü); die Copyright-Zeile rückt dahinter.
+   Geladen von inc/bausteine.php nur, wenn im Customizer (Footer) ein Schlusswunsch eingetragen ist. Übersicht: DESIGN.md, Abschnitt 9. */
+
+.th-fuss__wunsch{flex:1 0 100%;order:5;margin:.4rem 0;max-width:none;padding-inline:max(0px,calc((100% - 46rem) / 2));box-sizing:border-box;text-align:center;font-style:italic;font-size:1.02rem;line-height:1.6;opacity:.95}
+.th-fuss__copyright{order:6}

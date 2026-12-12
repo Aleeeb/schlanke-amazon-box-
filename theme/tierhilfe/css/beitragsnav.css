@@ -1,0 +1,12 @@
+/* Tierhilfe – Baustein beitragsnav.css: „Entrada anterior / siguiente“ unter dem Beitrag (th-weiter): zwei helle Karten mit Pfeilen.
+   Geladen von inc/bausteine.php auf Einzelseiten. Übersicht: DESIGN.md, Abschnitt 5. */
+
+.th-weiter{margin-top:calc(var(--th-abstand) * 2.2);padding-top:1.4rem;border-top:1px solid var(--th-linie)}
+.th-weiter .nav-links{display:grid;gap:12px}
+@media (min-width:700px){.th-weiter .nav-links{grid-template-columns:1fr 1fr}.th-weiter .nav-next{grid-column:2;text-align:right}}
+.th-weiter a{display:flex;flex-direction:column;gap:.25rem;height:100%;padding:.95rem 1.2rem 1rem;background:#fff;border:1px solid var(--th-linie);border-radius:14px;color:var(--th-text);font-weight:600;line-height:1.35;text-decoration:none;box-shadow:0 1px 2px rgb(31 42 36 / .05);transition:transform var(--th-uebergang),box-shadow var(--th-uebergang),border-color var(--th-uebergang)}
+.th-weiter a:hover,.th-weiter a:focus-visible{transform:translateY(-2px);border-color:var(--th-leit);box-shadow:var(--th-schatten)}
+.th-weiter__hinweis{display:block;font-size:.76rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--th-leit)}
+.nav-previous .th-weiter__hinweis::before{content:"← "}
+.nav-next .th-weiter__hinweis::after{content:" →"}
+@media (prefers-reduced-motion:reduce){.th-weiter a:hover,.th-weiter a:focus-visible{transform:none}}

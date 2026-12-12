@@ -1,0 +1,7 @@
+/* Tierhilfe – Baustein tabelle.css: Tabellen im Inhalt (nur wenn eine Tabelle vorkommt).
+   Geladen von inc/bausteine.php nur, wenn der Baustein auf der Seite vorkommt. Übersicht: DESIGN.md, Abschnitt 5. */
+
+.th-inhalt table,.wp-block-table table{width:100%;border-collapse:collapse;font-size:.95em}
+.wp-block-table,.th-inhalt > table{display:block;overflow-x:auto}
+.th-inhalt th,.th-inhalt td{padding:.55rem .75rem;border-bottom:1px solid var(--th-linie);text-align:left;vertical-align:top}
+.th-inhalt th{background:var(--th-flaeche)}

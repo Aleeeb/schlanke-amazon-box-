@@ -1,0 +1,52 @@
+/* Tierhilfe – Baustein verzeichnis.css: das vom Theme gebaute Inhaltsverzeichnis (inc/inhaltsverzeichnis.php), nach dem Vorbild von Wikipedia:
+   hellgraues Kästchen, zentrierter Titel mit [hide], hängende Nummern (umbrochene Zeilen beginnen unter dem Text), blaue Links; aufklappbar ohne Skript
+   (details). Dazu das Widget „Inhaltsverzeichnis“ in der Seitenleiste. Geladen von inc/bausteine.php auf Beiträgen und Seiten mit Verzeichnis oder bei aktivem Widget. */
+
+.th-toc{--toc-link:#0645ad;--toc-besucht:#54479b;display:table;max-width:100%;box-sizing:border-box;margin:0 0 1.6em;padding:.85rem 1.4rem 1rem 1.1rem;background:#f8f9fa;border:1px solid #c8ccd1;border-radius:8px;font-size:.93em;line-height:1.45}
+.th-toc__kopf{display:block;margin:0 0 .35rem;font-size:1.05em;font-weight:700;text-align:center;cursor:pointer;list-style:none}
+.th-toc__kopf::-webkit-details-marker{display:none}
+.th-toc__kopf:focus-visible{outline:2px solid var(--toc-link);outline-offset:3px;border-radius:2px}
+.th-toc__schalter{font-size:.84em;font-weight:400;color:var(--toc-link)}
+.th-toc__an,.th-toc details:not([open]) .th-toc__aus{display:none}
+.th-toc details:not([open]) .th-toc__an{display:inline}
+.th-toc details:not([open]) .th-toc__kopf{margin:0}
+.th-toc__liste{list-style:none;margin:0;padding:0}
+.th-toc__liste .th-toc__liste{padding-left:1.3rem}
+.th-toc__liste li{margin:0}
+.th-toc__liste a{display:block;padding:.18rem 0 .18rem 2em;text-indent:-2em;color:var(--toc-link);text-decoration:none}
+.th-toc__liste a:visited{color:var(--toc-besucht)}
+.th-toc__liste a:hover{text-decoration:underline}
+.th-toc__liste a:focus-visible{outline:2px solid var(--toc-link);outline-offset:1px;border-radius:2px}
+.th-toc__nr{display:inline-block;min-width:1.75em;text-indent:0;color:#202122}
+.th-inhalt :is(h2,h3,h4)[id]{scroll-margin-top:6rem}
+@media (pointer:coarse){.th-toc__liste a{padding-block:.5rem}}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+.th-toc-widget{--toc-link:var(--th-leit-dunkel);--toc-besucht:var(--th-leit-dunkel)}
+.th-seitenleiste .th-toc-widget .th-toc__liste li{border:0}
+.th-seitenleiste .th-toc-widget .th-toc__liste li>a{display:block;min-height:0;padding:.28rem 0 .28rem 2em;font-size:.92rem;color:var(--toc-link)}
+.th-seitenleiste .th-toc-widget .th-toc__liste li>a::after{content:none}
+.th-seitenleiste .th-toc-widget .th-toc__nr{color:var(--th-text-leise)}
+/* Lange Verzeichnisse: nicht höher als ein Fensterausschnitt, innen scrollbar; ab „toc_zu“ Einträgen zunächst zugeklappt. */
+.th-toc>details>.th-toc__liste{max-height:min(24rem,55vh);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:.6rem}
+.th-toc--lang{font-size:.9em}
+.th-toc--lang .th-toc__kopf{margin:0}
+.th-toc--lang details[open] .th-toc__kopf{margin-bottom:.35rem}
+/* beta.44: offen mit Hauptüberschriften, Unterpunkte per Pfeil (Option toc_klapp) */
+.th-toc--klapp{font-size:.9em}
+.th-toc--klapp>details>.th-toc__liste{max-height:none;overflow:visible}
+.th-toc--klapp li.th-hat-unter{position:relative}
+.th-toc--klapp li.th-hat-unter>a{padding-right:2.6rem}
+.th-toc__liste .th-toc__liste[hidden]{display:none}
+.th-toc__pfeil{position:absolute;right:0;top:0;width:36px;height:32px;display:flex;align-items:center;justify-content:center;margin:0;padding:0;min-height:0;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+.th-toc__pfeil:hover,.th-toc__pfeil:focus-visible{background:color-mix(in srgb,var(--th-leit) 14%,transparent)}
+.th-toc__pfeil::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.th-toc__pfeil[aria-expanded="true"]::before{transform:translateY(2px) rotate(225deg)}
+@media (pointer:coarse){.th-toc__pfeil{height:40px}}
+@media (max-width:600px){
+.th-toc.th-toc--klapp{display:block;padding:.8rem .5rem .9rem .75rem}
+.th-toc--klapp .th-toc__liste{padding:0}
+.th-toc--klapp .th-toc__liste .th-toc__liste{padding-left:1rem}
+.th-toc--klapp .th-toc__liste a{line-height:1.35}
+.th-toc--klapp li.th-hat-unter>a{padding-right:2.1rem}
+.th-toc--klapp .th-toc__pfeil{right:-3px;width:34px}
+}
