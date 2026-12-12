@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Speed & Care
  * Description: Schlankes Lazy Load für Bilder, Hintergrundbilder, Videos und Iframes (ersetzt a3 Lazy Load; YouTube-Klickvorschau ohne Datenabfrage vor dem Klick), Inline-CSS als Datei, Hauptbild vorladen, Bilder als WebP/AVIF (Reiter Bilder), Testmodus, Übersicht, Aufräumen, Auswertung mit Bilder-Check.
- * Version: 0.9.7
+ * Version: 0.10.0
  * Requires at least: 5.0
  * Requires PHP: 7.4
  * Author: 1AB
@@ -11,7 +11,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'ABSPEED_VER', '0.9.7' );
+define( 'ABSPEED_VER', '0.10.0' );
 define( 'ABSPEED_REPO', 'https://github.com/Aleeeb/schlanke-amazon-box-/' );
 define( 'ABSPEED_JSON', 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-1ab-speed.json' );
 
@@ -366,9 +366,10 @@ function abspeed_page() {
 	if ( ! current_user_can( 'manage_options' ) ) { return; }
 	$has_dash = function_exists( 'abdash_render' );
 	$tab = $has_dash ? 'dashboard' : 'settings';
-	if ( isset( $_GET['tab'] ) && in_array( $_GET['tab'], array( 'settings', 'images', 'report', 'updates', 'cleanup', 'warm' ), true ) ) { $tab = $_GET['tab']; }
+	if ( isset( $_GET['tab'] ) && in_array( $_GET['tab'], array( 'settings', 'images', 'report', 'updates', 'cleanup', 'warm', 'cost' ), true ) ) { $tab = $_GET['tab']; }
 	if ( $tab === 'cleanup' && ! function_exists( 'abdb_render' ) ) { $tab = 'settings'; }
 	if ( $tab === 'warm' && ! function_exists( 'abwarm_render' ) ) { $tab = 'settings'; }
+	if ( $tab === 'cost' && ! function_exists( 'abcost_render' ) ) { $tab = 'settings'; }
 	if ( $tab === 'images' && ! function_exists( 'abspeed_images_page' ) ) { $tab = 'settings'; }
 	if ( ! empty( $_GET['abspeed_update_now'] ) && check_admin_referer( 'abspeed_update_now' ) ) { abspeed_update_check( true ); }
 	if ( ! empty( $_POST['abspeed_install_now'] ) && check_admin_referer( 'abspeed_install_now' ) ) {
@@ -392,10 +393,11 @@ function abspeed_page() {
 	echo '<a class="nav-tab ' . ( $tab === 'updates' ? 'nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=abspeed&tab=updates' ) ) . '">Updates</a>';
 	if ( function_exists( 'abdb_render' ) ) { echo '<a class="nav-tab ' . ( $tab === 'cleanup' ? 'nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=abspeed&tab=cleanup' ) ) . '">Aufräumen</a>'; }
 	if ( function_exists( 'abwarm_render' ) ) { echo '<a class="nav-tab ' . ( $tab === 'warm' ? 'nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=abspeed&tab=warm' ) ) . '">Aufwärmen</a>'; }
+	if ( function_exists( 'abcost_render' ) ) { echo '<a class="nav-tab ' . ( $tab === 'cost' ? 'nav-tab-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=abspeed&tab=cost' ) ) . '">Rechenaufwand</a>'; }
 	echo '</h2>';
 	abspeed_update_box();
 	if ( defined( 'ABSPEED_OFF' ) && ABSPEED_OFF ) { echo '<div class="notice notice-warning"><p>Notaus aktiv (ABSPEED_OFF in wp-config.php). Das Plugin verändert nichts.</p></div>'; }
-	if ( $tab === 'dashboard' ) { abdash_render(); } elseif ( $tab === 'cleanup' ) { abdb_render(); } elseif ( $tab === 'warm' ) { abwarm_render(); } elseif ( $tab === 'images' ) { abspeed_images_page(); } elseif ( $tab === 'report' ) { abspeed_report_page(); } elseif ( $tab === 'updates' ) { abspeed_updates_page(); } else { abspeed_settings_page(); }
+	if ( $tab === 'dashboard' ) { abdash_render(); } elseif ( $tab === 'cleanup' ) { abdb_render(); } elseif ( $tab === 'warm' ) { abwarm_render(); } elseif ( $tab === 'cost' ) { abcost_render(); } elseif ( $tab === 'images' ) { abspeed_images_page(); } elseif ( $tab === 'report' ) { abspeed_report_page(); } elseif ( $tab === 'updates' ) { abspeed_updates_page(); } else { abspeed_settings_page(); }
 	echo '</div>';
 }
 
@@ -796,7 +798,7 @@ foreach ( array( 'dashboard', 'dbscan' ) as $abspeed_m ) {
 unset( $abspeed_m );
 
 /* Module: Lazy-Load-Ergänzungen (a3-Ersatz), Inline-CSS als Datei, jQuery Migrate bei Bedarf */
-foreach ( array( 'aufwaermen', 'testmodus', 'lazy-extra', 'css-file', 'jquery-migrate', 'schlank', 'bilder', 'bilder-admin' ) as $abspeed_m ) {
+foreach ( array( 'aufwaermen', 'rechenaufwand', 'testmodus', 'lazy-extra', 'css-file', 'jquery-migrate', 'schlank', 'bilder', 'bilder-admin' ) as $abspeed_m ) {
 	if ( file_exists( __DIR__ . '/modules/' . $abspeed_m . '.php' ) ) { require_once __DIR__ . '/modules/' . $abspeed_m . '.php'; }
 }
 unset( $abspeed_m );
