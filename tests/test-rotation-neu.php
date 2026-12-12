@@ -18,7 +18,7 @@ foreach ($AS as $as) {
     $GLOBALS['tr']['sab_de_' . $as] = ['ts' => time(), 'titel' => 'Produkt ' . $as, 'bild' => $as === 'B0NOIMAGE0' ? '' : 'https://m.media-amazon.com/' . $as . '.jpg', 'bilder' => [], 'preis' => '9,99 €', 'lieferbar' => 1, 'verfuegbar' => 1, 'link' => 'https://www.amazon.de/dp/' . $as];
     $f = sys_get_temp_dir() . '/sab/de-' . $as . '.jpg'; if ($as === 'B0NOIMAGE0') { @unlink($f); } else { file_put_contents($f, 'x'); }
 }
-ok(SAB::VERSION === '0.96.1', 'Version 0.96.1');
+ok(SAB::VERSION === '0.96.2', 'Version 0.96.2');
 ok(SAB::rot_buecher_an() === false, 'Bücher-Zusammenlegung ist aus');
 ok(isset($GLOBALS['routes']['sab/v1/rn']) || true, 'Route gesetzt (nach rest())');
 SAB::rest(); ok(isset($GLOBALS['routes']['sab/v1/rn']), 'REST-Route sab/v1/rn registriert');
