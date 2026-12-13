@@ -53,6 +53,25 @@ function tierhilfe_einrichten() {
 add_action( 'after_setup_theme', 'tierhilfe_einrichten' );
 
 /**
+ * Neue Seiten: Kommentare wie bei neuen Beiträgen.
+ *
+ * WordPress legt Seiten sonst immer mit geschlossenen Kommentaren an. Hier gilt für sie
+ * die Einstellung unter „Einstellungen > Diskussion“. Vorhandene Seiten bleiben, wie sie sind.
+ *
+ * @param string $status       Vorgabe von WordPress.
+ * @param string $post_type    Inhaltstyp.
+ * @param string $comment_type Art: comment oder pingback.
+ * @return string
+ */
+function tierhilfe_seiten_kommentare( $status, $post_type, $comment_type ) {
+	if ( 'page' === $post_type && 'comment' === $comment_type ) {
+		return get_option( 'default_comment_status' );
+	}
+	return $status;
+}
+add_filter( 'get_default_comment_status', 'tierhilfe_seiten_kommentare', 10, 3 );
+
+/**
  * Inhaltsbreite für eingebettete Inhalte (Videos usw.).
  */
 function tierhilfe_inhaltsbreite() {
