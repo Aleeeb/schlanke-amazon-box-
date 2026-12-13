@@ -3,7 +3,7 @@ Theme Name: Tierhilfe
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schlankes,klassisches Theme für die acht Tierhilfe-Seiten. Leitfarbe je Seite,Design-Werte als CSS-Variablen,ohne jQuery.
-Version: 1.0.0-beta.56
+Version: 1.0.0-beta.57
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -143,9 +143,9 @@ hr,.wp-block-separator{border:0;height:2px;background:var(--th-linie);margin:2.2
 	.th-menue{display:flex;flex-wrap:wrap;align-items:center;gap:.15rem}
 	.th-menue > li{display:flex;align-items:center}
 	.th-menue > li > .th-unter-knopf{margin-left:-.7rem}
-	.th-menue .sub-menu{position:absolute;left:0;top:100%;z-index:50;min-width:15rem;max-width:22rem;padding:.45rem;background:var(--th-hintergrund);border:1px solid var(--th-linie);border-radius:var(--th-radius);box-shadow:var(--th-schatten);opacity:0;visibility:hidden;transform:translateY(6px);transition:opacity var(--th-uebergang), transform var(--th-uebergang)}
+	.th-menue .sub-menu{position:absolute;left:0;top:100%;z-index:50;width:max-content;min-width:15rem;max-width:22rem;padding:.45rem;background:var(--th-hintergrund);border:1px solid var(--th-linie);border-radius:var(--th-radius);box-shadow:var(--th-schatten);opacity:0;visibility:hidden;transform:translateY(6px);transition:opacity var(--th-uebergang), transform var(--th-uebergang)}
 	.th-menue li:hover > .sub-menu,.th-menue li:focus-within > .sub-menu,.th-menue .ist-offen > .sub-menu{opacity:1;visibility:visible;transform:none}
-	.th-menue .sub-menu a{font-weight:500}
+	.th-menue .sub-menu a{font-weight:500;white-space:normal}
 	.th-menue > li:nth-last-child(-n+2) > .sub-menu{left:auto;right:0}
 	.th-menue .sub-menu:has(> li:nth-child(12)){columns:2;column-gap:.25rem;min-width:24rem;max-width:30rem}
 	.th-menue .sub-menu:has(> li:nth-child(12)) > li{break-inside:avoid}
