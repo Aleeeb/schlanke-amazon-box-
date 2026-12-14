@@ -16,3 +16,6 @@
 .th-fuss .th-themen__spalten li a:hover,.th-fuss .th-themen__spalten li a:focus-visible{text-decoration:underline;text-decoration-color:var(--th-akzent)}
 .th-fuss__spalte:has(.th-themen) .widget_search{max-width:30rem;margin:1.6rem auto 0}
 @media (min-width:700px){.th-themen__karten{grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* Übernommene HTML-Widgets neben dem Themen-Fuß: Links nicht aneinanderkleben. */
+.th-fuss .custom-html-widget a+a{margin-inline-start:1.2em}
+.th-fuss .custom-html-widget div>strong{display:block;margin-top:1rem}
