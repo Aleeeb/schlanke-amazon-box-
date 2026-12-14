@@ -329,6 +329,8 @@ function ab_seo_reiter( $aktiv ) {
 		'links'         => 'Interne Links',
 		'keywords'      => 'Keyword-Übersicht',
 		'kannibal'      => 'Kannibalisierung',
+		'defekt'        => 'Kaputte Links',
+		'404'           => '404-Monitor',
 	);
 	if ( function_exists( 'ab_seo_umzug_yoast_daten' ) && ab_seo_umzug_yoast_daten() ) {
 		$r['umzug'] = 'Umzug von Yoast';
@@ -357,6 +359,10 @@ function ab_seo_haupt() {
 		ab_seo_ku_seite();
 	} elseif ( 'links' === $tab && function_exists( 'ab_seo_links_seite' ) ) {
 		ab_seo_links_seite();
+	} elseif ( 'defekt' === $tab && function_exists( 'ab_seo_lp_seite' ) ) {
+		ab_seo_lp_seite();
+	} elseif ( '404' === $tab && function_exists( 'ab_seo_404_seite' ) ) {
+		ab_seo_404_seite();
 	} else {
 		ab_seo_einstellungen();
 	}

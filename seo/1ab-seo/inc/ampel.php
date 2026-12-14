@@ -255,6 +255,21 @@ function ab_seo_ampel_html_pruefen( $html, $erwartet, $header = '' ) {
 }
 
 /**
+ * Zeigt die Seite ein „Aktualisiert“-Datum an (Text oder zweites Zeitelement mit anderem Datum)?
+ *
+ * @param string $html Seitenquelltext eines Artikels.
+ * @return bool
+ */
+function ab_seo_ampel_datum_sichtbar( $html ) {
+	$sichtbar = preg_replace( '~<(script|style|head)\b.*?</\1>~is', '', (string) $html );
+	$text     = html_entity_decode( strip_tags( $sichtbar ), ENT_QUOTES, 'UTF-8' );
+	if ( preg_match( '~\b(aktualisiert|zuletzt geändert|überarbeitet|updated|last modified|actualizado|actualizada|mis à jour|modifié)\b~iu', $text ) ) {
+		return true;
+	}
+	return (bool) preg_match( '~<time\b[^>]*class="[^"]*\b(updated|modified|entry-modified)\b[^"]*"~i', $sichtbar );
+}
+
+/**
  * Adresse laden (nur die eigene Seite).
  *
  * @param string $url Adresse.
@@ -509,6 +524,77 @@ function ab_seo_ampel_pruefen() {
 		}
 	}
 	$e[] = ab_seo_ampel_eintrag( 'seo', 'Weiterleitungen ohne Ketten und Schleifen', $wl_f ? ( $wl_rot ? 'rot' : 'gelb' ) : 'gruen', $wl_f ? count( $wl_f ) . ' Weiterleitungen sind Ketten, Schleifen oder zeigen auf sich selbst.' : 'Alle Weiterleitungen gehen in einem Sprung ans Ziel.', 'Unter Einstellungen die Liste aufräumen: jede alte Adresse direkt auf das Endziel zeigen lassen.', $wl_l );
+	// 404-Monitor (0.18.0): Adressen, die oft nicht gefunden werden.
+	if ( function_exists( 'ab_seo_404_auffaellig' ) ) {
+		$m404_l = array();
+		foreach ( ab_seo_404_auffaellig() as $mp => $md ) {
+			$m404_l[] = array( $mp . ' (' . (int) $md['n'] . ' Aufrufe)', admin_url( 'admin.php?page=ab-seo&tab=404' ) );
+		}
+		$e[] = ab_seo_ampel_eintrag( 'seo', 'Keine häufigen 404-Fehler', $m404_l ? 'gelb' : 'gruen', $m404_l ? count( $m404_l ) . ' Adressen wurden in den letzten 30 Tagen mindestens 3 Mal nicht gefunden.' : 'Keine Adresse wurde in den letzten 30 Tagen oft nicht gefunden.', 'Im Reiter „404-Monitor“ eine Weiterleitung auf den passenden Artikel anlegen.', $m404_l );
+	}
+	// Kaputte interne Links (0.18.0): Ergebnis der letzten Prüfung.
+	if ( function_exists( 'ab_seo_lp_lauf' ) ) {
+		$lp   = (array) get_option( 'ab_seo_lp', array() );
+		$lp_l = array();
+		if ( empty( $lp['zeit'] ) ) {
+			$e[] = ab_seo_ampel_eintrag( 'seo', 'Kaputte interne Links', 'gelb', 'Die Links im Text wurden noch nie geprüft.', 'Im Reiter „Kaputte Links“ auf „Jetzt prüfen“ drücken.' );
+		} else {
+			$lp_rot = false;
+			foreach ( array_slice( (array) $lp['befunde'], 0, 15 ) as $lb ) {
+				$lp_l[] = array( $lb['titel'] . ': ' . $lb['href'] . ' (' . ab_seo_lp_art_text( $lb['art'] ) . ')', $lb['edit'] );
+			}
+			foreach ( (array) $lp['befunde'] as $lb ) {
+				if ( 'fehlt' === $lb['art'] || 'unveroeffentlicht' === $lb['art'] ) {
+					$lp_rot = true;
+					break;
+				}
+			}
+			$alt = (int) $lp['zeit'] < time() - 30 * DAY_IN_SECONDS;
+			$e[] = ab_seo_ampel_eintrag( 'seo', 'Kaputte interne Links', $lp_l ? ( $lp_rot ? 'rot' : 'gelb' ) : ( $alt ? 'gelb' : 'gruen' ), $lp_l ? (int) $lp['gesamt'] . ' Links im Text führen ins Leere oder über eine Weiterleitung (Stand ' . wp_date( 'd.m.Y', (int) $lp['zeit'] ) . ').' : ( $alt ? 'Letzte Prüfung ist älter als 30 Tage.' : 'Alle internen Links im Text funktionieren (Stand ' . wp_date( 'd.m.Y', (int) $lp['zeit'] ) . ').' ), 'Im Reiter „Kaputte Links“ neu prüfen und die Links im Artikel korrigieren.', $lp_l );
+		}
+	}
+	// Aktualisiert-Datum (0.18.0, GEO): zeigt ein Beispielartikel das Änderungsdatum?
+	$neu_post = get_posts( array( 'post_type' => 'post', 'post_status' => 'publish', 'posts_per_page' => 1, 'orderby' => 'modified', 'order' => 'DESC', 'no_found_rows' => true ) );
+	if ( $neu_post ) {
+		$da = ab_seo_ampel_laden( get_permalink( $neu_post[0] ) );
+		if ( 200 === $da['code'] ) {
+			$da_ok = ab_seo_ampel_datum_sichtbar( $da['body'] );
+			$e[]   = ab_seo_ampel_eintrag( 'geo', 'Aktualisiert-Datum sichtbar', $da_ok ? 'gruen' : 'gelb', $da_ok ? 'Im zuletzt geänderten Artikel steht ein Aktualisiert-Datum.' : 'Im zuletzt geänderten Artikel steht kein sichtbares Aktualisiert-Datum (nur im Schema).', 'Im Theme neben dem Veröffentlichungsdatum „Aktualisiert am …“ anzeigen. KI-Suchen und Leser bevorzugen erkennbar aktuelle Artikel.', array( array( get_the_title( $neu_post[0] ), get_permalink( $neu_post[0] ) ) ) );
+		}
+	}
+	// Gegenprobe Sitemap, noindex und Canonical (0.18.0).
+	$gp_l = array();
+	$gp_rot = false;
+	$gp_ps = get_posts(
+		array(
+			'post_type'      => array( 'page', 'post' ),
+			'post_status'    => 'publish',
+			'posts_per_page' => 500,
+			'no_found_rows'  => true,
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery
+				'relation' => 'OR',
+				array( 'key' => '_ab_seo_canonical', 'value' => '', 'compare' => '!=' ),
+				array( 'key' => '_ab_seo_noindex', 'value' => '1' ),
+			),
+		)
+	);
+	foreach ( $gp_ps as $gp ) {
+		$gp_c = trim( (string) get_post_meta( $gp->ID, '_ab_seo_canonical', true ) );
+		$gp_n = '1' === (string) get_post_meta( $gp->ID, '_ab_seo_noindex', true );
+		$gp_t = wp_strip_all_tags( get_the_title( $gp ) );
+		if ( $gp_n && function_exists( 'ab_seo_ist_eckpfeiler' ) && ab_seo_ist_eckpfeiler( $gp->ID ) ) {
+			$gp_l[]  = array( $gp_t . ': Eckpfeiler-Artikel steht auf noindex', get_edit_post_link( $gp->ID, 'raw' ) );
+			$gp_rot = true;
+		}
+		if ( $gp_n && '' !== $gp_c ) {
+			$gp_l[]  = array( $gp_t . ': noindex und Canonical zugleich (Google bekommt zwei Signale)', get_edit_post_link( $gp->ID, 'raw' ) );
+			$gp_rot = true;
+		}
+		if ( ! $gp_n && '' !== $gp_c && untrailingslashit( $gp_c ) !== untrailingslashit( get_permalink( $gp ) ) ) {
+			$gp_l[] = array( $gp_t . ': Canonical zeigt auf ' . $gp_c . ' (Seite ist deshalb nicht in der Sitemap)', get_edit_post_link( $gp->ID, 'raw' ) );
+		}
+	}
+	$e[] = ab_seo_ampel_eintrag( 'seo', 'Sitemap, noindex und Canonical passen zusammen', $gp_l ? ( $gp_rot ? 'rot' : 'gelb' ) : 'gruen', $gp_l ? count( $gp_l ) . ' Seiten mit widersprüchlichen oder zu prüfenden Angaben.' : 'Keine widersprüchlichen noindex- oder Canonical-Angaben gefunden.', 'Nur ein Signal pro Seite setzen: entweder noindex oder eine andere Hauptadresse (Canonical), und wichtige Artikel nie auf noindex.', $gp_l );
 	$f_due = function ( $a ) {
 		return $a['woerter'] >= 300;
 	};
@@ -676,6 +762,9 @@ function ab_seo_ampel_pruefen() {
 	$e[]  = ab_seo_ampel_eintrag( 'seo', 'Sitemap', 200 === $sm['code'] ? 'gruen' : 'rot', 200 === $sm['code'] ? 'wp-sitemap.xml ist erreichbar.' : 'wp-sitemap.xml liefert Status ' . $sm['code'] . '.', 'Permalinks neu speichern; prüfen, ob ein Plugin die Sitemap abschaltet; in der Search Console einreichen.' );
 	$ll   = ab_seo_ampel_laden( home_url( '/llms.txt' ) );
 	$e[]  = ab_seo_ampel_eintrag( 'geo', 'llms.txt für KI-Assistenten', ( 200 === $ll['code'] && strlen( $ll['body'] ) > 100 ) ? 'gruen' : 'rot', ( 200 === $ll['code'] && strlen( $ll['body'] ) > 100 ) ? 'llms.txt ist erreichbar (' . substr_count( $ll['body'], "\n- [" ) . ' Seiten gelistet).' : ( 200 === $ll['code'] ? 'llms.txt ist erreichbar, aber fast leer.' : 'llms.txt liefert Status ' . $ll['code'] . '.' ), 'Plugin-Teil für llms.txt aktiv lassen; Cloudflare-Regeln prüfen.' );
+	if ( function_exists( 'ab_seo_robots_training_gesperrt' ) && ab_seo_robots_training_gesperrt() ) {
+		$ri['ki_gesperrt'] = array_values( array_diff( $ri['ki_gesperrt'], ab_seo_robots_ki_training() ) ); // Gewollt: nur das Training ist gesperrt.
+	}
 	if ( 200 === $rb['code'] ) {
 		$e[] = ab_seo_ampel_eintrag( 'geo', 'KI-Crawler zugelassen', ( $ri['ki_gesperrt'] || $ri['alles_gesperrt'] ) ? 'rot' : 'gruen', $ri['ki_gesperrt'] ? 'Gesperrt: ' . implode( ', ', $ri['ki_gesperrt'] ) . '.' : ( $ri['alles_gesperrt'] ? 'robots.txt sperrt alle Crawler, auch die KI-Crawler.' : 'robots.txt sperrt keinen bekannten KI-Crawler.' ), 'Nur sperren, wenn gewollt: wer gesperrt ist, wird in KI-Antworten nicht zitiert.' );
 	}

@@ -45,6 +45,25 @@ function ab_seo_robots_ki_bots() {
 }
 
 /**
+ * KI-Crawler, die vor allem Trainingsdaten sammeln (nicht die Suche oder Antworten auf Nutzerfragen).
+ * Auf Wunsch (Einstellung „KI-Training sperren“, ab 0.18.0) gesperrt; KI-Suchen und Assistenten bleiben erlaubt.
+ *
+ * @return string[]
+ */
+function ab_seo_robots_ki_training() {
+	return array( 'GPTBot', 'ClaudeBot', 'Google-Extended', 'Applebot-Extended', 'Meta-ExternalAgent', 'CCBot' );
+}
+
+/**
+ * Ist „KI-Training sperren“ eingeschaltet?
+ *
+ * @return bool
+ */
+function ab_seo_robots_training_gesperrt() {
+	return '1' === (string) get_option( 'ab_seo_ki_training', '' );
+}
+
+/**
  * Der gewünschte Inhalt der robots.txt.
  *
  * @return string
@@ -63,10 +82,20 @@ function ab_seo_robots_inhalt() {
 	$t .= "# CSS, JavaScript und Bilder bleiben frei, damit Google die Seiten richtig sieht.\n\n";
 	$t .= "User-agent: *\n" . $regeln . "\n";
 	$t .= "# KI-Suchen und Assistenten: ausdruecklich erlaubt, damit Artikel zitiert werden koennen.\n";
+	$gesperrt = ab_seo_robots_training_gesperrt() ? ab_seo_robots_ki_training() : array();
 	foreach ( ab_seo_robots_ki_bots() as $bot ) {
-		$t .= 'User-agent: ' . $bot . "\n";
+		if ( ! in_array( $bot, $gesperrt, true ) ) {
+			$t .= 'User-agent: ' . $bot . "\n";
+		}
 	}
 	$t .= $regeln . "\n";
+	if ( $gesperrt ) {
+		$t .= "# KI-Training gesperrt (Einstellung in 1AB SEO). KI-Suchen und Assistenten oben bleiben erlaubt.\n";
+		foreach ( $gesperrt as $bot ) {
+			$t .= 'User-agent: ' . $bot . "\n";
+		}
+		$t .= "Disallow: /\n\n";
+	}
 	// Solange Yoast läuft, ist dessen Sitemap die gültige; danach die von WordPress.
 	$sitemap = ( defined( 'WPSEO_VERSION' ) && ! ( function_exists( 'ab_seo_vorschau' ) && ab_seo_vorschau() ) ) ? '/sitemap_index.xml' : '/wp-sitemap.xml';
 	$t .= 'Sitemap: ' . home_url( $sitemap ) . "\n";
@@ -201,4 +230,27 @@ add_filter(
 	},
 	99,
 	2
+);
+
+add_action(
+	'admin_init',
+	function () {
+		register_setting(
+			'ab_seo',
+			'ab_seo_ki_training',
+			array(
+				'sanitize_callback' => function ( $w ) {
+					return empty( $w ) ? '' : '1';
+				},
+			)
+		);
+	}
+);
+
+add_action(
+	'ab_seo_einstellungen_felder',
+	function () {
+		echo '<h2>KI-Crawler</h2>';
+		echo '<p><input type="hidden" name="ab_seo_ki_training" value=""><label><input type="checkbox" name="ab_seo_ki_training" value="1"' . checked( '1', (string) get_option( 'ab_seo_ki_training', '' ), false ) . '> <strong>KI-Training sperren</strong></label><br><span class="description">Sperrt in der robots.txt die Crawler, die Trainingsdaten sammeln (' . esc_html( implode( ', ', ab_seo_robots_ki_training() ) ) . '). KI-Suchen und Assistenten (z. B. OAI-SearchBot, Claude-SearchBot, PerplexityBot, ChatGPT-User) bleiben erlaubt, damit die Artikel weiter zitiert werden. Die robots.txt gleicht sich beim nächsten Besuch im Backend selbst an.</span></p>';
+	}
 );

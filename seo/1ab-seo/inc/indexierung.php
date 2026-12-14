@@ -39,6 +39,19 @@ add_filter(
 			'key'     => '_ab_seo_noindex',
 			'compare' => 'NOT EXISTS',
 		);
+		// Seiten mit anderer Hauptadresse (Canonical) gehören nicht in die Sitemap (0.18.0).
+		$args['meta_query'][] = array(
+			'relation' => 'OR',
+			array(
+				'key'     => '_ab_seo_canonical',
+				'compare' => 'NOT EXISTS',
+			),
+			array(
+				'key'     => '_ab_seo_canonical',
+				'value'   => '',
+				'compare' => '=',
+			),
+		);
 		return $args;
 	}
 );
