@@ -108,7 +108,7 @@ function tierhilfe_video_bildsatz_nachtragen( $inhalt ) {
 add_filter( 'the_content', 'tierhilfe_video_bildsatz_nachtragen', 21 );
 
 /**
- * Kachelbilder: zusätzlich zur 768 px breiten Datei eine Fassung mit 600 px (hohe Qualität) und, wenn vorhanden,
+ * Kachelbilder: zusätzlich zur 768 px breiten Datei eine Fassung mit 600 px (nur wenn sie mindestens 15 % kleiner ist) und, wenn vorhanden,
  * die 300 px breite anbieten. Bildschirme mit hoher Auflösung laden weiter 768 px.
  *
  * @param string $tag    Das img-Tag.
@@ -137,7 +137,7 @@ function tierhilfe_kachel_bildsatz( $tag, $breite ) {
 	$stamm = trailingslashit( $up['basedir'] ) . substr( $rest, strlen( $basis ) );
 	$typ   = 'webp' === strtolower( $q[4] ) ? 'webp' : 'jpeg';
 	$gross = $stamm . $q[2] . '.' . $q[4];
-	$klein = $stamm . $q[2] . '.600.' . $q[4];
+	$klein = $stamm . $q[2] . '.k600.' . $q[4];
 	$lesen = 'imagecreatefrom' . $typ;
 	$schreiben = 'image' . $typ;
 	if ( ! is_file( $klein ) ) {
@@ -156,11 +156,16 @@ function tierhilfe_kachel_bildsatz( $tag, $breite ) {
 		if ( 'jpeg' === $typ ) {
 			imageinterlace( $ziel, true );
 		}
-		if ( ! $schreiben( $ziel, $klein, 90 ) ) {
+		if ( ! $schreiben( $ziel, $klein, 82 ) ) {
 			return $tag;
 		}
 	}
-	$mittel = esc_url( $q[1] . $q[2] . '.600.' . $q[4] ) . ' 600w, ';
+	// Nur anbieten, wenn die Datei wirklich spart (sonst bringt sie dem Leser nichts).
+	if ( ! is_file( $gross ) || filesize( $klein ) > 0.85 * filesize( $gross ) ) {
+		$mittel = '';
+	} else {
+		$mittel = esc_url( $q[1] . $q[2] . '.k600.' . $q[4] ) . ' 600w, ';
+	}
 	if ( $hat_satz ) {
 		return (string) preg_replace( '#(\ssrcset="[^"]*?)([^\s,"]+ 768w)#', '${1}' . $mittel . '${2}', $tag, 1 );
 	}
