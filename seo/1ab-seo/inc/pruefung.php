@@ -337,6 +337,156 @@ function ab_seo_pr_kw_ampel( $titel, $beschr, $html, $kw, $syn, $zusatz ) {
 }
 
 /**
+ * Geschätzte Breite eines Titels in Pixeln (Schrift wie in den Google-Ergebnissen, 20 px). Grenze etwa 580 px.
+ *
+ * @param string $t Titel.
+ * @return int
+ */
+function ab_seo_pr_titelbreite( $t ) {
+	$b = 0.0;
+	foreach ( preg_split( '//u', (string) $t, -1, PREG_SPLIT_NO_EMPTY ) as $c ) {
+		if ( false !== strpos( "iljtf.,:;'|!()", $c ) ) {
+			$b += 0.28;
+		} elseif ( false !== strpos( 'mwMW@%', $c ) ) {
+			$b += 0.86;
+		} elseif ( ' ' === $c ) {
+			$b += 0.28;
+		} elseif ( preg_match( '/\p{Lu}/u', $c ) ) {
+			$b += 0.67;
+		} else {
+			$b += 0.55;
+		}
+	}
+	return (int) round( $b * 20 );
+}
+
+/**
+ * Weitere Prüfungen nach Yoast, Ahrefs und Semrush: Titelbreite, Bilder und Alt-Texte, Keyword-Länge,
+ * Verteilung des Keywords im Text, Linktext mit dem Keyword.
+ *
+ * @param string   $titel Titel.
+ * @param string   $html Inhalt.
+ * @param string   $kw Haupt-Keyword.
+ * @param string[] $formen Keyword und Synonyme.
+ * @param int      $worte Wörter im Text.
+ * @param string   $text Reintext.
+ * @return array Punkte wie ab_seo_pr_punkt().
+ */
+function ab_seo_pr_extra( $titel, $html, $kw, $formen, $worte, $text ) {
+	$p = array();
+	if ( '' !== $titel ) {
+		$px = ab_seo_pr_titelbreite( $titel );
+		if ( $px > 580 ) {
+			$p[] = ab_seo_pr_punkt( 'seo', 'gelb', 'Der Titel ist etwa ' . $px . ' Pixel breit. Google schneidet ab etwa 580 Pixeln ab.' );
+		}
+	}
+	// Bilder und Alt-Texte.
+	$bilder = array();
+	if ( preg_match_all( '~<img\b[^>]*>~i', (string) $html, $m ) ) {
+		$bilder = $m[0];
+	}
+	if ( ! $bilder ) {
+		if ( $worte >= 300 ) {
+			$p[] = ab_seo_pr_punkt( 'seo', 'gelb', 'Kein Bild im Text. Bilder lockern lange Texte auf und kommen in die Bildersuche.' );
+		}
+	} else {
+		$alts = array();
+		$kein = 0;
+		$dateiname = 0;
+		foreach ( $bilder as $img ) {
+			if ( preg_match( '~\balt\s*=\s*(["\'])(.*?)\1~is', $img, $am ) ) {
+				$a = trim( html_entity_decode( $am[2], ENT_QUOTES, 'UTF-8' ) );
+			} else {
+				$a = '';
+			}
+			if ( '' === $a ) {
+				++$kein;
+				continue;
+			}
+			if ( preg_match( '~\.(jpe?g|png|webp|gif)$~i', $a ) || preg_match( '~^(img|dsc|image|bild|foto|screenshot|pxl|p)[-_ ]?\d{2,}~i', $a ) ) {
+				++$dateiname;
+				continue;
+			}
+			$alts[] = $a;
+		}
+		$n = count( $bilder );
+		if ( $kein ) {
+			$p[] = ab_seo_pr_punkt( 'seo', $kein * 2 > $n ? 'rot' : 'gelb', $kein . ' von ' . $n . ' Bildern haben keinen Alt-Text.' );
+		}
+		if ( $dateiname ) {
+			$p[] = ab_seo_pr_punkt( 'seo', 'gelb', $dateiname . ' Alt-Text(e) sind nur ein Dateiname. Besser kurz beschreiben, was auf dem Bild zu sehen ist.' );
+		}
+		if ( $formen && $alts ) {
+			$treffer = 0;
+			$stopft  = 0;
+			foreach ( $alts as $a ) {
+				$c = ab_seo_pr_zaehlen( $a, $formen );
+				if ( $c > 0 ) {
+					++$treffer;
+				}
+				if ( $c > 1 ) {
+					++$stopft;
+				}
+			}
+			if ( $stopft ) {
+				$p[] = ab_seo_pr_punkt( 'seo', 'gelb', 'Das Keyword steht in einem Alt-Text mehrfach. Das wirkt gestopft.' );
+			} elseif ( 0 === $treffer ) {
+				$p[] = ab_seo_pr_punkt( 'seo', 'gelb', 'Kein Alt-Text nennt das Keyword oder ein Synonym. Bei einem passenden Bild eintragen.' );
+			} elseif ( $treffer * 2 > count( $alts ) && count( $alts ) >= 4 ) {
+				$p[] = ab_seo_pr_punkt( 'seo', 'gelb', 'Das Keyword steht in über der Hälfte der Alt-Texte. Besser abwechseln.' );
+			} else {
+				$p[] = ab_seo_pr_punkt( 'seo', 'gruen', 'Das Keyword oder ein Synonym steht in ' . $treffer . ' Alt-Text(en).' );
+			}
+		}
+	}
+	if ( '' === trim( (string) $kw ) ) {
+		return $p;
+	}
+	// Länge des Keywords.
+	$w = count( preg_split( '/\s+/u', trim( $kw ), -1, PREG_SPLIT_NO_EMPTY ) );
+	if ( $w > 4 ) {
+		$p[] = ab_seo_pr_punkt( 'seo', $w > 6 ? 'rot' : 'gelb', 'Das Haupt-Keyword hat ' . $w . ' Wörter. Besser höchstens 4, den Rest als Synonym oder weiteres Keyword eintragen.' );
+	}
+	// Verteilung: Drittel des Textes.
+	if ( $worte >= 300 ) {
+		$saetze = ab_seo_pr_saetze( $text );
+		$anz    = count( $saetze );
+		if ( $anz >= 9 ) {
+			$leer = array();
+			for ( $i = 0; $i < 3; $i++ ) {
+				$teil = implode( ' ', array_slice( $saetze, (int) floor( $anz * $i / 3 ), (int) ( floor( $anz * ( $i + 1 ) / 3 ) - floor( $anz * $i / 3 ) ) ) );
+				if ( 0 === ab_seo_pr_zaehlen( $teil, $formen ) ) {
+					$leer[] = array( 'im ersten Drittel', 'im mittleren Drittel', 'im letzten Drittel' )[ $i ];
+				}
+			}
+			if ( count( $leer ) >= 2 ) {
+				$p[] = ab_seo_pr_punkt( 'seo', 'gelb', 'Das Keyword fehlt ' . implode( ' und ', $leer ) . ' des Textes. Besser über den ganzen Text verteilen, auch mit Synonymen.' );
+			} elseif ( 1 === count( $leer ) ) {
+				$p[] = ab_seo_pr_punkt( 'seo', 'gruen', 'Das Keyword ist über den Text verteilt (nur ' . $leer[0] . ' fehlt es).' );
+			} else {
+				$p[] = ab_seo_pr_punkt( 'seo', 'gruen', 'Das Keyword ist über den ganzen Text verteilt.' );
+			}
+		}
+	}
+	// Linktext mit dem Keyword zu einer anderen eigenen Seite.
+	if ( preg_match_all( '~<a\b[^>]*href\s*=\s*(["\'])(.*?)\1[^>]*>(.*?)</a>~is', (string) $html, $lm, PREG_SET_ORDER ) ) {
+		$re   = ab_seo_pr_regex( $kw );
+		$eigen = 0;
+		foreach ( $lm as $l ) {
+			$ziel = $l[2];
+			$intern = ( 0 === strpos( $ziel, '/' ) && 0 !== strpos( $ziel, '//' ) ) || ( function_exists( 'home_url' ) && 0 === strpos( $ziel, (string) home_url( '/' ) ) );
+			if ( $intern && '' !== $re && preg_match( $re, ab_seo_pr_text( $l[3] ) ) && false === strpos( $ziel, '#' ) ) {
+				++$eigen;
+			}
+		}
+		if ( $eigen ) {
+			$p[] = ab_seo_pr_punkt( 'seo', 'gelb', $eigen . ' Link(s) mit dem Keyword als Linktext führen auf eine andere Seite. Das kann mit diesem Artikel um das Keyword konkurrieren (Kannibalisierung). Besser einen anderen Linktext nehmen.' );
+		}
+	}
+	return $p;
+}
+
+/**
  * Ganze Prüfung.
  *
  * Eingabe: titel (SEO-Titel, leer = auto), titel_auto, beschr, slug, inhalt, kw, syn (Liste), zusatz (Liste von Zeilen „Keyword: Synonym, Synonym“),
@@ -371,6 +521,7 @@ function ab_seo_pruefung( $a ) {
 	$beschr = trim( $a['beschr'] );
 	$kw     = trim( $a['kw'] );
 	$formen = array_values( array_filter( array_merge( array( $kw ), array_map( 'trim', (array) $a['syn'] ) ) ) );
+	$p      = array_merge( $p, ab_seo_pr_extra( $titel, $html, $kw, $formen, $worte, $text ) );
 
 	// Absätze, Überschriften.
 	$absaetze = array();
