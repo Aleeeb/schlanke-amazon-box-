@@ -121,7 +121,7 @@ function tierhilfe_css_buendeln() {
 	$teile  = array();
 	foreach ( $namen as $name ) {
 		$d = $stile->registered[ $name ];
-		if ( ( $d->args && 'all' !== $d->args ) || ! empty( $d->extra['conditional'] ) || ! empty( $d->extra['rtl'] ) ) {
+		if ( ( $d->args && 'all' !== $d->args ) || ! empty( $d->extra['conditional'] ) || ( is_rtl() && ! empty( $d->extra['rtl'] ) ) ) {
 			return;
 		}
 		$css = '';
