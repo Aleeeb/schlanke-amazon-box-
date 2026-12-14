@@ -67,3 +67,73 @@ function tierhilfe_bilder_quer( $inhalt ) {
 	return $bilder->get_updated_html();
 }
 add_filter( 'the_content', 'tierhilfe_bilder_quer', 31 );
+
+/**
+ * Nur EIN Autorenkasten: Zeigt StarBox oder das Theme schon einen, entfällt der von 1AB SEO (er trug ohne Foto das Seitenlogo).
+ *
+ * @param string $inhalt Beitragstext.
+ * @return string
+ */
+function tierhilfe_eine_autorenbox( $inhalt ) {
+	if ( false === strpos( $inhalt, 'class="ab-autor"' ) ) {
+		return $inhalt;
+	}
+	$theme = false === strpos( $inhalt, 'abh_box' ) && ! defined( 'ABH_VERSION' ) && ! class_exists( 'ABH_Classes_ObjController' )
+		&& is_singular( 'post' ) && tierhilfe_wert( 'autorenbox' )
+		&& '' !== trim( (string) get_the_author_meta( 'description', (int) get_post_field( 'post_author', get_the_ID() ) ) );
+	if ( $theme || false !== strpos( $inhalt, 'abh_box' ) ) {
+		$inhalt = (string) preg_replace( '#<aside class="ab-autor".*?</aside>#s', '', $inhalt );
+	}
+	return $inhalt;
+}
+add_filter( 'the_content', 'tierhilfe_eine_autorenbox', 9999 );
+
+/**
+ * Steht das Titelbild auch im Text? Dann wird es oben nicht noch einmal gezeigt.
+ *
+ * @return bool
+ */
+function tierhilfe_titelbild_im_text() {
+	$datei = (string) get_attached_file( get_post_thumbnail_id() );
+	$stamm = preg_replace( '/(-scaled)?\.\w+$/', '', wp_basename( $datei ) );
+	if ( '' === $stamm ) {
+		return false;
+	}
+	return (bool) preg_match( '#/' . preg_quote( $stamm, '#' ) . '(?:-scaled|-e\d+)?(?:-\d+x\d+)?\.(?:jpe?g|png|webp|gif)#i', (string) get_post_field( 'post_content', get_the_ID() ) );
+}
+
+/**
+ * Seitenleiste: Bild-Kästen bekommen einen Knopf („Zum Artikel“ bzw. „Mithelfen“ bei Organisationen).
+ *
+ * @param array $params Widget-Rahmen.
+ * @return array
+ */
+function tierhilfe_widget_knopf( $params ) {
+	if ( is_admin() || empty( $params[0]['id'] ) || 'sidebar-1' !== $params[0]['id'] || ! preg_match( '/^(media_image|block)-(\d+)$/', $params[0]['widget_id'], $t ) ) {
+		return $params;
+	}
+	$alle = get_option( 'widget_' . $t[1] );
+	$w    = isset( $alle[ (int) $t[2] ] ) ? (array) $alle[ (int) $t[2] ] : array();
+	$url  = '';
+	$html = isset( $w['content'] ) ? (string) $w['content'] : '';
+	if ( 'media_image' === $t[1] ) {
+		$url = isset( $w['link_url'] ) ? (string) $w['link_url'] : '';
+	} elseif ( false !== strpos( $html, '<img' ) && preg_match( '#<a\b[^>]*href="([^"]+)"#', $html, $a ) ) {
+		$url = $a[1];
+	}
+	if ( '' === $url || preg_match( '#amazon\.|amzn\.|ebay\.|\.(?:jpe?g|png|webp)$|class="[^"]*(?:btn|knopf|sab-)#i', $url . ' ' . $html ) ) {
+		return $params;
+	}
+	$host   = (string) wp_parse_url( $url, PHP_URL_HOST );
+	$fremd  = '' !== $host && preg_replace( '/^www\./', '', $host ) !== preg_replace( '/^www\./', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+	$klasse = $fremd ? 'th-wknopf th-wknopf--mit' : 'th-wknopf';
+	// Hat der Kasten schon einen Textlink zum Mitmachen, wird dieser zum Knopf; kein zweiter daneben.
+	if ( $fremd && preg_match( '#<a\b[^>]*>(?!\s*<img)[^<]+</a>#', $html ) ) {
+		$params[0]['before_widget'] = str_replace( 'class="', 'class="th-widget--textlink ', $params[0]['before_widget'] );
+		return $params;
+	}
+	$knopf = '<p class="th-wknopf-p"><a class="' . $klasse . '" href="' . esc_url( $url ) . '">' . esc_html( $fremd ? __( 'Get involved', 'tierhilfe' ) : __( 'Read article', 'tierhilfe' ) ) . '</a></p>';
+	$params[0]['after_widget'] = $knopf . $params[0]['after_widget'];
+	return $params;
+}
+add_filter( 'dynamic_sidebar_params', 'tierhilfe_widget_knopf' );

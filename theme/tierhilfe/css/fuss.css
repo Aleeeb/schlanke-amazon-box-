@@ -7,3 +7,6 @@
 .th-fuss .th-widget ul.th-fav li > a{display:flex;padding:.3rem 0}
 .th-fuss .th-widget .th-suche a,.th-fuss .th-suche__knopf{text-decoration:none}
 .th-fuss .th-widget .widget_categories li,.th-fuss .widget_categories li{border-color:rgb(255 255 255 / .14)}
+/* Fußleiste (Menü, Gruß, Copyright) mittig. */
+.th-fuss__leiste{flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.th-fuss__menue{justify-content:center}
