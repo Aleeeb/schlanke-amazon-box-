@@ -100,7 +100,7 @@ ok(strpos($h, 'sab-wg-zahlen') === false, 'Besucher sehen keine Zahlen');
 $GLOBALS['login'] = true; $GLOBALS['cap'] = true;
 SAB::leiste_an(); $ha = SAB::sc_widget(['typ' => 'buch', 'asin' => 'B0AAAAAAA3']); SAB::leiste_aus();
 ok(strpos($ha, 'sab-wg-zahlen') !== false && strpos($ha, 'Sichtungen:') !== false, 'Admin sieht die Zeile unter der Karte');
-ok(SAB::wg_text(1234, 12, '2026-12-14') === 'Sichtungen: 1.234 · Klicks: 12 · Klickrate: 0,97 % · seit 14.12.2026', 'Zeile mit Klickrate');
+ok(SAB::wg_text(1234, 12, '2026-12-14') === "Sichtungen: 1.234 · Klicks: 12 · Klickrate: 0,97\u{00A0}% · seit 14.12.2026", 'Zeile mit Klickrate');
 ok(strpos(SAB::wg_text(0, 0, '2026-12-14'), 'Klickrate: –') !== false, 'ohne Sichtung keine Rate');
 $GLOBALS['opt']['widget_block'] = [2 => ['content' => '[amz_widget typ="buch" asin="B0AAAAAAA3" marke="Buchtipp"]'], '_multiwidget' => 1];
 $n0 = count($db->q); $GLOBALS['login'] = false; $GLOBALS['cap'] = false;

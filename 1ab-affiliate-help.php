@@ -10173,7 +10173,7 @@ JS;
 
     public static function wg_text(int $sicht, int $klicks, string $seit): string {
         $zahl = fn(int $n): string => number_format($n, 0, ',', '.');
-        return 'Sichtungen: ' . $zahl($sicht) . ' · Klicks: ' . $zahl($klicks) . ' · Klickrate: ' . ($sicht > 0 ? number_format(100 * $klicks / $sicht, 2, ',', '.') . ' %' : '–') . ' · seit ' . date('d.m.Y', (int) strtotime($seit . ' 00:00:00 UTC'));
+        return 'Sichtungen: ' . $zahl($sicht) . ' · Klicks: ' . $zahl($klicks) . ' · Klickrate: ' . ($sicht > 0 ? number_format(100 * $klicks / $sicht, 2, ',', '.') . "\u{00A0}%" : '–') . ' · seit ' . date('d.m.Y', (int) strtotime($seit . ' 00:00:00 UTC'));
     }
 
     const WG_LEER = 'Sichtungen: 0 · Klicks: 0 · noch nichts gezählt';
