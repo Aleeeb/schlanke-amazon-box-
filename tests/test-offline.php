@@ -1931,6 +1931,44 @@ $GLOBALS['admin'] = false; $GLOBALS['loggedin'] = false;
 $vb = SAB::sc_karten(['ab' => $f2[0]['id'], 'abv' => 'B', 'abo' => '9', 'abi' => '2'], $kk2('B0AB000003') . $kk2('B0AB000004'));
 ok(strpos($vb, 'sab-ab-zahlen') === false && strpos($vb, 'sabAB') !== false, 'Besucher: kein Zwischenstand, Aufruf wird gezählt');
 $GLOBALS['opt']['sab_ab'] = [];
+// Zufallspool
+$pid4 = $f2[0]['id']; $pa = ['B0AB000001', 'B0AB000002', 'B0AB000003', 'B0AB000004', 'B0AB000005'];
+$pl = defined('ABSPATH') ? (new ReflectionMethod('SAB', 'land')) : null; $pl->setAccessible(true); $stdl = $pl->invoke(null, '');
+foreach ($pa as $x) { foreach (['es', $stdl] as $ld_) { $GLOBALS['tr']["sab_{$ld_}_$x"] = ['ts' => time(), 'titel' => "Ding $x", 'link' => "https://www.amazon.es/dp/$x?tag=t", 'bild' => 'https://m.media-amazon.com/images/I/x.jpg', 'bilder' => ['https://m.media-amazon.com/images/I/x.jpg'], 'verfuegbar' => true]; } }
+$GLOBALS['opt']['sab_pool'] = [$pid4 => ['an' => 1, 'start' => gmdate('Y-m-d'), 'p' => $pa]];
+$pi = SAB::ab_inhalt('A ' . $zwei . "\n<hr />\n" . $zwei2 . ' B');
+ok(substr_count($pi, '[amz_karten') === 1 && strpos($pi, 'poolid="' . $pid4 . '"') !== false && substr_count($pi, '[amz_karte ') === 4, 'Pool: aus zwei Zweierblöcken wird ein Block');
+$pm = new ReflectionMethod('SAB', 'pool_html'); $pm->setAccessible(true);
+$ph = $pm->invoke(null, $pid4, $kk2('B0AB000001') . $kk2('B0AB000002') . $kk2('B0AB000003') . $kk2('B0AB000004'));
+$offen = preg_replace('#<template.*?</template>|<script>.*?</script>#s', '', $ph);
+preg_match_all('#href="https://www\.amazon[^"]*"#', preg_replace('#<script>.*?</script>#s', '', $ph), $hr);
+ok(substr_count($offen, 'class="sab-karte') >= 2 && count(array_unique($hr[0])) === 2, 'Pool: im HTML stehen nur zwei Amazon-Ziele');
+ok(substr_count($ph, 'data-sab-h="https://www.amazon') === 3 * count($hr[0]) / 2, 'Pool: die übrigen drei Karten liegen ohne href bereit');
+ok(strpos($ph, 'data-sab-slot="pool-' . $pid4 . '"') !== false && strpos($ph, 'sendBeacon') !== false && strpos($ph, 'sab-pool-panel') === false, 'Pool: Klicks tragen den Platz, Besucher sehen kein Zahlenfeld');
+$GLOBALS['admin'] = true; $GLOBALS['loggedin'] = true;
+$pe = $pm->invoke(null, $pid4, $kk2('B0AB000001') . $kk2('B0AB000002'));
+ok(strpos($pe, 'sab-pool-panel') !== false && strpos($pe, '<template') === false && strpos($pe, 'sendBeacon') === false && substr_count($pe, 'data-sab-pa="weg"') === 5, 'Pool: Redakteur sieht alle fünf mit Knöpfen und wird nicht gezählt');
+file_put_contents(sys_get_temp_dir() . '/pool.html', '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:12px}' . SAB::KARTE_CSS . '</style><div id="ed">' . $pe . '</div><div style="height:1500px"></div><div id="vis">' . $ph . '</div><div style="height:1500px"></div>');
+$GLOBALS['admin'] = false; $GLOBALS['loggedin'] = false;
+// Zählen und Auswerten mit einer nachgebildeten Datenbank
+$alt_db = $GLOBALS['wpdb'] ?? null;
+$GLOBALS['wpdb'] = new class { public $prefix = 'wp_'; public $sql = [];
+    function prepare($q, ...$a) { return vsprintf(str_replace(['%s', '%d'], ["'%s'", '%d'], $q), $a); }
+    function query($q) { $this->sql[] = $q; return 1; }
+    function get_results($q, $m = null) { $klick = strpos($q, 'sab_pool WHERE') === false;
+        $r = []; foreach (['B0AB000001' => [900, 45], 'B0AB000002' => [800, 2], 'B0AB000003' => [700, 20], 'B0AB000004' => [600, 18], 'B0AB000005' => [550, 17]] as $a => $z) { $r[] = ['asin' => $a, 'n' => $z[$klick ? 1 : 0]]; } return $r; }
+    function get_charset_collate() { return ''; } };
+$GLOBALS['opt']['sab_pool_db'] = '1';
+$pz = new ReflectionMethod('SAB', 'pool_zaehlen'); $pz->setAccessible(true);
+$pz->invoke(null, [['b' => $pid4, 'a' => 'B0AB000002'], ['b' => $pid4, 'a' => 'B0FREMD001'], ['b' => 'ffffffff', 'a' => 'B0AB000001'], 'x'], '/a/');
+$q = implode("\n", $GLOBALS['wpdb']->sql);
+ok(substr_count($q, 'B0AB000002') === 1 && strpos($q, 'B0FREMD001') === false && strpos($q, 'ffffffff') === false, 'Pool: gezählt wird nur, was zu einem laufenden Pool gehört');
+$pp = new ReflectionMethod('SAB', 'pool_panel'); $pp->setAccessible(true);
+$h = $pp->invoke(null, $pid4, $GLOBALS['opt']['sab_pool'][$pid4], false);
+ok(strpos($h, '★ vorn') !== false && strpos($h, 'klar schwächer') !== false && strpos($h, '900 Sichtungen · 45 Klicks') !== false && strpos($h, 'Ding B0AB000001') < strpos($h, 'Ding B0AB000002'), 'Pool: Auswertung zeigt Vorderen und klar Schwächere');
+$GLOBALS['wpdb'] = $alt_db;
+$GLOBALS['opt']['sab_pool'] = [];
+ok($pm->invoke(null, $pid4, $kk2('B0AB000001')) === '' && strpos(SAB::ab_inhalt($zwei . $zwei2), 'poolid') === false, 'Pool: beendet => Block wie im Artikel');
 $mA = new ReflectionMethod('SAB', 'alle_asins'); $mA->setAccessible(true); unset($GLOBALS['tr']['sab_alle_asins']);
 $GLOBALS['opt']['sab_ab'] = ['11223344' => ['an' => 1, 'a' => ['B0EZ000001'], 'b' => ['B0EZ000002'], 'e' => 1]];
 ok(in_array('B0EZ000002', $mA->invoke(null), true), 'Einzeltest: das Gegenprodukt zählt als bekannte ASIN (Klicks werden gespeichert)');

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.97.1
+ * Version: 0.98.0
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.97.1';
+    const VERSION = '0.98.0';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -146,6 +146,7 @@ final class SAB {
         add_action('wp_ajax_sab_ab_kand',        [__CLASS__, 'ajax_ab_kand']);
         add_action('wp_ajax_sab_ab_blockkand',   [__CLASS__, 'ajax_ab_blockkand']);
         add_action('wp_ajax_sab_ab_block',       [__CLASS__, 'ajax_ab_block']);
+        add_action('wp_ajax_sab_pool',           [__CLASS__, 'ajax_pool']);
         add_action('wp_ajax_sab_stelle_tausch',  [__CLASS__, 'ajax_stelle_tausch']);
         add_action('wp_ajax_sab_stelle_karte',   [__CLASS__, 'ajax_stelle_karte']);
         add_action('wp_ajax_sab_stelle_zurueck', [__CLASS__, 'ajax_stelle_zurueck']);
@@ -2643,6 +2644,9 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         // wpautop macht aus den Zeilenumbrüchen zwischen den Karten <br> und <p>: das würde im Raster zusätzliche Spalten erzeugen
         $inhalt = preg_replace('#</?p\b[^>]*>|<br\s*/?>#i', '', (string) $inhalt);
         $n = max(1, min(4, substr_count($inhalt, '[amz_karte')));
+        if (is_array($a) && !empty($a['poolid']) && preg_match('/^[a-f0-9]{8}$/', (string) $a['poolid'])) {
+            $ph = self::pool_html((string) $a['poolid'], $inhalt); if ($ph !== '') { return $ph; }
+        }
         if (!self::$ab_in && !self::$ab_ctx && (!is_array($a) || empty($a['ab'])) && ($za = self::ab_karten_asins_roh($inhalt)) && count($za) === 2 && ($zz = self::ab_zweier($za))) { $zh = self::ab_zweier_html($a, $inhalt, $zz, $za); if ($zh !== '') { return $zh; } }
         $ab = self::ab_karten_start($a);
         $abx = is_array($a) && !empty($a['abx']) && preg_match('/^[a-f0-9]{8}$/', (string) $a['abx']) ? (string) $a['abx'] : '';
@@ -3676,7 +3680,8 @@ JS;
            . 'a.parentNode.insertBefore(sp,a.nextSibling)})(a,as,cn[as],al[as])}'
            . 'function abBtn(box,top,left,t,title,f){var b=el("button","position:absolute;top:"+top+"px;"+(left?"left":"right")+":4px;z-index:50;font:600 12px sans-serif;padding:3px 8px;border:1px solid #8a5a00;border-radius:12px;background:#fff;color:#8a5a00;cursor:pointer;opacity:.9",t);b.type="button";b.title=title;b.onclick=function(ev){ev.preventDefault();ev.stopPropagation();f(b)};if(getComputedStyle(box).position==="static"){box.style.position="relative"}box.appendChild(b);return b}'
            . 'function abAus(id,b){b.textContent="…";post("sab_ab_schalten",{id:id,an:0},function(r){if(r.success){location.reload()}else{b.textContent="Fehler";alert(r.data)}})}'
-           . 'var xs=document.querySelectorAll(".sab-karten[data-sab-abx]"),sx={};for(var xi=0;xi<xs.length;xi++){var x=xs[xi],xid=x.getAttribute("data-sab-abx");if(sx[xid]){continue}sx[xid]=1;(function(x,xid,on){abBtn(x,82,1,on?"⚖ A/B-Test läuft: beenden":"⚖ A/B-Test starten","Viererblock als A/B-Test: Besucher sehen nur eines der beiden Paare (nur für dich sichtbar)",function(b){if(on){if(confirm("A/B-Test beenden? Die Zahlen bleiben gespeichert.")){abAus(xid,b)}return}if(!confirm("A/B-Test starten? Besucher sehen dann je zur Hälfte nur das erste oder das zweite Paar. Ziel: 1000 Besuche.")){return}b.textContent="…";post("sab_ab_schalten",{id:xid,an:1},function(r){if(r.success){location.reload()}else{b.textContent="⚖ A/B-Test starten";alert(r.data)}})})})(x,xid,x.hasAttribute("data-sab-ab"))}'
+           . 'var xs=document.querySelectorAll(".sab-karten[data-sab-abx]"),sx={};for(var xi=0;xi<xs.length;xi++){var x=xs[xi],xid=x.getAttribute("data-sab-abx");if(sx[xid]||x.hasAttribute("data-sab-pool")){continue}sx[xid]=1;(function(x,xid,on){abBtn(x,112,1,"🎲 Zufallspool starten","Aus den vier Produkten sieht jeder Besucher zufällig zwei (nur für dich sichtbar)",function(b){if(!confirm("Zufallspool starten? Besucher sehen dann 2 zufällige von diesen 4 Produkten. Ein laufender Paar-Test an diesem Block endet.")){return}b.textContent="…";post("sab_pool",{id:xid,tun:"start"},function(r){if(r.success){location.reload()}else{b.textContent="🎲 Zufallspool starten";alert(r.data)}})});abBtn(x,82,1,on?"⚖ A/B-Test läuft: beenden":"⚖ A/B-Test starten","Viererblock als A/B-Test: Besucher sehen nur eines der beiden Paare (nur für dich sichtbar)",function(b){if(on){if(confirm("A/B-Test beenden? Die Zahlen bleiben gespeichert.")){abAus(xid,b)}return}if(!confirm("A/B-Test starten? Besucher sehen dann je zur Hälfte nur das erste oder das zweite Paar. Ziel: 1000 Besuche.")){return}b.textContent="…";post("sab_ab_schalten",{id:xid,an:1},function(r){if(r.success){location.reload()}else{b.textContent="⚖ A/B-Test starten";alert(r.data)}})})})(x,xid,x.hasAttribute("data-sab-ab"))}'
+           . 'document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".sab-pool-panel button[data-sab-pa]");if(!b){return}e.preventDefault();var p=b.closest(".sab-pool-panel"),t=b.getAttribute("data-sab-pa"),i=p.querySelector("input");if(t==="aus"&&!confirm("Pool beenden? Dann erscheinen wieder alle vier Produkte.")){return}if(t==="weg"&&!confirm("Dieses Produkt aus dem Pool nehmen?")){return}b.disabled=true;post("sab_pool",{id:p.getAttribute("data-sab-pp"),tun:t,asin:t==="dazu"?(i?i.value:""):(b.getAttribute("data-asin")||"")},function(r){if(r.success){location.reload()}else{b.disabled=false;alert(r.data)}})});'
            . 'function abOeffne(o,asin,id){var ov=el("div","position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto");'
            . 'var bx=el("div","box-sizing:border-box;background:#fff;color:#222;max-width:640px;width:100%;border-radius:10px;padding:18px;font:14px/1.4 sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.4)");ov.appendChild(bx);ov.onclick=function(e){if(e.target===ov){ov.remove()}};document.body.appendChild(ov);'
            . 'var BS="padding:6px 12px;border:0;border-radius:6px;background:#8a5a00;color:#fff;cursor:pointer;font-weight:600";bx.appendChild(el("h3","margin:0 0 6px;font-size:18px","A/B-Test: dieses Produkt gegen ein anderes"));var inf=el("p","margin:0 0 10px;color:#555","");bx.appendChild(inf);'
@@ -3698,8 +3703,8 @@ JS;
            . 'post("sab_ab_blockkand",{},function(r){if(!r.success){inf.textContent=r.data;inf.style.color="#a00";return}inf.textContent=r.data.liste.length?"Vorschläge: Zweierblöcke, die auf deinen Seiten schon vorkommen, mit gutem Score, nicht schon in diesem Artikel, ohne tötende oder verletzende Produkte.":"Keine passenden Blöcke gefunden. Trage unten zwei ASINs ein.";'
            . 'r.data.liste.forEach(function(c){var row=el("div","display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #eee");c.prod.forEach(function(p){if(p.img){var im=el("img","width:56px;height:56px;object-fit:contain;flex:none");im.src=p.img;row.appendChild(im)}});var tx=el("div","flex:1;min-width:0");tx.appendChild(el("strong","",c.prod.map(function(p){return p.name||p.asin}).join(" + ")));tx.appendChild(el("div","font-size:12px;color:#555","Warum: "+c.warum));row.appendChild(tx);var bt=el("button",BS,"Dagegen testen");bt.type="button";bt.onclick=function(){los(c.asins)};row.appendChild(bt);lst.appendChild(row)});'
            . 'var fr=el("div","display:flex;gap:8px;padding:10px 0 0");var ip=el("input","flex:1;padding:6px;border:1px solid #bbb;border-radius:6px");ip.placeholder="Zwei ASINs oder Amazon-Links, mit Komma getrennt";var b2=el("button",BS,"Starten");b2.type="button";b2.onclick=function(){los(ip.value.split(","))};fr.appendChild(ip);fr.appendChild(b2);bx.appendChild(fr)})}'
-           . 'var zb=document.querySelectorAll(".sab-karten");for(var zi=0;zi<zb.length;zi++){(function(k){if(k.hasAttribute("data-sab-abx")||(k.hasAttribute("data-sab-ab")&&!k.closest(".sab-ab-e"))){return}var cs=k.querySelectorAll(":scope > .sab-karte");if(cs.length!==2){return}var v=k.getAttribute("data-sab-abv");if(v==="B"){return}var as=[];for(var ci=0;ci<2;ci++){var l=cs[ci].querySelector("a[data-sab-asin]");if(l){as.push(l.getAttribute("data-sab-asin"))}}if(as.length!==2){return}var w=k.closest(".sab-ab-e");abBtn(k,82,1,w?"⚖ Block-Test läuft":"⚖ Block testen","Diesen Zweierblock gegen einen anderen testen (nur für dich sichtbar)",function(){abBlock(k,as,w?w.getAttribute("data-sab-abe"):"")})})(zb[zi])}'
-           . 'var ks=document.querySelectorAll(".sab-karte");for(var qi=0;qi<ks.length;qi++){(function(k){var l=k.querySelector("a[data-sab-ord]");if(!l||k.closest(".sab-karten[data-sab-ab]")){return}var vb=k.closest(".sab-ab-ep");if(vb&&vb.getAttribute("data-v")==="B"){return}var w=k.closest(".sab-ab-e"),o=l.getAttribute("data-sab-ord"),as=l.getAttribute("data-sab-asin");if(getComputedStyle(k).position==="static"){k.style.position="relative"}abBtn(k,56,0,w?"⚖ A/B läuft":"⚖ A/B-Test","Dieses Produkt gegen ein anderes testen (nur für dich sichtbar)",function(){abOeffne(o,as,w?w.getAttribute("data-sab-abe"):"")})})(ks[qi])}'
+           . 'var zb=document.querySelectorAll(".sab-karten");for(var zi=0;zi<zb.length;zi++){(function(k){if(k.hasAttribute("data-sab-pool")||k.hasAttribute("data-sab-abx")||(k.hasAttribute("data-sab-ab")&&!k.closest(".sab-ab-e"))){return}var cs=k.querySelectorAll(":scope > .sab-karte");if(cs.length!==2){return}var v=k.getAttribute("data-sab-abv");if(v==="B"){return}var as=[];for(var ci=0;ci<2;ci++){var l=cs[ci].querySelector("a[data-sab-asin]");if(l){as.push(l.getAttribute("data-sab-asin"))}}if(as.length!==2){return}var w=k.closest(".sab-ab-e");abBtn(k,82,1,w?"⚖ Block-Test läuft":"⚖ Block testen","Diesen Zweierblock gegen einen anderen testen (nur für dich sichtbar)",function(){abBlock(k,as,w?w.getAttribute("data-sab-abe"):"")})})(zb[zi])}'
+           . 'var ks=document.querySelectorAll(".sab-karte");for(var qi=0;qi<ks.length;qi++){(function(k){var l=k.querySelector("a[data-sab-ord]");if(!l||k.closest(".sab-karten[data-sab-ab],.sab-karten[data-sab-pool]")){return}var vb=k.closest(".sab-ab-ep");if(vb&&vb.getAttribute("data-v")==="B"){return}var w=k.closest(".sab-ab-e"),o=l.getAttribute("data-sab-ord"),as=l.getAttribute("data-sab-asin");if(getComputedStyle(k).position==="static"){k.style.position="relative"}abBtn(k,56,0,w?"⚖ A/B läuft":"⚖ A/B-Test","Dieses Produkt gegen ein anderes testen (nur für dich sichtbar)",function(){abOeffne(o,as,w?w.getAttribute("data-sab-abe"):"")})})(ks[qi])}'
            . '})();</script>';
     }
 
@@ -4044,11 +4049,16 @@ JS;
     /** the_content (vor den Platzhaltern): Kartenblöcke eines laufenden Tests bekommen die Test-Kennung; Inhalt und Datenbank bleiben unverändert. */
     public static function ab_inhalt($c) {
         if (!is_string($c) || stripos($c, '[amz_karten') === false || (function_exists('is_feed') && is_feed())) { return $c; }
-        $akt = self::ab_aktiv(); $ed = self::ab_editor();
-        if (!$akt && !$ed) { return $c; }
+        $akt = self::ab_aktiv(); $ed = self::ab_editor(); $pools = self::pool_aktiv();
+        if (!$akt && !$ed && !$pools) { return $c; }
         $neu = ''; $pos = 0;
         foreach (self::ab_finde($c) as $f) {
             $neu .= substr($c, $pos, $f['s'] - $pos); $pos = $f['e'];
+            if (!empty($pools[$f['id']])) {   // Zufallspool hat Vorrang: aus zwei Zweierblöcken wird ein Block
+                preg_match_all('#\[amz_karte\b[^\]]*\]#i', substr($c, $f['s'], $f['e'] - $f['s']), $kk);
+                $neu .= '[amz_karten poolid="' . $f['id'] . '"]' . implode('', $kk[0]) . '[/amz_karten]';
+                continue;
+            }
             if (empty($akt[$f['id']])) {   // kein Test: nur für angemeldete Redakteure eine Markierung, damit der Knopf „A/B-Test starten“ erscheint
                 $neu .= $ed ? preg_replace('#\[amz_karten\]#i', '[amz_karten abx="' . $f['id'] . '"]', substr($c, $f['s'], $f['e'] - $f['s'])) : substr($c, $f['s'], $f['e'] - $f['s']);
                 continue;
@@ -4098,6 +4108,203 @@ JS;
             . '<div style="margin-top:4px"><strong>' . esc_html($kurz) . '.</strong> ' . esc_html($lang) . '</div>'
             . '<div style="font-size:12px;opacity:.8">' . ($seit !== '' ? 'Seit ' . $seit . ' · ' : '') . number_format((int) $r['gesamt'], 0, ',', '.') . ' von ' . number_format($ziel, 0, ',', '.') . ' Aufrufen · alle Seiten mit diesem Block zusammen</div>'
             . '</div>';
+    }
+
+    // ---------- Zufallspool: aus mehreren Produkten eines Viererblocks sieht jeder Besucher zwei ----------
+    // Im HTML stehen nur zwei Amazon-Links. Die übrigen Karten liegen ohne href in <template>. Gezählt wird eine Sichtung erst,
+    // wenn die Karte mindestens zur Hälfte eine Sekunde lang im Bild war (oder angeklickt wurde). Keine Extra-Anfrage beim Anzeigen.
+    const POOL_MAX = 12;
+
+    private static function pool_alle(): array { $o = get_option('sab_pool', []); return is_array($o) ? $o : []; }
+
+    private static function pool_aktiv(): array {
+        return array_filter(self::pool_alle(), fn($o) => !empty($o['an']) && count((array) ($o['p'] ?? [])) >= 2);
+    }
+
+    private static function pool_tabelle(): string { global $wpdb; return $wpdb->prefix . 'sab_pool'; }
+
+    private static function pool_db(): void {
+        global $wpdb;
+        if (!isset($wpdb) || get_option('sab_pool_db') === '1') { return; }
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        $t = self::pool_tabelle();
+        dbDelta("CREATE TABLE $t (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            block CHAR(8) NOT NULL,
+            asin CHAR(10) NOT NULL,
+            tag DATE NOT NULL,
+            pfad VARCHAR(190) NOT NULL DEFAULT '',
+            n INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (id),
+            UNIQUE KEY zaehler (block, asin, tag, pfad)
+        ) {$wpdb->get_charset_collate()};");
+        update_option('sab_pool_db', '1', false);
+    }
+
+    /** Vom Messskript: gesehene Karten. Nur Produkte eines laufenden Pools, je Meldung höchstens acht. */
+    private static function pool_zaehlen(array $liste, string $pfad): void {
+        global $wpdb;
+        $akt = self::pool_aktiv(); if (!$akt) { return; }
+        $pf = self::pfad_sauber($pfad); $tag = gmdate('Y-m-d'); $z = [];
+        foreach (array_slice($liste, 0, 8) as $e) {
+            if (!is_array($e)) { continue; }
+            $b = (string) ($e['b'] ?? ''); $a = (string) ($e['a'] ?? '');
+            if (!preg_match('/^[a-f0-9]{8}$/', $b) || empty($akt[$b]) || !in_array($a, (array) $akt[$b]['p'], true)) { continue; }
+            $z[] = $wpdb->prepare('(%s, %s, %s, %s, 1)', $b, $a, $tag, $pf);
+        }
+        if (!$z) { return; }
+        self::pool_db();
+        $wpdb->query('INSERT INTO ' . self::pool_tabelle() . ' (block, asin, tag, pfad, n) VALUES ' . implode(', ', $z) . ' ON DUPLICATE KEY UPDATE n = n + 1');
+    }
+
+    /** Sichtungen und Klicks je Produkt seit dem Start. @return array<string,array{n:int,k:int}> */
+    private static function pool_zahlen(string $id, array $o): array {
+        global $wpdb; $out = [];
+        foreach ((array) ($o['p'] ?? []) as $a) { $out[(string) $a] = ['n' => 0, 'k' => 0]; }
+        if (!isset($wpdb) || !method_exists($wpdb, 'get_results')) { return $out; }
+        self::pool_db();
+        $seit = (string) ($o['start'] ?? gmdate('Y-m-d'));
+        foreach ((array) $wpdb->get_results($wpdb->prepare('SELECT asin, SUM(n) n FROM ' . self::pool_tabelle() . ' WHERE block = %s AND tag >= %s GROUP BY asin', $id, $seit), ARRAY_A) as $r) { if (isset($out[$r['asin'] ?? ''])) { $out[$r['asin']]['n'] = (int) $r['n']; } }
+        foreach ((array) $wpdb->get_results($wpdb->prepare('SELECT asin, COUNT(*) n FROM ' . self::klicktabelle() . ' WHERE slot = %s AND ts >= %s GROUP BY asin', 'pool-' . $id, $seit . ' 00:00:00'), ARRAY_A) as $r) { if (isset($out[$r['asin'] ?? ''])) { $out[$r['asin']]['k'] = (int) $r['n']; } }
+        return $out;
+    }
+
+    /** Eine Karte des Pools; Klicks tragen den Platz „pool-<id>“. */
+    private static function pool_karte(string $id, string $shortcode): string {
+        self::$ab_in = true; self::$ab_ctx = ['slot' => 'pool-' . $id, 'var' => ''];
+        $h = do_shortcode($shortcode);
+        self::$ab_ctx = null; self::$ab_in = false;
+        return strpos(ltrim($h), '<div class="sab-karte') === 0 ? $h : '';
+    }
+
+    /** Ersetzt den Viererblock. Leer = Pool nicht nutzbar, dann bleibt der Block wie im Artikel. */
+    private static function pool_html(string $id, string $inhalt): string {
+        $o = self::pool_aktiv()[$id] ?? null; if (!$o) { return ''; }
+        $ed = self::ab_editor();
+        preg_match_all('#\[amz_karte\b[^\]]*\]#i', $inhalt, $m);
+        $eigen = [];
+        foreach ($m[0] as $sc) { $x = self::ab_karten_asins([$sc]); if ($x) { $eigen[$x[0]] = $sc; } }
+        // erst die Produkte aus dem Artikel in ihrer Reihenfolge, dann die hinzugefügten (die zählen nicht als Stelle im Artikel)
+        $pool = array_map('strval', (array) $o['p']);
+        $reihe = array_merge(array_values(array_intersect(array_keys($eigen), $pool)), array_values(array_diff($pool, array_keys($eigen))));
+        $karten = [];
+        foreach ($reihe as $a) {
+            $drin = isset($eigen[$a]);
+            if (!$drin) { self::$ord_aus = true; }
+            $h = self::pool_karte($id, $drin ? $eigen[$a] : '[amz_karte asin="' . $a . '"]');
+            self::$ord_aus = false;
+            if ($h === '' || (!$ed && strpos($h, 'class="sab-weg"') !== false)) { continue; }   // nicht lieferbar: Besucher bekommen es nicht
+            $karten[$a] = $h;
+        }
+        if (count($karten) < 2) { return ''; }
+        self::$genutzt = true; self::$karten = true;
+        $auf = '<div class="sab-karten" style="grid-template-columns:repeat(2,minmax(0,1fr))" data-sab-pool="' . $id . '" data-sab-abx="' . $id . '">';
+        if ($ed) { return self::pool_panel($id, $o, true) . $auf . implode('', $karten) . '</div>'; }
+        $auf = str_replace(' data-sab-abx="' . $id . '"', '', $auf);
+        // Zwei Karten offen (wechseln täglich), der Rest ohne Link im <template>
+        $schl = array_keys($karten); $n = count($schl); $s = self::ab_tagesvariante($n);
+        $offen = [$schl[$s], $schl[($s + 1) % $n]];
+        $h = ''; $rest = '';
+        foreach ($karten as $a => $k) {
+            if (in_array($a, $offen, true)) { $h .= $k; } else { $rest .= str_replace(' href="', ' data-sab-h="', $k); }
+        }
+        return $auf . $h . '</div>' . ($rest !== '' ? '<template data-sab-pt="' . $id . '">' . $rest . '</template>' : '') . self::pool_js($id);
+    }
+
+    private static function pool_js(string $id): string {
+        // Definition steht bei jeder Box dabei (mit „||“): so fehlt sie auch dann nicht, wenn ein anderes Plugin den Inhalt vorab einmal rendert
+        $s = 'window.sabPool=window.sabPool||function(id,U){if(' . self::AB_BOT_JS . ')return;'
+               . 'var all=document.querySelectorAll(\'.sab-karten[data-sab-pool="\'+id+\'"]\'),b=all[all.length-1],ts=document.querySelectorAll(\'template[data-sab-pt="\'+id+\'"]\'),t=ts[ts.length-1];if(!b)return;'
+               . 'var L=[].slice.call(b.children),i,j,x;if(t)L=L.concat([].slice.call(t.content.cloneNode(true).children));'
+               . 'for(i=L.length-1;i>0;i--){j=Math.floor(Math.random()*(i+1));x=L[i];L[i]=L[j];L[j]=x}L=L.slice(0,2);'
+               . 'while(b.firstChild)b.removeChild(b.firstChild);'
+               . 'L.forEach(function(k){[].forEach.call(k.querySelectorAll("[data-sab-h]"),function(a){a.setAttribute("href",a.getAttribute("data-sab-h"))});b.appendChild(k);'
+               . 'var l=k.querySelector("a[data-sab-asin]"),done=0,tm;if(!l)return;'
+               . 'function Z(){if(done)return;done=1;try{navigator.sendBeacon(U,new Blob([JSON.stringify({id:Math.random().toString(36).slice(2,10),pool:[{b:id,a:l.getAttribute("data-sab-asin")}],pfad:location.pathname})],{type:"text/plain"}))}catch(e){}}'
+               . 'k.addEventListener("click",Z,true);k.addEventListener("auxclick",Z,true);'
+               . 'if(window.IntersectionObserver){var o=new IntersectionObserver(function(es){var e=es[es.length-1];clearTimeout(tm);if(e.intersectionRatio>=.5)tm=setTimeout(function(){if(document.visibilityState!=="hidden"){Z();o.disconnect()}},1000)},{threshold:[0,.5]});o.observe(k)}})};';
+        return '<script>' . $s . 'window.sabPool(' . wp_json_encode($id) . ',' . wp_json_encode(esc_url_raw(rest_url('sab/v1/m'))) . ')</script>';
+    }
+
+    /** Nur für Redakteure: Zahlen je Produkt, beste Klickrate oben; mit $knoepfe Produkt entfernen/hinzufügen und Pool beenden. */
+    private static function pool_panel(string $id, array $o, bool $knoepfe): string {
+        $z = self::pool_zahlen($id, $o);
+        $rate = fn($x) => $x['n'] > 0 ? min(1.0, $x['k'] / $x['n']) : 0.0;
+        uasort($z, fn($a, $b) => [$rate($b), $b['n']] <=> [$rate($a), $a['n']]);
+        $min = $z ? min(array_column($z, 'n')) : 0; $klicks = array_sum(array_column($z, 'k'));
+        $reif = $min >= 500 && $klicks >= 10; $best = $z ? $rate(reset($z)) : 0.0;
+        $seit = !empty($o['start']) ? gmdate('d.m.Y', (int) strtotime($o['start'] . ' 00:00:00 UTC')) : '';
+        $kn = 'font:600 12px sans-serif;padding:2px 8px;border:1px solid #8a5a00;border-radius:10px;background:#fff;color:#8a5a00;cursor:pointer';
+        $h = '<div class="sab-pool-panel" data-sab-pp="' . $id . '" style="margin:.6em 0;padding:10px 12px;border:2px dashed #8a5a00;border-radius:12px;background:#fffaf0;color:#3a2a00;font:14px/1.45 system-ui,sans-serif">'
+           . '<div style="font-weight:700">🎲 Zufallspool · nur für dich sichtbar</div>'
+           . '<div style="font-size:12px;opacity:.8">Besucher sehen zufällig 2 von ' . count($z) . '. Sichtung = 1 Sekunde im Bild.' . ($seit !== '' ? ' Seit ' . $seit . '.' : '') . '</div>';
+        $i = 0;
+        foreach ($z as $a => $x) {
+            $p = self::produkt((string) $a, self::land(''));
+            $name = (string) (self::produkte()[$a] ?? ($p['titel'] ?? $a));
+            $marke = '';
+            if ($reif && $i === 0 && $best > 0) { $marke = ' <strong>★ vorn</strong>'; }
+            elseif ($reif && $best > 0 && self::rn_wilson_oben((float) $x['k'], (float) $x['n']) < $best) { $marke = ' <strong style="color:#a00">klar schwächer</strong>'; }
+            $h .= '<div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:5px 0;border-top:1px solid #eadfc4">'
+                . '<span style="flex:1 1 180px;min-width:0;overflow-wrap:anywhere">' . esc_html(mb_substr($name, 0, 60)) . '</span>'
+                . '<span style="white-space:nowrap">' . number_format($x['n'], 0, ',', '.') . ' Sichtungen · ' . number_format($x['k'], 0, ',', '.') . ' Klicks · <strong>' . self::ab_pct($rate($x)) . '</strong>' . $marke . '</span>'
+                . ($knoepfe && count($z) > 2 ? '<button type="button" style="' . $kn . '" data-sab-pa="weg" data-asin="' . esc_attr((string) $a) . '">entfernen</button>' : '')
+                . '</div>';
+            $i++;
+        }
+        if (!$reif) { $h .= '<div style="margin-top:4px">Noch zu früh für ein Urteil (ab 500 Sichtungen je Produkt und 10 Klicks).</div>'; }
+        if ($knoepfe) {
+            $h .= '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'
+                . (count($z) < self::POOL_MAX ? '<input type="text" placeholder="ASIN oder Amazon-Link" style="flex:1 1 160px;min-width:0;padding:4px 6px;border:1px solid #bbb;border-radius:6px"><button type="button" style="' . $kn . '" data-sab-pa="dazu">+ dazunehmen</button>' : '')
+                . '<button type="button" style="' . $kn . '" data-sab-pa="aus">Pool beenden</button></div>';
+        }
+        return $h . '</div>';
+    }
+
+    /** Liste der Pools für den Reiter „A/B-Tests“. */
+    private static function pool_tab_html(): string {
+        $akt = self::pool_aktiv(); if (!$akt) { return ''; }
+        $scan = self::ab_scan(); $h = '<h3 style="margin-top:2em">Laufende Zufallspools (' . count($akt) . ')</h3><p class="description">Produkte hinzufügen oder entfernen: auf einer der Seiten angemeldet an der Box.</p>';
+        foreach ($akt as $id => $o) {
+            $s = $scan[$id]['seiten'] ?? [];
+            $h .= '<div style="max-width:760px">' . self::pool_panel((string) $id, $o, false) . ($s ? '<p>Gefunden in: ' . self::bloecke_artikel_links($s, 8) . '</p>' : '') . '</div>';
+        }
+        return $h;
+    }
+
+    /** Knöpfe an der Box: Pool starten, Produkt dazu oder weg, beenden. Ein neuer Pool startet mit den vier Produkten der Box. */
+    public static function ajax_pool(): void {
+        check_ajax_referer('sab_stelle', 'n');
+        $pid = (int) ($_POST['post'] ?? 0);
+        if (!$pid || !current_user_can('edit_post', $pid)) { wp_send_json_error('Keine Berechtigung.'); }
+        $id = (string) ($_POST['id'] ?? ''); $tun = (string) ($_POST['tun'] ?? '');
+        if (!preg_match('/^[a-f0-9]{8}$/', $id)) { wp_send_json_error('Ungültiger Block.'); }
+        $alle = self::pool_alle(); $o = $alle[$id] ?? [];
+        if ($tun === 'start') {
+            $post = get_post($pid); $f = null;
+            if ($post) { foreach (self::ab_finde((string) $post->post_content) as $x) { if ($x['id'] === $id) { $f = $x; break; } } }
+            if (!$f) { wp_send_json_error('Der Viererblock steht nicht mehr so im Artikel.'); }
+            if (count((array) ($o['p'] ?? [])) < 2) { $o['p'] = array_merge($f['p'][0]['asins'], $f['p'][1]['asins']); }
+            $o['an'] = 1; $o['start'] = $o['start'] ?? gmdate('Y-m-d');
+            $ab = self::ab_optionen(); if (!empty($ab[$id]['an'])) { $ab[$id]['an'] = 0; update_option('sab_ab', $ab, false); }   // Paar-Test und Pool schließen sich aus
+            self::pool_db();
+        } elseif (!$o) {
+            wp_send_json_error('Für diese Box läuft kein Pool.');
+        } elseif ($tun === 'aus') {
+            $o['an'] = 0;
+        } elseif ($tun === 'weg') {
+            $o['p'] = array_values(array_diff((array) $o['p'], [self::asin((string) ($_POST['asin'] ?? ''))]));
+            if (count($o['p']) < 2) { wp_send_json_error('Mindestens zwei Produkte müssen bleiben.'); }
+        } elseif ($tun === 'dazu') {
+            $neu = self::asin_aus_text((string) wp_unslash($_POST['asin'] ?? ''));
+            if (strlen($neu) !== 10) { wp_send_json_error('Bitte eine ASIN oder einen Amazon-Link mit /dp/… eingeben.'); }
+            if (in_array($neu, (array) $o['p'], true)) { wp_send_json_error('Das Produkt ist schon im Pool.'); }
+            if (count((array) $o['p']) >= self::POOL_MAX) { wp_send_json_error('Höchstens ' . self::POOL_MAX . ' Produkte.'); }
+            if (!self::neues_produkt_vorladen($neu)) { wp_send_json_error('Amazon liefert zu ' . $neu . ' gerade kein Bild oder keine Daten.'); }
+            $o['p'][] = $neu;
+        } else { wp_send_json_error('Unbekannte Aktion.'); }
+        $alle[$id] = $o; update_option('sab_pool', $alle, false); delete_transient('sab_alle_asins');
+        wp_send_json_success(['an' => (int) $o['an'], 'n' => count($o['p'])]);
     }
 
     // ---- Mathe: zwei Klickraten vergleichen ----
@@ -4797,6 +5004,7 @@ JS;
             $s = $scan[$id]['seiten'] ?? [];
             if ($s) { $h .= '<p class="sab-ab-klein" style="margin:-8px 0 0 4px">Gefunden in: ' . self::bloecke_artikel_links($s, 8) . '</p>'; }
         }
+        $h .= self::pool_tab_html();
         $h .= self::ab_erklaerung_html();
         $h .= self::ab_seiten_html();
         $h .= '<h3 style="margin-top:2em">Alle Viererblöcke (' . count($scan) . ')</h3><p class="description">Gefunden in veröffentlichten Artikeln: zwei benachbarte Kartenblöcke mit je zwei Produkten oder ein Kartenblock mit vier. Neu eingefügte Blöcke erscheinen nach „Neu suchen“. Ziel = Besuche insgesamt.</p>'
@@ -4995,6 +5203,7 @@ JS;
         if (isset($d['ab']) && is_array($d['ab'])) {
             self::ab_ansichten_zaehlen($d['ab'], (string) ($d['pfad'] ?? ''));
         }
+        if (isset($d['pool'])) { if (is_array($d['pool'])) { self::pool_zaehlen($d['pool'], (string) ($d['pfad'] ?? '')); } return new WP_REST_Response(null, 204); }
         if (isset($d['wg'])) { self::wg_zaehlen((string) $d['wg'], !empty($d['k'])); return new WP_REST_Response(null, 204); }
         if (isset($d['hm'])) { self::heat_speichern($d); return new WP_REST_Response(null, 204); }
         if (isset($d['pv'])) {   // Seitenaufruf mit Produkten: nur Summe je Seite und Tag, ohne Besucherkennung
@@ -5168,6 +5377,7 @@ JS;
         $c = get_transient('sab_alle_asins');
         if (is_array($c)) { return $c; }
         $alle = array_merge(array_keys(self::produkte()), self::rn_pool_asins());   // Rotations-Pool: Klicks müssen zugeordnet werden
+        foreach (self::pool_alle() as $o_) { foreach ((array) ($o_['p'] ?? []) as $x_) { $alle[] = (string) $x_; } }   // Zufallspool: Klicks müssen zugeordnet werden
         foreach (self::ab_optionen() as $o_) { foreach (['a', 'b', 'c'] as $l_) { foreach ((array) ($o_[$l_] ?? []) as $x_) { $alle[] = (string) $x_; } } }   // A/B-Test: beide Seiten, damit Klicks gezählt werden
         foreach (self::slots() as $liste) { $alle = array_merge($alle, $liste); }
         foreach (self::tests() as $liste) { $alle = array_merge($alle, $liste); }
