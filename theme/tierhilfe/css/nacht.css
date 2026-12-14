@@ -54,4 +54,10 @@ html body .th-seitenleiste .widget a:not([class*=sab]):not([class*=btn]):not([cl
 .th-weiter__hinweis,html body .ab-datenschutz a{color:var(--th-n-link)!important}
 .ab-datenschutz summary span{color:var(--th-text-leise)!important}
 .wp-element-caption a{color:#fff!important}
+/* Startseiten-Blöcke fh-/al-/mh-: helle Flächen nachts dunkel */
+.fh.fh.fh,.al.al.al,.mh.mh.mh{--tx:var(--th-text);--mu:var(--th-text-leise);--ln:var(--th-linie);--ad:var(--th-n-link);--tint:#222627}
+.fh .fh-sec,.al .al-sec,.mh .mh-sec{background:#1e2223!important}
+.fh .fh-tile,.al .al-tile,.mh .mh-tile,.fh .fh-eb,.al .al-eb,.mh .mh-eb{background:var(--th-flaeche)!important;border-color:var(--th-linie)!important;color:var(--th-text)!important}
+.fh .fh-tile *,.al .al-tile *,.mh .mh-tile *,.fh .fh-sec h2,.al .al-sec h2,.mh .mh-sec h2{color:var(--th-text)!important}
+.fh a.fh-btn--ghost,.al a.al-btn--ghost,.mh a.mh-btn--ghost{background:transparent!important;border-color:var(--th-linie)!important;color:var(--th-text)!important}
 }
