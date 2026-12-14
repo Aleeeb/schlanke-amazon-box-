@@ -86,3 +86,23 @@ function tierhilfe_video_bildsatz( $url ) {
 	}
 	return ' srcset="' . esc_url( $basis . $name . '.768.jpg' ) . ' 768w, ' . esc_url( $url ) . ' ' . (int) $masse[0] . 'w" sizes="(max-width: 680px) 100vw, 640px"';
 }
+
+/**
+ * Manche Beiträge enthalten die Video-Vorschau schon fertig gespeichert: Auch dort die kleinere Fassung anbieten.
+ *
+ * @param string $inhalt Fertiger Beitragstext.
+ * @return string
+ */
+function tierhilfe_video_bildsatz_nachtragen( $inhalt ) {
+	if ( is_admin() || false === strpos( $inhalt, 'rh-yt__vorschau' ) ) {
+		return $inhalt;
+	}
+	return (string) preg_replace_callback(
+		'#<img class="rh-yt__vorschau" src="([^"]+)"(?![^>]*\ssrcset=)#',
+		function ( $t ) {
+			return $t[0] . tierhilfe_video_bildsatz( $t[1] );
+		},
+		$inhalt
+	);
+}
+add_filter( 'the_content', 'tierhilfe_video_bildsatz_nachtragen', 21 );
