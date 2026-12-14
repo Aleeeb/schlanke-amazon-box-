@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.96.4
+ * Version: 0.97.0
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.96.4';
+    const VERSION = '0.97.0';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -150,6 +150,7 @@ final class SAB {
         add_action('wp_ajax_sab_stelle_karte',   [__CLASS__, 'ajax_stelle_karte']);
         add_action('wp_ajax_sab_stelle_zurueck', [__CLASS__, 'ajax_stelle_zurueck']);
         add_action('wp_ajax_sab_kurz_ok',        [__CLASS__, 'ajax_kurz_ok']);
+        add_action('wp_ajax_sab_werbung',        [__CLASS__, 'ajax_werbung']);
         add_action('wp_ajax_sab_stelle_ok',      [__CLASS__, 'ajax_stelle_ok']);
         add_action('wp_ajax_sab_stelle_belassen', [__CLASS__, 'ajax_stelle_belassen']);
         add_action('wp_footer',      [__CLASS__, 'fuss'], 5);
@@ -10692,12 +10693,165 @@ JS;
         return $h;
     }
 
+    // ---------- Werbeanteil: wie viel Platz nimmt Amazon-Werbung je Seite ein? ----------
+
+    const WERBUNG_OPT  = 'sab_werbung';   // Messwerte je Beitrag (nicht automatisch geladen)
+    const WERBUNG_ZIEL = 20;              // Zielmarke: unter 20 % der Artikelhöhe
+    const WERBUNG_MAX  = 30;              // darüber rot (Grenze des Better-Ads-Standards am Handy)
+
+    /** gruen: unter der Zielmarke; gelb: bis 30 %; rot: darüber (Artikel oder erster Bildschirm). */
+    public static function werbung_ampel(int $handy, int $laptop, int $erster): string {
+        $m = max($handy, $laptop);
+        if ($m > self::WERBUNG_MAX || $erster > self::WERBUNG_MAX) { return 'rot'; }
+        return $m >= self::WERBUNG_ZIEL ? 'gelb' : 'gruen';
+    }
+
+    /** Speichert das im Browser gemessene Ergebnis einer Seite. */
+    public static function ajax_werbung(): void {
+        check_ajax_referer('sab_werbung', 'n');
+        if (!current_user_can('manage_options')) { wp_send_json_error('Keine Berechtigung.'); }
+        $id = (int) ($_POST['post'] ?? 0);
+        $w = json_decode((string) wp_unslash($_POST['w'] ?? ''), true);
+        if ($id < 1 || !is_array($w)) { wp_send_json_error('Keine Messwerte.'); }
+        $e = [];
+        foreach (['l', 's', 'p', 'w'] as $k) { $e[$k] = max(0, min(100000, (int) ($w[$k] ?? 0))); }        // Links im Artikel, Links außerhalb, Produkte, Wörter
+        foreach (['a', 'b', 'g', 'f'] as $k) { $e[$k] = max(0, min(100, (int) ($w[$k] ?? 0))); }          // Artikel Handy, Artikel Laptop, ganze Seite Handy, erster Bildschirm
+        $e['ts'] = time();
+        $alle = (array) get_option(self::WERBUNG_OPT, []);
+        $alle[$id] = $e;
+        update_option(self::WERBUNG_OPT, $alle, false);
+        wp_send_json_success($e);
+    }
+
+    /** Reiter „Werbeanteil“: Tabelle aller veröffentlichten Beiträge und Seiten; gemessen wird nur auf Knopfdruck. */
+    private static function werbung_html(): string {
+        $alle = (array) get_option(self::WERBUNG_OPT, []);
+        $posts = get_posts(['post_type' => ['post', 'page'], 'post_status' => 'publish', 'numberposts' => -1]);
+        $namen = ['gruen' => ['#1e8e3e', 'grün'], 'gelb' => ['#e8a200', 'gelb'], 'rot' => ['#c5221f', 'rot']];
+        $z = []; $zahl = ['gruen' => 0, 'gelb' => 0, 'rot' => 0]; $offen = 0;
+        $zelle = function (string $titel, $wert, string $anzeige, string $stil = ''): string {
+            return '<td data-l="' . esc_attr($titel) . '" data-v="' . esc_attr((string) $wert) . '"' . ($stil !== '' ? ' style="' . $stil . '"' : '') . '>' . $anzeige . '</td>';
+        };
+        foreach ((array) $posts as $po) {
+            $id = (int) $po->ID; $m = $alle[$id] ?? null; $url = (string) get_permalink($id);
+            $alt = $m && strtotime((string) ($po->post_modified_gmt ?? '') . ' UTC') > (int) $m['ts'];
+            $neu = !$m || $alt;
+            if ($neu) { $offen++; }
+            $titel = '<a href="' . esc_url($url) . '" target="_blank" rel="noopener">' . esc_html((string) get_the_title($id)) . '</a>';
+            $attr = ' data-id="' . $id . '" data-u="' . esc_url($url) . '"' . ($neu ? ' data-neu="1"' : '');
+            $stand = ($m ? esc_html(date_i18n('d.m.y', (int) $m['ts'])) . ($alt ? ' <small>(seitdem geändert)</small>' : '') : '–') . ' <button type="button" class="button button-small sab-wm-eins">messen</button>';
+            if (!$m) {
+                $z[] = [-2, '<tr' . $attr . '>' . $zelle('Ampel', '', '–') . $zelle('Seite', '', $titel) . str_repeat('<td data-v="">–</td>', 8) . $zelle('gemessen', '', $stand) . '</tr>'];
+                continue;
+            }
+            $hat = $m['l'] + $m['s'] > 0;
+            $a = self::werbung_ampel((int) $m['a'], (int) $m['b'], (int) $m['f']); if ($hat) { $zahl[$a]++; }
+            $max = max((int) $m['a'], (int) $m['b']);
+            $je = $m['l'] > 0 ? (int) round($m['w'] / $m['l']) : '';
+            $z[] = [$hat ? $max : -1, '<tr' . $attr . '>'
+                . $zelle('Ampel', $max, $hat ? '<span style="color:' . $namen[$a][0] . ';font-weight:700;white-space:nowrap">● ' . $namen[$a][1] . '</span>' : '<span style="color:#666">ohne Werbung</span>')
+                . $zelle('Seite', '', $titel)
+                . $zelle('Links im Artikel', $m['l'], (string) (int) $m['l'])
+                . $zelle('Links außerhalb', $m['s'], (string) (int) $m['s'])
+                . $zelle('Produkte', $m['p'], (string) (int) $m['p'])
+                . $zelle('Wörter je Link', $je, $je === '' ? '–' : (string) $je)
+                . $zelle('Artikel Handy', $m['a'], (int) $m['a'] . ' %')
+                . $zelle('Artikel Laptop', $m['b'], (int) $m['b'] . ' %')
+                . $zelle('Ganze Seite Handy', $m['g'], (int) $m['g'] . ' %')
+                . $zelle('Erster Bildschirm', $m['f'], (int) $m['f'] . ' %')
+                . $zelle('gemessen', $m['ts'], $stand) . '</tr>'];
+        }
+        usort($z, fn($x, $y) => $y[0] <=> $x[0]);
+        $h = '<h2>Werbeanteil je Seite</h2><p class="description">Wie viel Platz nehmen Amazon-Links samt Karten, Bildern und Widgets ein? Ziel: unter ' . self::WERBUNG_ZIEL . ' % der Artikelhöhe. <strong>Grün</strong> unter ' . self::WERBUNG_ZIEL . ' %, <strong>gelb</strong> ' . self::WERBUNG_ZIEL . ' bis ' . self::WERBUNG_MAX . ' %, <strong>rot</strong> darüber (es zählt der höhere Wert von Handy und Laptop, auch der erste Bildschirm). '
+           . 'Gemessen wird in deinem Browser, so wie Besucher die Seite ohne Skripte sehen. Für Besucher ändert sich nichts. Die Werte sind eigene Näherungen, keine Zahlen von Google.</p>'
+           . '<p><strong style="color:#c5221f">● ' . $zahl['rot'] . ' rot</strong> &nbsp; <strong style="color:#e8a200">● ' . $zahl['gelb'] . ' gelb</strong> &nbsp; <strong style="color:#1e8e3e">● ' . $zahl['gruen'] . ' grün</strong> &nbsp; ' . $offen . ' noch nicht oder nicht mehr aktuell gemessen</p>'
+           . '<p><button type="button" class="button button-primary" id="sab-wm-neu">Neue und geänderte messen (' . $offen . ')</button> <button type="button" class="button" id="sab-wm-alle">Alle messen</button> <button type="button" class="button" id="sab-wm-stop" hidden>Anhalten</button> <span id="sab-wm-stand" role="status"></span></p>'
+           . '<table class="widefat striped sab-sort2" id="sab-wm"><thead><tr><th>Ampel</th><th>Seite</th><th>Links im Artikel</th><th>Links außerhalb</th><th>Produkte</th><th>Wörter je Link</th><th>Artikel Handy</th><th>Artikel Laptop</th><th>Ganze Seite Handy</th><th>Erster Bildschirm</th><th>gemessen</th></tr></thead><tbody>'
+           . implode('', array_column($z, 1)) . '</tbody></table>';
+        $cfg = ['ajax' => admin_url('admin-ajax.php'), 'n' => wp_create_nonce('sab_werbung')];
+        return $h . '<script>window.sabWM=' . wp_json_encode($cfg) . ';' . self::WERBUNG_JS . '</script>' . self::tabellenhilfe();
+    }
+
+    const WERBUNG_JS = <<<'JS'
+(function(){
+var W=window.sabWM,T=document.getElementById('sab-wm'),stand=document.getElementById('sab-wm-stand'),stopp=document.getElementById('sab-wm-stop'),laeuft=false,halt=false;
+function warte(ms){return new Promise(function(r){setTimeout(r,ms)})}
+async function seite(url){
+  var r=await fetch(url,{credentials:'omit',cache:'no-store'});if(!r.ok)throw new Error('Seite antwortet mit '+r.status);
+  var d=new DOMParser().parseFromString(await r.text(),'text/html');
+  d.querySelectorAll('script,noscript,meta[http-equiv]').forEach(function(e){e.remove()});
+  d.querySelectorAll('iframe').forEach(function(e){e.removeAttribute('src')});
+  d.querySelectorAll('link[onload],link[rel=preload][as=style]').forEach(function(e){e.rel='stylesheet';e.media='all'});
+  d.querySelectorAll('img').forEach(function(e){e.setAttribute('loading','eager');['src','srcset'].forEach(function(a){var v=e.getAttribute('data-'+a)||e.getAttribute('data-lazy-'+a);if(v)e.setAttribute(a,v)})});
+  var b=d.createElement('base');b.href=url;d.head.insertBefore(b,d.head.firstChild);
+  return '<!DOCTYPE html>'+d.documentElement.outerHTML;
+}
+function breite(v){v.sort(function(a,b){return a[0]-b[0]});var s=0,e=-1;v.forEach(function(x){if(x[1]>e){s+=x[1]-Math.max(x[0],e);e=x[1]}});return s}
+async function messen(html,B,H){
+  var f=document.createElement('iframe');f.setAttribute('sandbox','allow-same-origin');f.setAttribute('aria-hidden','true');
+  f.style.cssText='position:fixed;left:-20000px;top:0;border:0;width:'+B+'px;height:'+H+'px';
+  document.body.appendChild(f);
+  try{
+    await new Promise(function(r){f.onload=r;f.srcdoc=html;setTimeout(r,15000)});
+    var d=f.contentDocument,win=f.contentWindow,i;
+    for(i=0;i<32;i++){if([].every.call(d.images,function(x){return x.complete}))break;await warte(250)}
+    await warte(300);
+    var re=/(amazon\.[a-z.]{2,6}|amzn\.(to|eu)|link\.amazon)\//i;
+    var c=d.querySelector('.entry-content')||d.querySelector('main')||d.body;
+    var links=[].filter.call(d.querySelectorAll('a[href]'),function(a){return re.test(a.getAttribute('href'))});
+    var el=new Set();
+    links.forEach(function(a){var k=a.closest('.sab-karte,.sab-wb,.sab-produkt,figure');if(k){el.add(k)}el.add(a);a.querySelectorAll('img').forEach(function(x){el.add(x)})});
+    var S=4,zeilen=new Map();
+    el.forEach(function(e){[].forEach.call(e.getClientRects(),function(r){
+      var x0=Math.max(0,r.left),x1=Math.min(B,r.right);if(x1-x0<2||r.height<2)return;
+      var y0=r.top+win.scrollY,y1=r.bottom+win.scrollY,y;
+      for(y=Math.floor(y0/S);y<y1/S;y++){if(!zeilen.has(y))zeilen.set(y,[]);zeilen.get(y).push([x0,x1])}
+    })});
+    var cr=c.getBoundingClientRect(),oben=cr.top+win.scrollY,unten=oben+cr.height,gh=d.documentElement.scrollHeight;
+    var erst=0,alles=0,hoehe=0;
+    zeilen.forEach(function(v,y){var yy=y*S,br=breite(v)*S;alles+=br;if(yy<H)erst+=br;
+      if(yy>=oben&&yy<unten&&v.some(function(x){return x[1]>cr.left&&x[0]<cr.right}))hoehe+=S});
+    var drin=links.filter(function(a){return c.contains(a)}),p=new Set();
+    links.forEach(function(a){var h=a.getAttribute('href'),m=h.match(/\/(?:dp|product)\/([A-Z0-9]{10})/);p.add(m?m[1]:h)});
+    function proz(n){return Math.max(0,Math.min(100,Math.round(n*100)))}
+    return{l:drin.length,s:links.length-drin.length,p:p.size,w:(c.textContent.trim().split(/\s+/)||[]).length,
+      inhalt:cr.height>0?proz(hoehe/cr.height):0,ganz:proz(alles/(B*gh)),erster:proz(erst/(B*H))};
+  }finally{f.remove()}
+}
+async function eine(z){
+  var html=await seite(z.getAttribute('data-u'));
+  var h=await messen(html,390,844),l=await messen(html,1366,768);
+  var w={l:h.l,s:h.s,p:h.p,w:h.w,a:h.inhalt,b:l.inhalt,g:h.ganz,f:Math.max(h.erster,l.erster)};
+  var fd=new URLSearchParams({action:'sab_werbung',n:W.n,post:z.getAttribute('data-id'),w:JSON.stringify(w)});
+  var r=await fetch(W.ajax,{method:'POST',body:fd,credentials:'same-origin'}),j=await r.json();
+  if(!j.success)throw new Error('Speichern fehlgeschlagen');
+}
+async function lauf(zeilen){
+  if(laeuft||!zeilen.length)return;laeuft=true;halt=false;stopp.hidden=false;var n=0,fehler=0;
+  for(var i=0;i<zeilen.length&&!halt;i++){
+    stand.textContent='Messe '+(i+1)+' von '+zeilen.length+' … Bitte diesen Reiter offen lassen.';
+    try{await eine(zeilen[i]);n++}catch(e){fehler++;console.warn(zeilen[i].getAttribute('data-u'),e)}
+  }
+  laeuft=false;stopp.hidden=true;
+  stand.textContent=n+' Seiten gemessen'+(fehler?', '+fehler+' mit Fehler':'')+'. Die Tabelle wird neu geladen …';
+  if(n&&!fehler){location.reload()}else{stand.textContent=n+' Seiten gemessen, '+fehler+' mit Fehler. Zum Aktualisieren die Seite neu laden.'}
+}
+function alle(sel){return [].slice.call(T.querySelectorAll(sel))}
+document.getElementById('sab-wm-neu').addEventListener('click',function(){lauf(alle('tr[data-neu]'))});
+document.getElementById('sab-wm-alle').addEventListener('click',function(){lauf(alle('tr[data-id]'))});
+stopp.addEventListener('click',function(){halt=true});
+T.addEventListener('click',function(e){var k=e.target.closest('.sab-wm-eins');if(k)lauf([k.closest('tr')])});
+window.addEventListener('beforeunload',function(e){if(laeuft&&!halt){e.preventDefault();e.returnValue=''}});
+})();
+JS;
+
     // ---------- Verwaltung ----------
 
     const TABS = [
         'uebersicht'    => 'Übersicht',
         'produkte'      => 'Produkte und Ersatzlisten',
         'statistik'     => 'Statistik',
+        'werbung'       => 'Werbeanteil',
         'problem'       => 'Ausfälle und Wartung',
         'austausch'     => 'Austausch',
         'helfer'        => 'Helferaufgaben',
@@ -11596,6 +11750,8 @@ JS;
                . '<h2>Austausch-Regeln (seitenweit)</h2><p>Pro Zeile: <code>ALTE-ASIN =&gt; NEUE-ASIN</code>. Wirkt sofort in allen Artikeln, in denen das Produkt per <code>[amz_bild]</code>, <code>[amz_link]</code> oder Ersatzliste steht. Kein Suchen und Ersetzen in den Texten nötig. Regel löschen = alter Zustand.</p>'
                . '<textarea name="sab_tausch" rows="4" class="large-text code" placeholder="B08BCFRPH5 =&gt; B0CNPW8Y97">' . esc_textarea((string) get_option('sab_tausch', '')) . '</textarea>'
                . '<p><button class="button button-primary">Speichern</button></p></form>';
+        } elseif ($tab === 'werbung') {
+            echo self::werbung_html();
         } elseif ($tab === 'statistik') {
             echo self::ab_statistik_html();
             echo self::statistik_html();

@@ -379,7 +379,7 @@ ok(true, 'Lauf mit fehlendem Produkt ohne Absturz');
 
 // ---- 0.21.0: Seitenleiste ----
 $GLOBALS['menu'] = []; SAB::menue();
-ok(count($GLOBALS['menu']) === 21 && $GLOBALS['menu'][0] === ['top', 'sab'], 'Menü: ein Hauptpunkt und neunzehn Untermenüs');
+ok(count($GLOBALS['menu']) === 22 && $GLOBALS['menu'][0] === ['top', 'sab'], 'Menü: ein Hauptpunkt und einundzwanzig Untermenüs');
 ok(in_array(['sub', 'sab-vorschau'], $GLOBALS['menu'], true) && in_array(['sub', 'sab'], $GLOBALS['menu'], true), 'Menü: Untermenü Vorschau und Übersicht');
 $GLOBALS['admin'] = true; unset($_GET['tab']); $_GET['page'] = 'sab-hilfe'; $_POST = [];
 ob_start(); SAB::seite(); $h = ob_get_clean();

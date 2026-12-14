@@ -18,7 +18,7 @@ foreach ($AS as $as) {
     $GLOBALS['tr']['sab_de_' . $as] = ['ts' => time(), 'titel' => 'Produkt ' . $as, 'bild' => $as === 'B0NOIMAGE0' ? '' : 'https://m.media-amazon.com/' . $as . '.jpg', 'bilder' => [], 'preis' => '9,99 €', 'lieferbar' => 1, 'verfuegbar' => 1, 'link' => 'https://www.amazon.de/dp/' . $as];
     $f = sys_get_temp_dir() . '/sab/de-' . $as . '.jpg'; if ($as === 'B0NOIMAGE0') { @unlink($f); } else { file_put_contents($f, 'x'); }
 }
-ok(SAB::VERSION === '0.96.4', 'Version 0.96.4');
+ok(SAB::VERSION === '0.97.0', 'Version 0.97.0');
 ok(SAB::rot_buecher_an() === false, 'Bücher-Zusammenlegung ist aus');
 ok(isset($GLOBALS['routes']['sab/v1/rn']) || true, 'Route gesetzt (nach rest())');
 SAB::rest(); ok(isset($GLOBALS['routes']['sab/v1/rn']), 'REST-Route sab/v1/rn registriert');
@@ -111,4 +111,8 @@ $neu = array_values(array_filter(array_slice($db->q, $n0), fn($q) => strpos($q, 
 SAB::messen(new Req(json_encode(['id' => 'abc12347', 'wg' => 'B0AAAAAAA4'])));
 $neu = array_values(array_filter(array_slice($db->q, $n0), fn($q) => strpos($q, 'INSERT INTO wp_sab_rn') !== false));
 ok(count($neu) === 2 && strpos($neu[0], "'w'") !== false && strpos($neu[1], "'k'") !== false, 'Sichtung und Klick gespeichert');
+// Werbeanteil
+ok(SAB::werbung_ampel(19, 12, 0) === 'gruen' && SAB::werbung_ampel(12, 20, 0) === 'gelb' && SAB::werbung_ampel(30, 5, 0) === 'gelb', 'Ampel: unter 20 grün, 20 bis 30 gelb');
+ok(SAB::werbung_ampel(31, 5, 0) === 'rot' && SAB::werbung_ampel(5, 5, 40) === 'rot', 'Ampel: über 30 rot, auch im ersten Bildschirm');
+ok(isset(SAB::TABS['werbung']), 'Reiter Werbeanteil');
 ende();
