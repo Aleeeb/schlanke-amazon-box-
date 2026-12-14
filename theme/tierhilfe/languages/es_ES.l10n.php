@@ -11,7 +11,7 @@ return array(
 	'domain'       => 'tierhilfe',
 	'plural-forms' => 'nplurals=2; plural=n != 1;',
 	'language'     => 'es_ES',
-	'messages'     => array('Dark mode (follows the device setting)'=>'Modo oscuro (según el dispositivo)','Logo for dark mode (empty = day logo on a light box)'=>'Logo para el modo oscuro (vacío = logo normal sobre fondo claro)','Dark mode: link colour (empty = from brand colour)'=>'Modo oscuro: color de enlaces (vacío = color principal)','Dark mode: button colour (empty = brand colour)'=>'Modo oscuro: color de botones (vacío = color principal)',
+	'messages'     => array('Magnifier and large view for upright images in the text'=>'Lupa y vista grande para imágenes verticales en el texto','Large image'=>'Imagen grande','Close'=>'Cerrar','Dark mode (follows the device setting)'=>'Modo oscuro (según el dispositivo)','Logo for dark mode (empty = day logo on a light box)'=>'Logo para el modo oscuro (vacío = logo normal sobre fondo claro)','Dark mode: link colour (empty = from brand colour)'=>'Modo oscuro: color de enlaces (vacío = color principal)','Dark mode: button colour (empty = brand colour)'=>'Modo oscuro: color de botones (vacío = color principal)',
 		'%s comment'                                       => '%s comentario' . "\0" . '%s comentarios',
 		'Accent colour (labels, wave lines)'               => 'Color de acento (etiquetas, líneas onduladas)',
 		'Affiliate links: the price stays the same for you.' => 'Enlaces de afiliado: para ti el precio no cambia.',

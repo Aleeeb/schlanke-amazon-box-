@@ -41,5 +41,5 @@ html body .th-seitenleiste .menu-item>a:not(#x)::after{color:var(--th-n-link)!im
 .sab-karte{background:#fff!important;border-radius:14px;padding:14px;color:#1f2a24!important;--th-text:#1f2a24;--th-text-leise:#545e58}
 .sab-karte .sab-karte-titel{color:#1a1a1a!important}
 .sab-karte .sab-karte-cta,.sab-karte a.sab-karte-ebay{color:#4a4a4a!important}
-.th-widget .sab-wb,.th-inhalt :is(.sab-wb,.sab-wt,.sab-wl){background:#fff!important;border-radius:14px!important;padding:0 10px 12px!important}
+.th-widget .sab-wb,.th-inhalt :is(.sab-wb,.sab-wt,.sab-wl){background:#fff!important;border-radius:14px!important;padding-left:10px!important;padding-right:10px!important;padding-bottom:12px!important}
 }

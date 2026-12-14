@@ -704,6 +704,12 @@ function tierhilfe_optionen() {
 			'bereich'  => 'layout',
 			'label'    => __( 'Show a small “back to top” button', 'tierhilfe' ),
 		),
+		'bildlupe'          => array(
+			'typ'      => 'janein',
+			'standard' => true,
+			'bereich'  => 'layout',
+			'label'    => __( 'Magnifier and large view for upright images in the text', 'tierhilfe' ),
+		),
 		'nachtmodus'        => array(
 			'typ'      => 'janein',
 			'standard' => true,
