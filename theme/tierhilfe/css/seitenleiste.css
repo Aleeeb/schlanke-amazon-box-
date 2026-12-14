@@ -65,3 +65,5 @@
 .th-seitenleiste .th-widget{break-inside:avoid;margin:0 0 18px}
 .th-seitenleiste .th-widget:has(img) img{width:100%;height:auto}
 }
+/* Steht die Seitenleiste unter dem Text, wäre ihr Inhaltsverzeichnis nur eine Wiederholung. */
+@media (max-width:959px){.th-seitenleiste .toc_widget{display:none}}

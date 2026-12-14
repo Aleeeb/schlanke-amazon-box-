@@ -137,3 +137,65 @@ function tierhilfe_widget_knopf( $params ) {
 	return $params;
 }
 add_filter( 'dynamic_sidebar_params', 'tierhilfe_widget_knopf' );
+
+/**
+ * Ende eines div-Blocks (Position hinter dem passenden </div>).
+ *
+ * @param string $html  Inhalt.
+ * @param int    $start Position des öffnenden div.
+ * @return int 0, wenn der Block nicht sauber schließt.
+ */
+function tierhilfe_div_ende( $html, $start ) {
+	$tiefe = 0;
+	$ab    = $start;
+	while ( preg_match( '#<(/?)div\b[^>]*>#i', $html, $t, PREG_OFFSET_CAPTURE, $ab ) ) {
+		$tiefe += '' === $t[1][0] ? 1 : -1;
+		$ab     = $t[0][1] + strlen( $t[0][0] );
+		if ( 0 === $tiefe ) {
+			return $ab;
+		}
+	}
+	return 0;
+}
+
+/**
+ * Dieselbe Produktbox nicht zweimal: Kommt jedes Produkt einer Box weiter oben schon vor, entfällt die Box.
+ * Boxen in einem A/B-Test bleiben unangetastet.
+ *
+ * @param string $inhalt Beitragstext.
+ * @return string
+ */
+function tierhilfe_produkt_einmal( $inhalt ) {
+	if ( substr_count( $inhalt, 'sab-karten' ) < 2 || ! apply_filters( 'tierhilfe_produkt_einmal', true ) ) {
+		return $inhalt;
+	}
+	$tests = array();
+	preg_match_all( '#<div\b[^>]*class="sab-ab[ "]#', $inhalt, $ab, PREG_OFFSET_CAPTURE );
+	foreach ( $ab[0] as $t ) {
+		$tests[] = array( $t[1], tierhilfe_div_ende( $inhalt, $t[1] ) );
+	}
+	preg_match_all( '#<div\b[^>]*class="sab-karten[ "]#', $inhalt, $boxen, PREG_OFFSET_CAPTURE );
+	$gesehen = array();
+	$weg     = array();
+	foreach ( $boxen[0] as $box ) {
+		$von = $box[1];
+		foreach ( $tests as $test ) {
+			if ( $von >= $test[0] && $von < $test[1] ) {
+				continue 2;
+			}
+		}
+		$bis = tierhilfe_div_ende( $inhalt, $von );
+		if ( ! $bis || ! preg_match_all( '/data-sab-asin="([^"]+)"/', substr( $inhalt, $von, $bis - $von ), $asin ) ) {
+			continue;
+		}
+		if ( ! array_diff( $asin[1], $gesehen ) ) {
+			$weg[] = array( $von, $bis - $von );
+		}
+		$gesehen = array_merge( $gesehen, $asin[1] );
+	}
+	foreach ( array_reverse( $weg ) as $w ) {
+		$inhalt = substr_replace( $inhalt, '', $w[0], $w[1] );
+	}
+	return $inhalt;
+}
+add_filter( 'the_content', 'tierhilfe_produkt_einmal', 9999 );
