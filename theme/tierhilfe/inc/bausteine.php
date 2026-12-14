@@ -127,6 +127,7 @@ function tierhilfe_bausteine() {
 		'favoriten'       => is_active_widget( false, false, 'tierhilfe_favoriten', true ) || ( tierhilfe_mix_aktiv() && (bool) tierhilfe_mix_top() ),
 		'petition'        => is_active_widget( false, false, 'tierhilfe_petition', true ) || $finde( '/\\[th_petition|\\bth-petition\\b/' ),
 		'fuss'            => true,
+		'fuss-themen'     => $finde( '/\bth-themen\b/' ),
 		'oben'            => (bool) tierhilfe_wert( 'nach_oben' ),
 		'kopf'            => true,
 		'fuss-wunsch'     => '' !== trim( (string) tierhilfe_wert( 'fuss_wunsch' ) ),
