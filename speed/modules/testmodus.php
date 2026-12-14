@@ -47,11 +47,13 @@ function abspeed_view_nocache() {
 	}
 }
 
-/* Leiste oben (nur Admins im Frontend): Zustand anzeigen, Vergleich mit einem Klick */
+/* Leiste oben (nur Admins im Frontend): nur im Testmodus oder in der Vergleichsansicht (?abspeed=…) */
 add_action( 'admin_bar_menu', 'abspeed_view_adminbar', 90 );
 function abspeed_view_adminbar( $bar ) {
 	if ( is_admin() || ! current_user_can( 'manage_options' ) || ! is_object( $bar ) ) { return; }
 	$m     = abspeed_view_mode();
+	// Die Leiste ist voll: Eintrag nur, solange er vor etwas warnt (Testmodus oder Vergleichsansicht).
+	if ( ! abspeed_testmode_on() && ! isset( $_GET['abspeed'] ) ) { return; } // phpcs:ignore
 	$title = $m === 'off' ? '1AB Speed &amp; Care: AUS (Vergleich)' : ( abspeed_testmode_on() ? '1AB Speed &amp; Care: Testmodus' : '1AB Speed &amp; Care' );
 	$bar->add_node( array( 'id' => 'abspeed', 'title' => esc_html( $title ), 'href' => admin_url( 'admin.php?page=abspeed' ) ) );
 	$here = remove_query_arg( 'abspeed' );
