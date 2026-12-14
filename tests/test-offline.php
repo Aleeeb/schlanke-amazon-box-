@@ -1922,8 +1922,14 @@ $GLOBALS['opt']['sab_ab'] = [$f2[0]['id'] => ['an' => 1, 'ziel' => 1000, 'start'
 $ed2 = SAB::ab_inhalt($zwei . $zwei2);
 ok(substr_count($ed2, 'abx="' . $f2[0]['id'] . '"') === 2 && substr_count($ed2, 'ab="' . $f2[0]['id'] . '"') === 2, 'Redakteur: laufender Test trägt zusätzlich die Knopf-Markierung');
 $eo = SAB::sc_karten(['ab' => $f2[0]['id'], 'abv' => 'B', 'abo' => '9', 'abi' => '2', 'abx' => $f2[0]['id']], $kk2('B0AB000003') . $kk2('B0AB000004'));
-ok(strpos($eo, 'data-sab-abx="' . $f2[0]['id'] . '"') !== false && strpos($eo, '},true);') !== false || strpos($eo, ',true);</script>') !== false, 'Redakteur: Skript wählt immer das erste Paar und zählt nicht');
+ok(strpos($eo, 'data-sab-abx="' . $f2[0]['id'] . '"') !== false && strpos($eo, 'if(!f)return') !== false && strpos($eo, 'sabAB') === false && strpos($eo, '<template') === false && strpos($eo, 'display:none}') === false, 'Redakteur: sieht beide Paare und wird nicht gezählt');
+ok(strpos($eo, 'class="sab-ab-zahlen"') !== false && strpos($eo, 'class="sab-ab-zahlen"') < strpos($eo, 'class="sab-karten') && strpos($eo, 'Paar A (oben)') !== false && strpos($eo, 'Paar B (unten)') !== false && strpos($eo, 'von 1.000 Aufrufen') !== false, 'Redakteur: Zwischenstand steht zwischen den Paaren');
+$mitHr = SAB::ab_finde($zwei . "\n<hr />\n" . $zwei2);
+ok(count($mitHr) === 1 && $mitHr[0]['id'] === $f2[0]['id'] && count(SAB::ab_finde($zwei . '<hr class="x">' . $zwei2)) === 1, 'A/B: Trennlinie zwischen den Zweierblöcken gehört zum Viererblock');
+ok(!SAB::ab_finde($zwei . '<hr /><h3>Zwischenüberschrift</h3>' . $zwei2), 'A/B: Überschrift nach der Linie => kein Viererblock');
 $GLOBALS['admin'] = false; $GLOBALS['loggedin'] = false;
+$vb = SAB::sc_karten(['ab' => $f2[0]['id'], 'abv' => 'B', 'abo' => '9', 'abi' => '2'], $kk2('B0AB000003') . $kk2('B0AB000004'));
+ok(strpos($vb, 'sab-ab-zahlen') === false && strpos($vb, 'sabAB') !== false, 'Besucher: kein Zwischenstand, Aufruf wird gezählt');
 $GLOBALS['opt']['sab_ab'] = [];
 $mA = new ReflectionMethod('SAB', 'alle_asins'); $mA->setAccessible(true); unset($GLOBALS['tr']['sab_alle_asins']);
 $GLOBALS['opt']['sab_ab'] = ['11223344' => ['an' => 1, 'a' => ['B0EZ000001'], 'b' => ['B0EZ000002'], 'e' => 1]];

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.97.0
+ * Version: 0.97.1
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.97.0';
+    const VERSION = '0.97.1';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -2654,7 +2654,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
             if (($ab['i'] - 1) !== self::ab_tagesvariante(2)) { $blk = '<template data-sab-abt="' . (int) $ab['o'] . '">' . $blk . '</template>'; }
             return $ab['i'] === 2 ? $blk . self::ab_skript($ab) : $blk;
         }
-        if ($ab && $ab['i'] === 2) { return $blk . self::ab_skript($ab); }
+        if ($ab && $ab['i'] === 2) { return self::ab_zwischenstand($ab) . $blk . self::ab_skript($ab); }
         return $blk;
     }
 
@@ -4021,7 +4021,7 @@ JS;
                 $f = self::ab_einheit($b['s'], $b['e'], array_slice($b['k'], 0, 2), array_slice($b['k'], 2, 2));
             } elseif (count($b['k']) === 2 && isset($bl[$i + 1]) && count($bl[$i + 1]['k']) === 2 && !$bl[$i + 1]['ab']) {
                 $gap = substr($c, $b['e'], $bl[$i + 1]['s'] - $b['e']);
-                if (preg_match('#^(?:\s|<p[^>]*>|</p>|<br\s*/?>|&nbsp;|<!--.*?-->)*$#is', $gap)) {
+                if (preg_match('#^(?:\s|<p[^>]*>|</p>|<br\s*/?>|<hr(?:\s[^>]*)?/?>|&nbsp;|<!--.*?-->)*$#is', $gap)) {
                     $f = self::ab_einheit($b['s'], $bl[$i + 1]['e'], $b['k'], $bl[$i + 1]['k']);
                     if ($f) { $i++; }
                 }
@@ -4066,20 +4066,38 @@ JS;
     }
 
     private static function ab_skript(array $ab): string {
-        $css = '';
-        if (!self::$ab_gesehen) { $css = '<style>.sab-karten[data-sab-abi="2"]{display:none}</style><noscript><style>.sab-karten[data-sab-abi="2"]{display:grid!important}</style></noscript>'; }
-        self::$ab_gesehen[$ab['id']] = 1;
-        $ed = self::ab_editor() ? 'true' : 'false';
         if (!self::ab_editor()) {
-            self::$ab_gesehen[$ab['id']] = 1;
             return '<script>(function(o,id){var t=document.querySelector(\'template[data-sab-abt="\'+o+\'"]\'),a=document.querySelector(\'.sab-karten[data-sab-abo="\'+o+\'"]\');if(!t||!a)return;var bot=' . self::AB_BOT_JS . ',f=(location.search.match(/[?&]sab_ab=([AB])/)||[])[1],b=t.content.firstElementChild,bv=b?b.getAttribute("data-sab-abv"):"B",av=a.getAttribute("data-sab-abv"),i=bot?0:(f?(av===f?0:1):(Math.random()<.5?0:1));'
                 . 'if(i===1&&b){a.parentNode.replaceChild(t.content.cloneNode(true),a)}'
                 . 'if(!f&&!bot){(window.sabAB=window.sabAB||[]).push({b:id,v:i?bv:av})}})(' . (int) $ab['o'] . ',' . wp_json_encode($ab['id']) . ');</script>';
         }
-        return $css . '<script>(function(o,id,ed){var p=document.querySelectorAll(\'.sab-karten[data-sab-abo="\'+o+\'"]\');if(p.length!==2)return;'
-            . 'var f=(location.search.match(/[?&]sab_ab=([AB])/)||[])[1],i=f?(p[0].getAttribute("data-sab-abv")===f?0:1):(ed?0:(Math.random()<.5?0:1));'
-            . 'p[1-i].style.setProperty("display","none","important");p[i].style.setProperty("display","grid","important");'
-            . 'if(!f&&!ed){(window.sabAB=window.sabAB||[]).push({b:id,v:p[i].getAttribute("data-sab-abv")})}})(' . (int) $ab['o'] . ',' . wp_json_encode($ab['id']) . ',' . $ed . ');</script>';
+        // Angemeldete Redakteure sehen beide Paare mit den Zahlen dazwischen und werden nicht gezählt; ?sab_ab=A oder B zeigt die Ansicht der Besucher
+        return '<script>(function(o){var f=(location.search.match(/[?&]sab_ab=([AB])/)||[])[1];if(!f)return;'
+            . 'var p=document.querySelectorAll(\'.sab-karten[data-sab-abo="\'+o+\'"]\');if(p.length!==2)return;'
+            . 'p[p[0].getAttribute("data-sab-abv")===f?1:0].style.setProperty("display","none","important");'
+            . 'var z=document.querySelector(\'.sab-ab-zahlen[data-sab-abz="\'+o+\'"]\');if(z)z.style.display="none"})(' . (int) $ab['o'] . ');</script>';
+    }
+
+    /** Nur für angemeldete Redakteure: Zwischenstand des Tests, steht zwischen den beiden Paaren (Zahlen über alle Seiten mit diesem Block). */
+    private static function ab_zwischenstand(array $ab): string {
+        static $z = null;
+        if ($z === null) { $z = self::ab_zahlen(); }
+        $id = $ab['id']; $o = self::ab_optionen()[$id] ?? []; $d = $z[$id] ?? [];
+        $ziel = max(1, (int) ($o['ziel'] ?? self::AB_ZIEL));
+        $r = self::ab_bewerten((int) ($d['v']['A']['n'] ?? 0), (int) ($d['v']['A']['k'] ?? 0), (int) ($d['v']['B']['n'] ?? 0), (int) ($d['v']['B']['k'] ?? 0), $ziel);
+        [, $kurz, $lang] = self::ab_status_text($r);
+        $oben = $ab['v'] === 'A' ? 'B' : 'A';   // $ab gehört zum unteren Paar
+        $zeile = static function (string $v, string $wo) use ($r): string {
+            $n = (int) $r['n' . $v]; $k = (int) $r['k' . $v];
+            return '<div style="margin:2px 0"><strong>Paar ' . $v . ' (' . $wo . '):</strong> ' . number_format($n, 0, ',', '.') . ' Aufrufe · ' . number_format($k, 0, ',', '.') . ' Klicks · ' . self::ab_pct((float) $r['p' . $v]) . '</div>';
+        };
+        $seit = !empty($o['start']) ? gmdate('d.m.Y', (int) strtotime($o['start'] . ' 00:00:00 UTC')) : '';
+        return '<div class="sab-ab-zahlen" data-sab-abz="' . (int) $ab['o'] . '" style="margin:.6em 0;padding:10px 12px;border:2px dashed #8a5a00;border-radius:12px;background:#fffaf0;color:#3a2a00;font:14px/1.45 system-ui,sans-serif;text-align:center">'
+            . '<div style="font-weight:700">⚖ A/B-Test · nur für dich sichtbar</div>'
+            . $zeile($oben, 'oben') . $zeile($ab['v'], 'unten')
+            . '<div style="margin-top:4px"><strong>' . esc_html($kurz) . '.</strong> ' . esc_html($lang) . '</div>'
+            . '<div style="font-size:12px;opacity:.8">' . ($seit !== '' ? 'Seit ' . $seit . ' · ' : '') . number_format((int) $r['gesamt'], 0, ',', '.') . ' von ' . number_format($ziel, 0, ',', '.') . ' Aufrufen · alle Seiten mit diesem Block zusammen</div>'
+            . '</div>';
     }
 
     // ---- Mathe: zwei Klickraten vergleichen ----
