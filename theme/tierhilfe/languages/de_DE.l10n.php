@@ -11,7 +11,7 @@ return array(
 	'domain'       => 'tierhilfe',
 	'plural-forms' => 'nplurals=2; plural=n != 1;',
 	'language'     => 'de_DE',
-	'messages'     => array('Footer video on every page, not only on pages with a hero video (needs the footer video)'=>'Footer-Video auf jeder Seite, nicht nur auf Seiten mit Video-Kopf (braucht das Footer-Video)','Footer video plays only once when it comes into view, then stays as a still image'=>'Footer-Video spielt nur einmal, wenn es ins Bild kommt, und bleibt dann als Standbild stehen',
+	'messages'     => array('Dark mode (follows the device setting)'=>'Nachtmodus (folgt der Einstellung des Geräts)','Logo for dark mode (empty = day logo on a light box)'=>'Logo für den Nachtmodus (leer = Tageslogo auf hellem Feld)','Dark mode: link colour (empty = from brand colour)'=>'Nachtmodus: Link-Farbe (leer = aus der Leitfarbe)','Dark mode: button colour (empty = brand colour)'=>'Nachtmodus: Knopf-Farbe (leer = Leitfarbe)','Footer video on every page, not only on pages with a hero video (needs the footer video)'=>'Footer-Video auf jeder Seite, nicht nur auf Seiten mit Video-Kopf (braucht das Footer-Video)','Footer video plays only once when it comes into view, then stays as a still image'=>'Footer-Video spielt nur einmal, wenn es ins Bild kommt, und bleibt dann als Standbild stehen',
 		'%s comment'                                       => '%s Kommentar' . "\0" . '%s Kommentare',
 		'Accent colour (labels, wave lines)'               => 'Akzentfarbe (Etiketten, Wellenlinien)',
 		'Affiliate links: the price stays the same for you.' => 'Partnerlinks: Für dich ändert sich nichts am Preis.',

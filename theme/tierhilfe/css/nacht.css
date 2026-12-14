@@ -1,0 +1,45 @@
+/* Tierhilfe – Baustein nacht.css: Nachtmodus, folgt der Einstellung von Browser oder Gerät. Abschaltbar im Customizer (Layout).
+   Farben: eigene Werte aus dem Customizer (--th-nacht-link, --th-nacht-knopf), sonst aus der Leitfarbe der Seite abgeleitet.
+   „html body“ und :not(#x) heben die Regeln über das Zusätzliche CSS der einzelnen Seite. */
+.custom-logo-link picture{display:contents}
+@media screen and (prefers-color-scheme:dark){
+:root{color-scheme:dark;--th-hintergrund:#17191a!important;--th-flaeche:#222627!important;--th-text:#e8e6e3!important;--th-text-leise:#aaa6a1!important;--th-linie:#383d3e!important;--th-schatten:0 10px 28px rgb(0 0 0/.45);--th-fuss:var(--th-nacht-fuss)!important;
+--th-n-link:var(--th-nacht-link,color-mix(in srgb,var(--th-leit) 45%,#fff));--th-n-knopf:var(--th-nacht-knopf,var(--th-leit));--th-n-knopf-text:var(--th-leit-text,#fff);--th-n-grund:color-mix(in srgb,var(--th-leit) 25%,#222627)}
+body,.th-kopf,.th-menue .sub-menu{background-color:var(--th-hintergrund)!important;color:var(--th-text)}
+.th-seitenleiste .widget,.th-widget:not(.th-fuss .th-widget),.th-karte,.ab-karte,.ab-autor,.ab-zusammenfassung,.th-toc,.ab-org,.th-weiterlesen a,.th-suche,.th-seitenleiste .th-suche{background:var(--th-flaeche)!important;color:var(--th-text)!important;border-color:var(--th-linie)!important}
+h1,h2,h3,h4,.ab-karte__titel,.th-menue a,.th-unter-knopf,.th-mini,.th-menue-knopf{color:var(--th-text)!important}
+.ab-karte__kurz{color:var(--th-text-leise)!important}
+.ab-karte__mehr{color:var(--th-n-link)!important}
+.ab-karte__medium{background:var(--th-flaeche)!important}
+.th-toc,.th-toc-widget{--toc-link:var(--th-n-link);--toc-besucht:var(--th-n-link)}
+.th-toc__nr{color:var(--th-text-leise)!important}
+html body .th-inhalt a:not([class*=btn]):not([class*=knopf]):not([class*=sab]):not(.ab-karte):not([style*=background]),html body .th-seitenleiste .menu a,.th-toc__schalter,.th-toc__schalter span,.ab-zusammenfassung__kopf,.ab-autor__kopf,html body .th-menue .current-menu-ancestor>a{color:var(--th-n-link)!important}
+html body .th-menue a:hover,html body .th-menue .current-menu-item>a{background:var(--th-n-grund)!important;color:var(--th-n-link)!important}
+.th-quelle-zurueck__link{background:var(--th-n-grund)!important}
+html body a.th-oben{background:var(--th-n-grund)!important;color:var(--th-n-link)!important;border-color:var(--th-n-grund)!important}
+.th-inhalt table,.th-inhalt th,.th-inhalt td{background-color:var(--th-flaeche)!important;color:var(--th-text)!important;border-color:var(--th-linie)!important}
+.th-kopf :not(picture)>.custom-logo{background:#fdf8f3;border-radius:12px;padding:4px 8px}
+.th-inhalt img:not(.sab-rn img):not(.sab-karte img):not(.sab-karten img),.th-titelbild img{filter:brightness(.9)}
+.ab-btn--sekundaer{color:var(--th-n-link)!important;border-color:var(--th-n-link)!important;background:transparent!important}
+.ab-btn--spende{color:#241300!important}
+input:not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio]):not(#rhf-suche):not(.th-suche__feld),textarea,select{background:var(--th-flaeche)!important;color:var(--th-text)!important;border-color:#5a6263!important}
+.th-suche__feld:not(#rhf-suche){color:var(--th-text)!important}
+::placeholder{color:#9a9792!important}
+/* Knöpfe */
+html body .th-sprunglink:not(#x),html body .th-suche__knopf:not(#x),html body .ab-dank__knopf:not(.ab-dank__knopf--leicht):not(#x),html body #respond input#submit.th-knopf,html body a.ab-btn.ab-btn--primaer:not(#x){background-color:var(--th-n-knopf)!important;border-color:var(--th-n-knopf)!important;color:var(--th-n-knopf-text)!important}
+html body .th-sprunglink:not(#x):hover,html body .th-suche__knopf:not(#x):hover,html body .ab-dank__knopf:not(.ab-dank__knopf--leicht):not(#x):hover,html body #respond input#submit.th-knopf:hover,html body a.ab-btn.ab-btn--primaer:not(#x):hover{filter:brightness(.9)}
+/* Akzente */
+html body .th-inhalt h2:not(#x)::after{background-color:var(--th-n-link)!important}
+html body li:not(#x)::marker,html body summary:not(#x)::marker{color:var(--th-n-link)!important}
+html body .widget-title:not(#x)::after{background-image:linear-gradient(90deg,var(--th-n-link),var(--th-n-link))!important}
+html body section.ab-dank:not(#x)::before{background-image:linear-gradient(90deg,var(--th-n-link),var(--th-n-link))!important}
+html body .th-inhalt details>p:not(#x){border-left-color:var(--th-n-link)!important}
+html body .th-seitenleiste .menu-item>a:not(#x)::after{color:var(--th-n-link)!important}
+/* Produktkarten (1AB Affiliate Help) bleiben hell, damit Bild, Titel und Knöpfe lesbar sind */
+[class^="sab-"],[class*=" sab-"]{color-scheme:light}
+.sab-rn,.sab-box,.sab-card,.sab-wb{--th-text:#1f2a24;--th-text-leise:#545e58;--th-flaeche:#f4efe4;--th-hintergrund:#fffcf7}
+.sab-karte{background:#fff!important;border-radius:14px;padding:14px;color:#1f2a24!important;--th-text:#1f2a24;--th-text-leise:#545e58}
+.sab-karte .sab-karte-titel{color:#1a1a1a!important}
+.sab-karte .sab-karte-cta,.sab-karte a.sab-karte-ebay{color:#4a4a4a!important}
+.th-widget .sab-wb,.th-inhalt :is(.sab-wb,.sab-wt,.sab-wl){background:#fff!important;border-radius:14px!important;padding:0 10px 12px!important}
+}

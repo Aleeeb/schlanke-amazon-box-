@@ -11,7 +11,7 @@ return array(
 	'domain'       => 'tierhilfe',
 	'plural-forms' => 'nplurals=2; plural=n > 1;',
 	'language'     => 'fr_FR',
-	'messages'     => array(
+	'messages'     => array('Dark mode (follows the device setting)'=>'Mode sombre (selon l’appareil)','Logo for dark mode (empty = day logo on a light box)'=>'Logo pour le mode sombre (vide = logo habituel sur fond clair)','Dark mode: link colour (empty = from brand colour)'=>'Mode sombre : couleur des liens (vide = couleur principale)','Dark mode: button colour (empty = brand colour)'=>'Mode sombre : couleur des boutons (vide = couleur principale)',
 		'%s comment'                                       => '%s commentaire' . "\0" . '%s commentaires',
 		'Accent colour (labels, wave lines)'               => 'Couleur d’accent (étiquettes, vagues)',
 		'Affiliate links: the price stays the same for you.' => 'Liens affiliés : le prix reste le même pour vous.',

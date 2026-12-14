@@ -135,8 +135,10 @@ function tierhilfe_bausteine() {
 	);
 	// Knöpfe zuletzt: gelten für Hinweis-Widget, Produktknöpfe und Theme-Knöpfe und überschreiben deren Grundform.
 	$bausteine['knoepfe'] = $bausteine['hinweis'] || $bausteine['sab'] || $bausteine['sm'] || $bausteine['kommentare'] || $bausteine['seitenleiste'];
+	// Nachtmodus ganz am Ende, damit er alle Bausteine überschreibt.
+	$bausteine['nacht'] = (bool) tierhilfe_wert( 'nachtmodus' );
 	if ( tierhilfe_wert( 'bausteine_immer' ) ) {
-		$bausteine = array_fill_keys( array_keys( $bausteine ), true );
+		$bausteine = array_merge( array_fill_keys( array_keys( $bausteine ), true ), array( 'nacht' => $bausteine['nacht'] ) );
 	}
 	return (array) apply_filters( 'tierhilfe_bausteine', $bausteine );
 }
@@ -245,7 +247,8 @@ add_action( 'admin_init', 'tierhilfe_bausteine_aufraeumen' );
  * @return string[] Pfade relativ zum Theme.
  */
 function tierhilfe_alle_bausteine() {
-	$dateien = glob( get_template_directory() . '/css/*.css' );
+	// Ohne nacht.css: Der Editor bleibt hell.
+	$dateien = array_diff( (array) glob( get_template_directory() . '/css/*.css' ), array( get_template_directory() . '/css/nacht.css' ) );
 	return array_map(
 		function ( $pfad ) {
 			return 'css/' . basename( $pfad );

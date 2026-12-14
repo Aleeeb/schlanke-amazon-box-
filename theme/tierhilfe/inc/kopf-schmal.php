@@ -45,7 +45,7 @@ function tierhilfe_kopf_schmal_dateien() {
 	$css .= '.th-schmal .th-kopf__innen{padding-top:.15rem!important;padding-bottom:.15rem!important;min-height:0!important;flex-wrap:nowrap!important;justify-content:space-between}';
 	$css .= '.th-schmal .custom-logo{height:32px!important;width:auto!important}';
 	$css .= '.th-schmal .th-menue-knopf{height:36px;min-height:36px!important;padding:0 .8rem!important;margin:0!important}}';
-	$css .= '@media (prefers-color-scheme:dark){.th-kopf.th-schmal .custom-logo{padding:2px 6px}}';
+	$css .= '@media (prefers-color-scheme:dark){.th-kopf.th-schmal :not(picture)>.custom-logo{padding:2px 6px}}';
 	wp_add_inline_style( 'tierhilfe', $css );
 }
 add_action( 'wp_enqueue_scripts', 'tierhilfe_kopf_schmal_dateien', 31 );

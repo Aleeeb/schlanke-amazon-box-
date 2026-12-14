@@ -704,6 +704,30 @@ function tierhilfe_optionen() {
 			'bereich'  => 'layout',
 			'label'    => __( 'Show a small “back to top” button', 'tierhilfe' ),
 		),
+		'nachtmodus'        => array(
+			'typ'      => 'janein',
+			'standard' => true,
+			'bereich'  => 'layout',
+			'label'    => __( 'Dark mode (follows the device setting)', 'tierhilfe' ),
+		),
+		'nacht_logo'        => array(
+			'typ'      => 'bild',
+			'standard' => 0,
+			'bereich'  => 'layout',
+			'label'    => __( 'Logo for dark mode (empty = day logo on a light box)', 'tierhilfe' ),
+		),
+		'nacht_link'        => array(
+			'typ'      => 'farbe',
+			'standard' => '',
+			'bereich'  => 'layout',
+			'label'    => __( 'Dark mode: link colour (empty = from brand colour)', 'tierhilfe' ),
+		),
+		'nacht_knopf'       => array(
+			'typ'      => 'farbe',
+			'standard' => '',
+			'bereich'  => 'layout',
+			'label'    => __( 'Dark mode: button colour (empty = brand colour)', 'tierhilfe' ),
+		),
 		'bausteine_immer'   => array(
 			'typ'      => 'janein',
 			'standard' => false,
