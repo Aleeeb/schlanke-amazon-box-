@@ -225,7 +225,8 @@ function tierhilfe_bausteine_buendel( $namen ) {
 }
 
 /**
- * Alte Bündel nach einem Theme-Update aufräumen (im Backend, einmal je Version).
+ * Alte Bündel nach einem Theme-Update aufräumen (im Backend, einmal je Version). Die 40 neuesten bleiben liegen:
+ * Seiten aus einem Zwischenspeicher (Cloudflare, Varnish) verweisen noch eine Weile auf sie.
  */
 function tierhilfe_bausteine_aufraeumen() {
 	if ( get_option( 'tierhilfe_buendel_version' ) === tierhilfe_version() ) {
@@ -234,12 +235,44 @@ function tierhilfe_bausteine_aufraeumen() {
 	update_option( 'tierhilfe_buendel_version', tierhilfe_version(), false );
 	$uploads = wp_upload_dir( null, false );
 	if ( empty( $uploads['error'] ) ) {
-		foreach ( (array) glob( trailingslashit( $uploads['basedir'] ) . 'tierhilfe/bausteine-*.css' ) as $alt ) {
+		$alle = (array) glob( trailingslashit( $uploads['basedir'] ) . 'tierhilfe/bausteine-*.css' );
+		usort(
+			$alle,
+			function ( $x, $y ) {
+				return (int) filemtime( $y ) - (int) filemtime( $x );
+			}
+		);
+		foreach ( array_slice( $alle, 40 ) as $alt ) {
 			wp_delete_file( $alt );
 		}
 	}
 }
 add_action( 'admin_init', 'tierhilfe_bausteine_aufraeumen' );
+
+/**
+ * Sicherheitsnetz: Fragt eine zwischengespeicherte Seite nach einem Bündel, das es nicht mehr gibt, wird auf ein
+ * vollständiges aktuelles Bündel umgeleitet. Vorhandene Dateien liefert der Webserver selbst, ohne PHP.
+ */
+function tierhilfe_bausteine_ersatz() {
+	$pfad = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_parse_url( esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) : '';
+	if ( ! preg_match( '#/tierhilfe/bausteine-[0-9a-f]{12}\.css$#', $pfad ) ) {
+		return;
+	}
+	$namen = array();
+	foreach ( tierhilfe_bausteine() as $name => $an ) {
+		// Alle Bausteine; nur der Nachtmodus richtet sich nach seiner Einstellung.
+		if ( ( 'nacht' !== $name || $an ) && is_readable( get_template_directory() . '/css/' . $name . '.css' ) ) {
+			$namen[] = $name;
+		}
+	}
+	$url = tierhilfe_bausteine_buendel( $namen );
+	if ( $url ) {
+		header( 'Cache-Control: max-age=300' );
+		wp_safe_redirect( $url, 302 );
+		exit;
+	}
+}
+add_action( 'template_redirect', 'tierhilfe_bausteine_ersatz', 0 );
 
 /**
  * Alle Baustein-Dateien (für den Block-Editor, damit dort alles wie im Frontend aussieht).
