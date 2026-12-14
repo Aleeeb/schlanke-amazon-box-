@@ -19,6 +19,8 @@
 .th-karten-kopf strong{font-weight:600}
 .th-karten-kopf::after{content:"";flex:1;height:1px;background:color-mix(in srgb,var(--th-leit) 35%,#fff)}
 .th-karten-kopf + .sab-karten,.th-karten-kopf + br + .sab-karten{margin:0 0 4rem}
-.sab-karten .sab-karte-btn{width:auto !important;align-self:center;padding:.3em 1.1em !important;border:1px solid color-mix(in srgb,var(--th-leit) 55%,#fff) !important;background:transparent !important;color:var(--th-leit) !important;font-size:.82em !important;font-weight:500 !important}
-.sab-karten .sab-karte-btn:hover,.sab-karten .sab-karte-btn:focus-visible{background:color-mix(in srgb,var(--th-leit) 10%,#fff) !important}
+/* Produktknöpfe überall leise: weiß, ganz leichter Schatten – zuerst soll das Bild wirken. */
+html .sab-karte-btn{width:auto !important;align-self:center;justify-content:center;text-align:center;padding:.3em 1.1em !important;border:1px solid color-mix(in srgb,var(--th-leit) 18%,#fff) !important;background:#fff !important;color:color-mix(in srgb,var(--th-leit) 65%,#000) !important;box-shadow:0 1px 5px rgb(20 40 30 / .14) !important;font-size:.82em !important;font-weight:500 !important}
+html .sab-karte-btn:hover,html .sab-karte-btn:focus-visible{background:color-mix(in srgb,var(--th-leit) 8%,#fff) !important}
+.sab-karte .sab-karte-titel{text-align:center}
 .sab-karten .sab-karte-ebay{font-size:.78em;color:var(--th-text-leise) !important;text-decoration:underline;text-underline-offset:2px}

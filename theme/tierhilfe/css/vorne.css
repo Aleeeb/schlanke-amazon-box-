@@ -1,0 +1,27 @@
+/* Tierhilfe – Baustein vorne.css: Startseite – Einblenden beim Scrollen, zentrierte Karten, keine doppelte Überschrift.
+   Geladen von inc/bausteine.php nur auf der Startseite. */
+
+body.home{overflow-x:clip}
+/* Der Titel steht schon groß im Hero. */
+.th-hero ~ .th-start :is(.fh-hero,.al-hero,.mh-hero) :is(.fh-eb,.al-eb,.mh-eb,.fh-title,.al-title,.mh-title){display:none!important}
+.home :is(.fh-sec,.al-sec,.mh-sec,.fh-join,.al-join,.mh-join) :is(h2,h2 + p,.fh-intro,.al-intro){text-align:center}
+.home :is(.fh-sec,.al-sec,.mh-sec) > h2::after{margin-inline:auto}
+.home :is(a.fh-tile,a.al-tile,a.mh-tile){align-items:center;text-align:center}
+.home :is(a.fh-tile,a.al-tile,a.mh-tile) :is(span,strong,p){text-align:center;align-self:center}
+.home :is(.fh-btns,.al-btns,.mh-btns){justify-content:center}
+.home .th-abschnitt__titel{text-align:center}
+.home .th-abschnitt__titel::after{margin-inline:auto}
+.home .th-karte{text-align:center}
+.home .th-karte__bild img{aspect-ratio:16/9}
+/* Unterstützen-Kasten: ruhige Karte mit Knopf in der Mitte. */
+.home :is(.fh-join,.al-join,.mh-join){display:block!important;max-width:46rem;margin-inline:auto;text-align:center;box-shadow:var(--th-schatten)}
+.home :is(.fh-join,.al-join,.mh-join) p{margin-inline:auto;max-width:36rem}
+.home .th-join__mehr{margin:1.2rem auto 0}
+.home .th-join__mehr a.th-knopf{display:inline-flex;align-items:center;justify-content:center;min-height:var(--th-tipp);padding:0 1.6em;background:#fff!important;color:#1d4f33!important;font-weight:650;text-decoration:none}
+@supports (animation-timeline:view()){
+@media (prefers-reduced-motion:no-preference){
+.home :is(.fh-sec,.al-sec,.mh-sec) > h2,.home :is(.fh-intro,.al-intro),.home :is(.fh-tile,.al-tile,.mh-tile,.th-karte),.home :is(.fh-join,.al-join,.mh-join){animation:th-rein linear both;animation-timeline:view();animation-range:entry cover 26%}
+.home :is(.fh-tile,.al-tile,.mh-tile,.th-karte):nth-child(odd){--th-x:-60px;--th-y:0px}
+.home :is(.fh-tile,.al-tile,.mh-tile,.th-karte):nth-child(even){--th-x:60px;--th-y:0px;animation-range:entry 8% cover 31%}
+}}
+@keyframes th-rein{0%{opacity:0;transform:translate3d(var(--th-x,0),var(--th-y,48px),0) scale(.95)}100%{opacity:1;transform:none}}

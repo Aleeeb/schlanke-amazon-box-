@@ -489,6 +489,30 @@ function tierhilfe_optionen() {
 			'bereich'  => 'hero',
 			'label'    => __( 'Front page', 'tierhilfe' ),
 		),
+		'start_karten_ids' => array(
+			'typ'      => 'text',
+			'standard' => '',
+			'bereich'  => 'hero',
+			'label'    => __( 'Front page cards: IDs of posts or pages, comma separated (empty = latest posts)', 'tierhilfe' ),
+		),
+		'start_karten_titel' => array(
+			'typ'      => 'text',
+			'standard' => '',
+			'bereich'  => 'hero',
+			'label'    => __( 'Front page cards: heading', 'tierhilfe' ),
+		),
+		'start_join_text' => array(
+			'typ'      => 'text',
+			'standard' => '',
+			'bereich'  => 'hero',
+			'label'    => __( 'Button text in the support box of the front page', 'tierhilfe' ),
+		),
+		'start_join_url' => array(
+			'typ'      => 'url',
+			'standard' => '',
+			'bereich'  => 'hero',
+			'label'    => __( 'Button link in the support box of the front page', 'tierhilfe' ),
+		),
 		'hero_an'           => array(
 			'typ'      => 'janein',
 			'standard' => true,

@@ -1,0 +1,7 @@
+/* Tierhilfe – Baustein bilder.css: Querformat-Fotos im Text einheitlich 16:9, in voller Breite, Unterschrift mittig.
+   Die Klasse th-quer setzt inc/startseite.php (nur JPG/WebP ab 500 px Breite; Grafiken und Hochformat bleiben unbeschnitten). */
+
+.th-inhalt img.th-quer{display:block;width:100%!important;max-width:100%;height:auto!important;aspect-ratio:16/9;object-fit:cover;margin-inline:auto}
+.th-inhalt :is(figure,.wp-caption):has(img.th-quer){float:none;width:100%!important;max-width:100%!important;margin-inline:auto}
+.th-inhalt :is(figcaption,.wp-caption-text){text-align:center!important}
+.th-inhalt :is(figure.aligncenter,.wp-caption.aligncenter){margin-inline:auto}

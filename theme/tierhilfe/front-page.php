@@ -60,17 +60,24 @@ if ( tierhilfe_wert( 'hero_an' ) ) {
 
 	<?php
 	if ( tierhilfe_wert( 'start_kacheln' ) ) :
-		$tierhilfe_neu = new WP_Query(
-			array(
-				'posts_per_page'      => 6,
-				'ignore_sticky_posts' => true,
-				'no_found_rows'       => true,
-			)
+		$tierhilfe_ids   = array_filter( wp_parse_id_list( (string) tierhilfe_wert( 'start_karten_ids' ) ) );
+		$tierhilfe_wahl  = array(
+			'posts_per_page'      => 6,
+			'ignore_sticky_posts' => true,
+			'no_found_rows'       => true,
 		);
+		if ( $tierhilfe_ids ) {
+			// Von Hand gewählte Artikel und Seiten in der angegebenen Reihenfolge.
+			$tierhilfe_wahl['post_type']      = array( 'post', 'page' );
+			$tierhilfe_wahl['post__in']       = $tierhilfe_ids;
+			$tierhilfe_wahl['orderby']        = 'post__in';
+			$tierhilfe_wahl['posts_per_page'] = count( $tierhilfe_ids );
+		}
+		$tierhilfe_neu = new WP_Query( $tierhilfe_wahl );
 		if ( $tierhilfe_neu->have_posts() ) :
 			?>
 			<section class="th-abschnitt" aria-labelledby="th-neu-titel">
-				<h2 class="th-abschnitt__titel" id="th-neu-titel"><?php esc_html_e( 'Latest guides', 'tierhilfe' ); ?></h2>
+				<h2 class="th-abschnitt__titel" id="th-neu-titel"><?php echo esc_html( tierhilfe_text( 'start_karten_titel', __( 'Latest guides', 'tierhilfe' ) ) ); ?></h2>
 				<div class="th-karten">
 					<?php
 					$tierhilfe_nr = 2; // Unter dem Hero: Bilder dürfen verzögert laden.
