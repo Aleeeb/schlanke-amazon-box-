@@ -49,18 +49,82 @@ function ab_seo_pr_regex( $kw ) {
 }
 
 /**
+ * Sätze eines Textes.
+ *
+ * @param string $text Text.
+ * @return string[]
+ */
+function ab_seo_pr_saetze( $text ) {
+	return preg_split( '/(?<=[.!?…])\s+(?=[\p{Lu}„"»(\d])/u', (string) $text, -1, PREG_SPLIT_NO_EMPTY );
+}
+
+/**
+ * Wörter, die bei der Suche nach den Inhaltswörtern eines Keywords übergangen werden.
+ *
+ * @return string[]
+ */
+function ab_seo_pr_stopwoerter() {
+	return array( 'der', 'die', 'das', 'den', 'dem', 'des', 'ein', 'eine', 'einen', 'einem', 'einer', 'und', 'oder', 'im', 'in', 'am', 'an', 'auf', 'aus', 'bei', 'mit', 'von', 'vom', 'zu', 'zum', 'zur', 'für', 'fuer', 'gegen', 'ohne', 'um', 'über', 'wie', 'was', 'wo', 'wer', 'wann', 'warum', 'wieso', 'welche', 'welcher', 'welches', 'ist', 'sind', 'war', 'hat', 'haben', 'man', 'kann', 'können', 'gibt', 'es', 'sich', 'nicht', 'auch', 'nach', 'vor', 'durch', 'als', 'wenn', 'dass', 'ich', 'du', 'darf', 'muss' );
+}
+
+/**
+ * Wortstämme der Inhaltswörter eines Keywords (ohne „der“, „im“, „wie“ usw.).
+ *
+ * @param string $kw Keyword.
+ * @return string[]
+ */
+function ab_seo_pr_kern( $kw ) {
+	$w    = preg_split( '/[\s\-]+/u', trim( mb_strtolower( $kw ) ), -1, PREG_SPLIT_NO_EMPTY );
+	$stop = ab_seo_pr_stopwoerter();
+	$out  = array();
+	foreach ( $w as $x ) {
+		$x = preg_replace( '/[^\p{L}\p{N}]/u', '', $x );
+		if ( '' === $x || in_array( $x, $stop, true ) ) {
+			continue;
+		}
+		$out[] = ab_seo_pr_stamm( $x );
+	}
+	return array_values( array_unique( $out ) );
+}
+
+/**
  * Wie oft kommt das Keyword (oder ein Synonym) im Text vor?
+ *
+ * Zählt die genaue Wortfolge (Endungen egal) und zusätzlich jeden Satz, in dem alle Inhaltswörter des Keywords
+ * in beliebiger Reihenfolge stehen („wirkt Rattengift nicht“ für „Rattengift wirkt nicht“). Das entspricht dem Vorgehen von Yoast.
  *
  * @param string   $text Text.
  * @param string[] $formen Keyword und Synonyme.
  * @return int
  */
 function ab_seo_pr_zaehlen( $text, $formen ) {
-	$n = 0;
+	$n      = 0;
+	$saetze = null;
 	foreach ( $formen as $f ) {
 		$re = ab_seo_pr_regex( $f );
 		if ( '' !== $re ) {
 			$n += (int) preg_match_all( $re, $text );
+		}
+		$kern = ab_seo_pr_kern( $f );
+		if ( count( $kern ) >= 2 ) {
+			if ( null === $saetze ) {
+				$saetze = array_map( 'mb_strtolower', ab_seo_pr_saetze( $text ) );
+			}
+			foreach ( $saetze as $satz ) {
+				if ( '' !== $re && preg_match( $re, $satz ) ) {
+					continue;
+				}
+				$alle = true;
+				foreach ( $kern as $st ) {
+					if ( ! preg_match( '~(?<![\p{L}\p{N}])' . preg_quote( $st, '~' ) . '~u', $satz ) ) {
+						$alle = false;
+						break;
+					}
+				}
+				if ( $alle ) {
+					++$n;
+				}
+			}
 		}
 	}
 	return $n;
@@ -196,10 +260,57 @@ function ab_seo_pr_kw_ampel( $titel, $beschr, $html, $kw, $syn, $zusatz ) {
 		if ( $i_e ) {
 			$wo[] = 'erster Absatz';
 		}
+		$extra = array();
+		$dichte = null;
 		if ( 'haupt' === $art ) {
-			if ( 0 === $n ) {
+			$worte  = (int) preg_match_all( '/\p{L}[\p{L}\p{N}\'’-]*/u', $text );
+			$dichte = $worte ? $n / $worte * 100 : 0;
+			$n_h    = ab_seo_pr_zaehlen( $text, array( $name ) );
+			$n_s    = count( $f ) > 1 ? ab_seo_pr_zaehlen( $text, array_slice( $f, 1 ) ) : 0;
+			$hart   = false;
+			if ( $worte < 100 ) {
+				$dichte = null;
+			} elseif ( $dichte > 4 ) {
+				$hart    = true;
+				$extra[] = 'Dichte ' . round( $dichte, 1 ) . ' %: das wirkt überladen (über 4 %). Mit Synonymen auflockern.';
+			} elseif ( $dichte > 3 ) {
+				$extra[] = 'Dichte ' . round( $dichte, 1 ) . ' %: eher hoch (über 3 %). Mit Synonymen auflockern.';
+			} elseif ( $n > 0 && $dichte < 0.3 && $worte >= 300 ) {
+				$extra[] = 'Dichte nur ' . round( $dichte, 1 ) . ' %: das Thema könnte im Text deutlicher werden (ab etwa 0,5 % gut).';
+			}
+			$ueberladen = 0;
+			if ( $worte >= 100 && preg_match_all( '~<p\b[^>]*>(.*?)</p>~is', (string) $html, $pm ) ) {
+				foreach ( $pm[1] as $px ) {
+					$pt = ab_seo_pr_text( $px );
+					$pw = (int) preg_match_all( '/\p{L}[\p{L}\p{N}\'’-]*/u', $pt );
+					if ( $pw >= 20 ) {
+						$pc = ab_seo_pr_zaehlen( $pt, $f );
+						if ( $pc >= 3 || $pc / $pw * 100 > 6 ) {
+							++$ueberladen;
+						}
+					}
+				}
+			}
+			if ( $ueberladen ) {
+				$extra[] = $ueberladen . ' Absatz/Absätze mit dem Keyword gehäuft. Besser verteilen.';
+			}
+			$hm = 0;
+			foreach ( $ueb as $u ) {
+				if ( ab_seo_pr_zaehlen( $u, $f ) ) {
+					++$hm;
+				}
+			}
+			if ( count( $ueb ) >= 4 && $hm / count( $ueb ) > 0.6 ) {
+				$extra[] = 'Das Keyword steht in ' . $hm . ' von ' . count( $ueb ) . ' Überschriften. Das wirkt gestopft.';
+			}
+			if ( $n_h >= 8 && count( $f ) > 1 && 0 === $n_s ) {
+				$extra[] = 'Synonyme sind eingetragen, kommen aber im Text nicht vor. Abwechslung hilft beim Lesen.';
+			} elseif ( $n_h >= 8 && 1 === count( $f ) && $dichte > 2 ) {
+				$extra[] = 'Tipp: Synonyme eintragen und im Text nutzen.';
+			}
+			if ( 0 === $n || $hart ) {
 				$farbe = 'rot';
-			} elseif ( $i_t && ( $i_u || $i_e ) ) {
+			} elseif ( $i_t && ( $i_u || $i_e ) && ! $extra ) {
 				$farbe = 'gruen';
 			} else {
 				$farbe = 'gelb';
@@ -212,12 +323,14 @@ function ab_seo_pr_kw_ampel( $titel, $beschr, $html, $kw, $syn, $zusatz ) {
 			$farbe = 'gelb';
 		}
 		$aus[] = array(
-			'name'  => $name,
-			'art'   => $art,
-			'n'     => $n,
-			'wo'    => $wo,
-			'farbe' => $farbe,
-			'text'  => 0 === $n ? 'kommt im Text nicht vor.' : $n . 'x im Text' . ( $wo ? ', auch in: ' . implode( ', ', $wo ) . '.' : '.' ),
+			'name'    => $name,
+			'art'     => $art,
+			'n'       => $n,
+			'wo'      => $wo,
+			'farbe'   => $farbe,
+			'dichte'  => $dichte,
+			'hinweise' => $extra,
+			'text'    => 0 === $n ? 'kommt im Text nicht vor.' : $n . 'x im Text' . ( null !== $dichte ? ' (' . round( $dichte, 1 ) . ' %)' : '' ) . ( $wo ? ', auch in: ' . implode( ', ', $wo ) . '.' : '.' ) . ( $extra ? ' ' . implode( ' ', $extra ) : '' ),
 		);
 	}
 	return $aus;
@@ -337,12 +450,23 @@ function ab_seo_pruefung( $a ) {
 		$dich = $worte ? $n_kw / $worte * 100 : 0;
 		if ( 0 === $n_kw ) {
 			$p[] = ab_seo_pr_punkt( 'seo', 'rot', 'Das Keyword kommt im Text gar nicht vor.' );
-		} elseif ( $dich > 3 ) {
+		} elseif ( $worte < 100 ) {
+			$p[] = ab_seo_pr_punkt( 'seo', 'gruen', 'Keyword kommt ' . $n_kw . 'x vor (Text unter 100 Wörtern, Dichte wird nicht bewertet).' );
+		} elseif ( $dich > 4 ) {
 			$p[] = ab_seo_pr_punkt( 'seo', 'rot', 'Keyword kommt ' . $n_kw . 'x vor (' . round( $dich, 1 ) . ' %). Das wirkt überladen, mit Synonymen auflockern.' );
+		} elseif ( $dich > 3 ) {
+			$p[] = ab_seo_pr_punkt( 'seo', 'gelb', 'Keyword kommt ' . $n_kw . 'x vor (' . round( $dich, 1 ) . ' %). Eher hoch, mit Synonymen auflockern.' );
 		} elseif ( $dich < 0.3 && $worte >= 300 ) {
-			$p[] = ab_seo_pr_punkt( 'seo', 'gelb', 'Keyword kommt nur ' . $n_kw . 'x vor (' . round( $dich, 1 ) . ' %). Gut sind etwa 0,5 bis 2,5 %.' );
+			$p[] = ab_seo_pr_punkt( 'seo', 'gelb', 'Keyword kommt nur ' . $n_kw . 'x vor (' . round( $dich, 1 ) . ' %). Gut sind etwa 0,5 bis 3 %.' );
 		} else {
 			$p[] = ab_seo_pr_punkt( 'seo', 'gruen', 'Keyword kommt ' . $n_kw . 'x vor (' . round( $dich, 1 ) . ' %).' );
+		}
+		foreach ( ab_seo_pr_kw_ampel( $titel, $beschr, $html, $kw, $a['syn'], array() ) as $hk ) {
+			foreach ( (array) $hk['hinweise'] as $hw ) {
+				if ( 0 !== strpos( $hw, 'Dichte' ) ) {
+					$p[] = ab_seo_pr_punkt( 'seo', 'gelb', $hw );
+				}
+			}
 		}
 		if ( $a['doppelt'] ) {
 			$p[] = ab_seo_pr_punkt( 'seo', 'rot', 'Dasselbe Haupt-Keyword nutzt schon: ' . implode( ', ', array_slice( (array) $a['doppelt'], 0, 3 ) ) . '. Das kann sich in Google gegenseitig Konkurrenz machen.' );
