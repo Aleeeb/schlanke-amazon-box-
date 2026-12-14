@@ -10135,9 +10135,19 @@ JS;
     private static function wg_zaehlen(string $asin, bool $klick): void {
         global $wpdb;
         $a = self::asin($asin); if (strlen($a) !== 10) { return; }
-        $alle = self::alle_asins(); if (!in_array($a, $alle, true) && !in_array(self::getauscht($a), $alle, true)) { return; }
+        if (!in_array($a, self::wg_asins(), true)) { return; }   // nur ASINs aus den Widgets; bewusst ohne alle_asins(), das alle Artikel durchsuchen kann
         self::rn_db();
         $wpdb->query($wpdb->prepare("INSERT INTO " . self::rn_tabelle() . " (asin, ort, tag, n) VALUES (%s, %s, %s, 1) ON DUPLICATE KEY UPDATE n = n + 1", $a, $klick ? 'k' : 'w', gmdate('Y-m-d')));
+    }
+
+    /** ASINs aus den Text-, HTML- und Block-Widgets (Optionen, die WordPress ohnehin lädt). */
+    private static function wg_asins(): array {
+        $c = '';
+        foreach (['widget_block', 'widget_text', 'widget_custom_html'] as $o) {
+            foreach ((array) get_option($o, []) as $w) { if (is_array($w)) { $c .= ' ' . (string) ($w['content'] ?? '') . ' ' . (string) ($w['text'] ?? ''); } }
+        }
+        if (!preg_match_all('/\[amz_widget\b[^\]]*?\basin=["\']?([A-Za-z0-9]{10})/', $c, $m)) { return []; }
+        return array_map([__CLASS__, 'asin'], $m[1]);
     }
 
     /** Eine Abfrage je Aufruf des Widget-Bildschirms. @return array<string,string> ASIN => fertige Zeile */
