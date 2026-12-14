@@ -29,3 +29,4 @@ body.home{overflow-x:clip}
 .home :is(a.fh-tile,a.al-tile,a.mh-tile){row-gap:10px}
 .home :is(.fh-join,.al-join,.mh-join) h2::after{margin-inline:auto!important}
 body.home:has(.th-join__mehr) .th-themen__knopf{display:none}
+.th-hero ~ .th-start .al-hero{display:none!important}
