@@ -478,6 +478,37 @@ function ab_seo_ampel_pruefen() {
 		$kb_l[] = array( 'Linktext „' . $x['text'] . '“ führt zu ' . count( $x['ziele'] ) . ' Artikeln', admin_url( 'admin.php?page=ab-seo&tab=kannibal' ) );
 	}
 	$e[] = ab_seo_ampel_eintrag( 'seo', 'Keine Kannibalisierung', $kb_l ? ( $kb_rot ? 'rot' : 'gelb' ) : 'gruen', $kb_l ? count( $kb_l ) . ' Warnungen: Artikel konkurrieren um dasselbe Thema (gleiches Keyword, fast gleiche Titel oder Beschreibungen, gleicher Linktext auf verschiedene Artikel).' : 'Keine Artikel mit gleichem oder sehr ähnlichem Keyword, Titel oder Linktext gefunden.', 'Im Reiter „Kannibalisierung“ steht je Paar eine Empfehlung: zusammenführen, Keyword trennen oder Titel ändern.', $kb_l );
+	// Eckpfeiler-Artikel (0.17.0): Sie sollten von mindestens 5 anderen Artikeln verlinkt werden.
+	$eck_l = array();
+	$eck_n = 0;
+	$eck_rot = false;
+	if ( function_exists( 'ab_seo_links_daten' ) && function_exists( 'ab_seo_ist_eckpfeiler' ) ) {
+		foreach ( ab_seo_links_daten() as $eid => $ex ) {
+			if ( ! ab_seo_ist_eckpfeiler( $eid ) ) {
+				continue;
+			}
+			++$eck_n;
+			$ein = count( $ex['ein'] );
+			if ( $ein < 5 ) {
+				$eck_l[] = array( $ex['titel'] . ' (' . $ein . ' eingehende Links)', $ex['edit'] );
+				if ( $ein < 2 ) {
+					$eck_rot = true;
+				}
+			}
+		}
+	}
+	$e[] = ab_seo_ampel_eintrag( 'seo', 'Eckpfeiler-Artikel gut verlinkt', $eck_l ? ( $eck_rot ? 'rot' : 'gelb' ) : 'gruen', $eck_n ? ( $eck_l ? count( $eck_l ) . ' von ' . $eck_n . ' Eckpfeiler-Artikeln haben unter 5 eingehende Links im Text.' : 'Alle ' . $eck_n . ' Eckpfeiler-Artikel haben mindestens 5 eingehende Links.' ) : 'Noch kein Artikel als Eckpfeiler markiert (Haken im Editor unter „1AB SEO“).', 'Aus verwandten Artikeln im Text auf den Eckpfeiler-Artikel verlinken.', $eck_l );
+	// Weiterleitungen (0.17.0): keine Ketten, Schleifen oder Weiterleitungen auf sich selbst.
+	$wl_f = function_exists( 'ab_seo_wl_pruefen' ) ? ab_seo_wl_pruefen( ab_seo_wl_liste() ) : array();
+	$wl_l = array();
+	$wl_rot = false;
+	foreach ( $wl_f as $wf ) {
+		$wl_l[] = array( $wf['text'], admin_url( 'admin.php?page=ab-seo&tab=einstellungen' ) );
+		if ( 'kette' !== $wf['art'] ) {
+			$wl_rot = true;
+		}
+	}
+	$e[] = ab_seo_ampel_eintrag( 'seo', 'Weiterleitungen ohne Ketten und Schleifen', $wl_f ? ( $wl_rot ? 'rot' : 'gelb' ) : 'gruen', $wl_f ? count( $wl_f ) . ' Weiterleitungen sind Ketten, Schleifen oder zeigen auf sich selbst.' : 'Alle Weiterleitungen gehen in einem Sprung ans Ziel.', 'Unter Einstellungen die Liste aufräumen: jede alte Adresse direkt auf das Endziel zeigen lassen.', $wl_l );
 	$f_due = function ( $a ) {
 		return $a['woerter'] >= 300;
 	};

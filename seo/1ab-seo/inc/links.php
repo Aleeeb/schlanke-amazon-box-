@@ -11,6 +11,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * Ist der Beitrag als Eckpfeiler-Artikel markiert (Feld im Editor, kommt auch aus dem Yoast-Umzug)?
+ *
+ * @param int $id Beitrag.
+ * @return bool
+ */
+function ab_seo_ist_eckpfeiler( $id ) {
+	return '1' === (string) get_post_meta( (int) $id, '_ab_seo_eckpfeiler', true );
+}
+
+/**
  * Link-Zuordnung für alle veröffentlichten Seiten und Beiträge (zwischengespeichert).
  *
  * @param bool $neu true = Zwischenspeicher verwerfen.
@@ -114,6 +124,7 @@ foreach ( array( 'posts', 'pages' ) as $ab_seo_liste ) {
 				return;
 			}
 			$ein = count( $d[ $id ]['ein'] );
+			echo ab_seo_ist_eckpfeiler( $id ) ? '★ ' : '';
 			echo '<span style="' . ( 0 === $ein ? 'color:#c0392b;font-weight:600' : '' ) . '">' . (int) $ein . '</span> / ' . count( $d[ $id ]['aus'] );
 		},
 		10,
@@ -167,7 +178,7 @@ function ab_seo_links_seite() {
 		if ( count( $x['ein'] ) > 4 ) {
 			$von[] = '… +' . ( count( $x['ein'] ) - 4 );
 		}
-		echo '<tr><td><a href="' . esc_url( $x['edit'] ) . '"><strong>' . esc_html( $x['titel'] ) . '</strong></a> <a href="' . esc_url( $x['url'] ) . '" target="_blank" rel="noopener">↗</a></td><td style="' . ( 0 === count( $x['ein'] ) ? 'color:#c0392b;font-weight:600' : '' ) . '">' . count( $x['ein'] ) . '</td><td>' . count( $x['aus'] ) . '</td><td>' . (int) $x['extern'] . '</td><td>' . ( $von ? wp_kses( implode( ', ', $von ), array( 'a' => array( 'href' => array() ) ) ) : '–' ) . '</td></tr>';
+		echo '<tr><td>' . ( ab_seo_ist_eckpfeiler( $id ) ? '<span title="Eckpfeiler-Artikel">★ </span>' : '' ) . '<a href="' . esc_url( $x['edit'] ) . '"><strong>' . esc_html( $x['titel'] ) . '</strong></a> <a href="' . esc_url( $x['url'] ) . '" target="_blank" rel="noopener">↗</a></td><td style="' . ( 0 === count( $x['ein'] ) ? 'color:#c0392b;font-weight:600' : '' ) . '">' . count( $x['ein'] ) . '</td><td>' . count( $x['aus'] ) . '</td><td>' . (int) $x['extern'] . '</td><td>' . ( $von ? wp_kses( implode( ', ', $von ), array( 'a' => array( 'href' => array() ) ) ) : '–' ) . '</td></tr>';
 	}
 	echo '</tbody></table></div>';
 }

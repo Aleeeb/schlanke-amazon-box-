@@ -59,7 +59,9 @@ function ab_seo_feld_zeigen( $post ) {
 	echo '<hr><p><label for="ab_seo_keyword"><strong>Haupt-Keyword</strong></label><input type="text" class="widefat" id="ab_seo_keyword" name="ab_seo_keyword" value="' . esc_attr( $k['kw'] ) . '" placeholder="z. B. Ratten im Garten"></p>';
 	echo '<p><label for="ab_seo_synonyme"><strong>Synonyme zum Haupt-Keyword</strong> (mit Komma getrennt)</label><input type="text" class="widefat" id="ab_seo_synonyme" name="ab_seo_synonyme" value="' . esc_attr( implode( ', ', $k['syn'] ) ) . '" placeholder="z. B. Ratten im Beet, Rattenbefall Garten"></p>';
 	echo '<p><label for="ab_seo_zusatz"><strong>Weitere Keywords</strong> (eine Zeile je Keyword, Synonyme nach einem Doppelpunkt)</label><textarea class="widefat" rows="3" id="ab_seo_zusatz" name="ab_seo_zusatz" placeholder="Rattenfalle: Lebendfalle, Schlagfalle">' . esc_textarea( implode( "\n", $k['zusatz'] ) ) . '</textarea></p>';
-	echo '<hr><p><label><input type="checkbox" name="ab_seo_noindex" value="1"' . checked( '1', $nix, false ) . '> <strong>Nicht in Google aufnehmen</strong> (noindex; die Seite verschwindet auch aus der Sitemap)</label></p>';
+	$eck = (string) get_post_meta( $post->ID, '_ab_seo_eckpfeiler', true );
+	echo '<hr><p><label><input type="checkbox" name="ab_seo_eckpfeiler" value="1"' . checked( '1', $eck, false ) . '> <strong>Eckpfeiler-Artikel</strong> (wichtigster Artikel zu einem Thema; die SEO-Ampel prüft, ob genug andere Artikel auf ihn verlinken)</label></p>';
+	echo '<p><label><input type="checkbox" name="ab_seo_noindex" value="1"' . checked( '1', $nix, false ) . '> <strong>Nicht in Google aufnehmen</strong> (noindex; die Seite verschwindet auch aus der Sitemap)</label></p>';
 	echo '<p><label for="ab_seo_canonical"><strong>Hauptadresse (Canonical)</strong> <span class="description">Nur ausfüllen, wenn dieser Inhalt eigentlich unter einer anderen Adresse gehört. Leer = diese Seite.</span></label><input type="url" class="widefat" id="ab_seo_canonical" name="ab_seo_canonical" value="' . esc_attr( $can ) . '"></p>';
 	echo '<hr><div id="ab-seo-ergebnis"><p class="description">Prüfung wird geladen …</p></div>';
 	echo '<div id="ab-seo-links"></div></div>';
@@ -96,6 +98,11 @@ function ab_seo_feld_speichern( $id ) {
 			delete_post_meta( $id, '_ab_seo_zusatz' );
 		} else {
 			update_post_meta( $id, '_ab_seo_zusatz', $zus );
+		}
+		if ( ! empty( $_POST['ab_seo_eckpfeiler'] ) ) {
+			update_post_meta( $id, '_ab_seo_eckpfeiler', '1' );
+		} else {
+			delete_post_meta( $id, '_ab_seo_eckpfeiler' );
 		}
 		if ( ! empty( $_POST['ab_seo_noindex'] ) ) {
 			update_post_meta( $id, '_ab_seo_noindex', '1' );

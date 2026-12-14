@@ -78,6 +78,71 @@ function ab_seo_wl_bereinigen( $text ) {
 	return implode( "\n", $aus );
 }
 
+/**
+ * Prüft die Liste auf Ketten (A→B→C), Schleifen (A→B→A) und Weiterleitungen auf sich selbst.
+ *
+ * @param array<string,string> $liste Alter Pfad → Ziel (wie ab_seo_wl_liste()).
+ * @return array<int,array> Je Fund: art (kette, schleife, selbst), von, endziel, text.
+ */
+function ab_seo_wl_pruefen( $liste ) {
+	$funde = array();
+	foreach ( $liste as $alt => $ziel ) {
+		$cur = ab_seo_wl_pfad( $ziel );
+		if ( $cur === $alt ) {
+			$funde[] = array( 'art' => 'selbst', 'von' => $alt, 'endziel' => $ziel, 'text' => $alt . ' leitet auf sich selbst' );
+			continue;
+		}
+		$gesehen = array( $alt );
+		$spruenge = 1;
+		$schleife = false;
+		while ( isset( $liste[ $cur ] ) ) {
+			if ( in_array( $cur, $gesehen, true ) ) {
+				$schleife = true;
+				break;
+			}
+			$gesehen[] = $cur;
+			$cur       = ab_seo_wl_pfad( $liste[ $cur ] );
+			++$spruenge;
+			if ( $spruenge > 20 ) {
+				break;
+			}
+		}
+		if ( $schleife || $spruenge > 20 ) {
+			$funde[] = array( 'art' => 'schleife', 'von' => $alt, 'endziel' => '', 'text' => $alt . ' läuft im Kreis (' . implode( ' → ', $gesehen ) . ' → ' . $cur . ')' );
+		} elseif ( $spruenge >= 2 ) {
+			$funde[] = array( 'art' => 'kette', 'von' => $alt, 'endziel' => $cur, 'text' => $alt . ' braucht ' . $spruenge . ' Sprünge, direkt wäre ' . $alt . ' → ' . $cur );
+		}
+	}
+	return $funde;
+}
+
+/**
+ * Endziel einer Weiterleitung: folgt Ketten bis zum Ende (höchstens 20 Sprünge).
+ *
+ * @param array<string,string> $liste Liste.
+ * @param string               $pfad  Angefragter Pfad (schon mit ab_seo_wl_pfad vereinheitlicht).
+ * @return string|null Ziel oder null bei Schleife.
+ */
+function ab_seo_wl_endziel( $liste, $pfad ) {
+	if ( ! isset( $liste[ $pfad ] ) ) {
+		return null;
+	}
+	$ziel    = $liste[ $pfad ];
+	$gesehen = array( $pfad );
+	for ( $i = 0; $i < 20; $i++ ) {
+		$np = ab_seo_wl_pfad( $ziel );
+		if ( in_array( $np, $gesehen, true ) ) {
+			return null;
+		}
+		if ( ! isset( $liste[ $np ] ) ) {
+			return $ziel;
+		}
+		$gesehen[] = $np;
+		$ziel      = $liste[ $np ];
+	}
+	return null;
+}
+
 add_action(
 	'admin_init',
 	function () {
@@ -99,10 +164,10 @@ add_action(
 			return;
 		}
 		$pfad = ab_seo_wl_pfad( wp_unslash( $_SERVER['REQUEST_URI'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- nur der Pfad wird verglichen.
-		if ( ! isset( $liste[ $pfad ] ) ) {
+		$ziel = ab_seo_wl_endziel( $liste, $pfad ); // Ketten in einem Sprung, Schleifen nie.
+		if ( null === $ziel ) {
 			return;
 		}
-		$ziel = $liste[ $pfad ];
 		$ziel = 0 === strpos( $ziel, '/' ) ? home_url( $ziel ) : $ziel;
 		$frage = (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_QUERY ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 		if ( '' !== $frage && false === strpos( $ziel, '?' ) ) {
@@ -124,5 +189,13 @@ add_action(
 		echo '<textarea name="ab_seo_weiterleitungen" rows="10" class="large-text code">' . esc_textarea( (string) get_option( 'ab_seo_weiterleitungen', '' ) ) . '</textarea>';
 		$n = count( ab_seo_wl_liste() );
 		echo '<p class="description">' . esc_html( $n . ( 1 === $n ? ' Weiterleitung aktiv.' : ' Weiterleitungen aktiv.' ) ) . '</p>';
+		$funde = ab_seo_wl_pruefen( ab_seo_wl_liste() );
+		if ( $funde ) {
+			echo '<div class="notice notice-warning inline"><p><strong>Prüfung der Liste:</strong> Ketten werden beim Aufruf in einem Sprung aufgelöst, Schleifen werden nicht ausgeführt. Bitte aufräumen:</p><ul style="list-style:disc;margin-left:20px">';
+			foreach ( array_slice( $funde, 0, 20 ) as $f ) {
+				echo '<li>' . esc_html( $f['text'] ) . '</li>';
+			}
+			echo '</ul></div>';
+		}
 	}
 );
