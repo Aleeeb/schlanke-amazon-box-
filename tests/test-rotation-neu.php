@@ -112,7 +112,10 @@ SAB::messen(new Req(json_encode(['id' => 'abc12347', 'wg' => 'B0AAAAAAA4'])));
 $neu = array_values(array_filter(array_slice($db->q, $n0), fn($q) => strpos($q, 'INSERT INTO wp_sab_rn') !== false));
 ok(count($neu) === 2 && strpos($neu[0], "'w'") !== false && strpos($neu[1], "'k'") !== false, 'Sichtung und Klick gespeichert');
 // Werbeanteil
-ok(SAB::werbung_ampel(19, 12, 0) === 'gruen' && SAB::werbung_ampel(12, 20, 0) === 'gelb' && SAB::werbung_ampel(30, 5, 0) === 'gelb', 'Ampel: unter 20 grün, 20 bis 30 gelb');
-ok(SAB::werbung_ampel(31, 5, 0) === 'rot' && SAB::werbung_ampel(5, 5, 40) === 'rot', 'Ampel: über 30 rot, auch im ersten Bildschirm');
+ok(SAB::werbung_ampel(21, 12, 0) === 'gruen' && SAB::werbung_ampel(12, 22, 0) === 'gelb' && SAB::werbung_ampel(26, 5, 0) === 'gelb', 'Ampel: unter 22 grün, 22 bis 26 gelb');
+ok(SAB::werbung_ampel(27, 5, 0) === 'rot' && SAB::werbung_ampel(5, 5, 40) === 'rot', 'Ampel: ab 27 rot, auch im ersten Bildschirm');
+$GLOBALS['opt']['sab_karten_flach'] = '0'; $_GET['sab_flach'] = '1'; $GLOBALS['cap'] = false;
+ok(SAB::flach_an() === false, 'Flache Karten: Besucher bekommen keine Vorschau');
+$GLOBALS['cap'] = true; ok(SAB::flach_an() === true, 'Vorschau nur für Administratoren'); unset($_GET['sab_flach']); ok(SAB::flach_an() === false, 'Standard: aus');
 ok(isset(SAB::TABS['werbung']), 'Reiter Werbeanteil');
 ende();
