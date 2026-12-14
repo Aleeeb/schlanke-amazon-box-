@@ -4,7 +4,7 @@ var h=document.querySelector('.th-hero[data-th-video]'),f=document.querySelector
 q=h||f&&f.dataset.thVideos&&f,n=navigator.connection||{},d=q&&q.dataset;
 if(!q||n.saveData||/2g|3g/.test(n.effectiveType)||innerWidth<+d.thVideoAb||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
 addEventListener('load',function(){
-if(performance.now()>2500)return; /* Seite lud langsam (auch iPhone ohne Netzangabe): kein Video */
+if(performance.now()>2500&&!window._wpCustomizeSettings)return; /* Seite lud langsam (auch iPhone ohne Netzangabe): kein Video */
 setTimeout(function(){
 var l=(d.thVideos||'').split(' '),i=0,z,w=d.thWebm,
 film=function(ort,kl,quellen,knopfKl,box){

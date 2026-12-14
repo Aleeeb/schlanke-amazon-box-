@@ -25,3 +25,6 @@ body.home{overflow-x:clip}
 .home :is(.fh-tile,.al-tile,.mh-tile,.th-karte):nth-child(even){--th-x:60px;--th-y:0px;animation-range:entry 8% cover 31%}
 }}
 @keyframes th-rein{0%{opacity:0;transform:translate3d(var(--th-x,0),var(--th-y,48px),0) scale(.95)}100%{opacity:1;transform:none}}
+.home :is(a.fh-tile,a.al-tile,a.mh-tile)::after{align-self:center;display:inline-flex!important;align-items:center;justify-content:center;line-height:1.2!important;padding:.75em 1.5em!important;margin:auto auto 0!important}
+.home :is(.fh-join,.al-join,.mh-join) h2::after{margin-inline:auto!important}
+body.home:has(.th-join__mehr) .th-themen__knopf{display:none}
