@@ -96,6 +96,7 @@ echo "  (Artikelende-Einbau braucht WordPress: is_singular/in_the_loop; hier nur
 SAB::leiste_an(); $h = SAB::sc_widget(['typ' => 'buch', 'asin' => 'B0AAAAAAA3', 'marke' => 'Buchtipp']); SAB::leiste_aus();
 ok(strpos($h, 'data-sab-wg="B0AAAAAAA3"') !== false, 'Widget in der Seitenleiste trägt die Kennung');
 ok(strpos(SAB::sc_widget(['typ' => 'buch', 'asin' => 'B0AAAAAAA3']), 'data-sab-wg') === false, 'im Artikel nicht gezählt');
+ok(strpos($h, '>Angebot bei Amazon</a>') !== false, 'Widget-Knopf kurz');
 ok(strpos($h, 'sab-wg-zahlen') === false, 'Besucher sehen keine Zahlen');
 $GLOBALS['login'] = true; $GLOBALS['cap'] = true;
 SAB::leiste_an(); $ha = SAB::sc_widget(['typ' => 'buch', 'asin' => 'B0AAAAAAA3']); SAB::leiste_aus();
