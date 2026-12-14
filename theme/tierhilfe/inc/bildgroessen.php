@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * sizes-Angaben im Beitragstext anpassen: Hochkantbilder stehen am Desktop 300 px breit, sonst füllt ein Bild
- * höchstens die Textspalte (rund 800 px).
+ * höchstens die Textspalte (Standard rund 620 px).
  *
  * @param string $inhalt Fertiger Beitragstext.
  * @return string
@@ -36,7 +36,7 @@ function tierhilfe_bild_groessen( $inhalt ) {
 					if ( $hoch ) {
 						return 'sizes="' . $s[1] . '(min-width: 700px) 300px, 100vw"';
 					}
-					return $breite > 800 ? 'sizes="' . $s[1] . '(max-width: 840px) 100vw, 800px"' : $s[0];
+					return $breite > 640 ? 'sizes="' . $s[1] . '(max-width: 680px) 100vw, 640px"' : $s[0];
 				},
 				$t[0]
 			);
@@ -67,15 +67,22 @@ function tierhilfe_video_bildsatz( $url ) {
 	if ( ! $masse || $masse[0] <= 900 ) {
 		return '';
 	}
+	// Direkt mit GD: unabhängig davon, ob ein Plugin die Ausgabe von WordPress auf ein anderes Format umstellt.
 	if ( ! is_file( $klein ) ) {
-		$bild = wp_get_image_editor( $gross );
-		if ( is_wp_error( $bild ) ) {
+		if ( ! function_exists( 'imagecreatefromjpeg' ) ) {
 			return '';
 		}
-		$bild->set_quality( 90 );
-		if ( is_wp_error( $bild->resize( 768, null ) ) || is_wp_error( $bild->save( $klein, 'image/jpeg' ) ) ) {
+		$quelle = imagecreatefromjpeg( $gross );
+		if ( ! $quelle ) {
+			return '';
+		}
+		$hoehe = (int) round( 768 * $masse[1] / $masse[0] );
+		$ziel  = imagecreatetruecolor( 768, $hoehe );
+		imagecopyresampled( $ziel, $quelle, 0, 0, 0, 0, 768, $hoehe, $masse[0], $masse[1] );
+		imageinterlace( $ziel, true );
+		if ( ! imagejpeg( $ziel, $klein, 90 ) ) {
 			return '';
 		}
 	}
-	return ' srcset="' . esc_url( $basis . $name . '.768.jpg' ) . ' 768w, ' . esc_url( $url ) . ' ' . (int) $masse[0] . 'w" sizes="(max-width: 840px) 100vw, 800px"';
+	return ' srcset="' . esc_url( $basis . $name . '.768.jpg' ) . ' 768w, ' . esc_url( $url ) . ' ' . (int) $masse[0] . 'w" sizes="(max-width: 680px) 100vw, 640px"';
 }
