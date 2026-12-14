@@ -24,3 +24,5 @@ html .sab-karte-btn{width:auto !important;align-self:center;justify-content:cent
 html .sab-karte-btn:hover,html .sab-karte-btn:focus-visible{background:color-mix(in srgb,var(--th-leit) 8%,#fff) !important}
 .sab-karte .sab-karte-titel{text-align:center}
 .sab-karten .sab-karte-ebay{font-size:.78em;color:var(--th-text-leise) !important;text-decoration:underline;text-underline-offset:2px}
+/* „Werbung“-Schild auf Produktbildern: lesbarer Kontrast. */
+body .sab-wtag{background:#a54e0c!important}

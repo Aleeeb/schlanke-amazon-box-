@@ -53,8 +53,8 @@
 .th-seitenleiste .toc_number{min-width:2.2em;text-indent:0}
 /* Bild-Kästen: Knopf darunter */
 .th-wknopf-p{margin:12px 0 2px;text-align:center}
-.th-wknopf,.th-seitenleiste .th-widget--textlink p > a:not(:has(img)){display:inline-flex;align-items:center;justify-content:center;min-height:var(--th-tipp);padding:0 1.5em;border-radius:999px;border:1px solid color-mix(in srgb,var(--th-leit) 30%,#fff);background:#fff;color:color-mix(in srgb,var(--th-leit) 65%,#000)!important;font-weight:600;text-align:center;text-decoration:none!important;box-shadow:0 1px 5px rgb(20 40 30 / .14)}
-.th-wknopf:hover,.th-seitenleiste .th-widget--textlink p > a:not(:has(img)):hover{background:color-mix(in srgb,var(--th-leit) 8%,#fff)}
+.th-wknopf,.th-seitenleiste .th-widget--textlink p > a:not([style]):not(:has(img)){display:inline-flex;align-items:center;justify-content:center;min-height:var(--th-tipp);padding:0 1.5em;border-radius:999px;border:1px solid color-mix(in srgb,var(--th-leit) 30%,#fff);background:#fff;color:color-mix(in srgb,var(--th-leit) 65%,#000)!important;font-weight:600;text-align:center;text-decoration:none!important;box-shadow:0 1px 5px rgb(20 40 30 / .14)}
+.th-wknopf:hover,.th-seitenleiste .th-widget--textlink p > a:not([style]):not(:has(img)):hover{background:color-mix(in srgb,var(--th-leit) 8%,#fff)}
 .th-seitenleiste .th-widget--textlink p{text-align:center}
 .th-seitenleiste .th-widget img{max-width:100%}
 .th-seitenleiste :is(.uh-btn,.sab-karte-btn,.ab-btn){max-width:20rem;margin-inline:auto}

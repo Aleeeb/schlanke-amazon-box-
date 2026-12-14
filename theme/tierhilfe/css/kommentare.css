@@ -16,3 +16,4 @@
 .comment-form-cookies-consent label{display:inline;font-weight:400}
 /* Zwei Datenschutz-Hinweise (zwei Quellen): nur der ausführliche bleibt. */
 .comment-form:has(.ab-datenschutz) .scp-fold{display:none}
+.ab-datenschutz a{color:inherit;text-decoration:underline}
