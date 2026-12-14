@@ -43,7 +43,10 @@ function tierhilfe_lupe_css() {
 		return;
 	}
 	$css = str_replace( 'LEITURL', rawurlencode( tierhilfe_wert( 'farbe_leit' ) ), tierhilfe_lupe_datei( 'th-lupe.min.css' ) );
-	wp_add_inline_style( 'tierhilfe', $css );
+	// Eigener Griff: bleibt außerhalb der gemeinsamen Datei, damit diese auf allen Seiten dieselbe ist.
+	wp_register_style( 'th-lupe', false, array(), tierhilfe_version() );
+	wp_enqueue_style( 'th-lupe' );
+	wp_add_inline_style( 'th-lupe', $css );
 }
 add_action( 'wp_enqueue_scripts', 'tierhilfe_lupe_css', 30 );
 
