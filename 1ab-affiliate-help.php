@@ -91,6 +91,8 @@ final class SAB {
         add_filter('the_content', [__CLASS__, 'rn_ende'], 30);
         add_action('dynamic_sidebar_before', [__CLASS__, 'leiste_an']);    // Bücher und Rotation konkurrieren nur in der Seitenleiste
         add_action('dynamic_sidebar_after',  [__CLASS__, 'leiste_aus']);
+        add_action('in_widget_form', [__CLASS__, 'wg_im_formular'], 10, 3);
+        add_action('admin_footer-widgets.php', [__CLASS__, 'wg_block_skript']);
         add_shortcode('amz_startseite', [__CLASS__, 'sc_startseite']);
         add_shortcode('aawp',        [__CLASS__, 'sc_aawp']);
         add_shortcode('amazon',      [__CLASS__, 'sc_aawp']);   // Alias wie bei AAWP (AAWP gewinnt, solange es aktiv ist)
@@ -4942,6 +4944,7 @@ JS;
         if (isset($d['ab']) && is_array($d['ab'])) {
             self::ab_ansichten_zaehlen($d['ab'], (string) ($d['pfad'] ?? ''));
         }
+        if (isset($d['wg'])) { self::wg_zaehlen((string) $d['wg'], !empty($d['k'])); return new WP_REST_Response(null, 204); }
         if (isset($d['hm'])) { self::heat_speichern($d); return new WP_REST_Response(null, 204); }
         if (isset($d['pv'])) {   // Seitenaufruf mit Produkten: nur Summe je Seite und Tag, ohne Besucherkennung
             $wpdb->query($wpdb->prepare("INSERT INTO " . self::seiten_tabelle() . " (tag, pfad, n) VALUES (%s, %s, 1) ON DUPLICATE KEY UPDATE n = n + 1", gmdate('Y-m-d'), self::pfad_sauber((string) ($d['pfad'] ?? ''))));
@@ -5036,7 +5039,10 @@ JS;
            . 'var m={"Europe/Berlin":"DE","Europe/Vienna":"AT","Europe/Zurich":"CH","Europe/Madrid":"ES","Atlantic/Canary":"ES","Europe/Paris":"FR","Europe/Rome":"IT","Europe/London":"GB","Europe/Dublin":"IE","Europe/Amsterdam":"NL","Europe/Brussels":"BE","Europe/Luxembourg":"LU","Europe/Lisbon":"PT","Europe/Warsaw":"PL","Europe/Prague":"CZ","Europe/Stockholm":"SE","Europe/Copenhagen":"DK","Europe/Oslo":"NO","Europe/Helsinki":"FI","Europe/Budapest":"HU","Europe/Athens":"GR","America/New_York":"US","America/Chicago":"US","America/Denver":"US","America/Los_Angeles":"US","America/Toronto":"CA","America/Vancouver":"CA","America/Mexico_City":"MX","America/Sao_Paulo":"BR","America/Argentina/Buenos_Aires":"AR","America/Bogota":"CO","America/Santiago":"CL","America/Lima":"PE","Australia/Sydney":"AU","Australia/Melbourne":"AU","Australia/Brisbane":"AU","Australia/Perth":"AU","Pacific/Auckland":"NZ"};'
            . 'return m[t]||(/^[A-Za-z]{2}$/.test(x)?x.toUpperCase():"")}'
            . 'function H(a){var r="",h=document.querySelectorAll("h2[id],h3[id],h4[id]"),i;for(i=0;i<h.length;i++){if(h[i].compareDocumentPosition(a)&4)r=h[i].id}return r}'
-           . 'function Z(){var o={id:Math.random().toString(36).slice(2,10),pv:1,pfad:location.pathname};if(window.sabAB&&window.sabAB.length){o.ab=window.sabAB}S(o)}'
+           . 'function Z(){var o={id:Math.random().toString(36).slice(2,10),pv:1,pfad:location.pathname};if(window.sabAB&&window.sabAB.length){o.ab=window.sabAB}S(o);V()}'
+           . 'function G(el,k){S({id:Math.random().toString(36).slice(2,10),wg:el.getAttribute("data-sab-wg"),k:k})}'
+           . 'function V(){if(!window.IntersectionObserver)return;var w=document.querySelectorAll(".sab-wb[data-sab-wg]"),i,o=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){o.unobserve(e.target);G(e.target,0)}})},{threshold:.5});for(i=0;i<w.length;i++)o.observe(w[i])}'
+           . 'document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest(".sab-wb[data-sab-wg] a[data-sab-asin]");if(a)G(a.closest(".sab-wb"),1)},true);'
            . 'function W(){(window.requestIdleCallback||function(f){setTimeout(f,1500)})(Z)}'
            . 'if(document.readyState==="complete"){W()}else{addEventListener("load",W)}'
            . 'var NR=new RegExp(' . wp_json_encode(self::PARTNER_NETZE) . ',"i");'
@@ -10121,6 +10127,59 @@ JS;
     /** Wird gerade eine Seitenleiste ausgegeben? Und steht die Rotation auf dieser Seite schon? */
     private static bool $in_leiste = false;
     private static bool $rot_fertig = false;
+    // ---------- Zahlen je Seitenleisten-Widget ----------
+    // Gespeichert in der Tabelle der Rotation: ort „w“ = Sichtung, „k“ = Klick. Die Rotation selbst rechnet nur mit s, a und e.
+
+    private static $wg_asin = '';
+
+    private static function wg_zaehlen(string $asin, bool $klick): void {
+        global $wpdb;
+        $a = self::asin($asin); if (strlen($a) !== 10) { return; }
+        $alle = self::alle_asins(); if (!in_array($a, $alle, true) && !in_array(self::getauscht($a), $alle, true)) { return; }
+        self::rn_db();
+        $wpdb->query($wpdb->prepare("INSERT INTO " . self::rn_tabelle() . " (asin, ort, tag, n) VALUES (%s, %s, %s, 1) ON DUPLICATE KEY UPDATE n = n + 1", $a, $klick ? 'k' : 'w', gmdate('Y-m-d')));
+    }
+
+    /** Eine Abfrage je Aufruf des Widget-Bildschirms. @return array<string,string> ASIN => fertige Zeile */
+    public static function wg_zeilen(): array {
+        static $z = null; if ($z !== null) { return $z; }
+        global $wpdb; $z = []; $w = [];
+        if (!isset($wpdb) || !current_user_can('edit_theme_options')) { return $z; }
+        self::rn_db();
+        foreach ((array) $wpdb->get_results("SELECT asin, ort, SUM(n) n, MIN(tag) t FROM " . self::rn_tabelle() . " WHERE ort IN ('w','k') GROUP BY asin, ort", ARRAY_A) as $r) {
+            $a = (string) $r['asin']; $w[$a][(string) $r['ort']] = (int) $r['n'];
+            $w[$a]['t'] = isset($w[$a]['t']) ? min($w[$a]['t'], (string) $r['t']) : (string) $r['t'];
+        }
+        foreach ($w as $a => $x) { $z[$a] = self::wg_text((int) ($x['w'] ?? 0), (int) ($x['k'] ?? 0), (string) $x['t']); }
+        return $z;
+    }
+
+    public static function wg_text(int $sicht, int $klicks, string $seit): string {
+        $zahl = fn(int $n): string => number_format($n, 0, ',', '.');
+        return 'Sichtungen: ' . $zahl($sicht) . ' · Klicks: ' . $zahl($klicks) . ' · Klickrate: ' . ($sicht > 0 ? number_format(100 * $klicks / $sicht, 2, ',', '.') . ' %' : '–') . ' · seit ' . date('d.m.Y', (int) strtotime($seit . ' 00:00:00 UTC'));
+    }
+
+    const WG_LEER = 'Sichtungen: 0 · Klicks: 0 · noch nichts gezählt';
+    const WG_STIL = 'margin:6px 0 2px;padding:5px 9px;border-left:3px solid #2271b1;background:#f0f6fc;color:#1d2327;font:13px/1.5 -apple-system,BlinkMacSystemFont,sans-serif';
+
+    /** Klassischer Widget-Bildschirm und Text-/HTML-Widgets im Block-Bildschirm: Zeile unter den Feldern. */
+    public static function wg_im_formular($widget, $ret, $instance): void {
+        $c = (string) ($instance['text'] ?? '') . ' ' . (string) ($instance['content'] ?? '');
+        if (!preg_match_all('/\[amz_widget\b[^\]]*?\basin=["\']?([A-Za-z0-9]{10})/', $c, $m)) { return; }
+        $z = self::wg_zeilen();
+        foreach (array_unique($m[1]) as $a) { $a = strtoupper($a); echo '<p style="' . esc_attr(self::WG_STIL) . '">' . esc_html($z[$a] ?? self::WG_LEER) . '</p>'; }
+    }
+
+    /** Block-Bildschirm: Zeile unter jedem Block mit Widget-Shortcode (eigener Kasten, nichts wird überdeckt). Nur auf widgets.php geladen. */
+    public static function wg_block_skript(): void {
+        $cfg = wp_json_encode(['z' => (object) self::wg_zeilen(), 'leer' => self::WG_LEER, 's' => self::WG_STIL]);
+        echo '<script>(function(C){var w=window.wp;if(!w||!w.hooks||!w.element)return;var h=w.element.createElement;'
+           . 'w.hooks.addFilter("editor.BlockEdit","sab/widget-zahlen",function(E){return function(p){var a=p.attributes||{},t=String(a.text||a.content||""),r=/\\[amz_widget\\b[^\\]]*?\\basin=["\u201c\u201e\u2033]?([A-Za-z0-9]{10})/g,m,k=[h(E,Object.assign({key:"e"},p))],st={};'
+           . 'C.s.split(";").forEach(function(d){var i=d.indexOf(":");if(i>0)st[d.slice(0,i).replace(/-(\\w)/g,function(x,c){return c.toUpperCase()})]=d.slice(i+1)});'
+           . 'while((m=r.exec(t))){var s=m[1].toUpperCase();k.push(h("div",{key:s+m.index,style:st},C.z[s]||C.leer))}'
+           . 'return h(w.element.Fragment,null,k)}})})(' . $cfg . ');</script>';
+    }
+
     public static function leiste_an(): void { self::$in_leiste = true; }
     public static function leiste_aus(): void { self::$in_leiste = false; }
 
@@ -10560,6 +10619,7 @@ JS;
         self::$widget_benutzt = true;
         if (!self::$widget_css) { self::$widget_css = true; $css = '<style id="sab-widget">' . self::WIDGET_CSS . '</style>'; }
         $typ = strtolower(trim((string) $a['typ']));
+        if (!self::$ab_in) { self::$wg_asin = self::$in_leiste ? self::asin((string) $a['asin']) : ''; }   // Widget-Zahlen gehören zur ASIN im Shortcode, auch wenn ein Test ein anderes Produkt zeigt
         if ($typ === 'rotation') { return self::sc_rotation(['ort' => 's']); }   // altes Seitenleisten-Widget: jetzt die neue Rotation
         if ($typ === 'tipp') {
             $u = esc_url((string) $a['url']);
@@ -10584,7 +10644,7 @@ JS;
         $btn = self::sc_link(['asin' => $asin, 'land' => $land, 'class' => 'sab-wbtn', 'tag' => $a['tag']], $knopf);
         $alt = (get_option('sab_widget_alt') === '1' && $a['alt_text'] !== '' && esc_url((string) $a['alt_url']) !== '') ? '<a class="sab-walt" href="' . esc_url((string) $a['alt_url']) . '" target="_blank" rel="nofollow sponsored noopener">' . esc_html((string) $a['alt_text']) . '</a>' : '';
         $titel = $a['titel'] !== '' ? (string) $a['titel'] : self::widget_titel($asin, $land);   // ohne eigenen Titel: Kurzname des Produkts (passend zum Amazon-Titel)
-        return $css . '<div class="sab-wb">' . ($a['marke'] !== '' ? '<span class="sab-wtag">' . esc_html((string) $a['marke']) . '</span>' : '') . '<div class="sab-wcover">' . $img . '</div>' . self::widget_tier($asin)
+        return $css . '<div class="sab-wb"' . (strlen(self::$wg_asin) === 10 ? ' data-sab-wg="' . esc_attr(self::$wg_asin) . '"' : '') . '>' . ($a['marke'] !== '' ? '<span class="sab-wtag">' . esc_html((string) $a['marke']) . '</span>' : '') . '<div class="sab-wcover">' . $img . '</div>' . self::widget_tier($asin)
             . ($titel !== '' ? '<h4>' . esc_html($titel) . '</h4>' : '') . ($a['text'] !== '' ? '<p>' . esc_html((string) $a['text']) . '</p>' : '') . $btn . $alt
             . (get_option('sab_widget_hinweis') === '1' || $a['hinweis'] !== '' ? '<div class="sab-wnote">' . esc_html($a['hinweis'] !== '' ? (string) $a['hinweis'] : 'Werbung · Partnerlink') . '</div>' : '') . '</div>';
     }

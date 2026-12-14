@@ -92,4 +92,15 @@ $_POST = ['rn_asin' => 'B0AAAAAAA2']; $mS->invoke(null, 'rn_sperre'); ok(!in_arr
 // Artikelende
 $GLOBALS['opt']['sab_rn_set']['ende'] = '0'; ok(SAB::rn_ende('<p>x</p>') === '<p>x</p>', 'Artikelende aus: Artikel unverändert');
 echo "  (Artikelende-Einbau braucht WordPress: is_singular/in_the_loop; hier nur Schalter geprüft)\n";
+// Zahlen je Seitenleisten-Widget
+SAB::leiste_an(); $h = SAB::sc_widget(['typ' => 'buch', 'asin' => 'B0AAAAAAA3', 'marke' => 'Buchtipp']); SAB::leiste_aus();
+ok(strpos($h, 'data-sab-wg="B0AAAAAAA3"') !== false, 'Widget in der Seitenleiste trägt die Kennung');
+ok(strpos(SAB::sc_widget(['typ' => 'buch', 'asin' => 'B0AAAAAAA3']), 'data-sab-wg') === false, 'im Artikel nicht gezählt');
+ok(SAB::wg_text(1234, 12, '2026-12-14') === 'Sichtungen: 1.234 · Klicks: 12 · Klickrate: 0,97 % · seit 14.12.2026', 'Zeile mit Klickrate');
+ok(strpos(SAB::wg_text(0, 0, '2026-12-14'), 'Klickrate: –') !== false, 'ohne Sichtung keine Rate');
+$n0 = count($db->q); $GLOBALS['login'] = false; $GLOBALS['cap'] = false;
+SAB::messen(new Req(json_encode(['id' => 'abc12345', 'wg' => 'B0AAAAAAA3'])));
+SAB::messen(new Req(json_encode(['id' => 'abc12346', 'wg' => 'B0AAAAAAA3', 'k' => 1])));
+$neu = array_values(array_filter(array_slice($db->q, $n0), fn($q) => strpos($q, 'INSERT INTO wp_sab_rn') !== false));
+ok(count($neu) === 2 && strpos($neu[0], "'w'") !== false && strpos($neu[1], "'k'") !== false, 'Sichtung und Klick gespeichert');
 ende();
