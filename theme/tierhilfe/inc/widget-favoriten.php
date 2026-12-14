@@ -27,7 +27,7 @@ class Tierhilfe_Favoriten_Widget extends WP_Widget {
 	public function __construct() {
 		parent::__construct(
 			'tierhilfe_favoriten',
-			__( 'Tierhilfe: Favorite articles', 'tierhilfe' ),
+			__( 'Speed and Light: Favorite articles', 'tierhilfe' ),
 			array(
 				'classname'             => 'th-favoriten',
 				'show_instance_in_rest' => true,

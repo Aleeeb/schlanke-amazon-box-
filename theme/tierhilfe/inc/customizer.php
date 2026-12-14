@@ -55,7 +55,7 @@ function tierhilfe_import_pruefen( $wert ) {
  */
 function tierhilfe_import_bestaetigen( $fehler, $wert ) {
 	if ( is_string( $wert ) && '' !== trim( $wert ) && '' === tierhilfe_import_pruefen( $wert ) ) {
-		$fehler->add( 'th_import', __( 'This is not a valid Tierhilfe settings file (JSON with “werte” or “einstellungen”).', 'tierhilfe' ) );
+		$fehler->add( 'th_import', __( 'This is not a valid Speed and Light settings file (JSON with “werte” or “einstellungen”).', 'tierhilfe' ) );
 	}
 	return $fehler;
 }
@@ -139,7 +139,7 @@ function tierhilfe_customizer( $c ) {
 	$c->add_panel(
 		'tierhilfe',
 		array(
-			'title'    => __( 'Tierhilfe theme', 'tierhilfe' ),
+			'title'    => __( 'Speed and Light theme', 'tierhilfe' ),
 			'priority' => 25,
 		)
 	);
@@ -299,7 +299,7 @@ function tierhilfe_customizer( $c ) {
 		array(
 			'type'        => 'textarea',
 			'label'       => __( 'Import', 'tierhilfe' ),
-			'description' => __( 'Paste a Tierhilfe export here and click “Publish”. Every value is checked; images and videos are only taken over from the same site.', 'tierhilfe' ),
+			'description' => __( 'Paste a Speed and Light export here and click “Publish”. Every value is checked; images and videos are only taken over from the same site.', 'tierhilfe' ),
 			'section'     => 'th_daten',
 		)
 	);

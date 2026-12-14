@@ -117,7 +117,7 @@ function tierhilfe_widget_bereiche() {
 					/* translators: %d: column number */
 					'name'        => sprintf( __( 'Footer column %d', 'tierhilfe' ), $i ),
 					'id'          => 'footer-' . $i,
-					'description' => __( 'Number of visible columns: Customizer > Tierhilfe > Footer.', 'tierhilfe' ),
+					'description' => __( 'Number of visible columns: Customizer > Speed and Light > Footer.', 'tierhilfe' ),
 				)
 			)
 		);

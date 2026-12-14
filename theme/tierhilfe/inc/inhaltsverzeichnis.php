@@ -264,7 +264,7 @@ class Tierhilfe_Toc_Widget extends WP_Widget {
 	public function __construct() {
 		parent::__construct(
 			'tierhilfe_toc',
-			__( 'Tierhilfe: Table of contents', 'tierhilfe' ),
+			__( 'Speed and Light: Table of contents', 'tierhilfe' ),
 			array(
 				'classname'             => 'th-toc-widget',
 				'show_instance_in_rest' => true,

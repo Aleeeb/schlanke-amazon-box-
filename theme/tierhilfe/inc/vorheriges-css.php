@@ -83,12 +83,12 @@ function tierhilfe_altes_css_hinweis() {
 	$uebernehmen = wp_nonce_url( admin_url( 'admin-post.php?action=tierhilfe_altes_css_uebernehmen' ), 'tierhilfe_altes_css' );
 	$ausblenden  = wp_nonce_url( admin_url( 'admin-post.php?action=tierhilfe_altes_css_ausblenden' ), 'tierhilfe_altes_css' );
 	/* translators: 1: name of the previous theme, 2: size of its Additional CSS in KB. */
-	$text = __( 'Tierhilfe: the previous theme “%1$s” had Additional CSS (%2$s KB). WordPress saves it per theme, so it is no longer active. Pages can look wrong in places (for example unstyled blocks or oversized icons).', 'tierhilfe' );
+	$text = __( 'Speed and Light: the previous theme “%1$s” had Additional CSS (%2$s KB). WordPress saves it per theme, so it is no longer active. Pages can look wrong in places (for example unstyled blocks or oversized icons).', 'tierhilfe' );
 	?>
 	<div class="notice notice-warning">
 		<p><?php echo esc_html( sprintf( $text, $daten['name'], number_format_i18n( $daten['bytes'] / 1024, 1 ) ) ); ?></p>
 		<p>
-			<a class="button button-primary" href="<?php echo esc_url( $uebernehmen ); ?>"><?php esc_html_e( 'Copy it into Tierhilfe', 'tierhilfe' ); ?></a>
+			<a class="button button-primary" href="<?php echo esc_url( $uebernehmen ); ?>"><?php esc_html_e( 'Copy it into Speed and Light', 'tierhilfe' ); ?></a>
 			<a class="button" href="<?php echo esc_url( $ausblenden ); ?>"><?php esc_html_e( 'Hide this notice', 'tierhilfe' ); ?></a>
 		</p>
 	</div>

@@ -42,4 +42,16 @@ html body .th-seitenleiste .menu-item>a:not(#x)::after{color:var(--th-n-link)!im
 .sab-karte .sab-karte-titel{color:#1a1a1a!important}
 .sab-karte .sab-karte-cta,.sab-karte a.sab-karte-ebay{color:#4a4a4a!important}
 .th-widget .sab-wb,.th-inhalt :is(.sab-wb,.sab-wt,.sab-wl){background:#fff!important;border-radius:14px!important;padding-left:10px!important;padding-right:10px!important;padding-bottom:12px!important}
+/* Seitenleiste, Kommentare, Weiterlesen, Beitrags-Navigation und Hinweis-Box */
+html body .th-seitenleiste .widget a:not([class*=sab]):not([class*=btn]):not([class*=knopf]):not([style*=background]),html body .comments-area a:not([class*=knopf]),html body .comment-respond a{color:var(--th-n-link)!important}
+.th-weiter a,.ab1wl.ab1wl,.ab1wl-tz,.uh-box.uh-box{background:var(--th-flaeche)!important;color:var(--th-text)!important;border-color:var(--th-linie)!important}
+.ab1wl .ab1wl-t2,.uh-box.uh-box p,.uh-box.uh-box .uh-title,.uh-box.uh-box .uh-motto{color:var(--th-text)!important}
+.uh-box.uh-box{--uh-tint:#1d2122;--uh-line:var(--th-linie)}
+.uh-box.uh-box .uh-stitle,.uh-box.uh-box .uh-motiv,.uh-box.uh-box .uh-note,.uh-box.uh-box .uh-tip{color:var(--th-n-link)!important}
+.th-inhalt [style*="color: #000"],.th-inhalt [style*="color:#000"],.th-inhalt [style*="color: rgb(0, 0, 0)"]{color:inherit!important}
+.ab1wl,.ab1wl a,.ab-datenschutz,.ab-datenschutz details{background:var(--th-flaeche)!important;color:var(--th-text)!important}
+.sm-ah,.sm-ah b,.sm-ah span{color:var(--th-text)!important}
+.th-weiter__hinweis,html body .ab-datenschutz a{color:var(--th-n-link)!important}
+.ab-datenschutz summary span{color:var(--th-text-leise)!important}
+.wp-element-caption a{color:#fff!important}
 }

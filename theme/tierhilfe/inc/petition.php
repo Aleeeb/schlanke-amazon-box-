@@ -345,7 +345,7 @@ class Tierhilfe_Petition_Widget extends WP_Widget {
 	public function __construct() {
 		parent::__construct(
 			'tierhilfe_petition',
-			__( 'Tierhilfe: Signature list', 'tierhilfe' ),
+			__( 'Speed and Light: Signature list', 'tierhilfe' ),
 			array(
 				'classname'             => 'th-petition-widget',
 				'show_instance_in_rest' => true,
@@ -454,7 +454,7 @@ function tierhilfe_pt_seite() {
 		$wpdb->query( "DELETE FROM $t WHERE status=0 AND erstellt < (NOW() - INTERVAL 7 DAY)" ); // phpcs:ignore WordPress.DB.PreparedSQL
 	}
 	echo '<div class="wrap"><h1>' . esc_html__( 'Signatures', 'tierhilfe' ) . '</h1>';
-	echo '<p>' . esc_html__( 'Add the form to a page with the shortcode', 'tierhilfe' ) . ' <code>[th_petition name="klebefallen" titel="…" ziel="1000"]</code>, ' . esc_html__( 'the public list with', 'tierhilfe' ) . ' <code>[th_petition_liste name="klebefallen"]</code>. ' . esc_html__( 'In the sidebar use the widget “Tierhilfe: Signature list”. A signature counts only after the link in the confirmation email is clicked.', 'tierhilfe' ) . '</p>';
+	echo '<p>' . esc_html__( 'Add the form to a page with the shortcode', 'tierhilfe' ) . ' <code>[th_petition name="klebefallen" titel="…" ziel="1000"]</code>, ' . esc_html__( 'the public list with', 'tierhilfe' ) . ' <code>[th_petition_liste name="klebefallen"]</code>. ' . esc_html__( 'In the sidebar use the widget “Speed and Light: Signature list”. A signature counts only after the link in the confirmation email is clicked.', 'tierhilfe' ) . '</p>';
 	echo '<details><summary><strong>' . esc_html__( 'Text for the privacy policy', 'tierhilfe' ) . '</strong></summary><p>' . esc_html__( 'Signature list: When you sign, we store your chosen display name, place (optional), your choice about publication, the date and, for confirmation only, your email address (legal basis: express consent, Art. 6(1)(a) and Art. 9(2)(a) GDPR, because a signature can reveal a political opinion). After you click the confirmation link we delete the email address; only an irreversible hash stays to prevent duplicates (exception: if you chose to be emailed when the Bundestag petition starts, we keep the address until then and delete it afterwards). Unconfirmed entries are deleted after 7 days. Publicly shown are only name, place and date, and only if you chose so. You can delete your entry at any time via the link in the confirmation email or by writing to us. The data only serves to show the number of supporters, for example in a petition to the Bundestag.', 'tierhilfe' ) . '</p></details>';
 	$listen = $wpdb->get_col( "SELECT DISTINCT petition FROM $t" ); // phpcs:ignore WordPress.DB.PreparedSQL
 	foreach ( $listen as $l ) {
