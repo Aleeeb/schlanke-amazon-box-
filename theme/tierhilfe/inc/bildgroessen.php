@@ -127,6 +127,10 @@ function tierhilfe_kachel_bildsatz( $tag, $breite ) {
 	$up    = wp_upload_dir( null, false );
 	$basis = preg_replace( '#^https?:#', '', $up['baseurl'] ) . '/';
 	$rest  = preg_replace( '#^https?:#', '', $q[1] );
+	// Im Text stehen Adressen auch ohne Domain (/wp-content/uploads/…).
+	if ( '/' === substr( $rest, 0, 1 ) && '//' !== substr( $rest, 0, 2 ) ) {
+		$basis = (string) wp_parse_url( $up['baseurl'], PHP_URL_PATH ) . '/';
+	}
 	if ( 0 !== strpos( $rest, $basis ) || false !== strpos( $rest, '..' ) ) {
 		return $tag;
 	}
