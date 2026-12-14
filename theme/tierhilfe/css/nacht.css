@@ -64,3 +64,4 @@ html body #ab1p .ab1p-box{background:var(--th-flaeche)}
 html body #ab1p .ab1p-h,html body #ab1p .ab1p-t,html body #ab1p .ab1p-x{color:var(--th-text)!important}
 }
 #toc_container{background:var(--th-flaeche)!important}
+#toc_container,#toc_container .toc_title,#toc_container .toc_number{color:var(--th-text)!important}
