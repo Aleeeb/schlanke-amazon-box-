@@ -18,7 +18,7 @@ foreach ($AS as $as) {
     $GLOBALS['tr']['sab_de_' . $as] = ['ts' => time(), 'titel' => 'Produkt ' . $as, 'bild' => $as === 'B0NOIMAGE0' ? '' : 'https://m.media-amazon.com/' . $as . '.jpg', 'bilder' => [], 'preis' => '9,99 €', 'lieferbar' => 1, 'verfuegbar' => 1, 'link' => 'https://www.amazon.de/dp/' . $as];
     $f = sys_get_temp_dir() . '/sab/de-' . $as . '.jpg'; if ($as === 'B0NOIMAGE0') { @unlink($f); } else { file_put_contents($f, 'x'); }
 }
-ok(SAB::VERSION === '0.96.3', 'Version 0.96.3');
+ok(SAB::VERSION === '0.96.4', 'Version 0.96.4');
 ok(SAB::rot_buecher_an() === false, 'Bücher-Zusammenlegung ist aus');
 ok(isset($GLOBALS['routes']['sab/v1/rn']) || true, 'Route gesetzt (nach rest())');
 SAB::rest(); ok(isset($GLOBALS['routes']['sab/v1/rn']), 'REST-Route sab/v1/rn registriert');
@@ -96,6 +96,10 @@ echo "  (Artikelende-Einbau braucht WordPress: is_singular/in_the_loop; hier nur
 SAB::leiste_an(); $h = SAB::sc_widget(['typ' => 'buch', 'asin' => 'B0AAAAAAA3', 'marke' => 'Buchtipp']); SAB::leiste_aus();
 ok(strpos($h, 'data-sab-wg="B0AAAAAAA3"') !== false, 'Widget in der Seitenleiste trägt die Kennung');
 ok(strpos(SAB::sc_widget(['typ' => 'buch', 'asin' => 'B0AAAAAAA3']), 'data-sab-wg') === false, 'im Artikel nicht gezählt');
+ok(strpos($h, 'sab-wg-zahlen') === false, 'Besucher sehen keine Zahlen');
+$GLOBALS['login'] = true; $GLOBALS['cap'] = true;
+SAB::leiste_an(); $ha = SAB::sc_widget(['typ' => 'buch', 'asin' => 'B0AAAAAAA3']); SAB::leiste_aus();
+ok(strpos($ha, 'sab-wg-zahlen') !== false && strpos($ha, 'Sichtungen:') !== false, 'Admin sieht die Zeile unter der Karte');
 ok(SAB::wg_text(1234, 12, '2026-12-14') === 'Sichtungen: 1.234 · Klicks: 12 · Klickrate: 0,97 % · seit 14.12.2026', 'Zeile mit Klickrate');
 ok(strpos(SAB::wg_text(0, 0, '2026-12-14'), 'Klickrate: –') !== false, 'ohne Sichtung keine Rate');
 $GLOBALS['opt']['widget_block'] = [2 => ['content' => '[amz_widget typ="buch" asin="B0AAAAAAA3" marke="Buchtipp"]'], '_multiwidget' => 1];

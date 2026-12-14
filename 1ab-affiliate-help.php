@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.96.3
+ * Version: 0.96.4
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.96.3';
+    const VERSION = '0.96.4';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -10164,6 +10164,13 @@ JS;
         return $z;
     }
 
+    /** Angemeldet im Frontend: dieselbe Zeile direkt unter der Karte. Besucher bekommen nichts und lösen keine Abfrage aus. */
+    private static function wg_admin_zeile(string $asin): string {
+        if (strlen($asin) !== 10 || !function_exists('is_user_logged_in') || !is_user_logged_in() || !current_user_can('edit_theme_options')) { return ''; }
+        $z = self::wg_zeilen();
+        return '<div class="sab-wg-zahlen" style="' . esc_attr('box-sizing:border-box;max-width:340px;margin:-12px auto 18px;text-align:left;' . str_replace(['margin:6px 0 2px;', 'font:13px/1.5'], ['', 'font:12px/1.5'], self::WG_STIL)) . '">' . esc_html($z[$asin] ?? self::WG_LEER) . '</div>';
+    }
+
     public static function wg_text(int $sicht, int $klicks, string $seit): string {
         $zahl = fn(int $n): string => number_format($n, 0, ',', '.');
         return 'Sichtungen: ' . $zahl($sicht) . ' · Klicks: ' . $zahl($klicks) . ' · Klickrate: ' . ($sicht > 0 ? number_format(100 * $klicks / $sicht, 2, ',', '.') . ' %' : '–') . ' · seit ' . date('d.m.Y', (int) strtotime($seit . ' 00:00:00 UTC'));
@@ -10656,7 +10663,7 @@ JS;
         $titel = $a['titel'] !== '' ? (string) $a['titel'] : self::widget_titel($asin, $land);   // ohne eigenen Titel: Kurzname des Produkts (passend zum Amazon-Titel)
         return $css . '<div class="sab-wb"' . (strlen(self::$wg_asin) === 10 ? ' data-sab-wg="' . esc_attr(self::$wg_asin) . '"' : '') . '>' . ($a['marke'] !== '' ? '<span class="sab-wtag">' . esc_html((string) $a['marke']) . '</span>' : '') . '<div class="sab-wcover">' . $img . '</div>' . self::widget_tier($asin)
             . ($titel !== '' ? '<h4>' . esc_html($titel) . '</h4>' : '') . ($a['text'] !== '' ? '<p>' . esc_html((string) $a['text']) . '</p>' : '') . $btn . $alt
-            . (get_option('sab_widget_hinweis') === '1' || $a['hinweis'] !== '' ? '<div class="sab-wnote">' . esc_html($a['hinweis'] !== '' ? (string) $a['hinweis'] : 'Werbung · Partnerlink') . '</div>' : '') . '</div>';
+            . (get_option('sab_widget_hinweis') === '1' || $a['hinweis'] !== '' ? '<div class="sab-wnote">' . esc_html($a['hinweis'] !== '' ? (string) $a['hinweis'] : 'Werbung · Partnerlink') . '</div>' : '') . '</div>' . self::wg_admin_zeile(self::$wg_asin);
     }
 
     /** Reiter „Widgets“: fertige Vorlagen für die Seitenleiste mit Vorschau und Kopierfeld (Shortcode in ein Text- oder HTML-Widget einfügen). */
