@@ -64,6 +64,7 @@ html body #ab1p .ab1p-box{background:var(--th-flaeche)}
 html body #ab1p .ab1p-h,html body #ab1p .ab1p-t,html body #ab1p .ab1p-x{color:var(--th-text)!important}
 }
 #toc_container{background:var(--th-flaeche)!important}
-#toc_container,#toc_container .toc_title,#toc_container .toc_number{color:var(--th-text)!important}
-/* Seiten mit eigenem hellen Entwurf (Kontakt): dort bleibt die Schrift dunkel. */
-.th-inhalt .ip :is(h2,h3,h4,strong){color:var(--tx)!important}.th-inhalt .ip a:not([class]){color:var(--ad)!important}
+#toc_container,#toc_container .toc_title,.toc_number,.ip-close,.ip-close *{color:var(--th-text)!important}
+/* Eigene helle Karten (Kontakt) bleiben dunkel beschriftet. */
+.ip-card :is(h2,h3,h4,strong,a:not([class])){color:#1f6a38!important}
+.th-kommentare a{color:var(--th-n-link)}
