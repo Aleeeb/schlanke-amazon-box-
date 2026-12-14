@@ -11,3 +11,6 @@
 .th-schritt::before{content:counter(th-schritt);display:grid;place-items:center;width:2.4rem;height:2.4rem;margin-bottom:.6rem;border-radius:50%;background:var(--th-akzent);color:var(--th-akzent-text);font-weight:700}
 .th-schritt__titel{margin:0 0 .3rem;font-size:1.15rem}
 .th-schritt p{margin:0}
+.th-start .th-start__inhalt>*{margin-left:auto;margin-right:auto}
+.th-start a.fh-tile{padding:0 12px 10px}
+.th-start a.fh-tile>img{margin:0 -12px 8px;width:calc(100% + 24px);max-width:calc(100% + 24px)}
