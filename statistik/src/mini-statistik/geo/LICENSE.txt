@@ -1,0 +1,3 @@
+IP-Länderdaten: "IP to Country Lite" von DB-IP.com (https://db-ip.com), Lizenz Creative Commons Attribution 4.0 (CC BY 4.0).
+Aufbereitet über https://github.com/sapics/ip-location-db (dbip-country). Die Dateien ip4.bin und ip6.bin enthalten nur Adressbereiche und Ländercodes,
+sortiert und binär abgelegt (IPv4: 4 Byte Start + 2 Byte Land; IPv6: oberste 8 Byte Start + 2 Byte Land; "ZZ" = unbekannt). Es werden keine Besucher-IPs gespeichert.

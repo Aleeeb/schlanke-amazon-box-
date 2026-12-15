@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.67.0
+ * Version: 0.67.1
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -18,7 +18,7 @@ require_once __DIR__ . '/module/replay.php';       // 0.64: Sitzungs-Wiedergabe 
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.67.0';
+    const VERSION = '0.67.1';
     const DB_VERSION = '23'; // 23: Spalte ipc (Land aus Server-Kopf, nur bei Aufrufen ohne Bewegungssignal); 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
     // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
@@ -678,7 +678,34 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
         foreach (['HTTP_CF_IPCOUNTRY', 'HTTP_X_COUNTRY_CODE', 'GEOIP_COUNTRY_CODE', 'HTTP_GEOIP_COUNTRY_CODE', 'HTTP_CLOUDFRONT_VIEWER_COUNTRY', 'HTTP_X_VERCEL_IP_COUNTRY'] as $k) {
             if (!empty($_SERVER[$k])) { $c = strtoupper(substr(trim((string)$_SERVER[$k]), 0, 2)); if (preg_match('/^[A-Z][A-Z0-9]$/', $c)) return $c; }
         }
-        return '';
+        return self::geo_lookup();
+    }
+
+    /** Land aus der mitgelieferten Datei (DB-IP, CC BY 4.0) nach der IP des Aufrufs; reine Dateisuche (Binärsuche), nichts wird gespeichert */
+    static function geo_lookup() {
+        $ip = trim(explode(',', (string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? ''))[0]);
+        return self::geo_cc($ip, __DIR__ . '/geo');
+    }
+    static function geo_cc($ip, $dir) {
+        $b = @inet_pton($ip);
+        if ($b === false) return '';
+        $v6 = strlen($b) === 16;
+        if ($v6) { if (strncmp($b, "\0\0\0\0\0\0\0\0\0\0\xff\xff", 12) === 0) { $b = substr($b, 12); $v6 = false; } }
+        $f = @fopen($dir . ($v6 ? '/ip6.bin' : '/ip4.bin'), 'rb');
+        if (!$f) return '';
+        $w = $v6 ? 8 : 4; $rec = $w + 2;
+        $key = substr($b, 0, $w);
+        $n = (int)(filesize($dir . ($v6 ? '/ip6.bin' : '/ip4.bin')) / $rec);
+        $lo = 0; $hi = $n - 1; $cc = '';
+        while ($lo <= $hi) {
+            $mid = ($lo + $hi) >> 1;
+            fseek($f, $mid * $rec);
+            $r = fread($f, $rec);
+            if (strlen($r) < $rec) break;
+            if (strcmp(substr($r, 0, $w), $key) <= 0) { $cc = substr($r, $w, 2); $lo = $mid + 1; } else $hi = $mid - 1;
+        }
+        fclose($f);
+        return preg_match('/^[A-Z]{2}$/', $cc) && $cc !== 'ZZ' ? $cc : '';
     }
 
     // ---------- Herkunftsland (ohne IP-Abfrage: aus Zeitzone und Browsersprache des Besuchers geschätzt) ----------
@@ -2056,8 +2083,8 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
             foreach ($list as $x) echo '<tr><td>' . esc_html(trim($x[3] . ' ' . $x[0])) . '</td><td class="num"><b>' . number_format_i18n($x[1]) . '</b></td><td class="num">' . number_format_i18n($x[2]) . '</td><td class="num">' . round(100 * $x[1] / max(1, $tot)) . ' %</td></tr>';
             if ($unk) echo '<tr><td>Land nicht ermittelt</td><td class="num"><b>' . number_format_i18n($unk) . '</b></td><td class="num"></td><td class="num">' . round(100 * $unk / max(1, $tot)) . ' %</td></tr>';
             echo '</tbody></table></div>';
-        } else echo '<p>Der Server liefert noch kein Land mit. Bei Cloudflare muss „IP-Geolokalisierung“ (Netzwerk) eingeschaltet sein; dann erscheinen die Länder bei neuen Aufrufen.</p>';
-        echo '<p class="ms-note">Das Land kommt aus dem Kopf, den Cloudflare mitschickt (CF-IPCountry); es gibt keine Abfrage bei fremden Diensten und die IP-Adresse wird nicht gespeichert. Nur der Ländercode steht bei Aufrufen ohne Maus, Touch oder Scrollen in der Datenbank; kommt ein Bewegungssignal, wird er gelöscht. Hinter VPN oder Rechenzentren steht das Land des Ausgangspunkts, nicht des Auftraggebers.</p></div>';
+        } else echo '<p>Noch kein Land ermittelt. Länder erscheinen für neue Aufrufe nach dem Update.</p>';
+        echo '<p class="ms-note">Das Land kommt aus dem Kopf, den Cloudflare mitschickt (CF-IPCountry), sonst aus einer mitgelieferten Länderdatei (DB-IP, CC BY 4.0, <a href="https://db-ip.com" target="_blank" rel="noopener">db-ip.com</a>); es gibt keine Abfrage bei fremden Diensten und die IP-Adresse wird nicht gespeichert. Nur der Ländercode steht bei Aufrufen ohne Maus, Touch oder Scrollen in der Datenbank; kommt ein Bewegungssignal, wird er gelöscht. Hinter VPN oder Rechenzentren steht das Land des Ausgangspunkts, nicht des Auftraggebers.</p></div>';
         return ob_get_clean();
     }
 
