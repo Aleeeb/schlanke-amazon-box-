@@ -356,6 +356,18 @@ update_option( 'abspeed_webp_broken', 'kaputt' );
 ok( abspeed_webp_html( $h ) === $h, 'WebP: Selbsttest fehlgeschlagen → keine Änderung' );
 delete_option( 'abspeed_webp_broken' ); opts( array() );
 ok( abspeed_webp_html( $h ) === $h, 'WebP: ausgeschaltet → keine Änderung' );
+/* Dateiname mit Doppelpunkt („Name..jpg“) ist erlaubt, echte Pfadteile „..“ bleiben gesperrt */
+$ub = '//x.test/wp-content/uploads';
+ok( abspeed_url_to_file( 'https://x.test/wp-content/uploads/2026/11/Name..jpg', $ub, '/up' ) === '/up/2026/11/Name..jpg', 'url_to_file: Name..jpg erlaubt' );
+ok( abspeed_url_to_file( 'https://x.test/wp-content/uploads/../wp-config.jpg', $ub, '/up' ) === '', 'url_to_file: ../ gesperrt' );
+ok( abspeed_url_to_file( 'https://x.test/wp-content/uploads/2026/%2e%2e/x.jpg', $ub, '/up' ) === '', 'url_to_file: %2e%2e gesperrt' );
+ok( abspeed_url_to_file( 'https://x.test/wp-content/uploads/2026/..%5Cx.jpg', $ub, '/up' ) === '', 'url_to_file: ..%5C gesperrt' );
+ok( abspeed_url_to_file( 'https://x.test/wp-content/uploads/2026/..x.jpg', $ub, '/up' ) !== '', 'url_to_file: ..x.jpg ist nur ein Dateiname' );
+ok( abspeed_url_to_file( 'https://x.test/wp-content/uploads/2026/..\\..\\x.jpg', $ub, '/up' ) === '', 'url_to_file: ..\\ gesperrt' );
+opts( array( 'webp_old' => 1 ) );
+file_put_contents( $GLOBALS['up'] . '/2026/11/Name..jpg', 'x' ); file_put_contents( $GLOBALS['up'] . '/2026/11/Name..jpg.webp', 'x' );
+ok( strpos( abspeed_webp_html( '<img src="https://x.test/wp-content/uploads/2026/11/Name..jpg" srcset="https://x.test/wp-content/uploads/2026/11/Name..jpg 300w, https://x.test/wp-content/uploads/2026/11/Name..jpg 600w">' ), 'Name..jpg.webp' ) !== false, 'WebP: Name..jpg bekommt WebP' );
+opts( array() );
 /* Einstellungen speichern */
 $GLOBALS['abspeed_webp_tested'] = 1;
 $s8 = abspeed_sanitize( array( 'testmode' => '1', 'max_px' => '50', 'webp' => 'on' ) );
