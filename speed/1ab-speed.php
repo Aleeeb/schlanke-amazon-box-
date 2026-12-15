@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Speed & Care
  * Description: Schlankes Lazy Load für Bilder, Hintergrundbilder, Videos und Iframes (ersetzt a3 Lazy Load; YouTube-Klickvorschau ohne Datenabfrage vor dem Klick), Inline-CSS als Datei, Hauptbild vorladen, Bilder als WebP/AVIF (Reiter Bilder), Testmodus, Übersicht, Aufräumen, Auswertung mit Bilder-Check.
- * Version: 0.10.1
+ * Version: 0.10.2
  * Requires at least: 5.0
  * Requires PHP: 7.4
  * Author: 1AB
@@ -11,7 +11,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'ABSPEED_VER', '0.10.1' );
+define( 'ABSPEED_VER', '0.10.2' );
 define( 'ABSPEED_REPO', 'https://github.com/Aleeeb/schlanke-amazon-box-/' );
 define( 'ABSPEED_JSON', 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-1ab-speed.json' );
 
@@ -55,6 +55,7 @@ function abspeed_defaults() {
 		'img_q'       => 82, // (0.9) Qualität WebP
 		'avif_q'      => 55, // (0.9) Qualität AVIF
 		'shrink_px'   => 1920, // (0.9) Ziel beim Verkleinern der Originale (Knopf im Reiter Bilder)
+		'srcset_fix'  => 1, // (0.10.2) Bildgrößen ohne Datei aus dem srcset entfernen (Standard AN)
 		'vgw_css'     => 0, // VG-Wort-METIS-Editor-Stylesheet (vgw-metis-sidebar.css) nicht für Besucher laden
 	);
 }
@@ -346,7 +347,7 @@ add_action( 'admin_init', function () {
 } );
 function abspeed_sanitize( $in ) {
 	$out = array();
-	foreach ( array( 'images', 'skip_first', 'iframes', 'youtube', 'yt_local', 'yt_thumb', 'video', 'dims', 'emojis', 'page', 'avatars', 'bg', 'css_file', 'jq_migrate', 'testmode', 'preload', 'spec', 'xmlrpc', 'embeds', 'head_clean', 'heartbeat', 'vgw_css' ) as $k ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
+	foreach ( array( 'images', 'skip_first', 'iframes', 'youtube', 'yt_local', 'yt_thumb', 'video', 'dims', 'emojis', 'page', 'avatars', 'bg', 'css_file', 'jq_migrate', 'testmode', 'preload', 'spec', 'xmlrpc', 'embeds', 'head_clean', 'heartbeat', 'vgw_css', 'srcset_fix' ) as $k ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
 	/* Bild-Einstellungen (Reiter Bilder): fehlen sie im Formular, bleiben die gespeicherten Werte */
 	$old = get_option( 'abspeed_options', array() );
 	if ( function_exists( 'abspeed_img_sanitize' ) ) { $out = array_merge( $out, abspeed_img_sanitize( $in, $old ) ); }
@@ -437,6 +438,7 @@ function abspeed_settings_page() {
 		'spec'       => '⚗ Links beim Draufzeigen vorab laden (WordPress 6.8+, nur Seite holen, ohne JavaScript – zählt in der Statistik nicht mit)',
 		'embeds'     => '⚗ Eigene Beiträge nicht mehr als Einbettung für fremde Seiten anbieten (spart wp-embed.js; YouTube & Co. im Beitrag gehen weiter)',
 		'vgw_css'    => '⚗ VG-Wort-METIS: Editor-Stylesheet (vgw-metis-sidebar.css) nicht für Besucher laden (Zählmarke bleibt)',
+		'srcset_fix' => 'Bilder: Größen ohne Datei aus dem srcset entfernen (verhindert fehlende Bilder auf Retina/Handy, z. B. bei Dateinamen mit doppeltem Punkt)',
 		'xmlrpc'     => 'XML-RPC abschalten (Schutz vor Angriffen; nur nötig für Jetpack oder die alte WordPress-App)',
 		'head_clean' => 'Überflüssige Zeilen im Seitenkopf entfernen (RSD, wlwmanifest, Shortlink, WordPress-Versionsnummer)',
 		'heartbeat'  => 'WordPress-Heartbeat auf 60 Sekunden verlangsamen (weniger Serverlast, Autospeichern bleibt)',

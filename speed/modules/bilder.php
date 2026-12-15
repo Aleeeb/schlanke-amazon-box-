@@ -549,3 +549,29 @@ function abspeed_image_report( $body = '' ) {
 	}
 	return $r;
 }
+
+/* ---------- srcset: Größen ohne Datei entfernen (0.10.2) ---------- */
+/* Ursache: Originale mit doppeltem Punkt im Dateinamen („name..jpg“) o. ä. – die Mediathek kennt Größen, deren Datei auf dem Server fehlt.
+   Retina/Handy wählt dann die größte (fehlende) Größe → Bild fehlt. Hier fliegen aus dem srcset alle Einträge, deren Datei nicht existiert.
+   Billig: nur Upload-Adressen, ein is_file pro Eintrag, Ergebnis je Datei pro Aufruf gemerkt. Schalter „srcset_fix“ (Standard AN). */
+add_filter( 'wp_calculate_image_srcset', 'abspeed_srcset_fix', 99, 5 );
+function abspeed_srcset_fix( $sources, $size_array = array(), $image_src = '', $image_meta = array(), $attachment_id = 0 ) {
+	static $seen = array(), $up = null;
+	if ( ! is_array( $sources ) || count( $sources ) < 1 || ! abspeed_opt( 'srcset_fix' ) ) { return $sources; }
+	if ( null === $up ) {
+		$u = wp_upload_dir( null, false );
+		$up = array( 'dir' => rtrim( (string) ( $u['basedir'] ?? '' ), '/\\' ), 'url' => preg_replace( '#^https?:#i', '', rtrim( (string) ( $u['baseurl'] ?? '' ), '/' ) ) );
+	}
+	if ( $up['dir'] === '' || $up['url'] === '' ) { return $sources; }
+	$out = array();
+	foreach ( $sources as $w => $src ) {
+		$url = isset( $src['url'] ) ? preg_replace( '#^https?:#i', '', (string) $src['url'] ) : '';
+		if ( $url === '' || strpos( $url, $up['url'] . '/' ) !== 0 ) { $out[ $w ] = $src; continue; } // fremde Adresse: nie anfassen
+		$rel = rawurldecode( preg_replace( '/[?#].*$/', '', substr( $url, strlen( $up['url'] ) + 1 ) ) );
+		if ( strpos( $rel, '..' . '/' ) !== false ) { $out[ $w ] = $src; continue; }
+		$path = $up['dir'] . '/' . $rel;
+		if ( ! isset( $seen[ $path ] ) ) { $seen[ $path ] = is_file( $path ); }
+		if ( $seen[ $path ] ) { $out[ $w ] = $src; }
+	}
+	return $out ? $out : $sources; // nie ein leeres srcset zurückgeben
+}
