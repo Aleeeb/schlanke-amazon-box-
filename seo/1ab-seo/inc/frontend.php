@@ -36,6 +36,10 @@ add_action(
 	'wp_enqueue_scripts',
 	function () {
 		wp_enqueue_style( 'ab-seo', AB_SEO_URL . 'assets/css/1ab-seo.css', array(), AB_SEO_VERSION );
+		// Kommentarformular vor die Kommentarliste (ab 0.18.1); das Theme „Tierhilfe“ regelt das selbst.
+		if ( is_singular() && 'tierhilfe' !== get_template() ) {
+			wp_add_inline_style( 'ab-seo', '#comments{display:flex;flex-direction:column}#comments>#respond{order:-1;margin-top:0;margin-bottom:34px}' );
+		}
 	}
 );
 
@@ -340,7 +344,7 @@ function ab_seo_plugin_aktiv( $teil ) {
 
 /**
  * Datenschutz unter dem Absendeknopf, wie auf den Schwesterseiten:
- * eine Zeile „Datenschutz · Datenschutzerklärung“ zum Aufklappen (ab 0.9.2).
+ * eine Zeile „Datenschutz“ zum Aufklappen (ab 0.9.2); der Link zur Datenschutzerklärung steht nur noch im aufgeklappten Text (ab 0.18.1).
  * Der Text richtet sich nach dem, was auf der Seite wirklich läuft (Prüfung vor Freigabe, Spamschutz, Gravatar).
  */
 add_filter(
@@ -366,9 +370,8 @@ add_filter(
 		$z_a  = ab_seo_tx( array( 'de' => 'Datenschutz', 'en' => 'Privacy', 'es' => 'Privacidad', 'fr' => 'Confidentialité' ) );
 		$z_b  = ab_seo_tx( array( 'de' => 'Datenschutzerklärung', 'en' => 'Privacy policy', 'es' => 'Política de privacidad', 'fr' => 'Politique de confidentialité' ) );
 		$mehr = ab_seo_tx( array( 'de' => 'Mehr dazu in der', 'en' => 'More in the', 'es' => 'Más información en la', 'fr' => 'Plus d’informations dans la' ) );
-		$link = $url ? ' <span class="ab-ds-sep">·</span> <a href="' . esc_url( $url ) . '">' . esc_html( $z_b ) . '</a>' : '';
 		$ende = $url ? ' ' . esc_html( $mehr ) . ' <a href="' . esc_url( $url ) . '">' . esc_html( $z_b ) . '</a>.' : '';
-		return $feld . '<div class="ab-datenschutz"><details><summary><span>' . esc_html( $z_a ) . '</span>' . $link . '</summary><p>' . esc_html( implode( ' ', $satz ) ) . $ende . '</p></details></div>';
+		return $feld . '<div class="ab-datenschutz"><details><summary><span>' . esc_html( $z_a ) . '</span></summary><p>' . esc_html( implode( ' ', $satz ) ) . $ende . '</p></details></div>';
 	}
 );
 
