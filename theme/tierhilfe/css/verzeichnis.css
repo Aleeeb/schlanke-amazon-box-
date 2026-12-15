@@ -18,6 +18,9 @@
 .th-toc__liste a:hover{text-decoration:underline}
 .th-toc__liste a:focus-visible{outline:2px solid var(--toc-link);outline-offset:1px;border-radius:2px}
 .th-toc__nr{display:inline-block;min-width:1.75em;text-indent:0;color:#202122}
+.th-toc__nr::after{content:"."} /* beta.87: Nummer mit Punkt, rechtsbündig: die Punkte stehen untereinander */
+.th-toc__nr{text-align:right;min-width:2.1em;margin-right:.15em}
+.th-toc__liste a{padding-left:2.4em;text-indent:-2.4em} /* Umbruch hängt unter dem Text, nicht unter der Nummer */
 .th-inhalt :is(h2,h3,h4)[id]{scroll-margin-top:6rem}
 @media (pointer:coarse){.th-toc__liste a{padding-block:.5rem}}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
@@ -37,7 +40,7 @@
 .th-toc--klapp li.th-hat-unter{position:relative}
 .th-toc--klapp li.th-hat-unter>a{padding-right:2.6rem}
 .th-toc__liste .th-toc__liste[hidden]{display:none}
-.th-toc__pfeil{position:absolute;right:0;top:0;width:36px;height:32px;display:flex;align-items:center;justify-content:center;margin:0;padding:0;min-height:0;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+.th-toc__pfeil{position:absolute;right:0;top:0;width:36px;height:32px;display:flex;align-items:center;justify-content:center;margin:0;padding:0;min-height:0;border:0;border-radius:8px;background:transparent;color:var(--toc-link);cursor:pointer}
 .th-toc__pfeil:hover,.th-toc__pfeil:focus-visible{background:color-mix(in srgb,var(--th-leit) 14%,transparent)}
 .th-toc__pfeil::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg)}
 .th-toc__pfeil[aria-expanded="true"]::before{transform:translateY(2px) rotate(225deg)}
@@ -45,7 +48,7 @@
 @media (max-width:600px){
 .th-toc.th-toc--klapp{display:block;padding:.8rem .5rem .9rem .75rem}
 .th-toc--klapp .th-toc__liste{padding:0}
-.th-toc--klapp .th-toc__liste .th-toc__liste{padding-left:1rem}
+.th-toc--klapp .th-toc__liste .th-toc__liste{padding-left:2rem}
 .th-toc--klapp .th-toc__liste a{line-height:1.35}
 .th-toc--klapp li.th-hat-unter>a{padding-right:2.1rem}
 .th-toc--klapp .th-toc__pfeil{right:-3px;width:34px}

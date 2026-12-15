@@ -127,6 +127,9 @@ function tierhilfe_bausteine() {
 		'favoriten'       => is_active_widget( false, false, 'tierhilfe_favoriten', true ) || ( tierhilfe_mix_aktiv() && (bool) tierhilfe_mix_top() ),
 		'petition'        => is_active_widget( false, false, 'tierhilfe_petition', true ) || $finde( '/\\[th_petition|\\bth-petition\\b/' ),
 		'fuss'            => true,
+		'vorne'           => is_front_page() && ! is_paged(),
+		'bilder'          => $einzeln && ! is_front_page(),
+		'fuss-themen'     => $finde( '/\bth-themen\b/' ),
 		'oben'            => (bool) tierhilfe_wert( 'nach_oben' ),
 		'kopf'            => true,
 		'fuss-wunsch'     => '' !== trim( (string) tierhilfe_wert( 'fuss_wunsch' ) ),
@@ -135,8 +138,10 @@ function tierhilfe_bausteine() {
 	);
 	// Knöpfe zuletzt: gelten für Hinweis-Widget, Produktknöpfe und Theme-Knöpfe und überschreiben deren Grundform.
 	$bausteine['knoepfe'] = $bausteine['hinweis'] || $bausteine['sab'] || $bausteine['sm'] || $bausteine['kommentare'] || $bausteine['seitenleiste'];
+	// Nachtmodus ganz am Ende, damit er alle Bausteine überschreibt.
+	$bausteine['nacht'] = (bool) tierhilfe_wert( 'nachtmodus' );
 	if ( tierhilfe_wert( 'bausteine_immer' ) ) {
-		$bausteine = array_fill_keys( array_keys( $bausteine ), true );
+		$bausteine = array_merge( array_fill_keys( array_keys( $bausteine ), true ), array( 'nacht' => $bausteine['nacht'] ) );
 	}
 	return (array) apply_filters( 'tierhilfe_bausteine', $bausteine );
 }
@@ -223,7 +228,8 @@ function tierhilfe_bausteine_buendel( $namen ) {
 }
 
 /**
- * Alte Bündel nach einem Theme-Update aufräumen (im Backend, einmal je Version).
+ * Alte Bündel nach einem Theme-Update aufräumen (im Backend, einmal je Version). Die 40 neuesten bleiben liegen:
+ * Seiten aus einem Zwischenspeicher (Cloudflare, Varnish) verweisen noch eine Weile auf sie.
  */
 function tierhilfe_bausteine_aufraeumen() {
 	if ( get_option( 'tierhilfe_buendel_version' ) === tierhilfe_version() ) {
@@ -232,7 +238,14 @@ function tierhilfe_bausteine_aufraeumen() {
 	update_option( 'tierhilfe_buendel_version', tierhilfe_version(), false );
 	$uploads = wp_upload_dir( null, false );
 	if ( empty( $uploads['error'] ) ) {
-		foreach ( (array) glob( trailingslashit( $uploads['basedir'] ) . 'tierhilfe/bausteine-*.css' ) as $alt ) {
+		$alle = (array) glob( trailingslashit( $uploads['basedir'] ) . 'tierhilfe/bausteine-*.css' );
+		usort(
+			$alle,
+			function ( $x, $y ) {
+				return (int) filemtime( $y ) - (int) filemtime( $x );
+			}
+		);
+		foreach ( array_slice( $alle, 40 ) as $alt ) {
 			wp_delete_file( $alt );
 		}
 	}
@@ -240,12 +253,38 @@ function tierhilfe_bausteine_aufraeumen() {
 add_action( 'admin_init', 'tierhilfe_bausteine_aufraeumen' );
 
 /**
+ * Sicherheitsnetz: Fragt eine zwischengespeicherte Seite nach einem Bündel, das es nicht mehr gibt, wird auf ein
+ * vollständiges aktuelles Bündel umgeleitet. Vorhandene Dateien liefert der Webserver selbst, ohne PHP.
+ */
+function tierhilfe_bausteine_ersatz() {
+	$pfad = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_parse_url( esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) : '';
+	if ( ! preg_match( '#/tierhilfe/bausteine-[0-9a-f]{12}\.css$#', $pfad ) ) {
+		return;
+	}
+	$namen = array();
+	foreach ( tierhilfe_bausteine() as $name => $an ) {
+		// Alle Bausteine; nur der Nachtmodus richtet sich nach seiner Einstellung.
+		if ( ( 'nacht' !== $name || $an ) && is_readable( get_template_directory() . '/css/' . $name . '.css' ) ) {
+			$namen[] = $name;
+		}
+	}
+	$url = tierhilfe_bausteine_buendel( $namen );
+	if ( $url ) {
+		header( 'Cache-Control: max-age=300' );
+		wp_safe_redirect( $url, 302 );
+		exit;
+	}
+}
+add_action( 'template_redirect', 'tierhilfe_bausteine_ersatz', 0 );
+
+/**
  * Alle Baustein-Dateien (für den Block-Editor, damit dort alles wie im Frontend aussieht).
  *
  * @return string[] Pfade relativ zum Theme.
  */
 function tierhilfe_alle_bausteine() {
-	$dateien = glob( get_template_directory() . '/css/*.css' );
+	// Ohne nacht.css: Der Editor bleibt hell.
+	$dateien = array_diff( (array) glob( get_template_directory() . '/css/*.css' ), array( get_template_directory() . '/css/nacht.css' ) );
 	return array_map(
 		function ( $pfad ) {
 			return 'css/' . basename( $pfad );

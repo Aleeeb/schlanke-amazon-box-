@@ -205,6 +205,34 @@ function tierhilfe_mix_org_ausgeben( $schluessel, $mit_titel ) {
 }
 
 /**
+ * Wird „sidebar-1“ gerade wirklich ausgegeben? Den Filter „dynamic_sidebar_params“ ruft WordPress auch auf, wenn es nur
+ * ein einzelnes Widget rendert (Widgets-Bildschirm, REST-Schnittstelle). Eine Ausgabe dort landet vor der JSON-Antwort.
+ *
+ * @param bool|null $setzen Neuer Zustand oder null zum Abfragen.
+ * @return bool
+ */
+function tierhilfe_mix_in_ausgabe( $setzen = null ) {
+	static $an = false;
+	if ( null !== $setzen ) {
+		$an = (bool) $setzen;
+	}
+	return $an;
+}
+add_action(
+	'dynamic_sidebar_before',
+	function ( $index ) {
+		tierhilfe_mix_in_ausgabe( 'sidebar-1' === $index );
+	}
+);
+add_action(
+	'dynamic_sidebar_after',
+	function () {
+		tierhilfe_mix_in_ausgabe( false );
+	},
+	20
+);
+
+/**
  * Vor jedem Widget von „sidebar-1“: fällige Einschübe ausgeben.
  *
  * @param array $params Parameter des Widgets.
@@ -213,7 +241,7 @@ function tierhilfe_mix_org_ausgeben( $schluessel, $mit_titel ) {
 function tierhilfe_mix_vor_widget( $params ) {
 	static $gezaehlt = 0;
 	static $titel_da = false;
-	if ( ! isset( $params[0]['id'] ) || 'sidebar-1' !== $params[0]['id'] || ! tierhilfe_mix_aktiv() ) {
+	if ( ! tierhilfe_mix_in_ausgabe() || ! isset( $params[0]['id'] ) || 'sidebar-1' !== $params[0]['id'] || ! tierhilfe_mix_aktiv() ) {
 		return $params;
 	}
 	$widget_id = isset( $params[0]['widget_id'] ) ? (string) $params[0]['widget_id'] : '';

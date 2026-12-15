@@ -489,6 +489,30 @@ function tierhilfe_optionen() {
 			'bereich'  => 'hero',
 			'label'    => __( 'Front page', 'tierhilfe' ),
 		),
+		'start_karten_ids' => array(
+			'typ'      => 'text',
+			'standard' => '',
+			'bereich'  => 'hero',
+			'label'    => __( 'Front page cards: IDs of posts or pages, comma separated (empty = latest posts)', 'tierhilfe' ),
+		),
+		'start_karten_titel' => array(
+			'typ'      => 'text',
+			'standard' => '',
+			'bereich'  => 'hero',
+			'label'    => __( 'Front page cards: heading', 'tierhilfe' ),
+		),
+		'start_join_text' => array(
+			'typ'      => 'text',
+			'standard' => '',
+			'bereich'  => 'hero',
+			'label'    => __( 'Button text in the support box of the front page', 'tierhilfe' ),
+		),
+		'start_join_url' => array(
+			'typ'      => 'url',
+			'standard' => '',
+			'bereich'  => 'hero',
+			'label'    => __( 'Button link in the support box of the front page', 'tierhilfe' ),
+		),
 		'hero_an'           => array(
 			'typ'      => 'janein',
 			'standard' => true,
@@ -704,6 +728,36 @@ function tierhilfe_optionen() {
 			'bereich'  => 'layout',
 			'label'    => __( 'Show a small “back to top” button', 'tierhilfe' ),
 		),
+		'bildlupe'          => array(
+			'typ'      => 'janein',
+			'standard' => true,
+			'bereich'  => 'layout',
+			'label'    => __( 'Magnifier and large view for upright images in the text', 'tierhilfe' ),
+		),
+		'nachtmodus'        => array(
+			'typ'      => 'janein',
+			'standard' => true,
+			'bereich'  => 'layout',
+			'label'    => __( 'Dark mode (follows the device setting)', 'tierhilfe' ),
+		),
+		'nacht_logo'        => array(
+			'typ'      => 'bild',
+			'standard' => 0,
+			'bereich'  => 'layout',
+			'label'    => __( 'Logo for dark mode (empty = day logo on a light box)', 'tierhilfe' ),
+		),
+		'nacht_link'        => array(
+			'typ'      => 'farbe',
+			'standard' => '',
+			'bereich'  => 'layout',
+			'label'    => __( 'Dark mode: link colour (empty = from brand colour)', 'tierhilfe' ),
+		),
+		'nacht_knopf'       => array(
+			'typ'      => 'farbe',
+			'standard' => '',
+			'bereich'  => 'layout',
+			'label'    => __( 'Dark mode: button colour (empty = brand colour)', 'tierhilfe' ),
+		),
 		'bausteine_immer'   => array(
 			'typ'      => 'janein',
 			'standard' => false,
@@ -796,7 +850,7 @@ function tierhilfe_optionen() {
 		),
 		'toc_klapp'         => array(
 			'typ'      => 'janein',
-			'standard' => false,
+			'standard' => true, // beta.87: gleiche Optik wie Rattenhilfe auf allen Seiten.
 			'bereich'  => 'layout',
 			'label'    => __( 'Table of contents: open, subheadings folded behind arrows', 'tierhilfe' ),
 		),

@@ -21,7 +21,7 @@ function tierhilfe_muster() {
 	if ( ! function_exists( 'register_block_pattern' ) ) {
 		return;
 	}
-	register_block_pattern_category( 'tierhilfe', array( 'label' => __( 'Tierhilfe', 'tierhilfe' ) ) );
+	register_block_pattern_category( 'tierhilfe', array( 'label' => __( 'Speed and Light', 'tierhilfe' ) ) );
 
 	$hinweis = esc_html__( 'Some links on this page are affiliate links. If you buy through them, we receive a small commission. The price stays the same for you. Thank you for supporting our work.', 'tierhilfe' );
 	register_block_pattern(

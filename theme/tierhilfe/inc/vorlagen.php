@@ -269,7 +269,7 @@ function tierhilfe_autorenbox() {
  */
 function tierhilfe_artikel_kopf( $beitrag ) {
 	$bild = '';
-	if ( tierhilfe_wert( $beitrag ? 'beitrag_titelbild' : 'seite_titelbild' ) && has_post_thumbnail() ) {
+	if ( tierhilfe_wert( $beitrag ? 'beitrag_titelbild' : 'seite_titelbild' ) && has_post_thumbnail() && ! tierhilfe_titelbild_im_text() ) {
 		$bild = '<figure class="th-artikel__bild' . ( tierhilfe_wert( 'titel_unter_bild' ) ? ' th-artikel__bild--oben' : '' ) . '">'
 			. get_the_post_thumbnail(
 				null,
@@ -277,7 +277,7 @@ function tierhilfe_artikel_kopf( $beitrag ) {
 				array(
 					'loading'       => 'eager',
 					'fetchpriority' => 'high',
-					'sizes'         => '(min-width: 1200px) 800px, 100vw',
+					'sizes'         => '(max-width: 680px) 100vw, 640px',
 				)
 			)
 			. '</figure>';

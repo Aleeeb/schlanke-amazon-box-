@@ -68,7 +68,7 @@ function tierhilfe_video_ersetzen( $inhalt ) {
 				$bild = tierhilfe_video_vorschau( $t[1], preg_match( '/data-frame="([0-3])"/', $t[3], $mf ) ? $mf[1] : '' );
 			}
 			return '<div class="rh-yt' . ( '' !== $bild ? ' rh-yt--bild' : '' ) . '" data-id="' . esc_attr( $t[1] ) . '" data-title="' . esc_attr( $titel ) . '">'
-				. ( '' !== $bild ? '<img class="rh-yt__vorschau" src="' . esc_url( $bild ) . '" alt="" width="1280" height="720" loading="lazy" decoding="async">' : '' )
+				. ( '' !== $bild ? '<img class="rh-yt__vorschau" src="' . esc_url( $bild ) . '"' . tierhilfe_video_bildsatz( $bild ) . ' alt="" width="1280" height="720" loading="lazy" decoding="async">' : '' )
 				/* translators: %s: video title */
 				. '<button type="button" class="rh-yt__knopf" aria-label="' . esc_attr( sprintf( __( 'Play video: %s', 'tierhilfe' ), $titel ) ) . '">'
 				. '<span class="rh-yt__play" aria-hidden="true"></span>'
@@ -89,7 +89,7 @@ function tierhilfe_video_skript() {
 		return;
 	}
 	wp_enqueue_script(
-		'tierhilfe-video',
+		'tierhilfe-youtube',
 		get_template_directory_uri() . '/js/th-youtube.js',
 		array(),
 		tierhilfe_version(),

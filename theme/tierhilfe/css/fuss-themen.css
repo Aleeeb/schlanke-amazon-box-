@@ -1,0 +1,31 @@
+/* Tierhilfe – Baustein fuss-themen.css: großer Themen-Fuß. Ein HTML-Widget mit <div class="th-themen"> in „Footer-Spalte 1“:
+   oben Bildkarten (th-themen__karten), darunter Themenspalten mit Artikel-Links (th-themen__spalten). Geht über die ganze Breite.
+   Geladen von inc/bausteine.php nur, wenn „th-themen“ vorkommt. */
+
+.th-fuss__spalte:has(.th-themen){grid-column:1/-1}
+.th-fuss__spalte:not(:has(*)){display:none}
+.th-themen__kopf{margin:0 0 .8rem;font-weight:700;font-size:1.05rem}
+.th-fuss .th-themen ul{list-style:none;margin:0;padding:0}
+.th-fuss .th-themen__karten li{border:0;margin:0;padding:0}
+.th-themen__karten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:2.2rem!important}
+.th-fuss .th-themen__karten a{display:block;text-decoration:none;font-weight:600;line-height:1.35;font-size:.93rem}
+.th-themen__karten img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin-bottom:.5rem}
+.th-themen__spalten{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:1.6rem 1.8rem}
+.th-themen__spalten li{border-bottom:1px solid rgb(255 255 255 / .14)}
+.th-fuss .th-themen__spalten li a{display:block;padding:.55rem 0;text-decoration:none;font-size:.95rem;line-height:1.4}
+.th-fuss .th-themen__spalten li a:hover,.th-fuss .th-themen__spalten li a:focus-visible{text-decoration:underline;text-decoration-color:var(--th-akzent)}
+.th-fuss__spalte:has(.th-themen) .widget_search{max-width:30rem;margin:1.6rem auto 0}
+@media (min-width:700px){.th-themen__karten{grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* Aufbau wie bei Maulwurfhilfe: Über-uns-Kasten, darunter drei ruhige Spalten. */
+.th-themen__ueber{max-width:44rem;margin:0 auto 2.2rem;padding:1.5rem;border-radius:16px;background:rgb(255 255 255 / .07);text-align:center}
+.th-themen__ueber p{margin:0 0 .8rem}
+.th-themen__links{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem 1.2rem;font-size:.9rem}
+.th-fuss a.th-themen__knopf{display:inline-flex;align-items:center;justify-content:center;min-height:var(--th-tipp);padding:0 1.5em;border-radius:999px;background:#fff;color:#1d4f33;font-weight:650;text-decoration:none}
+.th-themen__drei{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1.8rem 2rem;align-items:start}
+.th-themen__drei li{border-bottom:1px solid rgb(255 255 255 / .14)}
+.th-fuss .th-themen__drei li a{display:flex;align-items:center;gap:.75rem;min-height:3.25rem;padding:.4rem 0;text-decoration:none;font-size:.95rem;line-height:1.35}
+.th-themen__drei li a:hover,.th-themen__drei li a:focus-visible{text-decoration:underline}
+.th-themen__drei img{flex:0 0 56px;width:56px;height:42px;object-fit:cover;border-radius:8px}
+/* Übernommene HTML-Widgets neben dem Themen-Fuß: Links nicht aneinanderkleben. */
+.th-fuss .custom-html-widget a+a{margin-inline-start:1.2em}
+.th-fuss .custom-html-widget div>strong{display:block;margin-top:1rem}

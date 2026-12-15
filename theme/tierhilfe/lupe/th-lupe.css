@@ -1,0 +1,23 @@
+/*! Tierhilfe – Bildlupe: Hochkantbilder (figure.rh-hoch mit a.rh-zoom) rechts neben dem Text, Lupe und große Ansicht. Wird nur auf Seiten mit solchen Bildern in die Seite geschrieben (inc/lupe.php). LEITURL = Leitfarbe in der SVG-Grafik. */
+.entry-content figure.rh-hoch.rh-hoch{float:none;display:block;width:auto;max-width:100%;margin:0 0 1.4em;padding:0;clear:both}
+.entry-content figure.rh-hoch a.rh-zoom{position:relative;display:block;cursor:zoom-in;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.14);transition:transform .2s ease,box-shadow .2s ease}
+.entry-content figure.rh-hoch img{display:block;width:100%;height:auto;margin:0;border-radius:0}
+.entry-content figure.rh-hoch a.rh-zoom::after{content:"";position:absolute;right:10px;bottom:10px;width:40px;height:40px;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.28);background:rgba(255,255,255,.94) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='LEITURL' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6'/%3E%3C/svg%3E") center/22px 22px no-repeat;pointer-events:none}
+.entry-content figure.rh-hoch a.rh-zoom:focus-visible{outline:3px solid var(--th-leit);outline-offset:3px}
+.entry-content figure.rh-hoch figcaption{margin-top:.5em;text-align:left}
+@media (hover:hover){.entry-content figure.rh-hoch a.rh-zoom:hover{transform:translateY(-5px);box-shadow:0 12px 26px rgba(0,0,0,.22)}}
+@media (min-width:700px){
+.entry-content figure.rh-hoch.rh-hoch{float:right;clear:right;width:300px;margin:.35em 0 1.2em 1.7em}
+.entry-content figure.rh-hoch ~ :not(p):not(ul):not(ol):not(h2):not(h3):not(h4){clear:right}
+.entry-content figure.rh-hoch ~ ul,.entry-content figure.rh-hoch ~ ol,.entry-content figure.rh-hoch ~ h2,.entry-content figure.rh-hoch ~ h3,.entry-content figure.rh-hoch ~ h4{display:flow-root}
+}
+@media (prefers-reduced-motion:reduce){.entry-content figure.rh-hoch a.rh-zoom{transition:none}}
+.rhz-lupe{position:fixed;z-index:99990;border:2px solid var(--th-leit);background:rgba(255,255,255,.22);pointer-events:none;box-sizing:border-box}
+.rhz-feld{position:fixed;z-index:99991;border:1px solid #d8d2cc;border-radius:8px;background:#fff no-repeat;box-shadow:0 14px 40px rgba(0,0,0,.3);pointer-events:none}
+.rhz-gross{position:fixed;inset:0;z-index:100000;background:rgba(20,16,14,.93);display:flex;flex-direction:column}
+.rhz-flaeche{flex:1;min-height:0;overflow:auto;display:flex;padding:56px 12px 8px;-webkit-overflow-scrolling:touch}
+.rhz-flaeche img{margin:auto;max-width:100%;max-height:100%;cursor:zoom-in;border-radius:4px}
+.rhz-gross.ist-nah .rhz-flaeche img{max-width:none;max-height:none;cursor:zoom-out}
+.rhz-text{color:#fff;text-align:center;font-size:15px;line-height:1.4;margin:0;padding:8px 16px 14px}
+.rhz-zu{position:absolute;top:10px;right:12px;width:42px;height:42px;border:0;border-radius:50%;background:#fff;color:#222;font:400 28px/1 system-ui,sans-serif;cursor:pointer;padding:0}
+html.rhz-offen{overflow:hidden}
