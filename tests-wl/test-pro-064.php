@@ -9,7 +9,7 @@ if (!function_exists('sanitize_textarea_field')) { function sanitize_textarea_fi
 require $argv[1] ?? dirname(__DIR__) . '/statistik/src/mini-statistik/mini-statistik.php';
 global $wpdb;
 
-ok(version_compare(Mini_Statistik::VERSION, '0.64.0', '>=') && Mini_Statistik::DB_VERSION === '22', 'Version ab 0.64.0, Datenbank-Stand 22');
+ok(version_compare(Mini_Statistik::VERSION, '0.64.0', '>=') && (int)Mini_Statistik::DB_VERSION >= 22, 'Version ab 0.64.0, Datenbank-Stand 22');
 ok(class_exists('Mini_Statistik_Heatmap_Plus') && class_exists('Mini_Statistik_Pro') && class_exists('Mini_Statistik_Replay'), 'Neue Module geladen (Heatmap Plus, Pro, Sitzungen)');
 Mini_Statistik_Heatmap_Plus::tabelle_anlegen(); Mini_Statistik_Replay::tabelle_anlegen();
 $sql = implode("\n", $GLOBALS['dbdelta']);

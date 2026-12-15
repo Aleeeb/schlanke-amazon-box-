@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.66.2
+ * Version: 0.67.0
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -18,8 +18,8 @@ require_once __DIR__ . '/module/replay.php';       // 0.64: Sitzungs-Wiedergabe 
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.66.2';
-    const DB_VERSION = '22'; // 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
+    const VERSION = '0.67.0';
+    const DB_VERSION = '23'; // 23: Spalte ipc (Land aus Server-Kopf, nur bei Aufrufen ohne Bewegungssignal); 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
     // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
     const UPDATE_REPO = 'https://github.com/Aleeeb/schlanke-amazon-box-/';
@@ -191,6 +191,7 @@ class Mini_Statistik {
             secs SMALLINT UNSIGNED NOT NULL DEFAULT 0,
             scroll TINYINT UNSIGNED NOT NULL DEFAULT 0,
             hum TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            ipc CHAR(2) NOT NULL DEFAULT '',
             br VARCHAR(10) NOT NULL DEFAULT '',
             os VARCHAR(10) NOT NULL DEFAULT '',
             lg CHAR(2) NOT NULL DEFAULT '',
@@ -285,6 +286,7 @@ class Mini_Statistik {
             $b_ = self::table_bs(); if ($wpdb->get_var("SHOW TABLES LIKE '" . esc_sql($b_) . "'")) $wpdb->query("UPDATE $b_ SET label=REPLACE(label,' (nicht in der Liste)','') WHERE label LIKE '% (nicht in der Liste)'");
             // 0.64.3: Popup-Sperre war 7 Tage (alter Standard) -> 30 Tage. Eigene, andere Werte bleiben.
             self::popup_tage_migrieren();
+            if (get_option('ms_ipc_since') === false) update_option('ms_ipc_since', gmdate('Y-m-d H:i:s'), false); // ab hier gibt es Länder für Roboter
             update_option('mini_statistik_db', self::DB_VERSION, false);
         }
     }
@@ -603,7 +605,7 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
                 if ($us !== '') $ref = substr($bek[$us] ?? $us, 0, 100);
             }
             $row += ['br' => $ub, 'os' => $uo, 'lg' => preg_match('/^([a-z]{2})/i', (string)($d['g'] ?? ''), $lm) ? strtolower($lm[1]) : '', 'wb' => $vw <= 0 ? 0 : ($vw < 400 ? 1 : ($vw < 600 ? 2 : ($vw < 768 ? 3 : ($vw < 1024 ? 4 : ($vw < 1280 ? 5 : ($vw < 1536 ? 6 : 7)))))), 'utm' => $um];
-            $row += ['kind' => 'view', 'cc' => self::country(substr(preg_replace('/[^A-Za-z0-9_\/+\-]/', '', (string)($d['z'] ?? '')), 0, 60), substr((string)($d['g'] ?? ''), 0, 12)), 'via' => !empty($d['a']) ? 'bot' : '', 'ref' => $ref, 'device' => $w === 0 ? '' : ($w < 600 ? 'mobil' : ($w < 1024 ? 'tablet' : 'desktop'))];
+            $row += ['kind' => 'view', 'ipc' => self::ip_country(), 'cc' => self::country(substr(preg_replace('/[^A-Za-z0-9_\/+\-]/', '', (string)($d['z'] ?? '')), 0, 60), substr((string)($d['g'] ?? ''), 0, 12)), 'via' => !empty($d['a']) ? 'bot' : '', 'ref' => $ref, 'device' => $w === 0 ? '' : ($w < 600 ? 'mobil' : ($w < 1024 ? 'tablet' : 'desktop'))];
         } elseif ($type === 'e') { // Fehlermeldung: nur Art, Datei ohne Query, Zeile; keine Texte, Adressen mit Query oder Zahlenreihen
             $txt = substr(preg_replace('/[^A-Za-z0-9_\-\.\/ @:]/', '', (string)($d['x'] ?? '')), 0, 120);
             $txt = preg_replace('/\d{6,}/', '#', $txt);
@@ -635,9 +637,9 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
         $bot_flag = !empty($row['via']) && $row['via'] === 'bot';
         if ($type === 'h') {
             $row['hum'] = 1;
-            $wpdb->query($wpdb->prepare("UPDATE $t SET hum=1 WHERE visitor=%s AND day=%s AND site=%s AND hum=0", $visitor, $row['day'], $site));
+            $wpdb->query($wpdb->prepare("UPDATE $t SET hum=1, ipc='' WHERE visitor=%s AND day=%s AND site=%s AND hum=0", $visitor, $row['day'], $site));
         } elseif (!$bot_flag && $wpdb->get_var($wpdb->prepare("SELECT 1 FROM $t WHERE visitor=%s AND day=%s AND kind='human' AND site=%s LIMIT 1", $visitor, $row['day'], $site))) {
-            $row['hum'] = 1;
+            $row['hum'] = 1; $row['ipc'] = '';
         }
         $wpdb->insert($t, $row);
         if ($type === 'v') { self::note_search_404($d, $row, $bot_flag); if (empty($d['n4'])) self::note_title($site, $path, (string)($d['ti'] ?? '')); }
@@ -667,6 +669,17 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
         }
     }
 
+
+    /**
+     * Land des Aufrufs aus dem Kopf, den Cloudflare (oder der Server) schon mitschickt. Keine Abfrage, keine IP-Speicherung, nur der Ländercode.
+     * Er bleibt nur bei Aufrufen ohne Bewegungssignal stehen (vermutlich Roboter); sobald Maus, Touch oder Scrollen kommt, wird er wieder geleert.
+     */
+    static function ip_country() {
+        foreach (['HTTP_CF_IPCOUNTRY', 'HTTP_X_COUNTRY_CODE', 'GEOIP_COUNTRY_CODE', 'HTTP_GEOIP_COUNTRY_CODE', 'HTTP_CLOUDFRONT_VIEWER_COUNTRY', 'HTTP_X_VERCEL_IP_COUNTRY'] as $k) {
+            if (!empty($_SERVER[$k])) { $c = strtoupper(substr(trim((string)$_SERVER[$k]), 0, 2)); if (preg_match('/^[A-Z][A-Z0-9]$/', $c)) return $c; }
+        }
+        return '';
+    }
 
     // ---------- Herkunftsland (ohne IP-Abfrage: aus Zeitzone und Browsersprache des Besuchers geschätzt) ----------
     static function country($tz, $lang) {
@@ -2018,6 +2031,36 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
         return ob_get_clean();
     }
 
+    /** Roboter ohne Namen (ohne Bewegungssignal oder als automatisiert gemeldet) nach Land; Land aus dem Server-Kopf, keine IP gespeichert */
+    static function robot_countries($w) {
+        if (self::$pure) return '';
+        global $wpdb;
+        $t = self::table();
+        $hw = self::human_where();
+        $since = (string)get_option('ms_ipc_since', '');
+        if ($since === '') return '';
+        $cut = gmdate('Y-m-d H:i:s', time() - self::BEWEIS_SEKUNDEN);
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT ipc, COUNT(*) b, SUM(v) a FROM (SELECT site, day, visitor, MAX(ipc) ipc, COUNT(*) v FROM $t WHERE kind='view' AND $w AND NOT (1=1$hw) AND (via='bot' OR ts < %s) AND ts >= %s GROUP BY site, day, visitor) x GROUP BY ipc ORDER BY b DESC LIMIT 300", $cut, $since));
+        if (!$rows) return '';
+        $tot = 0; $unk = 0; $list = [];
+        foreach ($rows as $r) {
+            $n = (int)$r->b; $tot += $n;
+            if ($r->ipc === '' || $r->ipc === 'XX') { $unk += $n; continue; }
+            $list[] = [$r->ipc === 'T1' ? 'Tor-Netzwerk' : self::country_name($r->ipc), $n, (int)$r->a, $r->ipc];
+        }
+        ob_start();
+        echo '<div class="ms-card"><h2>Roboter ohne Namen nach Land</h2>';
+        echo '<p><span class="ms-big">' . number_format_i18n($tot) . '</span> Besucher (je Tag gezählt), die sich nicht zu erkennen geben (kein Bewegungssignal oder als automatisiert gemeldet). Gezählt seit ' . esc_html(wp_date('d.m.Y', strtotime($since . ' UTC'))) . '.</p>';
+        if ($list) {
+            echo '<div style="overflow-x:auto"><table class="ms-tbl"><thead><tr><th>Land</th><th class="num">Besucher</th><th class="num">Aufrufe</th><th class="num">Anteil</th></tr></thead><tbody>';
+            foreach ($list as $x) echo '<tr><td>' . esc_html(trim($x[3] . ' ' . $x[0])) . '</td><td class="num"><b>' . number_format_i18n($x[1]) . '</b></td><td class="num">' . number_format_i18n($x[2]) . '</td><td class="num">' . round(100 * $x[1] / max(1, $tot)) . ' %</td></tr>';
+            if ($unk) echo '<tr><td>Land nicht ermittelt</td><td class="num"><b>' . number_format_i18n($unk) . '</b></td><td class="num"></td><td class="num">' . round(100 * $unk / max(1, $tot)) . ' %</td></tr>';
+            echo '</tbody></table></div>';
+        } else echo '<p>Der Server liefert noch kein Land mit. Bei Cloudflare muss „IP-Geolokalisierung“ (Netzwerk) eingeschaltet sein; dann erscheinen die Länder bei neuen Aufrufen.</p>';
+        echo '<p class="ms-note">Das Land kommt aus dem Kopf, den Cloudflare mitschickt (CF-IPCountry); es gibt keine Abfrage bei fremden Diensten und die IP-Adresse wird nicht gespeichert. Nur der Ländercode steht bei Aufrufen ohne Maus, Touch oder Scrollen in der Datenbank; kommt ein Bewegungssignal, wird er gelöscht. Hinter VPN oder Rechenzentren steht das Land des Ausgangspunkts, nicht des Auftraggebers.</p></div>';
+        return ob_get_clean();
+    }
+
     static function robot_report($w) {
         global $wpdb;
         $t = self::table();
@@ -2796,7 +2839,7 @@ b.innerHTML=h;ex(b);
         $z = (int)$o['salt_days'];
         return "Reichweitenmessung und Seitenqualität (1AB-Test-Statistik)\n\n"
             . "Wir messen auf dieser Website anonym, wie sie genutzt wird und wie schnell sie lädt, um Inhalte und Technik zu verbessern. Dafür verwenden wir keine Cookies und speichern nichts auf Ihrem Gerät. Ihre IP-Adresse wird nicht gespeichert.\n\n"
-            . "Was gemessen wird: aufgerufene Seite, Herkunftsseite (nur die Domain), Kampagnen-Kennzeichen aus der Adresse (utm-Angaben wie Quelle, Medium, Kampagne, Inhalt, Begriff), grobe Geräteklasse (Handy, Tablet, Computer), Browser und Betriebssystem als grobe Klasse, Sprache, Land (geschätzt aus Zeitzone und Sprache, nicht aus der IP-Adresse), Verweildauer, Scrolltiefe, Klicks auf Links zu anderen Websites, Ladezeiten und Messwerte zur Seitenqualität (zum Beispiel Core Web Vitals), Anzahl und Art von Fehlern beim Laden der Seite sowie, ob Dunkelmodus, Querformat oder Datensparmodus eingestellt sind.\n\n"
+            . "Was gemessen wird: aufgerufene Seite, Herkunftsseite (nur die Domain), Kampagnen-Kennzeichen aus der Adresse (utm-Angaben wie Quelle, Medium, Kampagne, Inhalt, Begriff), grobe Geräteklasse (Handy, Tablet, Computer), Browser und Betriebssystem als grobe Klasse, Sprache, Land (geschätzt aus Zeitzone und Sprache; bei Aufrufen ohne Mausbewegung, Berührung oder Scrollen zusätzlich als Ländercode aus dem Server-Kopf, ohne Speicherung der IP-Adresse und nur bis zu einem späteren Bewegungssignal), Verweildauer, Scrolltiefe, Klicks auf Links zu anderen Websites, Ladezeiten und Messwerte zur Seitenqualität (zum Beispiel Core Web Vitals), Anzahl und Art von Fehlern beim Laden der Seite sowie, ob Dunkelmodus, Querformat oder Datensparmodus eingestellt sind.\n\n"
             . "Zur Erkennung wiederkehrender Besucher wird aus Ihren technischen Angaben ein Kurzwert gebildet, der sich nach " . ($z > 1 ? $z . ' Tagen' : 'einem Tag') . " ändert und sich danach nicht mehr einer Person zuordnen lässt. " . $keep . "\n\n"
             . "Rechtsgrundlage ist unser berechtigtes Interesse an einer sicheren, schnellen und nutzerfreundlichen Website (Art. 6 Abs. 1 lit. f DSGVO). Sie können der Messung widersprechen, indem Sie in Ihrem Browser „Do Not Track“ aktivieren; dann wird nicht gemessen.\n\n"
             . "Für eine Heatmap zählen wir je Seite ohne Bezug zu einer Person, wie weit gelesen wird (auch je Zwischenüberschrift), welche Produktstellen sichtbar waren und welche Links, Knöpfe und Bilder angeklickt werden.\n\n"
@@ -3508,7 +3551,7 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
         $sec['m'] = $lz('m') ? sprintf($ph, 'm') : self::browser_report($w);
         $sec['x'] = $lz('x') ? sprintf($ph, 'x') : self::speed_report($w, ($sel ? $wpdb->prepare('site = %s', $sel) : '1=1') . $hw);
         $sec['s'] = $lz('s') ? sprintf($ph, 's') : self::search_report($w, !$sel, $pure ? $views : $visitors);
-        $sec['r'] = $lz('r') ? sprintf($ph, 'r') : ($robot_top ?? '') . self::suspect_card($w_all) . self::robot_report($w_all);
+        $sec['r'] = $lz('r') ? sprintf($ph, 'r') : ($robot_top ?? '') . self::suspect_card($w_all) . self::robot_countries($w_all) . self::robot_report($w_all);
         if (self::$remote === null) { ob_start(); AB1_Weiterlesen::tab(); $sec['w'] = ($pure ? self::pure_karte('Weiterlesen & Popup (gehört nicht zu Pure)', 'Das Popup merkt sich so viele Tage lang (Standard 30), wem es schon gezeigt wurde, und die Auswertung je Variante nutzt eine eigene Kennung. Das ist Wiedererkennung und gehört deshalb in die Premium-Version. Die Einstellungen unten funktionieren unverändert.') : '') . ob_get_clean(); }
         $sortjs = self::sortier_js();
         if ($pane !== '') { ob_end_clean(); echo ($sec[$pane] ?? '') . $sortjs; return; }
