@@ -268,7 +268,10 @@ function abspeed_convert_file( $src, $fmt ) {
 	$png = $ext === 'png';
 	if ( $png && ( $fmt !== 'webp' || ! abspeed_raw( 'png_webp' ) ) ) { return 0; } // PNG nur als verlustfreies WebP
 	$dest = $src . '.' . $fmt;
-	if ( is_file( $dest ) ) { return 0; }
+	if ( is_file( $dest ) ) {
+		if ( @filemtime( $dest ) >= (int) @filemtime( $src ) - 2 ) { return 0; }
+		@unlink( $dest ); // Geschwister älter als das Original: wird bei der Auslieferung nie benutzt, also neu erzeugen
+	}
 	$size = @getimagesize( $src );
 	$maxp = $fmt === 'avif' ? 12000000 : ABSPEED_WEBP_MAX_PIXELS;
 	if ( ! $size || $size[0] * $size[1] > $maxp ) { return 0; }
@@ -316,6 +319,18 @@ function abspeed_webp_batch( $budget = 20 ) {
 		}
 		$st['last'] = (int) $id; // Bild fertig
 	}
+	if ( ! $ids && $t0 && microtime( true ) - $t0 <= $budget ) {
+		/* Bilder außerhalb der Mediathek (Amazon-Karten in uploads/sab/): kein Anhang, also eigener Durchlauf über den Ordner */
+		foreach ( (array) glob( $up['basedir'] . '/sab/*.{jpg,jpeg,png}', GLOB_BRACE ) as $f ) {
+			foreach ( $sup as $fmt ) {
+				$r = abspeed_convert_file( $f, $fmt );
+				if ( $r > 0 ) {
+					if ( $fmt === 'avif' ) { $st['avif_files']++; $st['avif_saved'] += $r; } else { $st['files']++; $st['saved'] += $r; }
+				} elseif ( $r < 0 ) { $st['errors']++; }
+				if ( microtime( true ) - $t0 > $budget ) { break 2; }
+			}
+		}
+	}
 	if ( ! $ids ) { $st['done'] = 1; $st['msg'] = 'Alle vorhandenen Bilder sind umgewandelt.'; } else { $st['done'] = 0; $st['msg'] = ''; }
 	$st['ts'] = time();
 	abspeed_webp_state( $st );
@@ -362,7 +377,9 @@ function abspeed_url_to_file( $u, $base, $dir ) {
 	$u = preg_replace( '#^https?:#i', '', preg_replace( '/[?#].*$/', '', html_entity_decode( $u ) ) );
 	if ( strpos( $u, $base . '/' ) !== 0 ) { return ''; }
 	$rel = rawurldecode( substr( $u, strlen( $base ) ) );
-	if ( strpos( $rel, '..' ) !== false || ! preg_match( '/\.(jpe?g|png)$/i', $rel ) ) { return ''; }
+	if ( ! preg_match( '/\.(jpe?g|png)$/i', $rel ) || strpos( $rel, "\0" ) !== false ) { return ''; }
+	/* Nur echte Pfadteile „..“ (und „.“) sperren; Dateinamen wie „Name..jpg“ sind erlaubt */
+	foreach ( preg_split( '#[\\\\/]+#', $rel ) as $seg ) { if ( $seg === '..' || $seg === '.' ) { return ''; } }
 	return $dir . $rel;
 }
 
