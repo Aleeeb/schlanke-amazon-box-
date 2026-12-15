@@ -363,6 +363,22 @@ ok( $s8['testmode'] === 1 && $s8['max_px'] === 800 && $s8['webp'] === 1 && $s8['
 $s8 = abspeed_sanitize( array( 'max_px' => '' ) );
 ok( $s8['max_px'] === 0, 'Höchstgröße leer = WordPress-Standard' );
 
+/* ===================== 0.10.2 srcset-Filter ===================== */
+ok( abspeed_defaults()['srcset_fix'] === 1, '0.10.2: srcset_fix standardmäßig AN' );
+$ud = $GLOBALS['up'] . '/2026/12'; wp_mkdir_p( $ud );
+touch( $ud . '/foto-300x200.jpg' ); touch( $ud . '/foto-1024x683.jpg' ); // foto-1280x853..jpg fehlt
+$bu = 'https://x.test/wp-content/uploads/2026/12/';
+$src = array( 300 => array( 'url' => $bu . 'foto-300x200.jpg', 'descriptor' => 'w', 'value' => 300 ), 1024 => array( 'url' => $bu . 'foto-1024x683.jpg', 'descriptor' => 'w', 'value' => 1024 ), 1280 => array( 'url' => $bu . 'foto-1280x853..jpg', 'descriptor' => 'w', 'value' => 1280 ), 2000 => array( 'url' => 'https://cdn.fremd/x.jpg', 'descriptor' => 'w', 'value' => 2000 ) );
+opts( array() );
+$r = abspeed_srcset_fix( $src, array( 1280, 853 ), $bu . 'foto-1024x683.jpg', array(), 1 );
+ok( array_keys( $r ) === array( 300, 1024, 2000 ), 'srcset-Filter: fehlende Datei raus, vorhandene und fremde Adressen bleiben' );
+opts( array( 'srcset_fix' => 0 ) );
+ok( count( abspeed_srcset_fix( $src ) ) === 4, 'srcset-Filter: abgeschaltet → unverändert' );
+opts( array() );
+$nur = array( 1280 => $src[1280] );
+ok( abspeed_srcset_fix( $nur ) === $nur, 'srcset-Filter: nie ein leeres srcset' );
+ok( abspeed_sanitize( array() )['srcset_fix'] === 0 && abspeed_sanitize( array( 'srcset_fix' => '1' ) )['srcset_fix'] === 1, 'srcset-Filter: Einstellung speicherbar' );
+
 $out = array(); exec( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __FILE__ ) . ' a3', $out, $rc );
 echo implode( "\n", $out ) . "\n";
 ok( $rc === 0, 'a3-Teil bestanden' );
