@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.98.0
+ * Version: 0.98.1
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.98.0';
+    const VERSION = '0.98.1';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -6951,7 +6951,7 @@ JS;
                   . '<p>' . self::lieferzelle($x) . '</p>'
                   . ((($x['preis'] ?? '') === '' || ($x['verkaeufer'] ?? '') === '') ? '<p style="color:#a00">' . esc_html($x['diag'] ?? '') . '</p><details><summary>Rohdaten</summary><code style="font-size:10px;word-break:break-all">' . esc_html((string) ($x['roh'] ?? '')) . '</code></details>' : '')
                   . '</div></details>';
-            return '<tr><td class="sab-name"><div style="display:flex;gap:8px;align-items:center">' . $bild . '<div><strong>' . esc_html(($namen[$asin] ?? '') ?: mb_substr((string) ($x['titel'] ?? ''), 0, 60)) . '</strong><br><small><a href="' . esc_url($dp . $asin) . '" target="_blank" rel="noopener"><code>' . esc_html($asin) . '</code></a></small></div></div></td>'
+            return '<tr><td class="sab-name"><div style="display:flex;gap:8px;align-items:center">' . $bild . '<div><strong>' . esc_html(($namen[$asin] ?? '') ?: mb_substr((string) ($x['titel'] ?? ''), 0, 60)) . '</strong><br><small><a href="' . esc_url($dp . $asin) . '" target="_blank" rel="noopener"><code>' . esc_html($asin) . '</code></a></small><br><a class="button button-small" style="margin-top:3px" href="' . esc_url(admin_url('admin.php?page=sab-austausch&sab_tausche=' . rawurlencode((string) $asin)) . '#sab-tausche') . '" title="Öffnet die Austauschkarte für dieses Produkt: Vorschläge, Suche bei Amazon, ASIN oder Amazon-Link eingeben">&#8644; Tauschen</a></div></div></td>'
                . '<td data-v="' . $sc . '" title="Zahl und Balken: Score heute (etwa 0 bis 100). Die kleinen Striche darunter: Score an den einzelnen Tagen, ein Strich pro Tag seit der ersten Prüfung."><span class="sab-bal" style="width:' . max(4, (int) round(max(0, min(100, $sc)) * 0.6)) . 'px;background:' . $farbe . '"></span><strong style="color:' . $farbe . '">' . $sc . '</strong>' . (!empty($x['bonus']) ? ' <small style="color:#6a3fb0;font-weight:700" title="Von Hand vergebener Bonus, im Score enthalten">&#9998; ' . ($x['bonus'] > 0 ? '+' : '') . (int) $x['bonus'] . ' manuell</small>' : '') . (isset($x['k_anteil']) ? '<br><small title="Tage mit Score ab ' . self::K_SCHWELLE . ' in den letzten ' . (int) $x['k_tage'] . ' Tagen">' . round(100 * $x['k_anteil']) . ' % gut</small>' : '') . (!empty($x['k_reihe']) ? '<br>' . self::sparkline($x['k_reihe']) : '') . '</td>'
                . '<td>' . $chips . '</td><td class="sab-zahl" data-v="' . esc_attr((string) (self::preiszahl((string) ($x['preis'] ?? '')) ?? '')) . '">' . $preis . '</td>'
                . self::provisionszelle($x)
@@ -9500,11 +9500,14 @@ JS;
 
     private static $tk_sammeln = false; private static $tk_warte = []; private static $tk_toet = [];
 
+    /** Karte wurde per Knopf „Tauschen“ in der Übersicht geöffnet: alle Kandidaten zeigen, auch bei lieferbarem Produkt. */
+    private static $tk_manuell = false;
+
     private static function austausch_karte_html(array $z, array $d, array $trotz, array $namen, string $land, array $fund, array $lq, array &$ohneVorschlag): string {
         $h = '';
         $alt = $z['alt']; $xalt = $d['items'][$alt] ?? [];
         $k = self::austausch_kandidaten($alt, (string) $z['name'], (array) $d, $trotz, $fund, 8);
-        if (empty($z['bl']) && $z['dr'] < 100 && $z['dr'] < 1000) {   // Produkt ist lieferbar: Ersatz nur, wenn der Score deutlich höher ist
+        if (!self::$tk_manuell && empty($z['bl']) && $z['dr'] < 100 && $z['dr'] < 1000) {   // Produkt ist lieferbar: Ersatz nur, wenn der Score deutlich höher ist
             $salt = (int) self::score(array_merge((array) $xalt, ['trotz' => isset($trotz[$alt])]))[0];
             $k['liste'] = array_values(array_filter($k['liste'], fn($c) => $c['score'] !== null && (int) $c['score'] >= $salt + 10));
         }
@@ -9645,8 +9648,17 @@ JS;
         $h .= '<!--SAB_H-->';
         $h .= '<p class="description">Vor jeder Austauschrunde sucht die Mac-Sitzung zu jedem Produkt bei Amazon nach dem Titel und trägt die besten Treffer mit Score und Provision unten ein (Quelle „Amazon-Suche“).</p>';
         $h .= '<!--/SAB_H-->';
+        $man = self::asin((string) ($_GET['sab_tausche'] ?? ''));   // 1.0: Knopf „Tauschen“ in der Übersicht öffnet die Austauschkarte für genau dieses Produkt
+        if ($man !== '' && in_array($man, array_map('strval', self::alle_asins()), true)) {
+            $fm = self::fundstellen([$man]); $fm_ = $fm[$man] ?? []; $nm_ = self::anzeige_name($man, (array) $d, $fm);
+            $zm = ['alt' => $man, 'grund' => 'Von dir in der Übersicht zum Tauschen gewählt', 'seiten' => count($fm_), 'n' => (int) array_sum(array_column($fm_, 'n')), 'name' => (preg_match('/^\s*(angebote?\s+bei\s+amazon|bei\s+amazon|amazon|hier|jetzt|zum\s+produkt|ansehen|link)\b/iu', (string) $nm_) ? '' : (string) $nm_), 'prio' => 0, 'dr' => 0, 'f' => $fm_, 'bl' => false];
+            $dm = []; self::$tk_manuell = true;
+            $h .= '<div id="sab-tausche" style="border-left:4px solid #2271b1;padding-left:10px;margin:14px 0"><h3 style="margin-top:0">Gewähltes Produkt tauschen</h3>' . ($zm['seiten'] ? '' : '<p class="description">Dieses Produkt steht in keinem Artikel; ein Tausch ändert nichts.</p>') . self::austausch_karte_html($zm, $d, $trotz, $namen, $land, $fm, $lq, $dm) . '</div>';
+            self::$tk_manuell = false;
+        }
         $pos = 0;   // 0.94.2: Position in der Liste für die Zwischenüberschriften (zählt auch Produkte ohne Karte); $zaehler zählt nur gezeigte Karten
         foreach ($zeilen as $z) {
+            if ($man !== '' && (string) $z['alt'] === $man) { continue; }   // steht schon oben als gewählte Karte
             $pos++;
             if ($nb > 0 && !$kopf_a) { $kopf_a = true; $h .= '<h3 style="margin:18px 0 6px;color:#8a1f1f">Dringend tauschen: Produkte ohne Bild (' . (int) $nb . '), zuerst die auf den meisten Seiten</h3><p class="description">Hier bekommen Besucher kein Bild. Oben stehen die Produkte, die auf vielen Seiten vorkommen.</p>'; }
             if ($nb > 0 && $pos > $nb && $nvorn > $nb && !$kopf_b) { $kopf_b = true; $h .= '<h3 style="margin:22px 0 6px">Weitere Produkte zu tauschen</h3>'; }

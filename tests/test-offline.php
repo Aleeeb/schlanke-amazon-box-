@@ -2584,4 +2584,13 @@ $tk = '<p>Davor.</p><table><tbody><tr><td>Kupferband</td><td>Maschendraht</td></
 SAB::$umbau_abw = []; SAB::$umbau_info = []; [$otk, $ntk] = SAB::umbau_text($tk);
 ok($ntk >= 1 && substr_count($otk, '[amz_karte ') === 2 && substr_count($otk, ' rez="1" rez_text="Rezensionen bei Amazon"') === 2 && strpos($otk, '<table') === false && strpos($otk, 'amz_link') === false, 'Umbau: Tabelle mit Textlinks und „Rezensionen bei Amazon“ wird zu 2 Karten mit Rezensions-Knopf (' . $otk . ' | ' . implode(' / ', SAB::$umbau_abw) . ')');
 $GLOBALS['opt']['sab_tags'] = $sv_tags;
+// 0.98.1: Knopf „Tauschen“ in der Übersicht und Austauschkarte für ein gewähltes Produkt
+$mZ = new ReflectionMethod('SAB', 'uebersicht_zeile'); $mZ->setAccessible(true);
+$zt = $mZ->invoke(null, 'B00OCCJ00I', ['titel' => 'Testzaun', 'preis' => '9,99 €', 'lieferbar' => true, 'status' => 'IN_STOCK'], [], [], [], 'https://www.amazon.de/dp/', false);
+ok(strpos($zt, 'sab-austausch&amp;sab_tausche=B00OCCJ00I#sab-tausche') !== false && strpos($zt, '&#8644; Tauschen') !== false, 'Übersicht: Knopf Tauschen führt in den Austausch-Reiter mit gewähltem Produkt', substr($zt, 0, 0));
+$mK = new ReflectionMethod('SAB', 'austausch_karte_html'); $mK->setAccessible(true);
+$pt = new ReflectionProperty('SAB', 'tk_manuell'); $pt->setAccessible(true); $pt->setValue(null, true);
+$dm = []; $kt = $mK->invokeArgs(null, [['alt' => 'B00OCCJ00I', 'grund' => 'Von dir gewählt', 'seiten' => 0, 'n' => 0, 'name' => 'Testzaun', 'prio' => 0, 'dr' => 0, 'f' => [], 'bl' => false], ['items' => []], [], [], 'de', [], ['n' => 0, 'eins' => 0, 'quote' => 0], &$dm]);
+$pt->setValue(null, false);
+ok(strpos($kt, 'name="sab_eigen[B00OCCJ00I]"') !== false && strpos($kt, 'sab-ps-in') !== false && strpos($kt, 'Bei Amazon nach dem Titel suchen') !== false && strpos($kt, 'Nichts tauschen') !== false, 'Austauschkarte für gewähltes Produkt: eigene ASIN/Link, Bestandssuche, Amazon-Suche');
 echo $fail ? "\n$fail FEHLER\n" : "\nAlles bestanden\n"; exit($fail ? 1 : 0);
