@@ -68,3 +68,4 @@ html body #ab1p .ab1p-h,html body #ab1p .ab1p-t,html body #ab1p .ab1p-x{color:va
 /* Eigene helle Karten (Kontakt) bleiben dunkel beschriftet. */
 .ip-card :is(h2,h3,h4,strong,a:not([class])){color:#1f6a38!important}
 .th-kommentare a{color:var(--th-n-link)}
+.th-inhalt .ip{color:var(--th-text)}.th-inhalt .ip-card{color:#2a2a2e}
