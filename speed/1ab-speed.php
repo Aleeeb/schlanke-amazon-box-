@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Speed & Care
  * Description: Schlankes Lazy Load für Bilder, Hintergrundbilder, Videos und Iframes (ersetzt a3 Lazy Load; YouTube-Klickvorschau ohne Datenabfrage vor dem Klick), Inline-CSS als Datei, Hauptbild vorladen, Bilder als WebP/AVIF (Reiter Bilder), Testmodus, Übersicht, Aufräumen, Auswertung mit Bilder-Check.
- * Version: 0.10.3
+ * Version: 0.11.0
  * Requires at least: 5.0
  * Requires PHP: 7.4
  * Author: 1AB
@@ -11,7 +11,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'ABSPEED_VER', '0.10.3' );
+define( 'ABSPEED_VER', '0.11.0' );
 define( 'ABSPEED_REPO', 'https://github.com/Aleeeb/schlanke-amazon-box-/' );
 define( 'ABSPEED_JSON', 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-1ab-speed.json' );
 
@@ -55,6 +55,8 @@ function abspeed_defaults() {
 		'img_q'       => 82, // (0.9) Qualität WebP
 		'avif_q'      => 55, // (0.9) Qualität AVIF
 		'shrink_px'   => 1920, // (0.9) Ziel beim Verkleinern der Originale (Knopf im Reiter Bilder)
+		'extra_sizes' => 0, // (0.11) Zusatzbreiten für Bilder (Fassungen für Handy bis 4K-Fernseher)
+		'extra_widths' => '480,640,960,1440,1600,1920,2560', // (0.11) welche Breiten
 		'srcset_fix'  => 1, // (0.10.2) Bildgrößen ohne Datei aus dem srcset entfernen (Standard AN)
 		'vgw_css'     => 0, // VG-Wort-METIS-Editor-Stylesheet (vgw-metis-sidebar.css) nicht für Besucher laden
 	);
@@ -351,7 +353,7 @@ function abspeed_sanitize( $in ) {
 	/* Bild-Einstellungen (Reiter Bilder): fehlen sie im Formular, bleiben die gespeicherten Werte */
 	$old = get_option( 'abspeed_options', array() );
 	if ( function_exists( 'abspeed_img_sanitize' ) ) { $out = array_merge( $out, abspeed_img_sanitize( $in, $old ) ); }
-	elseif ( is_array( $old ) ) { foreach ( array( 'webp', 'webp_old', 'avif', 'picture', 'png_webp', 'srcset_old', 'max_px', 'img_q', 'avif_q', 'shrink_px' ) as $k ) { if ( array_key_exists( $k, $old ) ) { $out[ $k ] = $old[ $k ]; } } }
+	elseif ( is_array( $old ) ) { foreach ( array( 'webp', 'webp_old', 'avif', 'picture', 'png_webp', 'srcset_old', 'extra_sizes', 'extra_widths', 'max_px', 'img_q', 'avif_q', 'shrink_px' ) as $k ) { if ( array_key_exists( $k, $old ) ) { $out[ $k ] = $old[ $k ]; } } }
 	foreach ( array( 'exclude', 'exclude_src', 'css_skip', 'jq_need' ) as $k ) { $out[ $k ] = isset( $in[ $k ] ) ? sanitize_text_field( $in[ $k ] ) : ''; }
 	$out['exclude_urls'] = isset( $in['exclude_urls'] ) ? sanitize_textarea_field( $in['exclude_urls'] ) : '';
 	delete_transient( 'abspeed_css_test' );
@@ -800,7 +802,7 @@ foreach ( array( 'dashboard', 'dbscan' ) as $abspeed_m ) {
 unset( $abspeed_m );
 
 /* Module: Lazy-Load-Ergänzungen (a3-Ersatz), Inline-CSS als Datei, jQuery Migrate bei Bedarf */
-foreach ( array( 'aufwaermen', 'rechenaufwand', 'testmodus', 'lazy-extra', 'css-file', 'jquery-migrate', 'schlank', 'bilder', 'bilder-admin' ) as $abspeed_m ) {
+foreach ( array( 'aufwaermen', 'rechenaufwand', 'testmodus', 'lazy-extra', 'css-file', 'jquery-migrate', 'schlank', 'bilder', 'bildgroessen', 'bilder-admin' ) as $abspeed_m ) {
 	if ( file_exists( __DIR__ . '/modules/' . $abspeed_m . '.php' ) ) { require_once __DIR__ . '/modules/' . $abspeed_m . '.php'; }
 }
 unset( $abspeed_m );

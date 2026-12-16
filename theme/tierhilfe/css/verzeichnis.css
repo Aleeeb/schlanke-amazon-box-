@@ -18,6 +18,9 @@
 .th-toc__liste a:hover{text-decoration:underline}
 .th-toc__liste a:focus-visible{outline:2px solid var(--toc-link);outline-offset:1px;border-radius:2px}
 .th-toc__nr{display:inline-block;min-width:1.75em;text-indent:0;color:#202122}
+.th-toc__nr::after{content:"."} /* beta.87: Nummer mit Punkt, rechtsbündig: die Punkte stehen untereinander */
+.th-toc__nr{text-align:right;min-width:2.1em;margin-right:.15em}
+.th-toc__liste a{padding-left:2.4em;text-indent:-2.4em} /* Umbruch hängt unter dem Text, nicht unter der Nummer */
 .th-inhalt :is(h2,h3,h4)[id]{scroll-margin-top:6rem}
 @media (pointer:coarse){.th-toc__liste a{padding-block:.5rem}}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
@@ -45,7 +48,7 @@
 @media (max-width:600px){
 .th-toc.th-toc--klapp{display:block;padding:.8rem .5rem .9rem .75rem}
 .th-toc--klapp .th-toc__liste{padding:0}
-.th-toc--klapp .th-toc__liste .th-toc__liste{padding-left:1rem}
+.th-toc--klapp .th-toc__liste .th-toc__liste{padding-left:2rem}
 .th-toc--klapp .th-toc__liste a{line-height:1.35}
 .th-toc--klapp li.th-hat-unter>a{padding-right:2.1rem}
 .th-toc--klapp .th-toc__pfeil{right:-3px;width:34px}
