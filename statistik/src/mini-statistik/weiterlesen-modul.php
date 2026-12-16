@@ -564,7 +564,7 @@ D.wl=L.length?L[r(L.length)]:"a";
 var li=[].slice.call(b.querySelectorAll("li:not([hidden])"));
 if(K.kz&&K.kz.length){i=r(K.kz.length);if(K.kz.length>1)D.wk="abcd".charAt(i);li.forEach(function(e,j){if(j>=K.kz[i])e.hidden=true})}
 if(K.o){D.wo="ab".charAt(r(2));if(D.wo==="b")b.classList.add("ab1wl-t")}
-if(K.f){D.wf="ab".charAt(r(2));if(D.wf==="b"){var h=b.querySelector("h2");h.textContent=h.getAttribute("data-f")}}
+if(K.f){D.wf="ab".charAt(r(2));if(D.wf==="b"){var h=b.querySelector("h2");(h.querySelector("span[id]")||h).textContent=h.getAttribute("data-f")}}
 var pl=document.querySelector(".ab1wl-tz-platz"),tzz=0;
 if(pl){D.wp="ab".charAt(r(2));if(D.wp==="b"){pl.hidden=false;tzz=+pl.querySelector("[data-z]").getAttribute("data-z")}else pl.parentNode.removeChild(pl)}
 var done=0;function imp(){if(done)return;done=1;var ev=[],sh=[].slice.call(b.querySelectorAll("li:not([hidden])")),k;

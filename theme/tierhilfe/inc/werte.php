@@ -850,7 +850,7 @@ function tierhilfe_optionen() {
 		),
 		'toc_klapp'         => array(
 			'typ'      => 'janein',
-			'standard' => false,
+			'standard' => true, // beta.87: gleiche Optik wie Rattenhilfe auf allen Seiten.
 			'bereich'  => 'layout',
 			'label'    => __( 'Table of contents: open, subheadings folded behind arrows', 'tierhilfe' ),
 		),

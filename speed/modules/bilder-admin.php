@@ -25,8 +25,9 @@ add_action( 'admin_post_abspeed_img_save', function () {
 	$old = get_option( 'abspeed_options', array() );
 	if ( ! is_array( $old ) ) { $old = array(); }
 	$in = array();
-	foreach ( array( 'webp', 'webp_old', 'avif', 'picture', 'png_webp', 'srcset_old' ) as $k ) { $in[ $k ] = empty( $p[ $k ] ) ? 0 : 1; }
+	foreach ( array( 'webp', 'webp_old', 'avif', 'picture', 'png_webp', 'srcset_old', 'extra_sizes' ) as $k ) { $in[ $k ] = empty( $p[ $k ] ) ? 0 : 1; }
 	foreach ( array( 'max_px', 'img_q', 'avif_q', 'shrink_px' ) as $k ) { if ( isset( $p[ $k ] ) ) { $in[ $k ] = (int) $p[ $k ]; } }
+	if ( isset( $p['extra_widths'] ) ) { $in['extra_widths'] = (string) $p['extra_widths']; }
 	$new = array_merge( $old, abspeed_img_sanitize( $in, $old ) );
 	/* Ohne <picture> gibt es keine AVIF-Auslieferung */
 	if ( empty( $new['picture'] ) && ! empty( $new['avif'] ) ) { $new['avif'] = 0; }
@@ -58,6 +59,12 @@ add_action( 'admin_post_abspeed_img_do', function () {
 		case 'batch':
 			$r = abspeed_webp_batch( 25 );
 			abspeed_img_back( $r === 'ok', $r === 'ok' ? 'Eine Portion Bilder wurde umgewandelt.' : 'Nicht gestartet: ' . $r . ( $r === 'aus' ? ' (WebP für vorhandene Bilder oder AVIF ist nicht eingeschaltet).' : '.' ) );
+		case 'sizes_batch':
+			$r = abspeed_sizes_batch( 25 );
+			abspeed_img_back( $r === 'ok', $r === 'ok' ? 'Eine Portion Bilder wurde um die Zusatzbreiten ergänzt.' : 'Nicht gestartet: ' . $r . ( $r === 'aus' ? ' (Zusatzbreiten sind nicht eingeschaltet).' : '.' ) );
+		case 'sizes_rescan':
+			abspeed_sizes_state( array( 'last' => 0, 'done' => 0, 'msg' => '', 'small' => array() ) );
+			abspeed_img_back( true, 'Die Prüfung der Zusatzbreiten beginnt von vorn. Vorhandene Dateien werden übersprungen.' );
 		case 'rescan':
 			abspeed_webp_state( array( 'last' => 0, 'done' => 0, 'msg' => '' ) );
 			abspeed_img_back( true, 'Die Prüfung beginnt von vorn. Vorhandene Dateien werden übersprungen.' );
@@ -276,6 +283,8 @@ function abspeed_images_page() {
 	echo $num( 'avif_q', 'Qualität AVIF (20–90)', 'Standard 55 (AVIF wirkt bei gleicher Zahl besser als WebP).', 20, 90, '55' ); // phpcs:ignore
 	echo $num( 'max_px', 'Höchstgröße neuer Uploads (Pixel, längste Seite)', 'Leer = WordPress-Standard 2560. Für Blogbilder reichen meist <strong>1920</strong>. Gilt nur für neue Uploads.', 800, 8000, '1920' ); // phpcs:ignore
 	echo $box( 'srcset_old', '⚗ Alte Bilder ohne srcset bekommen srcset/sizes', 'Direkt eingefügte Mediathek-Adressen: Handys laden dann eine kleine Fassung statt des Originals.' ); // phpcs:ignore
+	echo $box( 'extra_sizes', '<strong>Zusatzbreiten</strong>: für jedes Bild mehrere Fassungen (Handy bis 4K-Fernseher)', 'Neue Uploads bekommen sie sofort, vorhandene Bilder im Hintergrund (alle 5 Minuten eine Portion). Nie breiter als das Original. Braucht Speicherplatz: pro Bild bis zu 7 Dateien mehr (plus WebP/AVIF).' ); // phpcs:ignore
+	echo '<tr><th scope="row"><label for="abi_extra_widths">Breiten der Zusatzfassungen (Pixel, mit Komma)</label><p class="description" style="font-weight:normal">Standard <code>' . esc_html( ABSPEED_WIDTHS_DEFAULT ) . '</code>. Erlaubt 200–4096, höchstens 12 Werte. Nach einer Änderung werden vorhandene Bilder erneut ergänzt.</p></th><td><input type="text" id="abi_extra_widths" name="abspeed_img[extra_widths]" value="' . esc_attr( implode( ',', abspeed_extra_widths() ) ) . '" class="regular-text"></td></tr>'; // phpcs:ignore
 	echo $num( 'shrink_px', 'Ziel beim „Verkleinern“ der Originale (Pixel, längste Seite)', 'Gilt für die Knöpfe in der Tabelle unten.', 800, 6000, '1920' ); // phpcs:ignore
 	echo '</table>';
 	echo '<p>Die mit ⚗ markierten Schalter wirken im <strong>Testmodus</strong> (Reiter Einstellungen) nur für angemeldete Admins.</p>';
@@ -306,6 +315,33 @@ function abspeed_images_page() {
 	echo abspeed_img_btn( 'selftest', 'Auslieferung prüfen' ); // phpcs:ignore
 	echo abspeed_img_btn( 'dropall', 'Alle WebP-/AVIF-Dateien löschen', 0, 'Alle von 1AB Speed &amp; Care erzeugten WebP- und AVIF-Dateien löschen? Die Originale bleiben unberührt.' ); // phpcs:ignore
 	echo '</p>';
+
+	/* Zusatzbreiten */
+	echo '<h2>Zusatzbreiten der vorhandenen Bilder</h2>';
+	if ( ! abspeed_extra_on() ) {
+		echo '<p>Aus. Zum Starten oben „Zusatzbreiten“ einschalten.</p>';
+	} else {
+		$ss   = abspeed_sizes_state();
+		$tot2 = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='attachment' AND post_mime_type IN ('image/jpeg','image/png','image/webp')" );
+		$dn2  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='attachment' AND post_mime_type IN ('image/jpeg','image/png','image/webp') AND ID <= %d", (int) $ss['last'] ) );
+		$pc2  = $tot2 ? min( 100, (int) round( $dn2 * 100 / $tot2 ) ) : 100;
+		echo '<div style="max-width:620px;background:#e5e5e5;border-radius:4px;height:16px;overflow:hidden"><div style="width:' . (int) $pc2 . '%;background:#2271b1;height:16px"></div></div>';
+		echo '<p>' . (int) $dn2 . ' von ' . (int) $tot2 . ' Bildern geprüft (' . (int) $pc2 . ' %). Breiten: ' . esc_html( implode( ', ', abspeed_extra_widths() ) ) . ' px. ' . (int) $ss['files'] . ' neue Dateien bei ' . (int) $ss['imgs'] . ' Bildern.'
+			. ( $ss['errors'] ? ' ' . (int) $ss['errors'] . ' Fehler.' : '' )
+			. ( $ss['done'] ? ' <strong>Fertig.</strong>' : ' Läuft alle 5 Minuten weiter.' )
+			. ( $ss['msg'] ? ' ' . esc_html( $ss['msg'] ) : '' ) . '</p>';
+		echo '<p>' . abspeed_img_btn( 'sizes_batch', 'Jetzt eine Portion ergänzen' ) . abspeed_img_btn( 'sizes_rescan', 'Von vorn prüfen' ) . '</p>'; // phpcs:ignore
+		$small = is_array( $ss['small'] ) ? $ss['small'] : array();
+		if ( $small ) {
+			asort( $small );
+			echo '<h3>Originale unter ' . (int) ABSPEED_SMALL_ORIG . ' px Breite (' . count( $small ) . ' bisher gefunden)</h3><p class="description">Diese Bilder sind für große Bildschirme zu klein: Eine größere Fassung (z. B. bei der Bildquelle) in der Mediathek ersetzen. Die kleinsten zuerst, höchstens 25 hier.</p>';
+			echo '<table class="widefat striped" style="max-width:820px"><thead><tr><th>Datei</th><th>Breite</th></tr></thead><tbody>';
+			foreach ( array_slice( $small, 0, 25, true ) as $sid => $sw ) {
+				echo '<tr><td><a href="' . esc_url( get_edit_post_link( $sid ) ) . '">' . esc_html( basename( (string) get_attached_file( $sid ) ) ) . '</a></td><td>' . (int) $sw . ' px</td></tr>';
+			}
+			echo '</tbody></table>';
+		}
+	}
 
 	/* Bilder-Check */
 	echo '<h2>Bilder-Check</h2>';
