@@ -108,6 +108,63 @@ function tierhilfe_video_bildsatz_nachtragen( $inhalt ) {
 add_filter( 'the_content', 'tierhilfe_video_bildsatz_nachtragen', 21 );
 
 /**
+ * Mediathek-ID zu einer Upload-Adresse (auch Fassungen wie "-300x200" und "-scaled"). Ergebnis wird je Anfrage gemerkt.
+ *
+ * @param string $url Adresse einer Bilddatei in uploads.
+ * @return int 0, wenn keine passende Datei in der Mediathek.
+ */
+function tierhilfe_mediathek_id( $url ) {
+	static $merk = array();
+	if ( isset( $merk[ $url ] ) ) {
+		return $merk[ $url ];
+	}
+	$id   = (int) attachment_url_to_postid( $url );
+	$ohne = (string) preg_replace( '/-\d+x\d+(\.[a-z0-9]+)$/i', '$1', $url );
+	if ( ! $id && $ohne !== $url ) {
+		$id = (int) attachment_url_to_postid( $ohne );
+	}
+	if ( ! $id ) {
+		$id = (int) attachment_url_to_postid( (string) preg_replace( '/(\.[a-z0-9]+)$/i', '-scaled$1', $ohne ) );
+	}
+	$merk[ $url ] = $id;
+	return $id;
+}
+
+/**
+ * Bild-Tag mit der ganzen Leiter an vorhandenen Breiten aus der Mediathek versorgen (z. B. 300, 480 … 2560 px),
+ * damit Handy eine kleine, großer Bildschirm und Fernseher eine große Datei bekommen. Nur wenn es mindestens drei Fassungen gibt.
+ *
+ * @param string $tag   Das img-Tag.
+ * @param string $sizes Angezeigte Breite (sizes-Wert).
+ * @return string Neues Tag oder leer, wenn nichts zu verbessern ist.
+ */
+function tierhilfe_bild_leiter( $tag, $sizes ) {
+	if ( ! preg_match( '#\ssrc="([^"]+\.(?:webp|jpe?g|png))"#i', $tag, $q ) ) {
+		return '';
+	}
+	$ablage = wp_get_upload_dir();
+	$basis  = preg_replace( '#^https?:#', '', $ablage['baseurl'] ) . '/';
+	$rest   = preg_replace( '#^https?:#', '', $q[1] );
+	if ( '/' === substr( $rest, 0, 1 ) && '//' !== substr( $rest, 0, 2 ) ) {
+		$basis = (string) wp_parse_url( $ablage['baseurl'], PHP_URL_PATH ) . '/';
+	}
+	if ( 0 !== strpos( $rest, $basis ) || false !== strpos( $rest, '..' ) ) {
+		return '';
+	}
+	$id = tierhilfe_mediathek_id( $q[1] );
+	if ( ! $id ) {
+		return '';
+	}
+	$satz = wp_get_attachment_image_srcset( $id, 'full' );
+	if ( ! $satz || substr_count( $satz, ' ' ) < 5 || substr_count( $satz, ',' ) < 2 ) {
+		return '';
+	}
+	$tag = preg_replace( '#\ssrcset="[^"]*"#', '', $tag, 1 );
+	$tag = preg_replace( '#\ssizes="[^"]*"#', '', $tag, 1 );
+	return (string) preg_replace( '#^<img\b#', '<img srcset="' . esc_attr( $satz ) . '" sizes="' . esc_attr( $sizes ) . '"', $tag, 1 );
+}
+
+/**
  * Kachelbilder: zusätzlich zur 768 px breiten Datei eine Fassung mit 600 px (nur wenn sie mindestens 15 % kleiner ist) und, wenn vorhanden,
  * die 300 px breite anbieten. Bildschirme mit hoher Auflösung laden weiter 768 px.
  *
@@ -116,6 +173,10 @@ add_filter( 'the_content', 'tierhilfe_video_bildsatz_nachtragen', 21 );
  * @return string
  */
 function tierhilfe_kachel_bildsatz( $tag, $breite ) {
+	$leiter = tierhilfe_bild_leiter( $tag, '(max-width: 700px) 92vw, ' . $breite );
+	if ( '' !== $leiter ) {
+		return $leiter;
+	}
 	if ( false !== strpos( $tag, ' 600w' ) || ! preg_match( '#\ssrc="([^"]+?)(-768x(\d+))?\.(webp|jpe?g)"#i', $tag, $q ) ) {
 		return $tag;
 	}

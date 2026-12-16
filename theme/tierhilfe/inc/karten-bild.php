@@ -16,6 +16,12 @@ defined( 'ABSPATH' ) || exit;
  */
 function tierhilfe_karten_bild( $m ) {
 	$tag = $m[0];
+	if ( function_exists( 'tierhilfe_bild_leiter' ) && false === stripos( $tag, ' srcset=' ) ) {
+		$leiter = tierhilfe_bild_leiter( $tag, '(max-width: 700px) 92vw, 360px' );
+		if ( '' !== $leiter ) {
+			return $leiter;
+		}
+	}
 	if ( false !== stripos( $tag, ' srcset=' ) || ! preg_match( '~\ssrc="([^"]+)-300x\d+\.(webp|jpe?g|png)"~i', $tag, $q ) ) {
 		return $tag;
 	}

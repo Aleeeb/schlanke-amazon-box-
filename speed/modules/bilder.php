@@ -80,17 +80,20 @@ function abspeed_targets() {
 	return $t;
 }
 function abspeed_img_keys() {
-	return array( 'webp', 'webp_old', 'avif', 'picture', 'png_webp', 'srcset_old', 'max_px', 'img_q', 'avif_q', 'shrink_px' );
+	return array( 'webp', 'webp_old', 'avif', 'picture', 'png_webp', 'srcset_old', 'extra_sizes', 'extra_widths', 'max_px', 'img_q', 'avif_q', 'shrink_px' );
 }
 /** Bild-Einstellungen aus $in (oder, wenn nicht enthalten, aus $old) säubern. */
 function abspeed_img_sanitize( $in, $old ) {
 	$d   = abspeed_defaults();
 	$out = array();
-	foreach ( array( 'webp', 'webp_old', 'avif', 'picture', 'png_webp', 'srcset_old' ) as $k ) {
+	foreach ( array( 'webp', 'webp_old', 'avif', 'picture', 'png_webp', 'srcset_old', 'extra_sizes' ) as $k ) {
 		if ( is_array( $in ) && array_key_exists( $k, $in ) ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
 		elseif ( is_array( $old ) && array_key_exists( $k, $old ) ) { $out[ $k ] = $old[ $k ]; }
 		else { $out[ $k ] = $d[ $k ]; }
 	}
+	if ( is_array( $in ) && array_key_exists( 'extra_widths', $in ) ) { $out['extra_widths'] = function_exists( 'abspeed_widths_clean' ) ? abspeed_widths_clean( $in['extra_widths'] ) : sanitize_text_field( $in['extra_widths'] ); }
+	elseif ( is_array( $old ) && array_key_exists( 'extra_widths', $old ) ) { $out['extra_widths'] = $old['extra_widths']; }
+	else { $out['extra_widths'] = $d['extra_widths']; }
 	$num = array( 'max_px' => array( 0, 800, 8000 ), 'img_q' => array( 82, 40, 100 ), 'avif_q' => array( 55, 20, 90 ), 'shrink_px' => array( 1920, 800, 6000 ) );
 	foreach ( $num as $k => $r ) {
 		if ( is_array( $in ) && array_key_exists( $k, $in ) ) {
