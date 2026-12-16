@@ -292,3 +292,23 @@ function tierhilfe_alle_bausteine() {
 		$dateien ? $dateien : array()
 	);
 }
+
+
+/**
+ * Weiterlesen-Kasten: nur volle Zeilen zeigen (3, 2 oder 1 Spalte je nach Breite). Überzählige Karten der letzten Zeile
+ * bekommen data-vz (CSS blendet sie aus). Zählt nur sichtbare Karten, auch wenn das Plugin Karten per hidden/data-zx ausblendet.
+ */
+function tierhilfe_weiterlesen_volle_zeilen() {
+	$an = tierhilfe_bausteine();
+	if ( empty( $an['weiterlesen'] ) ) {
+		return;
+	}
+	?>
+<script>
+(function(){function f(b){var u=b.querySelector("ul");if(!u)return;var c=getComputedStyle(u).gridTemplateColumns.split(" ").length||1,l=[].slice.call(u.children).filter(function(e){e.removeAttribute("data-vz");return !e.hidden&&!e.hasAttribute("data-zx")}),r=c>1?l.length%c:0;if(r&&l.length>c)for(var i=l.length-r;i<l.length;i++)l[i].setAttribute("data-vz","1")}
+function s(){[].forEach.call(document.querySelectorAll("aside.ab1wl"),function(b){var t;function g(){clearTimeout(t);t=setTimeout(function(){f(b)},30)}f(b);if(window.ResizeObserver)new ResizeObserver(g).observe(b);if(window.MutationObserver)new MutationObserver(g).observe(b,{subtree:true,attributes:true,attributeFilter:["hidden","data-zx"]})})}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",s);else s()})();
+</script>
+	<?php
+}
+add_action( 'wp_footer', 'tierhilfe_weiterlesen_volle_zeilen', 60 );

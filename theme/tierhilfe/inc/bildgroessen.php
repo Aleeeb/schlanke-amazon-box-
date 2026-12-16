@@ -11,6 +11,33 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * Ehrliche sizes-Angabe für Bilder, die die Textspalte ganz füllen (Rechnung: Seitenrahmen 1200 px, Rand 18 px, Seitenleiste 320 px, Abstand 48 px).
+ * Ab 1200 px Fensterbreite ist die Spalte 796 px breit, zwischen 960 und 1200 px schrumpft sie mit dem Fenster, darunter füllt sie es.
+ *
+ * @return string
+ */
+function tierhilfe_spalten_sizes() {
+	return '(min-width: 1200px) 796px, (min-width: 960px) calc(100vw - 404px), 100vw';
+}
+
+/**
+ * Größere Bilddateien zulassen: Der Browser darf bis 3840 px breite Fassungen wählen (Standard von WordPress: 2048 px),
+ * und neue Uploads werden erst ab 3840 px verkleinert (Standard: 2560 px).
+ */
+add_filter(
+	'max_srcset_image_width',
+	function () {
+		return 3840;
+	}
+);
+add_filter(
+	'big_image_size_threshold',
+	function () {
+		return 3840;
+	}
+);
+
+/**
  * sizes-Angaben im Beitragstext anpassen: Hochkantbilder stehen am Desktop 300 px breit, sonst füllt ein Bild
  * höchstens die Textspalte (Standard rund 620 px).
  *
@@ -36,7 +63,8 @@ function tierhilfe_bild_groessen( $inhalt ) {
 					if ( $hoch ) {
 						return 'sizes="' . $s[1] . '(min-width: 700px) 300px, 100vw"';
 					}
-					return $breite > 640 ? 'sizes="' . $s[1] . '(max-width: 680px) 100vw, 640px"' : $s[0];
+					// Bis 796 px Dateibreite stimmt die Angabe von WordPress (Bild kleiner als die Spalte), darüber füllt es die Spalte.
+					return $breite > 796 ? 'sizes="' . $s[1] . tierhilfe_spalten_sizes() . '"' : $s[0];
 				},
 				$t[0]
 			);
@@ -84,7 +112,7 @@ function tierhilfe_video_bildsatz( $url ) {
 			return '';
 		}
 	}
-	return ' srcset="' . esc_url( $basis . $name . '.768.jpg' ) . ' 768w, ' . esc_url( $url ) . ' ' . (int) $masse[0] . 'w" sizes="(max-width: 680px) 100vw, 640px"';
+	return ' srcset="' . esc_url( $basis . $name . '.768.jpg' ) . ' 768w, ' . esc_url( $url ) . ' ' . (int) $masse[0] . 'w" sizes="' . tierhilfe_spalten_sizes() . '"';
 }
 
 /**

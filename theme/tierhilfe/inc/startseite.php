@@ -61,7 +61,7 @@ function tierhilfe_bilder_quer( $inhalt ) {
 		}
 		$bilder->add_class( 'th-quer' );
 		if ( $bilder->get_attribute( 'srcset' ) ) {
-			$bilder->set_attribute( 'sizes', '(max-width: 760px) 100vw, 720px' );
+			$bilder->set_attribute( 'sizes', tierhilfe_spalten_sizes() );
 		}
 	}
 	return $bilder->get_updated_html();
