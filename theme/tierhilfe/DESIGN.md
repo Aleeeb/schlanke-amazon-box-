@@ -161,7 +161,8 @@ Automatisch nimmt maulwurfhilfe.de Variante 1; jede Variante ist im Customizer m
 | `th_toc_zu` | zahl 0–40 | 10 | layout | Verzeichnis ab so vielen Einträgen zunächst zugeklappt (0 = immer offen); lange Listen scrollen innen |
 | `th_toc_ebenen` | 2, 3, 4 | 3 | layout | Tiefste Überschriftenebene (h2, h2–h3, h2–h4) |
 | `th_titel_unter_bild` | janein | an | layout | Titelbild über dem Titel (aus: Titel zuerst, dann das Bild) |
-| `th_leiste_wachsen` | janein | aus | layout | Seitenleiste wächst bei langen Artikeln mit (inc/leiste-wachsen.php, js/th-leiste.js), höchstens 5 Produktplätze |
+| `th_leiste_wachsen` | janein | an | layout | Seitenleiste wächst bei langen Artikeln mit (inc/leiste-wachsen.php, js/th-leiste.js), höchstens 5 Produktplätze; ganz unten angeheftete Reserve (Beliebte Artikel, kurzes Inhaltsverzeichnis, optional Bild), nie höher als der Bildschirm, am Handy/unter dem Text aus |
+| `th_leiste_bild` | bild | leer | layout | Bild in der angehefteten Reserve (optional) |
 | `th_autorenbox` | janein | an | layout | Autorenbox unter Beiträgen (nur mit Profiltext des Autors; ersetzt StarBox, bei laufender StarBox still) |
 | `th_autorenbox_foto` | bild | leer | layout | Foto der Autorenbox (Mediathek-ID); leer = Anfangsbuchstabe. Nie von Gravatar geladen |
 | `th_toc_titel` | text | leer | layout | Titel des Verzeichnisses (leer = „Contents“ übersetzt) |

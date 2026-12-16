@@ -808,9 +808,15 @@ function tierhilfe_optionen() {
 		),
 		'leiste_wachsen'    => array(
 			'typ'      => 'janein',
-			'standard' => false,
+			'standard' => true,
 			'bereich'  => 'layout',
-			'label'    => __( 'Sidebar grows with long articles (more recommendations, at most 5 products)', 'tierhilfe' ),
+			'label'    => __( 'Sidebar grows with long articles (more recommendations, at most 5 products, pinned reserve at the bottom)', 'tierhilfe' ),
+		),
+		'leiste_bild'       => array(
+			'typ'      => 'bild',
+			'standard' => 0,
+			'bereich'  => 'layout',
+			'label'    => __( 'Picture in the pinned reserve of the sidebar (optional)', 'tierhilfe' ),
 		),
 		'toc_aktiv'         => array(
 			'typ'      => 'janein',
