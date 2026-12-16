@@ -1,0 +1,110 @@
+/*! Tierhilfe – Daumen hoch und Sortierung der Fotogalerien (Skript). Werte kommen als window.thGal aus inc/galerie-stimmen.php. */
+(function () {
+	var g = window.thGal;
+	var gross = [].slice.call(document.querySelectorAll('.abg-gross'));
+	if (!g || !gross.length) return;
+	var T = g.t || [];
+	var admin = !!g.a;
+	var gemerkt = {};
+	try { gemerkt = JSON.parse(localStorage.getItem('thGal') || '{}') || {}; } catch (e) { gemerkt = {}; }
+
+	function schluessel(p) {
+		var i = p.querySelector('img');
+		var m = i && /([^\/]+)\.[a-z0-9]+(\?.*)?$/i.exec(i.getAttribute('src') || '');
+		return m ? m[1] : '';
+	}
+	var posten = [];
+	gross.forEach(function (p) {
+		var k = schluessel(p);
+		var t = document.querySelector('.abg-klein [popovertarget="' + p.id + '"].abg-k');
+		if (k && t) posten.push({ k: k, p: p, f: t.closest('figure'), nav: p.querySelector('.abg-nav'), n: +(g.n && g.n[k]) || 0 });
+	});
+	if (!posten.length) return;
+	var original = posten.slice();
+	var liste = {};
+	posten.forEach(function (x) { liste[x.k] = x; });
+
+	function ordnen() {
+		var vorn = (g.o || []).map(function (k) { return liste[k]; }).filter(Boolean);
+		var rest = original.filter(function (x) { return vorn.indexOf(x) < 0; });
+		var mit = rest.filter(function (x) { return x.n > 0; });
+		var ohne = rest.filter(function (x) { return x.n < 1; });
+		mit.sort(function (a, b) { return b.n - a.n || original.indexOf(a) - original.indexOf(b); });
+		var alle = vorn.concat(mit, ohne);
+		var sichtbar = alle.filter(function (x) { return admin || (g.w || []).indexOf(x.k) < 0; });
+		alle.forEach(function (x) {
+			var aus = (g.w || []).indexOf(x.k) >= 0;
+			x.f.classList.toggle('th-gal-aus', admin && aus);
+			if (!admin && aus) { x.f.remove(); x.p.remove(); }
+		});
+		var halter = sichtbar[0] && sichtbar[0].f.parentNode;
+		sichtbar.forEach(function (x, i) {
+			if (halter) halter.appendChild(x.f);
+			var z = sichtbar.length;
+			var vor = sichtbar[(i + z - 1) % z], nach = sichtbar[(i + 1) % z];
+			var b = x.nav.querySelectorAll('button');
+			b[0].setAttribute('popovertarget', vor.p.id);
+			b[1].setAttribute('popovertarget', x.p.id);
+			b[2].setAttribute('popovertarget', nach.p.id);
+			x.f.querySelector('.abg-k').setAttribute('aria-label', 'Foto ' + (i + 1) + ' vergrößern');
+			var c = x.p.querySelector('figcaption');
+			if (c && c.firstChild && c.firstChild.nodeType === 3) {
+				c.firstChild.nodeValue = c.firstChild.nodeValue.replace(/Foto \d+ von \d+/, 'Foto ' + (i + 1) + ' von ' + z);
+			}
+		});
+	}
+
+	function senden(weg, daten) {
+		var kopf = { 'Content-Type': 'application/json' };
+		if (admin) kopf['X-WP-Nonce'] = g.a;
+		return fetch(g.u + weg, { method: 'POST', headers: kopf, body: JSON.stringify(daten), credentials: admin ? 'same-origin' : 'omit' });
+	}
+	function knopf(x, text, tun) {
+		var b = document.createElement('button');
+		b.type = 'button';
+		b.textContent = text;
+		b.addEventListener('click', tun);
+		x.nav.appendChild(b);
+		return b;
+	}
+	function setze(x, daumen, n) {
+		daumen.textContent = '👍' + (n > 0 ? ' ' + n : '');
+		daumen.setAttribute('aria-label', T[0]);
+		var da = !!gemerkt[g.p + ':' + x.k];
+		daumen.setAttribute('aria-pressed', da ? 'true' : 'false');
+		daumen.disabled = da;
+	}
+	posten.forEach(function (x) {
+		var d = knopf(x, '', function () {
+			if (gemerkt[g.p + ':' + x.k]) return;
+			gemerkt[g.p + ':' + x.k] = 1;
+			try { localStorage.setItem('thGal', JSON.stringify(gemerkt)); } catch (e) {}
+			x.n += 1;
+			setze(x, d, x.n);
+			senden('daumen', { p: g.p, k: x.k }).catch(function () {});
+		});
+		setze(x, d, x.n);
+		if (!admin) return;
+		var vorn = knopf(x, T[1], function () { sortiere(x, 'vorn', vorn, T[1]); });
+		var aus = knopf(x, (g.w || []).indexOf(x.k) >= 0 ? T[3] : T[2], function () {
+			var ist = (g.w || []).indexOf(x.k) >= 0;
+			sortiere(x, ist ? 'normal' : 'aus', aus, ist ? T[2] : T[3]);
+		});
+	});
+	function sortiere(x, was, b, danach) {
+		senden('sortierung', { p: g.p, k: x.k, a: was }).then(function (r) {
+			if (!r.ok) throw 0;
+			g.o = (g.o || []).filter(function (k) { return k !== x.k; });
+			g.w = (g.w || []).filter(function (k) { return k !== x.k; });
+			if (was === 'vorn') g.o.unshift(x.k);
+			if (was === 'aus') g.w.push(x.k);
+			b.textContent = T[4];
+			ordnen();
+			setTimeout(function () { b.textContent = danach; }, 1200);
+		}).catch(function () { b.textContent = '!'; });
+	}
+	ordnen();
+	var css = document.createElement('style');
+	css.textContent = '.abg-nav button[aria-pressed=true]{opacity:.75}.abg .th-gal-aus{opacity:.3}';
+	document.head.appendChild(css);
+})();
