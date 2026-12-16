@@ -2255,7 +2255,7 @@ ok($h4m === 1 && strpos($h4b, 'wp:heading') === false && strpos($h4b, '<!-- wp:p
 $GLOBALS['admin'] = false;
 ok(SAB::klickrate_kreis('B0TABLE001') === '', 'Klickrate: Besucher bekommen keinen Kreis');
 // 0.92.47: Kreis-CSS auch ohne Karte auf der Seite
-ok(strpos(SAB::KR_CSS, "border-radius:999px") !== false && strpos(SAB::KR_CSS, "position:absolute") !== false, "Kreis: eigenes CSS fuer alte Bausteine vorhanden");
+ok(strpos(SAB::KR_CSS, "border-radius:999px") !== false && strpos(SAB::KR_CSS, "position:static") !== false, "Kreis: eigenes CSS fuer alte Bausteine vorhanden");
 ok(SAB::karte_punkt('<p style="text-align: center;">[amz_karten][amz_karte asin="B08562GF55" stil="einzel"][/amz_karten].</p><hr />') === '<p style="text-align: center;">[amz_karten][amz_karte asin="B08562GF55" stil="einzel"][/amz_karten]</p><hr />', 'Karte: Rest-Satzpunkt hinter Einzelkarte wird nicht ausgegeben');
 ok(SAB::karte_punkt('[amz_karten][amz_karte asin="B08562GF55"][/amz_karten]. Weiter') === '[amz_karten][amz_karte asin="B08562GF55"][/amz_karten]. Weiter', 'Karte: andere Karten bleiben unberührt');
 $kd1 = SAB::karten_doppelt_in('<h3>Zaun Pro</h3>[amz_karten][amz_karte asin="B0DOPPEL01" stil="einzel"][/amz_karten]<p>[amz_link asin="B0DOPPEL01"]Zum Zaun[/amz_link]</p>', 5, 'T');
