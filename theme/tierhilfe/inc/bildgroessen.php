@@ -256,3 +256,29 @@ function tierhilfe_kachel_ohne_auto( $inhalt ) {
 	);
 }
 add_filter( 'the_content', 'tierhilfe_kachel_ohne_auto', 9999 );
+
+/**
+ * Footer-Widget "rhf-karten": Vorschaubilder stehen von Hand als 300-px-Datei im Widget und sind am Bildschirm mit hoher
+ * Auflösung zu klein. Hier die 768-px-Fassung als zweite Datei anbieten (nur wenn sie existiert), Lazy Load bleibt.
+ *
+ * @param string $inhalt HTML des Custom-HTML-Widgets.
+ * @return string
+ */
+function tierhilfe_footer_karten_bildsatz( $inhalt ) {
+	if ( false === strpos( $inhalt, 'rhf-karten' ) ) {
+		return $inhalt;
+	}
+	$up = wp_upload_dir( null, false );
+	return (string) preg_replace_callback(
+		'#<img\b(?![^>]*\ssrcset=)([^>]*?)\ssrc="((?:https?:)?[^"]*?/uploads/([^"]+?)-300x169\.webp)"([^>]*)>#i',
+		function ( $t ) use ( $up ) {
+			if ( false !== strpos( $t[3], '..' ) || ! is_file( trailingslashit( $up['basedir'] ) . $t[3] . '-768x432.webp' ) ) {
+				return $t[0];
+			}
+			$gross = preg_replace( '#-300x169\.webp$#', '-768x432.webp', $t[2] );
+			return '<img' . $t[1] . ' src="' . $t[2] . '" srcset="' . esc_url( $t[2] ) . ' 300w, ' . esc_url( $gross ) . ' 768w" sizes="(max-width: 700px) 92vw, 190px"' . $t[4] . '>';
+		},
+		$inhalt
+	);
+}
+add_filter( 'widget_custom_html_content', 'tierhilfe_footer_karten_bildsatz', 20 );
