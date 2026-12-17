@@ -235,3 +235,24 @@ function tierhilfe_kacheln( $inhalt ) {
 	return implode( '', $teile );
 }
 add_filter( 'the_content', 'tierhilfe_kacheln', 26 );
+
+/**
+ * WordPress setzt "auto, " später wieder vor die sizes-Angabe (Lazy Load). Bei Kachelbildern misst der Browser dann nur die
+ * Kachel ohne Zoom und wählt zu kleine Dateien. Darum bei Kachelbildern "auto, " zum Schluss entfernen.
+ *
+ * @param string $inhalt Fertiger Beitragstext.
+ * @return string
+ */
+function tierhilfe_kachel_ohne_auto( $inhalt ) {
+	if ( is_admin() || false === strpos( $inhalt, 'sizes="auto, ' ) ) {
+		return $inhalt;
+	}
+	return (string) preg_replace_callback(
+		'#<figure class="rh-karte__bild[^"]*"[^>]*>.*?</figure>|<img\b[^>]*\bab-karte__bild\b[^>]*>#s',
+		function ( $t ) {
+			return str_replace( 'sizes="auto, ', 'sizes="', $t[0] );
+		},
+		$inhalt
+	);
+}
+add_filter( 'the_content', 'tierhilfe_kachel_ohne_auto', 9999 );
