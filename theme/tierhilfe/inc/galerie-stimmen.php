@@ -197,3 +197,39 @@ function tierhilfe_gal_js() {
 	wp_print_inline_script_tag( 'window.thGal=' . wp_json_encode( $werte ) . ';' . $js, array( 'id' => 'th-galerie' ) );
 }
 add_action( 'wp_footer', 'tierhilfe_gal_js', 31 );
+
+/**
+ * Hat diese Seite oben eine Fotoreihe (div.abg-top)? Sie wird zur Wischreihe: ein Foto ganz, vom nächsten ein Stück.
+ */
+function tierhilfe_wischen_noetig() {
+	static $noetig = null;
+	if ( null === $noetig ) {
+		$beitrag = is_singular() ? get_post() : null;
+		$noetig  = $beitrag && ( false !== strpos( $beitrag->post_content, 'abg-top' ) || false !== strpos( $beitrag->post_content, 'abg-c"' ) ) && apply_filters( 'tierhilfe_foto_wischen', true );
+	}
+	return $noetig;
+}
+
+/**
+ * Gestaltung der Wischreihe in den Kopf, damit sie von Anfang an richtig steht (überstimmt die Gitter-Angabe in der Seite).
+ */
+function tierhilfe_wischen_css() {
+	if ( ! tierhilfe_wischen_noetig() ) {
+		return;
+	}
+	echo '<style id="th-wischen">.abg .abg-top{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;overscroll-behavior-x:contain;margin:1em 0 1.6em;padding-bottom:6px}.abg .abg-top>.abg-i{flex:0 0 84%;scroll-snap-align:start}@media(min-width:700px){.abg .abg-top>.abg-i{flex-basis:62%}}.th-wi{position:relative}.th-wi__p{position:absolute;top:calc(50% - 20px);width:40px;height:40px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:26px;line-height:1;cursor:pointer;z-index:2}.th-wi__z{left:8px}.th-wi__v{right:8px}@media(hover:none){.th-wi__p{display:none}}.abg .abg-c{right:8px;bottom:8px;width:22px;height:22px;max-width:22px;padding:0;font-size:0;line-height:22px;text-align:center;background:rgba(0,0,0,.4);border-radius:11px}.abg .abg-c::before{content:"\\00a9";font-size:12px}@media(hover:hover){.abg .abg-i:hover .abg-c{width:auto;max-width:92%;height:auto;padding:2px 8px;font-size:11px;line-height:1.35;background:rgba(0,0,0,.62)}.abg .abg-i:hover .abg-c::before{content:none}}</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput
+}
+add_action( 'wp_head', 'tierhilfe_wischen_css', 30 );
+
+/**
+ * Pfeile für Maus und Tastatur; am Handy wischt man.
+ */
+function tierhilfe_wischen_js() {
+	if ( ! tierhilfe_wischen_noetig() ) {
+		return;
+	}
+	$texte = wp_json_encode( array( __( 'Previous photo', 'tierhilfe' ), __( 'Next photo', 'tierhilfe' ) ) );
+	$js    = '(function(T){document.querySelectorAll(".abg .abg-top").forEach(function(t){if(t.children.length<2)return;var w=document.createElement("div");w.className="th-wi";t.parentNode.insertBefore(w,t);w.appendChild(t);function b(c,l,d){var e=document.createElement("button");e.type="button";e.className="th-wi__p th-wi__"+c;e.setAttribute("aria-label",l);e.textContent=d>0?"\u203a":"\u2039";e.onclick=function(){t.scrollBy({left:d*t.clientWidth*.8,behavior:"smooth"})};w.appendChild(e);return e}var z=b("z",T[0],-1),v=b("v",T[1],1);function up(){z.hidden=t.scrollLeft<4;v.hidden=t.scrollLeft+t.clientWidth>=t.scrollWidth-4}t.addEventListener("scroll",up,{passive:true});up()})})(' . $texte . ');';
+	wp_print_inline_script_tag( $js, array( 'id' => 'th-wischen' ) );
+}
+add_action( 'wp_footer', 'tierhilfe_wischen_js', 31 );
