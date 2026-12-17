@@ -181,6 +181,25 @@ function tierhilfe_kachel_bildsatz( $tag, $breite ) {
 }
 
 /**
+ * Ehrliche sizes-Angabe für Kachelbilder: Das Bild wird in der Kachel um rund 14 % vergrößert dargestellt (Zoom),
+ * und "auto" misst nur die Kachel ohne Zoom. Darum feste Breite etwas über der Kachelbreite, damit auch ein Bildschirm
+ * mit Faktor 1 (großer Monitor) die 600er Datei bekommt und nicht die 300er.
+ *
+ * @param string $tag    Das img-Tag.
+ * @param string $breite Kachelbreite am großen Bildschirm, z. B. "300px".
+ * @return string
+ */
+function tierhilfe_kachel_sizes( $tag, $breite ) {
+	$neu = array(
+		'300px' => '380px',
+		'440px' => '560px',
+		'360px' => '440px',
+	);
+	$b   = isset( $neu[ $breite ] ) ? $neu[ $breite ] : $breite;
+	return (string) preg_replace( '#\ssizes="[^"]*"#', ' sizes="(max-width: 700px) 92vw, ' . $b . '"', $tag, 1 );
+}
+
+/**
  * Kachelbilder im Text (rh-karte und ab-karte).
  *
  * @param string $inhalt Fertiger Beitragstext.
@@ -201,14 +220,14 @@ function tierhilfe_kacheln( $inhalt ) {
 		$teile[ $i ] = preg_replace_callback(
 			'#(<figure class="rh-karte__bild[^"]*"[^>]*>\s*(?:<a\b[^>]*>\s*)?)(<img\b[^>]*>)#',
 			function ( $t ) use ( $breite ) {
-				return $t[1] . tierhilfe_kachel_bildsatz( $t[2], $breite );
+				return $t[1] . tierhilfe_kachel_sizes( tierhilfe_kachel_bildsatz( $t[2], $breite ), $breite );
 			},
 			$teil
 		);
 		$teile[ $i ] = preg_replace_callback(
 			'#<img\b[^>]*\bab-karte__bild\b[^>]*>#',
 			function ( $t ) {
-				return tierhilfe_kachel_bildsatz( $t[0], '360px' );
+				return tierhilfe_kachel_sizes( tierhilfe_kachel_bildsatz( $t[0], '360px' ), '360px' );
 			},
 			$teile[ $i ]
 		);
