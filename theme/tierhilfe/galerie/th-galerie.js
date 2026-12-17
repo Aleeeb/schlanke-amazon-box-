@@ -20,6 +20,22 @@
 		var b = o.querySelectorAll('.abg-nav button');
 		if (b.length > 2) b[dx < 0 ? 2 : 0].click();
 	}, { passive: true });
+	/* Beim Öffnen eines großen Fotos die nächsten zwei und das vorige schon laden, damit das Weiterschalten nicht wartet. */
+	function vorladen(id) {
+		var p = id && document.getElementById(id), i = p && p.querySelector('img');
+		if (i) i.loading = 'eager';
+		return p;
+	}
+	document.addEventListener('toggle', function (e) {
+		var o = e.target;
+		if (!o.classList || !o.classList.contains('abg-gross') || e.newState !== 'open') return;
+		var b = o.querySelectorAll('.abg-nav button');
+		if (b.length < 3) return;
+		var n = vorladen(b[2].getAttribute('popovertarget'));
+		var n2 = n && n.querySelectorAll('.abg-nav button')[2];
+		if (n2) vorladen(n2.getAttribute('popovertarget'));
+		vorladen(b[0].getAttribute('popovertarget'));
+	}, true);
 	var T = g.t || [];
 	var admin = !!g.a;
 	var gemerkt = {};
