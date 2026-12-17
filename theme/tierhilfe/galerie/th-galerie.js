@@ -49,30 +49,39 @@
 	var posten = [];
 	gross.forEach(function (p) {
 		var k = schluessel(p);
-		var t = document.querySelector('.abg-klein [popovertarget="' + p.id + '"].abg-k');
-		if (k && t) posten.push({ k: k, p: p, f: t.closest('figure'), nav: p.querySelector('.abg-nav'), n: +(g.n && g.n[k]) || 0 });
+		var t = document.querySelector('.abg-top [popovertarget="' + p.id + '"].abg-k, .abg-klein [popovertarget="' + p.id + '"].abg-k');
+		if (k && t) posten.push({ k: k, p: p, f: t.closest('figure'), c: t.closest('.abg-top, .abg-klein'), nav: p.querySelector('.abg-nav'), n: +(g.n && g.n[k]) || 0 });
 	});
 	if (!posten.length) return;
 	var original = posten.slice();
 	var liste = {};
-	posten.forEach(function (x) { liste[x.k] = x; });
+	var gruppen = [];
+	posten.forEach(function (x) {
+		liste[x.k] = x;
+		if (gruppen.indexOf(x.c) < 0) gruppen.push(x.c);
+	});
 
+	/* Jede Reihe (oben, Galerie) ordnet sich für sich; die Pfeile im großen Foto laufen durch alle sichtbaren Fotos. */
 	function ordnen() {
-		var vorn = (g.o || []).map(function (k) { return liste[k]; }).filter(Boolean);
-		var rest = original.filter(function (x) { return vorn.indexOf(x) < 0; });
-		var mit = rest.filter(function (x) { return x.n > 0; });
-		var ohne = rest.filter(function (x) { return x.n < 1; });
-		mit.sort(function (a, b) { return b.n - a.n || original.indexOf(a) - original.indexOf(b); });
-		var alle = vorn.concat(mit, ohne);
-		var sichtbar = alle.filter(function (x) { return admin || (g.w || []).indexOf(x.k) < 0; });
-		alle.forEach(function (x) {
-			var aus = (g.w || []).indexOf(x.k) >= 0;
-			x.f.classList.toggle('th-gal-aus', admin && aus);
-			if (!admin && aus) { x.f.remove(); x.p.remove(); }
+		var sichtbar = [];
+		gruppen.forEach(function (c) {
+			var teil = original.filter(function (x) { return x.c === c; });
+			var vorn = (g.o || []).map(function (k) { return liste[k]; }).filter(function (x) { return x && x.c === c; });
+			var rest = teil.filter(function (x) { return vorn.indexOf(x) < 0; });
+			var mit = rest.filter(function (x) { return x.n > 0; });
+			var ohne = rest.filter(function (x) { return x.n < 1; });
+			mit.sort(function (a, b) { return b.n - a.n || original.indexOf(a) - original.indexOf(b); });
+			var alle = vorn.concat(mit, ohne);
+			var sicht = alle.filter(function (x) { return admin || (g.w || []).indexOf(x.k) < 0; });
+			alle.forEach(function (x) {
+				var aus = (g.w || []).indexOf(x.k) >= 0;
+				x.f.classList.toggle('th-gal-aus', admin && aus);
+				if (!admin && aus) { x.f.remove(); x.p.remove(); }
+			});
+			sicht.forEach(function (x) { c.appendChild(x.f); });
+			sichtbar = sichtbar.concat(sicht);
 		});
-		var halter = sichtbar[0] && sichtbar[0].f.parentNode;
 		sichtbar.forEach(function (x, i) {
-			if (halter) halter.appendChild(x.f);
 			var z = sichtbar.length;
 			var vor = sichtbar[(i + z - 1) % z], nach = sichtbar[(i + 1) % z];
 			var b = x.nav.querySelectorAll('button');
