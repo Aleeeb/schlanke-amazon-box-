@@ -58,11 +58,50 @@
 	var gruppen = [];
 	posten.forEach(function (x) {
 		liste[x.k] = x;
+		x.c0 = x.c;
 		if (gruppen.indexOf(x.c) < 0) gruppen.push(x.c);
 	});
 
 	/* Jede Reihe (oben, Galerie) ordnet sich für sich; die Pfeile im großen Foto laufen durch alle sichtbaren Fotos. */
+	/* Foto aus der Galerie auf Reihengröße bringen (größere Datei, Quellenangabe), wenn es nach oben aufsteigt. */
+	function hochstufen(x) {
+		if (x.hoch) return;
+		x.hoch = true;
+		var i = x.f.querySelector('img'), pi = x.p.querySelector('img');
+		var c = (pi.getAttribute('srcset') || '').split(',').map(function (t) { return t.trim().split(/\s+/); }).filter(function (t) { return parseInt(t[1], 10) >= 700; })[0];
+		i.removeAttribute('srcset');
+		i.removeAttribute('sizes');
+		i.src = c ? c[0] : pi.getAttribute('src');
+		var m = /Foto: ([^\u00b7]+?)\s*\u00b7/.exec(x.p.textContent);
+		if (m && !x.f.querySelector('.abg-c')) {
+			var a = document.createElement('span');
+			a.className = 'abg-c';
+			a.textContent = 'Foto: ' + m[1];
+			x.f.appendChild(a);
+		}
+	}
+	/* Fotos aus der Galerie mit mindestens 3 Daumen steigen nach oben auf, wenn sie mehr haben als das schwächste Foto oben (von Dir nach vorn gestellte bleiben). */
+	function aufsteiger() {
+		original.forEach(function (x) { x.c = x.c0; });
+		var oben = gruppen.filter(function (c) { return c.classList.contains('abg-top'); })[0];
+		var unten = gruppen.filter(function (c) { return c.classList.contains('abg-klein'); })[0];
+		if (!oben || !unten) return;
+		var weg = g.w || [], fest = g.o || [];
+		var schwach = original.filter(function (x) { return x.c0 === oben && fest.indexOf(x.k) < 0 && weg.indexOf(x.k) < 0; });
+		schwach.sort(function (a, b) { return a.n - b.n || original.indexOf(b) - original.indexOf(a); });
+		var stark = original.filter(function (x) { return x.c0 === unten && x.n >= 3 && weg.indexOf(x.k) < 0 && fest.indexOf(x.k) < 0; });
+		stark.sort(function (a, b) { return b.n - a.n || original.indexOf(a) - original.indexOf(b); });
+		stark.forEach(function (x) {
+			var w = schwach[0];
+			if (!w || x.n <= w.n) return;
+			schwach.shift();
+			x.c = oben;
+			w.c = unten;
+			hochstufen(x);
+		});
+	}
 	function ordnen() {
+		aufsteiger();
 		var sichtbar = [];
 		gruppen.forEach(function (c) {
 			var teil = original.filter(function (x) { return x.c === c; });
