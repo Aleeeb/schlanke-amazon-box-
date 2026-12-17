@@ -3,6 +3,23 @@
 	var g = window.thGal;
 	var gross = [].slice.call(document.querySelectorAll('.abg-gross'));
 	if (!g || !gross.length) return;
+	/* Wischen im großen Foto: nach links = nächstes, nach rechts = voriges. */
+	var x0, y0;
+	document.addEventListener('touchstart', function (e) {
+		var o = e.target.closest && e.target.closest('.abg-gross');
+		if (!o || e.touches.length !== 1) { x0 = null; return; }
+		x0 = e.touches[0].clientX;
+		y0 = e.touches[0].clientY;
+	}, { passive: true });
+	document.addEventListener('touchend', function (e) {
+		var o = e.target.closest && e.target.closest('.abg-gross');
+		if (!o || x0 === null || x0 === undefined) return;
+		var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+		x0 = null;
+		if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+		var b = o.querySelectorAll('.abg-nav button');
+		if (b.length > 2) b[dx < 0 ? 2 : 0].click();
+	}, { passive: true });
 	var T = g.t || [];
 	var admin = !!g.a;
 	var gemerkt = {};
@@ -105,6 +122,6 @@
 	}
 	ordnen();
 	var css = document.createElement('style');
-	css.textContent = '.abg-nav button[aria-pressed=true]{opacity:.75}.abg .th-gal-aus{opacity:.3}';
+	css.textContent = '.abg-gross{touch-action:pan-y pinch-zoom}.abg-nav button[aria-pressed=true]{opacity:.75}.abg .th-gal-aus{opacity:.3}';
 	document.head.appendChild(css);
 })();
