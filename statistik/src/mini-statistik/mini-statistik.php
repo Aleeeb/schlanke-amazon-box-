@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.67.3
+ * Version: 0.67.4
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -18,7 +18,7 @@ require_once __DIR__ . '/module/replay.php';       // 0.64: Sitzungs-Wiedergabe 
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.67.3';
+    const VERSION = '0.67.4';
     const DB_VERSION = '23'; // 23: Spalte ipc (Land aus Server-Kopf, nur bei Aufrufen ohne Bewegungssignal); 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
     // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
@@ -443,7 +443,7 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
         return $asin;
     }
 
-    /** 0.67.3: KI-Agenten mit echtem Browser (z. B. ChatGPT-Agent) tragen eine Chrome-Kennung, melden sich aber per Kopfzeile „Signature-Agent“ (Web Bot Auth). Gibt eine Roboter-Kennung zurück oder '' */
+    /** 0.67.4: KI-Agenten mit echtem Browser (z. B. ChatGPT-Agent) tragen eine Chrome-Kennung, melden sich aber per Kopfzeile „Signature-Agent“ (Web Bot Auth). Gibt eine Roboter-Kennung zurück oder '' */
     static function signed_agent() {
         $h = (string)($_SERVER['HTTP_SIGNATURE_AGENT'] ?? '');
         if ($h === '') return '';
@@ -580,7 +580,7 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
         $sites = self::allowed_sites();
         if (!isset($sites[$site]) || !hash_equals($sites[$site], (string)($d['k'] ?? ''))) return $none;
         $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
-        if (($sa_ = self::signed_agent()) !== '') $ua = $sa_; // 0.67.3: KI-Agent im echten Browser (Kopfzeile Signature-Agent am Zähl-Aufruf)
+        if (($sa_ = self::signed_agent()) !== '') $ua = $sa_; // 0.67.4: KI-Agent im echten Browser (Kopfzeile Signature-Agent am Zähl-Aufruf)
         if (($d['t'] ?? '') === 'r') { // Roboter-Meldung einer Sende-Seite (Server an Zentrale), User-Agent steckt in 'u'
             self::note_robot($site, (string)($d['p'] ?? '/'), substr((string)($d['u'] ?? ''), 0, 200), 'srv');
             return $none;
