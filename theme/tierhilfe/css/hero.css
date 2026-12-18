@@ -30,6 +30,12 @@
 .th-hero__pause[aria-pressed="true"]::before{width:0;height:0;border-style:solid;border-width:8px 0 8px 13px;border-color:transparent transparent transparent #fff;margin-left:4px}
 .th-welle--hero{bottom:-1px;fill:var(--th-hintergrund)}
 
+/* Beschriftung im Video (Titel der Videodatei, z. B. „Rötelmaus“): kleines Etikett, blendet nach 1 s ein */
+.th-video-name{position:absolute;left:var(--th-rand);bottom:4rem;z-index:2;padding:.25em .7em;border-radius:99px;background:rgb(0 0 0 / .4);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font-size:.85rem;line-height:1.4;letter-spacing:.02em;pointer-events:none;opacity:0;animation:th-name-ein .6s ease 1s forwards}
+.th-fuss__film .th-video-name{bottom:auto;top:4rem}
+@keyframes th-name-ein{to{opacity:1}}
+@media (prefers-reduced-motion: reduce){.th-video-name{animation:none;opacity:1}}
+
 /* Video im Fuß (Option „Video im Fuß“, footer.php): js/th-video.js legt es erst an, wenn der Fuß näherkommt,
    und nimmt eines der anderen Hero-Videos. Abdunklung in der Fußfarbe, damit die Schrift gut lesbar bleibt. */
 .th-fuss--video{isolation:isolate}
