@@ -181,6 +181,25 @@ function tierhilfe_kachel_bildsatz( $tag, $breite ) {
 }
 
 /**
+ * Ehrliche sizes-Angabe für Kachelbilder: Das Bild wird in der Kachel um rund 14 % vergrößert dargestellt (Zoom),
+ * und "auto" misst nur die Kachel ohne Zoom. Darum feste Breite etwas über der Kachelbreite, damit auch ein Bildschirm
+ * mit Faktor 1 (großer Monitor) die 600er Datei bekommt und nicht die 300er.
+ *
+ * @param string $tag    Das img-Tag.
+ * @param string $breite Kachelbreite am großen Bildschirm, z. B. "300px".
+ * @return string
+ */
+function tierhilfe_kachel_sizes( $tag, $breite ) {
+	$neu = array(
+		'300px' => '380px',
+		'440px' => '560px',
+		'360px' => '440px',
+	);
+	$b   = isset( $neu[ $breite ] ) ? $neu[ $breite ] : $breite;
+	return (string) preg_replace( '#\ssizes="[^"]*"#', ' sizes="(max-width: 700px) 92vw, ' . $b . '"', $tag, 1 );
+}
+
+/**
  * Kachelbilder im Text (rh-karte und ab-karte).
  *
  * @param string $inhalt Fertiger Beitragstext.
@@ -201,14 +220,14 @@ function tierhilfe_kacheln( $inhalt ) {
 		$teile[ $i ] = preg_replace_callback(
 			'#(<figure class="rh-karte__bild[^"]*"[^>]*>\s*(?:<a\b[^>]*>\s*)?)(<img\b[^>]*>)#',
 			function ( $t ) use ( $breite ) {
-				return $t[1] . tierhilfe_kachel_bildsatz( $t[2], $breite );
+				return $t[1] . tierhilfe_kachel_sizes( tierhilfe_kachel_bildsatz( $t[2], $breite ), $breite );
 			},
 			$teil
 		);
 		$teile[ $i ] = preg_replace_callback(
 			'#<img\b[^>]*\bab-karte__bild\b[^>]*>#',
 			function ( $t ) {
-				return tierhilfe_kachel_bildsatz( $t[0], '360px' );
+				return tierhilfe_kachel_sizes( tierhilfe_kachel_bildsatz( $t[0], '360px' ), '360px' );
 			},
 			$teile[ $i ]
 		);
@@ -216,3 +235,50 @@ function tierhilfe_kacheln( $inhalt ) {
 	return implode( '', $teile );
 }
 add_filter( 'the_content', 'tierhilfe_kacheln', 26 );
+
+/**
+ * WordPress setzt "auto, " später wieder vor die sizes-Angabe (Lazy Load). Bei Kachelbildern misst der Browser dann nur die
+ * Kachel ohne Zoom und wählt zu kleine Dateien. Darum bei Kachelbildern "auto, " zum Schluss entfernen.
+ *
+ * @param string $inhalt Fertiger Beitragstext.
+ * @return string
+ */
+function tierhilfe_kachel_ohne_auto( $inhalt ) {
+	if ( is_admin() || false === strpos( $inhalt, 'sizes="auto, ' ) ) {
+		return $inhalt;
+	}
+	return (string) preg_replace_callback(
+		'#<figure class="rh-karte__bild[^"]*"[^>]*>.*?</figure>|<img\b[^>]*\bab-karte__bild\b[^>]*>#s',
+		function ( $t ) {
+			return str_replace( 'sizes="auto, ', 'sizes="', $t[0] );
+		},
+		$inhalt
+	);
+}
+add_filter( 'the_content', 'tierhilfe_kachel_ohne_auto', 9999 );
+
+/**
+ * Footer-Widget "rhf-karten": Vorschaubilder stehen von Hand als 300-px-Datei im Widget und sind am Bildschirm mit hoher
+ * Auflösung zu klein. Hier die 768-px-Fassung als zweite Datei anbieten (nur wenn sie existiert), Lazy Load bleibt.
+ *
+ * @param string $inhalt HTML des Custom-HTML-Widgets.
+ * @return string
+ */
+function tierhilfe_footer_karten_bildsatz( $inhalt ) {
+	if ( false === strpos( $inhalt, 'rhf-karten' ) ) {
+		return $inhalt;
+	}
+	$up = wp_upload_dir( null, false );
+	return (string) preg_replace_callback(
+		'#<img\b(?![^>]*\ssrcset=)([^>]*?)\ssrc="((?:https?:)?[^"]*?/uploads/([^"]+?)-300x169\.webp)"([^>]*)>#i',
+		function ( $t ) use ( $up ) {
+			if ( false !== strpos( $t[3], '..' ) || ! is_file( trailingslashit( $up['basedir'] ) . $t[3] . '-768x432.webp' ) ) {
+				return $t[0];
+			}
+			$gross = preg_replace( '#-300x169\.webp$#', '-768x432.webp', $t[2] );
+			return '<img' . $t[1] . ' src="' . $t[2] . '" srcset="' . esc_url( $t[2] ) . ' 300w, ' . esc_url( $gross ) . ' 768w" sizes="(max-width: 700px) 92vw, 190px"' . $t[4] . '>';
+		},
+		$inhalt
+	);
+}
+add_filter( 'widget_custom_html_content', 'tierhilfe_footer_karten_bildsatz', 20 );

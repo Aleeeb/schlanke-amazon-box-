@@ -54,7 +54,7 @@ function tierhilfe_buendel_pfad( $src ) {
  */
 function tierhilfe_buendel_urls( $css, $src ) {
 	$basis = trailingslashit( dirname( (string) wp_parse_url( $src, PHP_URL_PATH ) ) );
-	return (string) preg_replace( '#url\(\s*(["\']?)(?![a-z]+:|/|\#|%23)#i', 'url($1' . $basis, $css );
+	return (string) preg_replace( '#url\(\s*(["\']?+)(?![a-z]+:|/|\#|%23)#i', 'url($1' . $basis, $css );
 }
 
 /**
