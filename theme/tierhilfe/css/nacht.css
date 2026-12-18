@@ -69,3 +69,14 @@ html body #ab1p .ab1p-h,html body #ab1p .ab1p-t,html body #ab1p .ab1p-x{color:va
 .ip-card :is(h2,h3,h4,strong,a:not([class])){color:#1f6a38!important}
 .th-kommentare a{color:var(--th-n-link)}
 .th-inhalt .ip{color:var(--th-text)}.th-inhalt .ip-card{color:#2a2a2e}
+
+/* beta.96: Seitenleiste im Nachtmodus: Produkt-Widgets dunkel (Foto bleibt weiß), Spendenlogos ohne grelles Weiß */
+@media (prefers-color-scheme: dark){
+ html body .th-seitenleiste .sab-wb.sab-wb{background:#222627!important;border:1px solid #3a4642!important;box-shadow:none!important}
+ html body .th-seitenleiste .sab-wb.sab-wb :is(h4,p,span:not(.sab-wtag),strong){color:#e8e6e3!important}
+ html body .th-seitenleiste .sab-wb.sab-wb .sab-wcover{background:transparent!important}
+ html body .th-seitenleiste .sab-wb.sab-wb .sab-wcover img{background:#fff!important;border-radius:14px!important;padding:6px!important;box-sizing:content-box}
+ /* Spendenlogos: kein grelles Weiß (Logos haben eigenen weißen Grund, daher abdunkeln statt umfärben) */
+ html body .th-seitenleiste .ab-org__logobox{background:#2b3032;padding:4px}
+ html body .th-seitenleiste .ab-org__logo{filter:brightness(.78);border-radius:8px}
+}
