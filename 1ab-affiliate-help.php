@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.98.1
+ * Version: 0.99.2
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.98.1';
+    const VERSION = '0.99.2';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -90,6 +90,7 @@ final class SAB {
         add_shortcode('amz_hinweis', [__CLASS__, 'sc_hinweis']);
         add_shortcode('amz_widget',  [__CLASS__, 'sc_widget']);
         add_shortcode('amz_rotation', [__CLASS__, 'sc_rotation']);
+        add_shortcode('amz_abc', [__CLASS__, 'sc_abc']);   // ab 0.99.0: kleine Karte, 2 bis 3 Produkte als A/B/C-Test
         add_filter('the_content', [__CLASS__, 'rn_ende'], 30);
         add_action('dynamic_sidebar_before', [__CLASS__, 'leiste_an']);    // Bücher und Rotation konkurrieren nur in der Seitenleiste
         add_action('dynamic_sidebar_after',  [__CLASS__, 'leiste_aus']);
@@ -118,6 +119,7 @@ final class SAB {
         add_action('init',           [__CLASS__, 'block_registrieren']);
         add_filter('plugin_action_links_' . plugin_basename(__FILE__), [__CLASS__, 'aktionslinks']);
         add_action('rest_api_init',  [__CLASS__, 'rest']);
+        add_action('wp_footer',      [__CLASS__, 'button_skript'], 3);   // ab 0.99.2: Button-Test (Tageswechsel), muss vor dem Messskript laufen
         add_action('wp_footer',      [__CLASS__, 'messskript']);
         add_action('wp_footer',      [__CLASS__, 'zeige_skript'], 99);
         add_action('admin_footer-post.php', [__CLASS__, 'zeige_editor_skript']);
@@ -2441,6 +2443,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
             echo '<p class="sab-hinweis"><small>' . esc_html(self::hinweis_text(self::land(''))) . '</small></p>';
         }
         if (get_option('sab_karten_css') !== '0' && self::flach_an()) { echo '<style id="sab-flach">' . self::FLACH_CSS . '</style>'; }
+        if (get_option('sab_karten_css') !== '0' && self::kompakt_an()) { echo '<style id="sab-kompakt">' . str_replace('.sab-abc ', '', self::ABC_CSS) . '.sab-karte-einzel{margin:.8em auto;max-width:560px}</style>'; }   // ab 0.99.1: kleine Einzelkarten überall (ohne den ABC-Rahmen)
         $n = self::$links;
         if ($n >= self::LINK_WARNUNG && function_exists('get_queried_object_id')) {
             $id = (int) get_queried_object_id();
@@ -2635,6 +2638,11 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         . '}';
 
     /** Eingeschaltet für alle, oder Vorschau mit ?sab_flach=1 nur für Administratoren. */
+    /** Kleine Einzelkarten (Bild links 110 px) für alle Besucher, oder Vorschau mit ?sab_kompakt=1 nur für Administratoren (ab 0.99.1). */
+    public static function kompakt_an(): bool {
+        return get_option('sab_karten_kompakt') === '1' || (!empty($_GET['sab_kompakt']) && current_user_can('manage_options'));
+    }
+
     public static function flach_an(): bool {
         return get_option('sab_karten_flach') === '1' || (!empty($_GET['sab_flach']) && current_user_can('manage_options'));
     }
@@ -4110,6 +4118,119 @@ JS;
             . '</div>';
     }
 
+
+    // ---------- ABC-Karte (ab 0.99.0): EINE kleine Karte statt mehrerer großer; die Produkte sind die Varianten A, B, C ----------
+    // [amz_abc asins="ASIN1,ASIN2,ASIN3" t1="Kurzname 1" t2="…" t3="…"]. Besucher sehen eines der Produkte (Bild, Titel, ganze Karte ist ein Link, rel sponsored nofollow noopener).
+    // Crawler sehen im HTML nur eine Variante (wechselt täglich). Angemeldete Redakteure sehen darunter die Auswertung (nur für sie, nicht gezählt); ?sab_ab=A, B oder C zeigt die Besuchersicht.
+    const ABC_CSS = '.sab-abc{max-width:560px;margin:1em auto}.sab-abc .sab-karte-einzel{max-width:none;margin:0;padding:10px 14px;border:1px solid #dfe6d8;border-radius:12px;background:#fff;box-shadow:0 1px 6px rgba(40,70,30,.08)}'
+        . '.sab-abc .sab-karte-einzel a.sab-bild{display:grid;grid-template-columns:110px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;column-gap:14px;row-gap:6px;text-align:left}'
+        . '.sab-abc .sab-karte-einzel a.sab-bild>img{grid-column:1;grid-row:1/3;width:110px!important;height:110px!important;object-fit:contain;margin:0!important;max-width:100%}'
+        . '.sab-abc .sab-karte-einzel a.sab-bild>.sab-karte-titel{grid-column:2;grid-row:1;align-self:end;display:block;-webkit-line-clamp:unset;font-size:1em;line-height:1.3;margin:0;text-align:left}'
+        . '.sab-abc .sab-karte-einzel a.sab-bild>.sab-karte-cta{grid-column:2;grid-row:2;align-self:start;justify-self:start;margin:0;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:.85em}'
+        . '.sab-abc .sab-etikett{display:none}';
+
+    private static function abc_anmelden(string $id, array $as): void {
+        $opt = self::ab_optionen();
+        if (isset($opt[$id])) { return; }
+        $opt[$id] = ['an' => 1, 'ziel' => self::AB_ZIEL, 'start' => gmdate('Y-m-d'), 'a' => [$as[0]], 'b' => [$as[1]], 'c' => isset($as[2]) ? [$as[2]] : [], 'abc' => 1];
+        update_option('sab_ab', $opt, false); delete_transient('sab_alle_asins');
+    }
+
+    public static function sc_abc($a = [], $inhalt = ''): string {
+        $a = shortcode_atts(['asins' => '', 't1' => '', 't2' => '', 't3' => ''], (array) $a);
+        $as = [];
+        foreach (explode(',', (string) $a['asins']) as $x) { $x = self::asin(trim($x)); if (strlen($x) === 10 && !in_array($x, $as, true)) { $as[] = $x; } }
+        $as = array_slice($as, 0, 3);
+        if (count($as) < 2 || (function_exists('is_feed') && is_feed())) { return ''; }
+        $id = substr(md5('abc|' . implode(',', $as)), 0, 8);
+        self::$genutzt = true; self::$karten = true;
+        $panes = []; self::$ab_in = true; $o = ++self::$ab_n;
+        foreach ($as as $i => $asin) {
+            self::$ab_ctx = ['slot' => 'ab-' . $id, 'var' => chr(65 + $i)];
+            $h = self::sc_karte(['asin' => $asin, 'stil' => 'einzel', 'titel' => (string) $a['t' . ($i + 1)]]);
+            if ($h === '') { self::$ab_ctx = null; self::$ab_in = false; return ''; }
+            $panes[] = $h;
+        }
+        self::$ab_ctx = null; self::$ab_in = false;
+        self::abc_anmelden($id, $as);
+        $zahlen = self::ab_editor() ? self::abc_zahlen($id, $as) : '';
+        return '<style id="sab-abc-css-' . $o . '">' . self::ABC_CSS . '</style><div class="sab-abc">' . self::ab_huelle($id, $panes, $o) . $zahlen . '</div>';
+    }
+
+    /** Auswertung für angemeldete Redakteure (A/B/C: Aufrufe, Klicks, Klickrate, Stand). */
+    private static function abc_zahlen(string $id, array $as): string {
+        $z = self::ab_zahlen(); $d = $z[$id] ?? []; $o = self::ab_optionen()[$id] ?? [];
+        $ziel = max(1, (int) ($o['ziel'] ?? self::AB_ZIEL));
+        $g = []; foreach (['A', 'B', 'C'] as $i => $v) { if (isset($as[$i])) { $g[$v] = [(int) ($d['v'][$v]['n'] ?? 0), (int) ($d['v'][$v]['k'] ?? 0)]; } }
+        $r = self::ab_bewerten_n($g, $ziel, $id);
+        $zeilen = '';
+        foreach ($g as $v => [$n, $k]) {
+            $link = esc_url(add_query_arg('sab_ab', $v));
+            $zeilen .= '<div style="margin:2px 0"><strong>' . $v . '</strong> (<a href="' . $link . '">ansehen</a>) ' . esc_html($as[ord($v) - 65]) . ': ' . number_format($n, 0, ',', '.') . ' Aufrufe · ' . number_format($k, 0, ',', '.') . ' Klicks · ' . self::ab_pct($n > 0 ? $k / $n : 0.0) . '</div>';
+        }
+        [, $kurz, $lang] = self::ab_status_text($r);
+        $seit = !empty($o['start']) ? gmdate('d.m.Y', (int) strtotime($o['start'] . ' 00:00:00 UTC')) : '';
+        return '<div class="sab-ab-zahlen" style="margin:.6em 0;padding:8px 12px;border:2px dashed #8a5a00;border-radius:12px;background:#fffaf0;color:#3a2a00;font:13px/1.45 system-ui,sans-serif">'
+            . '<div style="font-weight:700">⚖ ABC-Test · nur für dich sichtbar, nicht gezählt</div>' . $zeilen
+            . '<div style="margin-top:4px"><strong>' . esc_html($kurz) . '.</strong> ' . esc_html($lang) . '</div>'
+            . '<div style="font-size:12px;opacity:.8">' . ($seit !== '' ? 'Seit ' . $seit . ' · ' : '') . number_format((int) $r['gesamt'], 0, ',', '.') . ' von ' . number_format($ziel, 0, ',', '.') . ' Aufrufen</div></div>';
+    }
+
+
+    // ---------- Button-Test (ab 0.99.2): seitenweit, Variante wechselt mit dem Kalendertag (UTC), nichts wird gespeichert ----------
+    // A = Button wie bisher (Crawler sehen immer A), B = dezent, Text „Angebot bei Amazon“, C = dezent mit Anhebung beim Überfahren, Text „Angebot bei Amazon ansehen“.
+    // Alle Besucher sehen am selben Tag dieselbe Variante: kein Cookie, kein localStorage, keine Einwilligung nötig. Die Texte werden nur auf deutschen Seiten getauscht.
+    // Vorschau für Administratoren: ?sab_button=A, B oder C. Ein/Aus: Reiter Werbeanteil, Haken „Button-Test“.
+    const BUTTON_ID = 'b7e5a001';
+    const BTN_CSS = 'html[data-sab-btn=B] .sab-karte-cta-l,html[data-sab-btn=B] .sab-karte-btn,html[data-sab-btn=B] .sab-wbtn,html[data-sab-btn=C] .sab-karte-cta-l,html[data-sab-btn=C] .sab-karte-btn,html[data-sab-btn=C] .sab-wbtn{background:#fff!important;color:#2f6b3a!important;border:1px solid #a9c8ac!important;box-shadow:none!important;font-weight:500!important}'
+        . 'html[data-sab-btn=C] .sab-karte-cta-l,html[data-sab-btn=C] .sab-karte-btn,html[data-sab-btn=C] .sab-wbtn{transition:background-color .2s ease,box-shadow .2s ease,transform .2s ease}'
+        . '@media (hover:hover) and (prefers-reduced-motion:no-preference){html[data-sab-btn=C] a:hover .sab-karte-cta-l,html[data-sab-btn=C] a:hover .sab-karte-btn{transform:translateY(-2px);background:#f1f8f1!important;box-shadow:0 4px 10px rgba(30,70,40,.18)!important}html[data-sab-btn=C] a.sab-wbtn:hover{background:#f1f8f1!important;box-shadow:0 4px 10px rgba(30,70,40,.18)!important}}';
+
+    private static function button_vorschau(): string {
+        return (isset($_GET['sab_button']) && preg_match('/^[ABC]$/', (string) $_GET['sab_button']) && current_user_can('manage_options')) ? (string) $_GET['sab_button'] : '';
+    }
+
+    private static function button_anmelden(): void {
+        $opt = self::ab_optionen();
+        if (!empty($opt[self::BUTTON_ID]['an'])) { return; }
+        $o = $opt[self::BUTTON_ID] ?? ['ziel' => 3000, 'a' => [], 'b' => [], 'c' => [], 'btn' => 1];
+        $o['an'] = 1; $o['btn'] = 1; if (empty($o['start'])) { $o['start'] = gmdate('Y-m-d'); }
+        $opt[self::BUTTON_ID] = $o; update_option('sab_ab', $opt, false); delete_transient('sab_alle_asins');
+    }
+
+    public static function button_skript(): void {
+        if (is_admin() || (function_exists('is_feed') && is_feed())) { return; }
+        $vor = self::button_vorschau(); $an = get_option('sab_btn_test') === '1';
+        if (!$an && $vor === '') { return; }
+        if (!self::$genutzt && !self::$karten && !self::$widget_benutzt) { return; }
+        if ($an) { self::button_anmelden(); }
+        $de = strncasecmp((string) get_locale(), 'de', 2) === 0 ? 'true' : 'false';
+        $ed = self::ab_editor() ? 'true' : 'false';
+        echo '<style id="sab-btn-css">' . self::BTN_CSS . '</style><script id="sab-btn-js">(function(I,P,DE,ED){var d=document,h=d.documentElement,bot=' . self::AB_BOT_JS . ',v=P||(bot?"A":"ABC".charAt(Math.floor(Date.now()/864e5)%3)),T={B:"Angebot bei Amazon",C:"Angebot bei Amazon ansehen"},n=0;h.setAttribute("data-sab-btn",v);'
+            . 'function ap(){var i,s=d.querySelectorAll(".sab-karte-cta-l,.sab-karte-btn,.sab-wbtn");for(i=0;i<s.length;i++){var e=s[i];if(e.getAttribute("data-sb"))continue;e.setAttribute("data-sb","1");n++;if(DE&&T[v]&&/Amazon/i.test(e.textContent)&&!e.children.length)e.textContent=T[v]}'
+            . 'var a=d.querySelectorAll("a[data-sab-asin]:not([data-sab-slot])");for(i=0;i<a.length;i++){a[i].setAttribute("data-sab-slot","ab-"+I);a[i].setAttribute("data-sab-var",v)}}'
+            . 'ap();if(d.readyState==="loading")d.addEventListener("DOMContentLoaded",ap);setTimeout(ap,800);setTimeout(ap,2500);'
+            . 'if(window.MutationObserver){try{new MutationObserver(function(){ap()}).observe(d.documentElement,{childList:true,subtree:true})}catch(x){}}'
+            . 'if(!bot&&!P&&!ED){(window.sabAB=window.sabAB||[]).push({b:I,v:v})}})(' . wp_json_encode(self::BUTTON_ID) . ',' . wp_json_encode($vor) . ',' . $de . ',' . $ed . ');</script>';
+        if (self::ab_editor() && $an) { echo self::button_zahlen(); }
+    }
+
+    /** Kleines Feld unten links, nur für Angemeldete: Zahlen der drei Button-Typen. */
+    private static function button_zahlen(): string {
+        $z = self::ab_zahlen(); $d = $z[self::BUTTON_ID] ?? []; $o = self::ab_optionen()[self::BUTTON_ID] ?? [];
+        $ziel = max(1, (int) ($o['ziel'] ?? 3000));
+        $g = []; foreach (['A', 'B', 'C'] as $v) { $g[$v] = [(int) ($d['v'][$v]['n'] ?? 0), (int) ($d['v'][$v]['k'] ?? 0)]; }
+        $r = self::ab_bewerten_n($g, $ziel, self::BUTTON_ID);
+        $nm = ['A' => 'A grün, Text wie bisher', 'B' => 'B dezent, „Angebot bei Amazon“', 'C' => 'C dezent + Anhebung, „… ansehen“'];
+        $zeilen = '';
+        foreach ($g as $v => [$n, $k]) { $zeilen .= '<div>' . esc_html($nm[$v]) . ': ' . number_format($n, 0, ',', '.') . ' Aufrufe · ' . number_format($k, 0, ',', '.') . ' Klicks · ' . self::ab_pct($n > 0 ? $k / $n : 0.0) . '</div>'; }
+        [, $kurz] = self::ab_status_text($r);
+        $heute = ['A', 'B', 'C'][((int) floor(time() / 86400)) % 3];
+        return '<div class="sab-ab-zahlen" style="position:fixed;left:10px;bottom:10px;z-index:99998;max-width:360px;padding:8px 12px;border:2px dashed #8a5a00;border-radius:12px;background:#fffaf0;color:#3a2a00;font:12px/1.45 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2)">'
+            . '<div style="font-weight:700">⚖ Button-Test · nur für dich · heute: ' . $heute . '</div>' . $zeilen . '<div><strong>' . esc_html($kurz) . '</strong> · ' . number_format((int) $r['gesamt'], 0, ',', '.') . ' von ' . number_format($ziel, 0, ',', '.') . '</div>'
+            . '<div style="font-size:11px;opacity:.8">Vorschau: ?sab_button=A, B oder C · Je Tag eine Variante, nichts wird gespeichert.</div></div>';
+    }
+
     // ---------- Zufallspool: aus mehreren Produkten eines Viererblocks sieht jeder Besucher zwei ----------
     // Im HTML stehen nur zwei Amazon-Links. Die übrigen Karten liegen ohne href in <template>. Gezählt wird eine Sichtung erst,
     // wenn die Karte mindestens zur Hälfte eine Sekunde lang im Bild war (oder angeklickt wurde). Keine Extra-Anfrage beim Anzeigen.
@@ -4826,7 +4947,7 @@ JS;
             $out[$id]['s'][$r['pfad']][$v]['k'] = ($out[$id]['s'][$r['pfad']][$v]['k'] ?? 0) + (int) $r['n'];
             $out[$id]['t'][$r['d']][$v]['k'] = ($out[$id]['t'][$r['d']][$v]['k'] ?? 0) + (int) $r['n'];
         }
-        foreach ($out as $id => &$d) { if (!empty($opt[$id]['c']) || !empty($opt[$id]['bw'])) { $d['r'] = self::ab_bewerten_n(['A' => [(int) ($d['v']['A']['n'] ?? 0), (int) ($d['v']['A']['k'] ?? 0)], 'B' => [(int) ($d['v']['B']['n'] ?? 0), (int) ($d['v']['B']['k'] ?? 0)], 'C' => [(int) ($d['v']['C']['n'] ?? 0), (int) ($d['v']['C']['k'] ?? 0)]], max(1, (int) ($opt[$id]['ziel'] ?? self::AB_ZIEL)), (string) $id); continue; } $d['r'] = self::ab_bewerten((int) ($d['v']['A']['n'] ?? 0), (int) ($d['v']['A']['k'] ?? 0), (int) ($d['v']['B']['n'] ?? 0), (int) ($d['v']['B']['k'] ?? 0), max(1, (int) ($opt[$id]['ziel'] ?? self::AB_ZIEL))); } unset($d);
+        foreach ($out as $id => &$d) { if (!empty($opt[$id]['c']) || !empty($opt[$id]['bw']) || !empty($opt[$id]['btn'])) { $d['r'] = self::ab_bewerten_n(['A' => [(int) ($d['v']['A']['n'] ?? 0), (int) ($d['v']['A']['k'] ?? 0)], 'B' => [(int) ($d['v']['B']['n'] ?? 0), (int) ($d['v']['B']['k'] ?? 0)], 'C' => [(int) ($d['v']['C']['n'] ?? 0), (int) ($d['v']['C']['k'] ?? 0)]], max(1, (int) ($opt[$id]['ziel'] ?? self::AB_ZIEL)), (string) $id); continue; } $d['r'] = self::ab_bewerten((int) ($d['v']['A']['n'] ?? 0), (int) ($d['v']['A']['k'] ?? 0), (int) ($d['v']['B']['n'] ?? 0), (int) ($d['v']['B']['k'] ?? 0), max(1, (int) ($opt[$id]['ziel'] ?? self::AB_ZIEL))); } unset($d);
         return $out;
     }
 
@@ -4889,7 +5010,7 @@ JS;
 
     /** Eine Test-Karte: Produkte beider Paare, Score, Fortschritt, Bereiche, Urteil, Seiten und Verlauf. */
     private static function ab_karte_html(string $id, array $o, array $z, bool $voll): string {
-        if (!empty($o['c']) || !empty($o['bw'])) { return self::ab_karte_multi_html($id, $o, $z, $voll); }
+        if (!empty($o['c']) || !empty($o['bw']) || !empty($o['btn'])) { return self::ab_karte_multi_html($id, $o, $z, $voll); }
         $r = $z['r'] ?? self::ab_bewerten(0, 0, 0, 0, max(1, (int) ($o['ziel'] ?? self::AB_ZIEL)));
         [$kl, $titel, $erkl] = self::ab_status_text($r);
         $h = '<div class="sab-ab-karte"><div class="sab-ab-kopf"><strong>Test ' . esc_html($id) . '</strong><span class="sab-ab-badge ' . $kl . '">' . esc_html($titel) . '</span></div>';
@@ -4902,7 +5023,7 @@ JS;
             $l = strtolower($v); $asins = (array) ($o[$l] ?? []);
             $n = $r['n' . $v]; $k = $r['k' . $v]; $p = $r['p' . $v]; $ci = $r['ci' . $v];
             $sieg = $r['status'] === 'klar' && $r['sieger'] === $v;
-            $h .= '<div class="sab-ab-paar ' . $l . ($sieg ? ' sieg' : '') . '"><h4>' . (!empty($o['bw']) ? ['A' => 'Keine Bewegung (A)', 'B' => 'Wackeln und Glanz (B)', 'C' => 'Insekt auf Blume (C)'][$v] : (!empty($o['et']) ? ($v === 'A' ? 'Ohne Etikett (A)' : 'Mit Etikett (B)') : 'Paar ' . $v)) . ($sieg ? ' &#127942;' : '') . '</h4>';
+            $h .= '<div class="sab-ab-paar ' . $l . ($sieg ? ' sieg' : '') . '"><h4>' . (!empty($o['btn']) ? ['A' => 'Grün, Text wie bisher (A)', 'B' => 'Dezent, Angebot bei Amazon (B)', 'C' => 'Dezent mit Anhebung, Angebot bei Amazon ansehen (C)'][$v] : (!empty($o['bw']) ? ['A' => 'Keine Bewegung (A)', 'B' => 'Wackeln und Glanz (B)', 'C' => 'Insekt auf Blume (C)'][$v] : (!empty($o['et']) ? ($v === 'A' ? 'Ohne Etikett (A)' : 'Mit Etikett (B)') : 'Paar ' . $v))) . ($sieg ? ' &#127942;' : '') . '</h4>';
             foreach ($asins as $a) { $h .= self::ab_produkt_html((string) $a); }
             $h .= '<div class="sab-ab-zahl">' . self::ab_pct($p) . '</div><div class="sab-ab-klein">Klickrate: ' . (int) $k . ' Klicks bei ' . (int) $n . ' Einblendungen</div>';
             $h .= '<div class="sab-ab-bereich" title="95 %-Bereich der wahren Klickrate"><i class="' . $l . '" style="left:' . round(100 * $ci[0] / $maxp / 1.05, 1) . '%;width:' . max(1, round(100 * ($ci[1] - $ci[0]) / $maxp / 1.05, 1)) . '%"></i></div>';
@@ -4940,7 +5061,7 @@ JS;
         foreach (['A', 'B', 'C'] as $b) {
             $l = strtolower($b); $x = $r['v'][$b] ?? ['n' => 0, 'k' => 0, 'p' => 0.0, 'se' => 0.0, 'ci' => [0.0, 0.0]];
             $sieg = $r['status'] === 'klar' && $r['sieger'] === $b;
-            $h .= '<div class="sab-ab-paar ' . $l . ($sieg ? ' sieg' : '') . '"><h4>' . (!empty($o['bw']) ? ['A' => 'Keine Bewegung (A)', 'B' => 'Wackeln und Glanz (B)', 'C' => 'Insekt auf Blume (C)'][$b] : 'Variante ' . $b) . ($sieg ? ' &#127942;' : '') . '</h4>';
+            $h .= '<div class="sab-ab-paar ' . $l . ($sieg ? ' sieg' : '') . '"><h4>' . (!empty($o['btn']) ? ['A' => 'Grün, Text wie bisher (A)', 'B' => 'Dezent, Angebot bei Amazon (B)', 'C' => 'Dezent mit Anhebung, Angebot bei Amazon ansehen (C)'][$b] : (!empty($o['bw']) ? ['A' => 'Keine Bewegung (A)', 'B' => 'Wackeln und Glanz (B)', 'C' => 'Insekt auf Blume (C)'][$b] : 'Variante ' . $b)) . ($sieg ? ' &#127942;' : '') . '</h4>';
             foreach ((array) ($o[$l] ?? []) as $a) { $h .= self::ab_produkt_html((string) $a); }
             $h .= '<div class="sab-ab-zahl">' . self::ab_pct($x['p']) . '</div><div class="sab-ab-klein">Klickrate: ' . (int) $x['k'] . ' Klicks bei ' . (int) $x['n'] . ' Einblendungen</div>'
                . '<div class="sab-ab-bereich" title="95 %-Bereich der wahren Klickrate"><i class="' . $l . '" style="left:' . round(100 * $x['ci'][0] / $max / 1.05, 1) . '%;width:' . max(1, round(100 * ($x['ci'][1] - $x['ci'][0]) / $max / 1.05, 1)) . '%"></i></div>'
@@ -11037,7 +11158,7 @@ JS;
            . 'Gemessen wird in deinem Browser, so wie Besucher die Seite ohne Skripte sehen. Für Besucher ändert sich nichts. Die Werte sind eigene Näherungen, keine Zahlen von Google.</p>'
            . '<form method="post" style="background:#fff;border:1px solid #c3c4c7;padding:8px 12px;max-width:900px">' . wp_nonce_field('sab_speichern', '_wpnonce', true, false)
            . '<input type="hidden" name="sab_tab" value="werbung"><input type="hidden" name="sab_form" value="flach">'
-           . '<label><input type="checkbox" name="sab_flach_an" value="1"' . (get_option('sab_karten_flach') === '1' ? ' checked' : '') . '> <strong>Flache Karten für alle Besucher</strong> (Bild links, Text rechts)</label> <button class="button">Speichern</button>'
+           . '<label style="margin-right:18px"><input type="checkbox" name="sab_btn_an" value="1"' . (get_option('sab_btn_test') === '1' ? ' checked' : '') . '> <strong>Button-Test</strong> (A/B/C im Tageswechsel, vorher ansehen: <code>?sab_button=B</code>)</label>' . '<label style="margin-right:18px"><input type="checkbox" name="sab_kompakt_an" value="1"' . (get_option('sab_karten_kompakt') === '1' ? ' checked' : '') . '> <strong>Kleine Einzelkarten</strong> (ca. 130 px hoch, Vorschau: <code>?sab_kompakt=1</code>)</label>' . '<label><input type="checkbox" name="sab_flach_an" value="1"' . (get_option('sab_karten_flach') === '1' ? ' checked' : '') . '> <strong>Flache Karten für alle Besucher</strong> (Bild links, Text rechts)</label> <button class="button">Speichern</button>'
            . '<p class="description" style="margin:4px 0 0">Erst ansehen: unter jedem Seitentitel steht „mit flachen Karten ansehen“ (sieht nur ein Administrator). Nach dem Umschalten den Seiten-Cache leeren und neu messen.</p></form>'
            . '<p><strong style="color:#c5221f">● ' . $zahl['rot'] . ' rot</strong> &nbsp; <strong style="color:#e8a200">● ' . $zahl['gelb'] . ' gelb</strong> &nbsp; <strong style="color:#1e8e3e">● ' . $zahl['gruen'] . ' grün</strong> &nbsp; ' . $offen . ' noch nicht oder nicht mehr aktuell gemessen</p>'
            . '<p><button type="button" class="button button-primary" id="sab-wm-neu">Neue und geänderte messen (' . $offen . ')</button> <button type="button" class="button" id="sab-wm-alle">Alle messen</button> <button type="button" class="button" id="sab-wm-stop" hidden>Anhalten</button> <span id="sab-wm-stand" role="status"></span></p>'
@@ -11595,6 +11716,8 @@ JS;
             if (!empty($_POST['sab_hinweis'])) { self::hinweis_setzen(); }   // Erklärung aus-/einblenden (Knopf im Formular des Reiters)
             if ($form === 'flach') {
                 update_option('sab_karten_flach', !empty($_POST['sab_flach_an']) ? '1' : '0');
+                update_option('sab_karten_kompakt', !empty($_POST['sab_kompakt_an']) ? '1' : '0');
+                update_option('sab_btn_test', !empty($_POST['sab_btn_an']) ? '1' : '0');
                 $meldung = !empty($_POST['sab_flach_an']) ? 'Flache Karten sind an. Bitte den Seiten-Cache leeren.' : 'Flache Karten sind aus. Bitte den Seiten-Cache leeren.';
             } elseif ($form === 'kontrolle_zurueck') {
                 $kid = (string) ($_POST['sab_id'] ?? ''); $kk = (array) get_option('sab_kontrolle', []); $e = $kk[$kid] ?? null;

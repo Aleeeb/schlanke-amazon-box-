@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.67.2
+ * Version: 0.67.5
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -18,7 +18,7 @@ require_once __DIR__ . '/module/replay.php';       // 0.64: Sitzungs-Wiedergabe 
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.67.2';
+    const VERSION = '0.67.5';
     const DB_VERSION = '23'; // 23: Spalte ipc (Land aus Server-Kopf, nur bei Aufrufen ohne Bewegungssignal); 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
     // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
@@ -326,6 +326,7 @@ class Mini_Statistik {
         if (is_search()) { $payload['q'] = mb_substr((string)get_search_query(false), 0, 100); $payload['f'] = (int)$GLOBALS['wp_query']->found_posts; }
         // Roboter ohne JavaScript sieht nur der Server: Zugriff vermerken (je Roboter und Seite höchstens alle 10 Minuten; der Seitenaufbau wartet nicht darauf)
         $ua_ = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+        if (($sa_ = self::signed_agent()) !== '') { $ua_ = $sa_; } // KI-Agent im echten Browser: als Roboter vermerken (Seite nicht aus dem Cache)
         if (self::is_bot($ua_) && !is_404() && ($bi = self::bot_info($ua_))) {
             $rp = substr(wp_parse_url('http://x' . (string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/', 0, 255);
             $tk = 'ms_rb_' . md5($bi[0] . $rp);
@@ -440,6 +441,15 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
         }
         set_transient($k, $asin, $asin !== '' ? 90 * DAY_IN_SECONDS : HOUR_IN_SECONDS);
         return $asin;
+    }
+
+    /** 0.67.5: KI-Agenten mit echtem Browser (z. B. ChatGPT-Agent) tragen eine Chrome-Kennung, melden sich aber per Kopfzeile „Signature-Agent“ (Web Bot Auth). Gibt eine Roboter-Kennung zurück oder '' */
+    static function signed_agent() {
+        $h = (string)($_SERVER['HTTP_SIGNATURE_AGENT'] ?? '');
+        if ($h === '') return '';
+        if (preg_match('/chatgpt\.com|openai\.com/i', $h)) return 'ChatGPT-User bot (Signature-Agent)';
+        if (preg_match('/perplexity/i', $h)) return 'PerplexityBot (Signature-Agent)';
+        return 'Bot (Signature-Agent ' . substr(preg_replace('/[^A-Za-z0-9.:\/_-]/', '', $h), 0, 40) . ')';
     }
 
     static function is_bot($ua) {
@@ -570,6 +580,7 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
         $sites = self::allowed_sites();
         if (!isset($sites[$site]) || !hash_equals($sites[$site], (string)($d['k'] ?? ''))) return $none;
         $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+        if (($sa_ = self::signed_agent()) !== '') $ua = $sa_; // 0.67.5: KI-Agent im echten Browser (Kopfzeile Signature-Agent am Zähl-Aufruf)
         if (($d['t'] ?? '') === 'r') { // Roboter-Meldung einer Sende-Seite (Server an Zentrale), User-Agent steckt in 'u'
             self::note_robot($site, (string)($d['p'] ?? '/'), substr((string)($d['u'] ?? ''), 0, 200), 'srv');
             return $none;
