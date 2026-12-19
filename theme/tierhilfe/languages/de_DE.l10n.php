@@ -203,6 +203,7 @@ return array(
 		'Show author box below posts' => 'Autorenbox unter Beiträgen anzeigen',
 		'Author box photo (empty = initial letter)' => 'Foto der Autorenbox (leer = Anfangsbuchstabe)',
 		'Play video: %s' => 'Video abspielen: %s',
+		'Video preview: %s' => 'Videovorschau: %s',
 		'Plays here on the page. Data is sent to YouTube only after you click.' => 'Das Video läuft hier auf der Seite. Erst nach dem Klick werden Daten an YouTube übertragen.',
 		'Show the image above the title' => 'Bild über dem Titel anzeigen',
 		'About the author' => 'Über den Autor',
