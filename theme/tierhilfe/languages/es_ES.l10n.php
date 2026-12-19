@@ -207,6 +207,7 @@ return array(
 		'Show author box below posts' => 'Mostrar el cuadro del autor bajo las entradas',
 		'Author box photo (empty = initial letter)' => 'Foto del cuadro del autor (vacío = inicial)',
 		'Play video: %s' => 'Reproducir vídeo: %s',
+		'Video preview: %s' => 'Vista previa del vídeo: %s',
 		'Plays here on the page. Data is sent to YouTube only after you click.' => 'El vídeo se reproduce aquí, en la página. Solo después de hacer clic se envían datos a YouTube.',
 		'Show the image above the title' => 'Mostrar la imagen encima del título',
 		'About the author' => 'Acerca del autor',
