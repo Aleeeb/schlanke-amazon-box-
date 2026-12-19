@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.67.5
+ * Version: 0.67.6
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -18,7 +18,7 @@ require_once __DIR__ . '/module/replay.php';       // 0.64: Sitzungs-Wiedergabe 
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.67.5';
+    const VERSION = '0.67.6';
     const DB_VERSION = '23'; // 23: Spalte ipc (Land aus Server-Kopf, nur bei Aufrufen ohne Bewegungssignal); 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
     // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
@@ -459,6 +459,7 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
     // Roboter erkennen: [Muster im User-Agent, Name, Art, Merkmal]; nur der User-Agent wird ausgewertet, nie eine IP
     static function bot_info($ua) {
         static $L = [
+            ['/ki-agent-vermutet/i', 'KI-Agent (vermutet)', 'KI-Crawler', 'Normaler Browser, aber viele Seiten in kurzer Zeit ohne Maus, Touch oder Scrollen: sehr wahrscheinlich ein KI-Agent (z. B. ChatGPT-Agent, der keine Kopfzeile „Signature-Agent“ mitschickt). Geschätzt aus dem Verhalten, nicht bewiesen.'],
             ['/googlebot|google-inspectiontool|googleother|adsbot-google|mediapartners-google|apis-google|storebot-google/i', 'Google', 'Suchmaschine', 'Googlebot ruft Seiten und robots.txt ab; die echte Herkunft lässt sich nur per Rückwärts-DNS beweisen'],
             ['/google-extended|gemini-deep-research|google-cloudvertexbot/i', 'Google KI', 'KI-Crawler', 'Trainings- und KI-Abruf von Google'],
             ['/bingbot|bingpreview|msnbot/i', 'Bing', 'Suchmaschine', 'Microsoft-Suche, auch Grundlage von Copilot'],
@@ -515,6 +516,9 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
     const BS_GAP = 1800;
     /** So lange darf ein neuer Aufruf auf das Bewegungssignal (Maus, Touch, Scrollen) warten, bevor er als „ohne Bewegung“ (vermutlich Roboter) gilt */
     const BEWEIS_SEKUNDEN = 60;
+    /** 0.67.6: so viele Aufrufe ohne Bewegungssignal innerhalb von KI_FENSTER Sekunden gelten als „KI-Agent (vermutet)“ */
+    const KI_MIN = 5;
+    const KI_FENSTER = 600;
     /** Name der Gruppe „ohne Bewegung“ im Verlauf und in der Liste der Live-Karte */
     const GHOST = 'ohne Bewegung';
     static function bot_session($site, $info, $ua, $path, $js = false) {
@@ -646,6 +650,17 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
         $t = self::table();
         // „Mensch“-Markierung: Bewegungssignal (h) heute schon gesehen? Dann bekommen auch spätere Zeilen hum = 1; kommt das Signal erst jetzt, werden die früheren Zeilen von heute nachgetragen
         $bot_flag = !empty($row['via']) && $row['via'] === 'bot';
+        // 0.67.6: KI-Agent ohne Kopfzeile erkennen: viele Aufrufe desselben Browsers in kurzer Zeit, nie ein Bewegungssignal (Maus, Touch, Scrollen) -> als Roboter „KI-Agent (vermutet)“ zählen
+        if ($type === 'v' && !$bot_flag) {
+            $kt = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $t WHERE visitor=%s AND day=%s AND site=%s AND kind='view' AND hum=0 AND ts > %s", $visitor, $row['day'], $site, gmdate('Y-m-d H:i:s', time() - self::KI_FENSTER)));
+            if ($kt >= self::KI_MIN - 1 && !$wpdb->get_var($wpdb->prepare("SELECT 1 FROM $t WHERE visitor=%s AND day=%s AND kind='human' AND site=%s LIMIT 1", $visitor, $row['day'], $site))) {
+                $row['via'] = 'bot'; $bot_flag = true;
+                $kp = $wpdb->get_col($wpdb->prepare("SELECT DISTINCT path FROM $t WHERE visitor=%s AND day=%s AND site=%s AND kind='view' AND hum=0 AND via<>'bot' AND ts > %s LIMIT 20", $visitor, $row['day'], $site, gmdate('Y-m-d H:i:s', time() - self::KI_FENSTER)));
+                $wpdb->query($wpdb->prepare("UPDATE $t SET via='bot' WHERE visitor=%s AND day=%s AND site=%s AND kind='view' AND hum=0 AND ts > %s", $visitor, $row['day'], $site, gmdate('Y-m-d H:i:s', time() - self::KI_FENSTER)));
+                $kp[] = $path;
+                foreach (array_unique($kp) as $kp_) self::note_robot($site, (string)$kp_, 'KI-Agent-vermutet bot', 'js');
+            } 
+        }
         if ($type === 'h') {
             $row['hum'] = 1;
             $wpdb->query($wpdb->prepare("UPDATE $t SET hum=1, ipc='' WHERE visitor=%s AND day=%s AND site=%s AND hum=0", $visitor, $row['day'], $site));
