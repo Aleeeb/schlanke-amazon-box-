@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.2
+ * Version: 0.99.7
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.2';
+    const VERSION = '0.99.7';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -160,6 +160,8 @@ final class SAB {
         add_action('wp_footer',      [__CLASS__, 'widget_css_fuss'], 6);
         add_filter('pre_set_site_transient_update_plugins', [__CLASS__, 'update_pruefen']);
         add_filter('upgrader_pre_download', [__CLASS__, 'update_summe_pruefen'], 10, 2);
+        add_filter('site_transient_update_plugins', [__CLASS__, 'update_veraltet_bereinigen']);   // alter „Update verfügbar“-Eintrag für die schon installierte Version verschwindet sofort
+        add_action('upgrader_process_complete', [__CLASS__, 'update_nach_einspielen'], 10, 2);
         add_action('sab_update_check', [__CLASS__, 'update_cron']);
         add_action('admin_init',     [__CLASS__, 'update_admin']);
         add_action('admin_init',     [__CLASS__, 'tabelle']);
@@ -2355,6 +2357,8 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
     }
 
     public static function update_nachsehen(bool $jetzt = false): string {
+        $st0 = (array) get_option('sab_upd_stat', []);
+        if (($st0['inst'] ?? '') !== self::VERSION) { $jetzt = true; delete_option('sab_upd_naechste'); }   // Version hat sich geändert (Upload/FTP): gleich frisch prüfen
         if (!$jetzt && time() < (int) get_option('sab_upd_naechste', 0)) { return ''; }
         delete_transient('sab_update_json');
         $key = plugin_basename(__FILE__);
@@ -2385,6 +2389,26 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
             add_filter('auto_update_plugin', $nur, 99999, 2); wp_maybe_auto_update(); remove_filter('auto_update_plugin', $nur, 99999);
         }
         wp_schedule_single_event(time() + max(60, self::update_intervall()), 'sab_update_check');
+    }
+
+    /** Beim Lesen: Ein Eintrag „Update verfügbar“, dessen Version nicht höher ist als die installierte, gehört nach no_update (z. B. nach Handarbeit per Upload oder FTP, wenn WordPress den Zwischenspeicher nicht geleert hat). */
+    public static function update_veraltet_bereinigen($t) {
+        if (!is_object($t) || empty($t->response) || !is_array($t->response)) { return $t; }
+        $key = plugin_basename(__FILE__);
+        if (isset($t->response[$key]) && is_object($t->response[$key]) && version_compare((string) ($t->response[$key]->new_version ?? ''), self::VERSION, '<=')) {
+            if (!isset($t->no_update) || !is_array($t->no_update)) { $t->no_update = []; }
+            $t->no_update[$key] = $t->response[$key];
+            unset($t->response[$key]);
+        }
+        return $t;
+    }
+
+    /** Nach jedem Einspielen dieses Plugins: JSON-Zwischenspeicher und Prüfabstand zurücksetzen, damit sofort frisch geprüft wird. */
+    public static function update_nach_einspielen($upgrader, $info): void {
+        if (!is_array($info) || ($info['type'] ?? '') !== 'plugin') { return; }
+        $liste = isset($info['plugins']) ? (array) $info['plugins'] : (isset($info['plugin']) ? [$info['plugin']] : []);
+        if (!in_array(plugin_basename(__FILE__), $liste, true)) { return; }
+        delete_transient('sab_update_json'); delete_option('sab_upd_naechste');
     }
 
     /** Steht in der update-JSON eine SHA-256-Summe, wird das ZIP vor dem Einspielen damit geprüft; bei Abweichung wird nichts installiert. */
@@ -2611,7 +2635,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
     const EINZEL_TEXT = ['de' => ['Klick auf das Bild führt zum', 'Angebot bei Amazon'], 'es' => ['Clic en la imagen lleva a la', 'oferta en Amazon'], 'fr' => ["Clic sur l'image mène à l'", 'offre sur Amazon'], 'it' => ["Clic sull'immagine porta all'", 'offerta su Amazon'], 'co.uk' => ['Clicking the image leads to the', 'offer on Amazon'], 'com' => ['Clicking the image leads to the', 'offer on Amazon']];
     const KR_CSS = '.sab-kr{position:absolute;top:8px;left:8px;z-index:3;min-width:34px;height:34px;padding:0 3px;box-sizing:border-box;border-radius:999px;display:flex;align-items:center;justify-content:center;font:700 10px/1 system-ui,sans-serif;color:#fff;background:#8a8f8a;box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:help}.sab-kr-gr{background:#2e8b57}.sab-kr-y{background:#d4a017}.sab-kr-r{background:#c0392b}.sab-kr-n{position:absolute;top:45px;left:6px;z-index:3;padding:1px 5px;border-radius:6px;background:rgba(255,255,255,.92);color:#444;font:600 10px/1.3 system-ui,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.15);white-space:nowrap;pointer-events:none}';
     private static $kr_gesetzt = false;
-    const KARTE_CSS = '.sab-vortitel{text-align:center;font-weight:600;font-size:1.08em;line-height:1.35;color:#2d3b2d;margin:1.6em 0 .5em}.sab-karte{position:relative}.sab-kr{position:absolute;top:8px;left:8px;z-index:3;min-width:34px;height:34px;padding:0 3px;box-sizing:border-box;border-radius:999px;display:flex;align-items:center;justify-content:center;font:700 10px/1 system-ui,sans-serif;color:#fff;background:#8a8f8a;box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:help}.sab-kr-gr{background:#2e8b57}.sab-kr-y{background:#d4a017}.sab-kr-r{background:#c0392b}.sab-kr-n{position:absolute;top:45px;left:6px;z-index:3;padding:1px 5px;border-radius:6px;background:rgba(255,255,255,.92);color:#444;font:600 10px/1.3 system-ui,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.15);white-space:nowrap;pointer-events:none}.sab-karte.sab-karte-einzel{max-width:680px;margin:1em auto;border:0;border-radius:0;box-shadow:none;background:transparent;padding:6px 16px 8px;gap:10px}.sab-karte-einzel a.sab-bild{gap:12px}.sab-karte-einzel .sab-karte-cta{margin-top:2px;gap:8px 14px}.sab-karte-einzel .sab-bild img{border-radius:10px;background:transparent;mix-blend-mode:multiply}.sab-karte-einzel .sab-karte-titel{display:block;-webkit-line-clamp:unset;font-size:1.1em;font-weight:700;margin:0 0 2px;color:#1a1a1a}.sab-karte-einzel .sab-bild img{height:300px!important}.sab-karte-cta{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:.88em;line-height:1.35;color:#555;text-align:center;align-self:center;width:100%}.sab-karte-cta-l{display:inline-flex;align-items:center;justify-content:center;padding:.55em 1.1em;min-height:40px;box-sizing:border-box;border:1px solid #0f3d2e;border-radius:999px;background:#0f3d2e;color:#fff!important;font-weight:600;font-size:1.05em;text-decoration:none!important;white-space:nowrap}.sab-karte-cta-l:after{content:" \\2192";white-space:pre}.sab-karten{display:grid;gap:10px;margin:1.2em 0;align-items:stretch}.sab-karte{display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px 16px 22px;border:1px solid #eceeea;border-radius:14px;background:#fff;text-align:center;min-width:0}.sab-karte .sab-bild{display:block;width:100%}.sab-karte .sab-bild img{display:block;width:100%;height:220px!important;max-height:none;object-fit:contain;margin:0 auto}.sab-karte-titel{font-size:.9em;line-height:1.3;color:#333;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}.sab-karte-btn{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;box-sizing:border-box;padding:.55em .4em;min-height:40px;border:1px solid #0f3d2e;border-radius:999px;background:#0f3d2e;color:#fff!important;font-size:.92em;font-weight:600;text-decoration:none!important}.sab-karte-btn:after{content:" \2192"}.sab-karte-btn:hover{background:#17533f}.sab-karte-ebay{font-size:.8em;color:#666!important}.sab-karte a.sab-bild{display:flex;flex:1 1 auto;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;text-decoration:none!important;color:inherit}span.sab-karte-btn{display:flex;margin-top:auto}.sab-karte>.sab-karte-btn{margin-top:auto}@media(max-width:599px){.sab-etikett{position:static;align-self:center;margin:0 0 2px}.sab-karte.sab-karte-einzel{padding:6px 8px 10px;gap:10px}.sab-karte .sab-bild img{height:160px!important}.sab-karte-einzel .sab-bild img{height:230px!important}.sab-karte{padding:14px 10px 16px}.sab-karte-btn{font-size:.8em;padding:.55em .5em;white-space:normal;line-height:1.25;overflow-wrap:anywhere}}@media(min-width:600px){.sab-karte-einzel .sab-karte-cta{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:10px 14px}.sab-karte{padding:14px;gap:10px}.sab-karte-titel{font-size:.95em}}@media(max-width:320px){.sab-karten{grid-template-columns:1fr!important}}.sab-etikett{position:absolute;top:8px;right:8px;z-index:2;background:#e8590c;color:#fff;font:700 12px/1 system-ui,sans-serif;letter-spacing:.02em;padding:6px 10px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.18);pointer-events:none}@media(min-width:600px){.sab-karte-einzel:has(>.sab-etikett) .sab-karte-titel{padding-inline:112px;box-sizing:border-box}.sab-karte:not(.sab-karte-einzel)>.sab-etikett{position:static;align-self:center;margin:0 0 2px}}.sab-karten[style*="repeat(1,"]{max-width:300px;margin-left:auto;margin-right:auto}.sab-karten.sab-karten-einzel,.sab-karten[style*="repeat(1,"]:has(.sab-karte-einzel){max-width:none!important}.sab-karte.sab-karte-einzel{width:100%;box-sizing:border-box}.sab-karte-einzel .sab-karte-titel{text-align:center}.sab-karte-einzel .sab-karte-cta{width:100%}.sab-karten:has(.sab-karte-ebay) .sab-karte:not(:has(.sab-karte-ebay))::after{content:"\\00a0";display:block;font-size:.8em}.sab-karte a.sab-bild::after{content:"";position:absolute;inset:0;border-radius:inherit}.sab-karte a.sab-karte-ebay,.sab-karte>a.sab-karte-btn{position:relative;z-index:2}@media(max-width:599px){.sab-karte>.sab-etikett{position:static;align-self:center;margin:0 0 2px}}.sab-karte-titel{overflow-wrap:break-word;hyphens:auto}@media(max-width:340px){.sab-karte-einzel .sab-karte-cta-l{white-space:normal;text-align:center;line-height:1.25;border-radius:22px}}';
+    const KARTE_CSS = '.sab-vortitel{text-align:center;font-weight:600;font-size:1.08em;line-height:1.35;color:#2d3b2d;margin:1.6em 0 .5em}.sab-karte{position:relative}.sab-kr{position:absolute;top:8px;left:8px;z-index:3;min-width:34px;height:34px;padding:0 3px;box-sizing:border-box;border-radius:999px;display:flex;align-items:center;justify-content:center;font:700 10px/1 system-ui,sans-serif;color:#fff;background:#8a8f8a;box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:help}.sab-kr-gr{background:#2e8b57}.sab-kr-y{background:#d4a017}.sab-kr-r{background:#c0392b}.sab-kr-n{position:absolute;top:45px;left:6px;z-index:3;padding:1px 5px;border-radius:6px;background:rgba(255,255,255,.92);color:#444;font:600 10px/1.3 system-ui,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.15);white-space:nowrap;pointer-events:none}.sab-karte.sab-karte-einzel{max-width:680px;margin:1em auto;border:0;border-radius:0;box-shadow:none;background:transparent;padding:6px 16px 8px;gap:10px}.sab-karte-einzel a.sab-bild{gap:12px}.sab-karte-einzel .sab-karte-cta{margin-top:2px;gap:8px 14px}.sab-karte-einzel .sab-bild img{border-radius:10px;background:transparent;mix-blend-mode:multiply}.sab-karte-einzel .sab-karte-titel{display:block;-webkit-line-clamp:unset;font-size:1.1em;font-weight:700;margin:0 0 2px;color:#1a1a1a}.sab-karte-einzel .sab-bild img{height:300px!important}.sab-karte-cta{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:.88em;line-height:1.35;color:#555;text-align:center;align-self:center;width:100%}.sab-karte-cta-l{display:inline-flex;align-items:center;justify-content:center;padding:.55em 1.1em;min-height:40px;box-sizing:border-box;border:1px solid #0f3d2e;border-radius:999px;background:#0f3d2e;color:#fff!important;font-weight:600;font-size:1.05em;text-decoration:none!important;white-space:nowrap}.sab-karte-cta-l:after{content:" \\2192";white-space:pre}.sab-karten{display:grid;gap:10px;margin:1.2em 0;align-items:stretch}.sab-karte{display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px 16px 22px;border:1px solid #eceeea;border-radius:14px;background:#fff;text-align:center;min-width:0}.sab-karte .sab-bild{display:block;width:100%}.sab-karte .sab-bild img{display:block;width:100%;height:220px!important;max-height:none;object-fit:contain;margin:0 auto}.sab-karte-titel{font-size:.9em;line-height:1.3;color:#333;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}.sab-karte-btn{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;box-sizing:border-box;padding:.55em .4em;min-height:40px;border:1px solid #0f3d2e;border-radius:999px;background:#0f3d2e;color:#fff!important;font-size:.92em;font-weight:600;text-decoration:none!important}.sab-karte-btn:after{content:" \2192"}.sab-karte-btn:hover{background:#17533f}.sab-karte-ebay{font-size:.8em;color:#666!important}.sab-karte a.sab-bild{display:flex;flex:1 1 auto;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;text-decoration:none!important;color:inherit}span.sab-karte-btn{display:flex;margin-top:auto}.sab-karte>.sab-karte-btn{margin-top:auto}@media(max-width:599px){.sab-etikett{position:static;align-self:center;margin:0 0 2px}.sab-karte.sab-karte-einzel{padding:6px 8px 10px;gap:10px}.sab-karte .sab-bild img{height:160px!important}.sab-karte-einzel .sab-bild img{height:230px!important}.sab-karte{padding:14px 10px 16px}.sab-karte-btn{font-size:.8em;padding:.55em .5em;white-space:normal;line-height:1.25;overflow-wrap:anywhere}}@media(min-width:600px){.sab-karte-einzel .sab-karte-cta{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:10px 14px}.sab-karte{padding:14px;gap:10px}.sab-karte-titel{font-size:.95em}}@media(max-width:320px){.sab-karten{grid-template-columns:1fr!important}}.sab-etikett{position:absolute;top:8px;right:8px;z-index:2;background:#e8590c;color:#fff;font:700 12px/1 system-ui,sans-serif;letter-spacing:.02em;padding:6px 10px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.18);pointer-events:none}@media(min-width:600px){.sab-karte-einzel:has(>.sab-etikett) .sab-karte-titel{padding-inline:112px;box-sizing:border-box}.sab-karte:not(.sab-karte-einzel)>.sab-etikett{position:static;align-self:center;margin:0 0 2px}}.sab-karten[style*="repeat(1,"]{max-width:300px;margin-left:auto;margin-right:auto}.sab-karten.sab-karten-einzel,.sab-karten[style*="repeat(1,"]:has(.sab-karte-einzel){max-width:none!important}.sab-karte.sab-karte-einzel{width:100%;box-sizing:border-box}.sab-karte-einzel .sab-karte-titel{text-align:center}.sab-karte-einzel .sab-karte-cta{width:100%}.sab-karten:has(.sab-karte-ebay) .sab-karte:not(:has(.sab-karte-ebay))::after{content:"\\00a0";display:block;font-size:.8em}.sab-karte a.sab-bild::after{content:"";position:absolute;inset:0;border-radius:inherit}.sab-karte a.sab-karte-ebay,.sab-karte>a.sab-karte-btn{position:relative;z-index:2}@media(max-width:599px){.sab-karte>.sab-etikett{position:static;align-self:center;margin:0 0 2px}}.sab-karte-titel{overflow-wrap:break-word;hyphens:auto}@media(max-width:340px){.sab-karte-einzel .sab-karte-cta-l{white-space:normal;text-align:center;line-height:1.25;border-radius:22px}}@media(prefers-color-scheme:dark){.sab-karte-einzel .sab-bild img{mix-blend-mode:normal;background:#fff}}';
 
     /** Flache Karten (Bild links, Text rechts). Richtet sich nach der Breite der Karte, nicht des Bildschirms; schmale Karten bleiben wie bisher. */
     const FLACH_CSS = '.sab-karte.sab-karte-einzel,.sab-produkt{container-type:inline-size}'
@@ -4178,22 +4202,22 @@ JS;
 
 
     // ---------- Button-Test (ab 0.99.2): seitenweit, Variante wechselt mit dem Kalendertag (UTC), nichts wird gespeichert ----------
-    // A = Button wie bisher (Crawler sehen immer A), B = dezent, Text „Angebot bei Amazon“, C = dezent mit Anhebung beim Überfahren, Text „Angebot bei Amazon ansehen“.
+    // Zwei Varianten, beide Text „Angebot bei Amazon“ und kleiner als bisher: A = dezent (weiß, grüner Rand, Crawler sehen immer A), B = etwas auffälliger (kleiner, grün gefüllt).
     // Alle Besucher sehen am selben Tag dieselbe Variante: kein Cookie, kein localStorage, keine Einwilligung nötig. Die Texte werden nur auf deutschen Seiten getauscht.
     // Vorschau für Administratoren: ?sab_button=A, B oder C. Ein/Aus: Reiter Werbeanteil, Haken „Button-Test“.
     const BUTTON_ID = 'b7e5a001';
-    const BTN_CSS = 'html[data-sab-btn=B] .sab-karte-cta-l,html[data-sab-btn=B] .sab-karte-btn,html[data-sab-btn=B] .sab-wbtn,html[data-sab-btn=C] .sab-karte-cta-l,html[data-sab-btn=C] .sab-karte-btn,html[data-sab-btn=C] .sab-wbtn{background:#fff!important;color:#2f6b3a!important;border:1px solid #a9c8ac!important;box-shadow:none!important;font-weight:500!important}'
-        . 'html[data-sab-btn=C] .sab-karte-cta-l,html[data-sab-btn=C] .sab-karte-btn,html[data-sab-btn=C] .sab-wbtn{transition:background-color .2s ease,box-shadow .2s ease,transform .2s ease}'
-        . '@media (hover:hover) and (prefers-reduced-motion:no-preference){html[data-sab-btn=C] a:hover .sab-karte-cta-l,html[data-sab-btn=C] a:hover .sab-karte-btn{transform:translateY(-2px);background:#f1f8f1!important;box-shadow:0 4px 10px rgba(30,70,40,.18)!important}html[data-sab-btn=C] a.sab-wbtn:hover{background:#f1f8f1!important;box-shadow:0 4px 10px rgba(30,70,40,.18)!important}}';
+    const BTN_CSS = 'html[data-sab-btn] .sab-karte-cta-l,html[data-sab-btn] .sab-karte-btn,html[data-sab-btn] .sab-wbtn{font-size:.88em!important;padding:.3em .8em!important;min-height:0!important;line-height:1.2!important;font-weight:500!important;box-shadow:none!important;white-space:nowrap!important;gap:.8em!important;column-gap:.9em!important}html[data-sab-btn] .sab-karte-cta-l svg,html[data-sab-btn] .sab-karte-cta-l .sab-pfeil{margin-left:.5em!important}'
+        . 'html[data-sab-btn=A] .sab-karte-cta-l,html[data-sab-btn=A] .sab-karte-btn,html[data-sab-btn=A] .sab-wbtn{background:#fff!important;color:#2f6b3a!important;border:1px solid #a9c8ac!important}'
+        . 'html[data-sab-btn=B] .sab-karte-cta-l,html[data-sab-btn=B] .sab-karte-btn,html[data-sab-btn=B] .sab-wbtn{background:#3f7d4a!important;color:#fff!important;border:1px solid #3f7d4a!important}';
 
     private static function button_vorschau(): string {
-        return (isset($_GET['sab_button']) && preg_match('/^[ABC]$/', (string) $_GET['sab_button']) && current_user_can('manage_options')) ? (string) $_GET['sab_button'] : '';
+        return (isset($_GET['sab_button']) && preg_match('/^[AB]$/', (string) $_GET['sab_button']) && current_user_can('manage_options')) ? (string) $_GET['sab_button'] : '';
     }
 
     private static function button_anmelden(): void {
         $opt = self::ab_optionen();
         if (!empty($opt[self::BUTTON_ID]['an'])) { return; }
-        $o = $opt[self::BUTTON_ID] ?? ['ziel' => 3000, 'a' => [], 'b' => [], 'c' => [], 'btn' => 1];
+        $o = $opt[self::BUTTON_ID] ?? ['ziel' => 2000, 'a' => [], 'b' => [], 'c' => [], 'btn' => 1];
         $o['an'] = 1; $o['btn'] = 1; if (empty($o['start'])) { $o['start'] = gmdate('Y-m-d'); }
         $opt[self::BUTTON_ID] = $o; update_option('sab_ab', $opt, false); delete_transient('sab_alle_asins');
     }
@@ -4206,7 +4230,7 @@ JS;
         if ($an) { self::button_anmelden(); }
         $de = strncasecmp((string) get_locale(), 'de', 2) === 0 ? 'true' : 'false';
         $ed = self::ab_editor() ? 'true' : 'false';
-        echo '<style id="sab-btn-css">' . self::BTN_CSS . '</style><script id="sab-btn-js">(function(I,P,DE,ED){var d=document,h=d.documentElement,bot=' . self::AB_BOT_JS . ',v=P||(bot?"A":"ABC".charAt(Math.floor(Date.now()/864e5)%3)),T={B:"Angebot bei Amazon",C:"Angebot bei Amazon ansehen"},n=0;h.setAttribute("data-sab-btn",v);'
+        echo '<style id="sab-btn-css">' . self::BTN_CSS . '</style><script id="sab-btn-js">(function(I,P,DE,ED){var d=document,h=d.documentElement,bot=' . self::AB_BOT_JS . ',v=P||(bot?"A":"AB".charAt(Math.floor(Date.now()/864e5)%2)),T={A:"Angebot bei Amazon",B:"Angebot bei Amazon"},n=0;h.setAttribute("data-sab-btn",v);'
             . 'function ap(){var i,s=d.querySelectorAll(".sab-karte-cta-l,.sab-karte-btn,.sab-wbtn");for(i=0;i<s.length;i++){var e=s[i];if(e.getAttribute("data-sb"))continue;e.setAttribute("data-sb","1");n++;if(DE&&T[v]&&/Amazon/i.test(e.textContent)&&!e.children.length)e.textContent=T[v]}'
             . 'var a=d.querySelectorAll("a[data-sab-asin]:not([data-sab-slot])");for(i=0;i<a.length;i++){a[i].setAttribute("data-sab-slot","ab-"+I);a[i].setAttribute("data-sab-var",v)}}'
             . 'ap();if(d.readyState==="loading")d.addEventListener("DOMContentLoaded",ap);setTimeout(ap,800);setTimeout(ap,2500);'
@@ -4219,16 +4243,16 @@ JS;
     private static function button_zahlen(): string {
         $z = self::ab_zahlen(); $d = $z[self::BUTTON_ID] ?? []; $o = self::ab_optionen()[self::BUTTON_ID] ?? [];
         $ziel = max(1, (int) ($o['ziel'] ?? 3000));
-        $g = []; foreach (['A', 'B', 'C'] as $v) { $g[$v] = [(int) ($d['v'][$v]['n'] ?? 0), (int) ($d['v'][$v]['k'] ?? 0)]; }
+        $g = []; foreach (['A', 'B'] as $v) { $g[$v] = [(int) ($d['v'][$v]['n'] ?? 0), (int) ($d['v'][$v]['k'] ?? 0)]; }
         $r = self::ab_bewerten_n($g, $ziel, self::BUTTON_ID);
-        $nm = ['A' => 'A grün, Text wie bisher', 'B' => 'B dezent, „Angebot bei Amazon“', 'C' => 'C dezent + Anhebung, „… ansehen“'];
+        $nm = ['A' => 'A dezent (weiß, Rand)', 'B' => 'B auffälliger (grün gefüllt)'];
         $zeilen = '';
         foreach ($g as $v => [$n, $k]) { $zeilen .= '<div>' . esc_html($nm[$v]) . ': ' . number_format($n, 0, ',', '.') . ' Aufrufe · ' . number_format($k, 0, ',', '.') . ' Klicks · ' . self::ab_pct($n > 0 ? $k / $n : 0.0) . '</div>'; }
         [, $kurz] = self::ab_status_text($r);
-        $heute = ['A', 'B', 'C'][((int) floor(time() / 86400)) % 3];
+        $heute = ['A', 'B'][((int) floor(time() / 86400)) % 2];
         return '<div class="sab-ab-zahlen" style="position:fixed;left:10px;bottom:10px;z-index:99998;max-width:360px;padding:8px 12px;border:2px dashed #8a5a00;border-radius:12px;background:#fffaf0;color:#3a2a00;font:12px/1.45 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2)">'
             . '<div style="font-weight:700">⚖ Button-Test · nur für dich · heute: ' . $heute . '</div>' . $zeilen . '<div><strong>' . esc_html($kurz) . '</strong> · ' . number_format((int) $r['gesamt'], 0, ',', '.') . ' von ' . number_format($ziel, 0, ',', '.') . '</div>'
-            . '<div style="font-size:11px;opacity:.8">Vorschau: ?sab_button=A, B oder C · Je Tag eine Variante, nichts wird gespeichert.</div></div>';
+            . '<div style="font-size:11px;opacity:.8">Vorschau: ?sab_button=A oder B · Je Tag eine Variante, nichts wird gespeichert.</div></div>';
     }
 
     // ---------- Zufallspool: aus mehreren Produkten eines Viererblocks sieht jeder Besucher zwei ----------
@@ -5023,7 +5047,7 @@ JS;
             $l = strtolower($v); $asins = (array) ($o[$l] ?? []);
             $n = $r['n' . $v]; $k = $r['k' . $v]; $p = $r['p' . $v]; $ci = $r['ci' . $v];
             $sieg = $r['status'] === 'klar' && $r['sieger'] === $v;
-            $h .= '<div class="sab-ab-paar ' . $l . ($sieg ? ' sieg' : '') . '"><h4>' . (!empty($o['btn']) ? ['A' => 'Grün, Text wie bisher (A)', 'B' => 'Dezent, Angebot bei Amazon (B)', 'C' => 'Dezent mit Anhebung, Angebot bei Amazon ansehen (C)'][$v] : (!empty($o['bw']) ? ['A' => 'Keine Bewegung (A)', 'B' => 'Wackeln und Glanz (B)', 'C' => 'Insekt auf Blume (C)'][$v] : (!empty($o['et']) ? ($v === 'A' ? 'Ohne Etikett (A)' : 'Mit Etikett (B)') : 'Paar ' . $v))) . ($sieg ? ' &#127942;' : '') . '</h4>';
+            $h .= '<div class="sab-ab-paar ' . $l . ($sieg ? ' sieg' : '') . '"><h4>' . (!empty($o['btn']) ? ['A' => 'Dezent, weiß mit Rand (A)', 'B' => 'Auffälliger, grün gefüllt (B)'][$v] : (!empty($o['bw']) ? ['A' => 'Keine Bewegung (A)', 'B' => 'Wackeln und Glanz (B)', 'C' => 'Insekt auf Blume (C)'][$v] : (!empty($o['et']) ? ($v === 'A' ? 'Ohne Etikett (A)' : 'Mit Etikett (B)') : 'Paar ' . $v))) . ($sieg ? ' &#127942;' : '') . '</h4>';
             foreach ($asins as $a) { $h .= self::ab_produkt_html((string) $a); }
             $h .= '<div class="sab-ab-zahl">' . self::ab_pct($p) . '</div><div class="sab-ab-klein">Klickrate: ' . (int) $k . ' Klicks bei ' . (int) $n . ' Einblendungen</div>';
             $h .= '<div class="sab-ab-bereich" title="95 %-Bereich der wahren Klickrate"><i class="' . $l . '" style="left:' . round(100 * $ci[0] / $maxp / 1.05, 1) . '%;width:' . max(1, round(100 * ($ci[1] - $ci[0]) / $maxp / 1.05, 1)) . '%"></i></div>';
@@ -5061,7 +5085,7 @@ JS;
         foreach (['A', 'B', 'C'] as $b) {
             $l = strtolower($b); $x = $r['v'][$b] ?? ['n' => 0, 'k' => 0, 'p' => 0.0, 'se' => 0.0, 'ci' => [0.0, 0.0]];
             $sieg = $r['status'] === 'klar' && $r['sieger'] === $b;
-            $h .= '<div class="sab-ab-paar ' . $l . ($sieg ? ' sieg' : '') . '"><h4>' . (!empty($o['btn']) ? ['A' => 'Grün, Text wie bisher (A)', 'B' => 'Dezent, Angebot bei Amazon (B)', 'C' => 'Dezent mit Anhebung, Angebot bei Amazon ansehen (C)'][$b] : (!empty($o['bw']) ? ['A' => 'Keine Bewegung (A)', 'B' => 'Wackeln und Glanz (B)', 'C' => 'Insekt auf Blume (C)'][$b] : 'Variante ' . $b)) . ($sieg ? ' &#127942;' : '') . '</h4>';
+            $h .= '<div class="sab-ab-paar ' . $l . ($sieg ? ' sieg' : '') . '"><h4>' . (!empty($o['btn']) ? ['A' => 'Dezent, weiß mit Rand (A)', 'B' => 'Auffälliger, grün gefüllt (B)'][$b] : (!empty($o['bw']) ? ['A' => 'Keine Bewegung (A)', 'B' => 'Wackeln und Glanz (B)', 'C' => 'Insekt auf Blume (C)'][$b] : 'Variante ' . $b)) . ($sieg ? ' &#127942;' : '') . '</h4>';
             foreach ((array) ($o[$l] ?? []) as $a) { $h .= self::ab_produkt_html((string) $a); }
             $h .= '<div class="sab-ab-zahl">' . self::ab_pct($x['p']) . '</div><div class="sab-ab-klein">Klickrate: ' . (int) $x['k'] . ' Klicks bei ' . (int) $x['n'] . ' Einblendungen</div>'
                . '<div class="sab-ab-bereich" title="95 %-Bereich der wahren Klickrate"><i class="' . $l . '" style="left:' . round(100 * $x['ci'][0] / $max / 1.05, 1) . '%;width:' . max(1, round(100 * ($x['ci'][1] - $x['ci'][0]) / $max / 1.05, 1)) . '%"></i></div>'
@@ -11158,7 +11182,7 @@ JS;
            . 'Gemessen wird in deinem Browser, so wie Besucher die Seite ohne Skripte sehen. Für Besucher ändert sich nichts. Die Werte sind eigene Näherungen, keine Zahlen von Google.</p>'
            . '<form method="post" style="background:#fff;border:1px solid #c3c4c7;padding:8px 12px;max-width:900px">' . wp_nonce_field('sab_speichern', '_wpnonce', true, false)
            . '<input type="hidden" name="sab_tab" value="werbung"><input type="hidden" name="sab_form" value="flach">'
-           . '<label style="margin-right:18px"><input type="checkbox" name="sab_btn_an" value="1"' . (get_option('sab_btn_test') === '1' ? ' checked' : '') . '> <strong>Button-Test</strong> (A/B/C im Tageswechsel, vorher ansehen: <code>?sab_button=B</code>)</label>' . '<label style="margin-right:18px"><input type="checkbox" name="sab_kompakt_an" value="1"' . (get_option('sab_karten_kompakt') === '1' ? ' checked' : '') . '> <strong>Kleine Einzelkarten</strong> (ca. 130 px hoch, Vorschau: <code>?sab_kompakt=1</code>)</label>' . '<label><input type="checkbox" name="sab_flach_an" value="1"' . (get_option('sab_karten_flach') === '1' ? ' checked' : '') . '> <strong>Flache Karten für alle Besucher</strong> (Bild links, Text rechts)</label> <button class="button">Speichern</button>'
+           . '<label style="margin-right:18px"><input type="checkbox" name="sab_btn_an" value="1"' . (get_option('sab_btn_test') === '1' ? ' checked' : '') . '> <strong>Button-Test</strong> (A/B im Tageswechsel, vorher ansehen: <code>?sab_button=B</code>)</label>' . '<label style="margin-right:18px"><input type="checkbox" name="sab_kompakt_an" value="1"' . (get_option('sab_karten_kompakt') === '1' ? ' checked' : '') . '> <strong>Kleine Einzelkarten</strong> (ca. 130 px hoch, Vorschau: <code>?sab_kompakt=1</code>)</label>' . '<label><input type="checkbox" name="sab_flach_an" value="1"' . (get_option('sab_karten_flach') === '1' ? ' checked' : '') . '> <strong>Flache Karten für alle Besucher</strong> (Bild links, Text rechts)</label> <button class="button">Speichern</button>'
            . '<p class="description" style="margin:4px 0 0">Erst ansehen: unter jedem Seitentitel steht „mit flachen Karten ansehen“ (sieht nur ein Administrator). Nach dem Umschalten den Seiten-Cache leeren und neu messen.</p></form>'
            . '<p><strong style="color:#c5221f">● ' . $zahl['rot'] . ' rot</strong> &nbsp; <strong style="color:#e8a200">● ' . $zahl['gelb'] . ' gelb</strong> &nbsp; <strong style="color:#1e8e3e">● ' . $zahl['gruen'] . ' grün</strong> &nbsp; ' . $offen . ' noch nicht oder nicht mehr aktuell gemessen</p>'
            . '<p><button type="button" class="button button-primary" id="sab-wm-neu">Neue und geänderte messen (' . $offen . ')</button> <button type="button" class="button" id="sab-wm-alle">Alle messen</button> <button type="button" class="button" id="sab-wm-stop" hidden>Anhalten</button> <span id="sab-wm-stand" role="status"></span></p>'
