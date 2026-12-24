@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.11
+ * Version: 0.99.12
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.11';
+    const VERSION = '0.99.12';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -7302,16 +7302,17 @@ JS;
             elseif (preg_match('/(?<![\d.,])(\d{1,4}(?:[.,]\d+)?)(?![\d])\s*(%|teilig|-teilig|stück|x)?/iu', $t, $m) && !preg_match('/^(19|20)\d\d$/', $m[1])) { $merk = str_replace('.', ',', $m[1]) . (($m[2] ?? '') !== '' ? ' ' . ltrim($m[2], '-') : ''); }
         }
         $t0 = $t;
+        $t = (string) (preg_replace('/\s+/u', ' ', $t) ?? $t);   // kein gültiges UTF-8: preg_* liefert sonst false/null und count() stürzt ab
         if (preg_match('/^\S+(?:\s\S+)?\s[-–|:]\s+(.{12,})$/u', $t, $mb)) { $t = $mb[1]; }   // „Marke – Produktname“: Marke vorn weglassen
-        $w = preg_split('/\s+/u', $t);   // unbekannte Marke vorn ist schon in titel_ohne_marke() entfernt
-        $art = trim(preg_split('/\s[-–|]\s|[,:(]|\s(?:con|para|contra|mit|für|de\s+\d)\s/iu', implode(' ', $w), 2)[0]);
-        $art = preg_replace('/\s*\d.*$/u', '', $art);   // ab der ersten Zahl abschneiden
-        $art = trim(implode(' ', array_slice(preg_split('/\s+/u', $art), 0, 5)), " -–|,");
+        $w = (array) (preg_split('/\s+/u', $t) ?: [$t]);   // unbekannte Marke vorn ist schon in titel_ohne_marke() entfernt
+        $art = trim((string) (preg_split('/\s[-–|]\s|[,:(]|\s(?:con|para|contra|mit|für|de\s+\d)\s/iu', implode(' ', $w), 2) ?: [implode(' ', $w)])[0]);
+        $art = (string) (preg_replace('/\s*\d.*$/u', '', $art) ?? $art);   // ab der ersten Zahl abschneiden
+        $art = trim(implode(' ', array_slice((array) (preg_split('/\s+/u', $art) ?: [$art]), 0, 5)), " -–|,");
         if ($art === '') { $art = mb_substr($t, 0, 40); }
-        if (count(preg_split('/\s+/u', $art)) < 3) {   // zu kurz, um das Produkt zu beschreiben: mindestens drei Wörter aus dem Titel nehmen
-            $lang = trim(preg_replace('/\s*[\d(,].*$/u', '', $t));
-            $wl = preg_split('/\s+/u', $lang !== '' ? $lang : $t);
-            if (count($wl) < 3) { $wl = preg_split('/\s+/u', $t); }
+        if (count((array) (preg_split('/\s+/u', $art) ?: [$art])) < 3) {   // zu kurz, um das Produkt zu beschreiben: mindestens drei Wörter aus dem Titel nehmen
+            $lang = trim((string) (preg_replace('/\s*[\d(,].*$/u', '', $t) ?? $t));
+            $wl = (array) (preg_split('/\s+/u', $lang !== '' ? $lang : $t) ?: [$t]);
+            if (count($wl) < 3) { $wl = (array) (preg_split('/\s+/u', $t) ?: [$t]); }
             $art = trim(implode(' ', array_slice($wl, 0, min(4, max(3, count($wl))))), " -–|,");
         }
         $art = mb_strtoupper(mb_substr($art, 0, 1)) . mb_substr($art, 1);
