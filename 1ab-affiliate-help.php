@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.12
+ * Version: 0.99.13
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.12';
+    const VERSION = '0.99.13';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -92,6 +92,8 @@ final class SAB {
         add_shortcode('amz_rotation', [__CLASS__, 'sc_rotation']);
         add_shortcode('amz_abc', [__CLASS__, 'sc_abc']);   // ab 0.99.0: kleine Karte, 2 bis 3 Produkte als A/B/C-Test
         add_filter('the_content', [__CLASS__, 'rn_ende'], 30);
+        add_filter('the_content', [__CLASS__, 'kartenbilder_schnell'], 40);
+        add_action('wp_head', [__CLASS__, 'kartenbilder_css'], 99);
         add_action('dynamic_sidebar_before', [__CLASS__, 'leiste_an']);    // Bücher und Rotation konkurrieren nur in der Seitenleiste
         add_action('dynamic_sidebar_after',  [__CLASS__, 'leiste_aus']);
         add_action('in_widget_form', [__CLASS__, 'wg_im_formular'], 10, 3);
@@ -11663,6 +11665,29 @@ JS;
         update_option('sab_laender_status', $st, false);
         if ($neu) { self::alarm('laender', 'Länder-Produkte ausgefallen', "Bei Amazon nicht mehr kaufbar oder ohne Bild:\n  " . implode("\n  ", $neu) . "\n\nBitte im Reiter „Länder“ eine neue ASIN eintragen.\nÜbersicht: Seitenleiste > " . self::NAME . " > Länder"); }
         return $neu;
+    }
+
+    /** Kartenbilder am Artikelende (.sm-mimg): kleine Größe per srcset, sofort laden statt erst beim Sichtbarwerden, asynchron dekodieren. Keine zusätzlichen Anfragen, nur kleinere Dateien. */
+    public static function kartenbilder_schnell($c) {
+        if (!is_string($c) || strpos($c, 'sm-mimg') === false || is_admin() || is_feed()) { return $c; }
+        return (string) preg_replace_callback('~(<span|<div|<a)([^>]*class="[^"]*\bsm-mimg\b[^"]*"[^>]*>)\s*(<img\b[^>]*>)~i', function ($m) {
+            $img = $m[3];
+            if (stripos($img, 'srcset=') === false && preg_match('~\bsrc="([^"]+)"~i', $img, $u)) {
+                $id = (int) attachment_url_to_postid($u[1]);
+                if ($id > 0) {
+                    $ss = wp_get_attachment_image_srcset($id, 'medium_large'); 
+                    if ($ss) { $img = preg_replace('~<img\b~i', '<img srcset="' . esc_attr($ss) . '" sizes="(min-width:900px) 360px, 92vw"', $img, 1); }
+                }
+            }
+            $img = preg_replace('~\sloading="lazy"~i', ' loading="eager"', $img);
+            if (stripos($img, 'decoding=') === false) { $img = preg_replace('~<img\b~i', '<img decoding="async"', $img, 1); }
+            return $m[1] . $m[2] . $img;
+        }, $c);
+    }
+
+    public static function kartenbilder_css(): void {
+        if (!is_singular()) { return; }
+        echo '<style id="sab-kb">.sm-mimg{background:#cfe6d6}html.dark .sm-mimg,body.dark-mode .sm-mimg,body.nacht .sm-mimg,[data-theme="dark"] .sm-mimg{background:#1f2a24}@media(prefers-color-scheme:dark){.sm-mimg{background:#1f2a24}}.sm-mimg img{aspect-ratio:16/9}</style>';
     }
 
     /** Gespeicherte Länder-Daten auf die erwartete Form bringen (Land => Eintrag bzw. Liste von Einträgen mit ASIN); alles andere wird beim Anzeigen ignoriert statt abzustürzen. */
