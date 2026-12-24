@@ -159,9 +159,11 @@ function ab_seo_autorenbox( $inhalt ) {
 		$bild = $logo ? wp_get_attachment_image( $logo, 'thumbnail', false, array( 'class' => $klasse, 'loading' => 'lazy' ) ) : '';
 	}
 	$mehr  = ab_seo_tx( array( 'de' => 'Mehr über mich', 'en' => 'More about me', 'es' => 'Más sobre mí', 'fr' => 'En savoir plus sur moi' ) );
+	$alle     = ab_seo_tx( array( 'de' => 'Alle Artikel', 'en' => 'All articles', 'es' => 'Todos los artículos', 'fr' => 'Tous les articles' ) );
+	$alle_url = ab_seo_alle_artikel_url();
 	$titel = ab_seo_tx( array( 'de' => 'Über den Autor', 'en' => 'About the author', 'es' => 'Sobre el autor', 'fr' => 'À propos de l’auteur' ) );
 	$box   = '<aside class="ab-autor" aria-label="' . esc_attr( $titel ) . '"><div class="ab-autor__medium">' . $bild . '</div><div class="ab-autor__text"><p class="ab-autor__kopf">' . esc_html( $titel ) . '</p><p class="ab-autor__name">' . esc_html( $a['name'] ) . '</p>' . wpautop( esc_html( $a['text'] ) )
-		. ( $a['link'] ? '<p><a class="ab-btn ab-btn--sekundaer" href="' . esc_url( $a['link'] ) . '">' . esc_html( $mehr ) . '</a></p>' : '' ) . '</div></aside>';
+		. ( $a['link'] ? '<p><a class="ab-btn ab-btn--sekundaer" href="' . esc_url( $a['link'] ) . '">' . esc_html( $mehr ) . '</a>' . ( $alle_url ? ' <a class="ab-btn ab-btn--sekundaer" href="' . esc_url( $alle_url ) . '">' . esc_html( $alle ) . '</a>' : '' ) . '</p>' : ( $alle_url ? '<p><a class="ab-btn ab-btn--sekundaer" href="' . esc_url( $alle_url ) . '">' . esc_html( $alle ) . '</a></p>' : '' ) ) . '</div></aside>';
 	return $inhalt . $box;
 }
 add_filter( 'the_content', 'ab_seo_autorenbox', 30 );
@@ -261,6 +263,79 @@ add_shortcode(
 			$html .= ab_seo_karte( $id );
 		}
 		return $html ? '<div class="ab-karten">' . $html . '</div>' : '';
+	}
+);
+
+/**
+ * Seite „Alle Artikel“: Adresse (Einstellung „artikel_seite“) oder leer, wenn es die Seite nicht gibt.
+ *
+ * @return string
+ */
+function ab_seo_alle_artikel_url() {
+	$slug  = (string) ab_seo_profil()['artikel_seite'];
+	$seite = '' !== $slug ? get_page_by_path( $slug ) : null;
+	return ( $seite && 'publish' === $seite->post_status ) ? get_permalink( $seite ) : '';
+}
+
+/**
+ * Shortcode [ab_alle_artikel]: alle Artikel (Beiträge und Seiten mit Kategorie oder unter der Artikel-Seite) nach Kategorie,
+ * mit Vorschaubild (Lazy Load). Das Ergebnis wird 6 Stunden zwischengespeichert und bei jedem Speichern eines Artikels verworfen.
+ */
+add_shortcode(
+	'ab_alle_artikel',
+	function () {
+		$key  = 'ab_seo_alle_artikel_' . get_locale();
+		$html = get_transient( $key );
+		if ( is_string( $html ) ) {
+			return $html;
+		}
+		$eltern  = get_page_by_path( (string) ab_seo_profil()['artikel_seite'] );
+		$ids     = get_posts( array( 'post_type' => 'post', 'post_status' => 'publish', 'posts_per_page' => 1000, 'fields' => 'ids', 'no_found_rows' => true, 'orderby' => 'title', 'order' => 'ASC' ) );
+		$seiten  = get_posts( array( 'post_type' => 'page', 'post_status' => 'publish', 'posts_per_page' => 1000, 'fields' => 'ids', 'no_found_rows' => true, 'orderby' => 'title', 'order' => 'ASC' ) );
+		foreach ( $seiten as $sid ) {
+			if ( $eltern && (int) $sid === (int) $eltern->ID ) {
+				continue;
+			}
+			if ( ( $eltern && (int) wp_get_post_parent_id( $sid ) === (int) $eltern->ID ) || ( is_object_in_taxonomy( 'page', 'category' ) && has_category( '', $sid ) ) ) {
+				$ids[] = $sid;
+			}
+		}
+		if ( ! $ids ) {
+			return '';
+		}
+		update_post_thumbnail_cache( new WP_Query( array( 'post__in' => $ids, 'post_type' => array( 'post', 'page' ), 'posts_per_page' => count( $ids ), 'no_found_rows' => true ) ) );
+		$gruppen = array();
+		$namen   = array();
+		foreach ( $ids as $id ) {
+			$k = get_the_category( $id );
+			$k = $k ? $k[0] : null;
+			$g = $k ? (int) $k->term_id : 0;
+			$namen[ $g ]       = $k ? $k->name : ab_seo_tx( array( 'de' => 'Weitere Artikel', 'en' => 'More articles', 'es' => 'Más artículos', 'fr' => 'Autres articles' ) );
+			$gruppen[ $g ][]   = $id;
+		}
+		uasort( $namen, 'strcoll' );
+		$nav  = '';
+		$body = '';
+		foreach ( $namen as $g => $name ) {
+			$anker = 'abk-' . (int) $g;
+			$nav  .= '<a href="#' . esc_attr( $anker ) . '">' . esc_html( $name ) . ' (' . count( $gruppen[ $g ] ) . ')</a> ';
+			$karten = '';
+			foreach ( $gruppen[ $g ] as $id ) {
+				$karten .= ab_seo_karte( $id );
+			}
+			$body .= '<h2 id="' . esc_attr( $anker ) . '">' . esc_html( $name ) . '</h2><div class="ab-karten">' . $karten . '</div>';
+		}
+		$html = '<nav class="ab-alle-nav">' . $nav . '</nav>' . $body;
+		set_transient( $key, $html, 6 * HOUR_IN_SECONDS );
+		return $html;
+	}
+);
+add_action(
+	'save_post',
+	function () {
+		foreach ( array_unique( array( get_locale(), 'de_DE', 'en_US', 'es_ES', 'fr_FR', 'en_GB' ) ) as $l ) {
+			delete_transient( 'ab_seo_alle_artikel_' . $l );
+		}
 	}
 );
 
