@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.10
+ * Version: 0.99.11
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.10';
+    const VERSION = '0.99.11';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -3139,7 +3139,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
 
     public static function geo_skript(): void {
         if (get_option('sab_geo') !== '1' || (function_exists('is_admin') && is_admin()) || (function_exists('is_feed') && is_feed())) { return; }
-        if (function_exists('is_user_logged_in') && is_user_logged_in()) { return; }   // Angemeldete (Shogen, Redakteure) werden nie umgeleitet: sie sehen und prüfen den Link, der im Artikel steht
+        if (get_option('sab_geo_angem', '0') !== '1' && function_exists('is_user_logged_in') && is_user_logged_in()) { return; }   // Schalter „auch für Angemeldete“ (Standard aus): Angemeldete sehen und prüfen den Link, der im Artikel steht. Angemeldete werden nie aus dem Seiten-Cache bedient, Besucher bekommen weiter die Umleitung.
         $ids = self::geo_ids(); if (count($ids) < 2) { return; }
         $js = <<<'JS'
 (function(){try{
@@ -11562,7 +11562,7 @@ JS;
             } else { $h .= '<div style="margin:4px 0;color:#8a5a00">noch keine ASIN: Besucher bekommen nur die Suche in diesem Land.</div>'; }
             foreach ($vl as $e) {
                 $h .= '<div style="margin:6px 0;padding:6px;background:#fff8e1;border-radius:4px"><small>Vorschlag:</small> <a href="' . esc_url('https://www.amazon.' . $land . '/dp/' . $e['asin']) . '" target="_blank" rel="noopener"><code>' . esc_html($e['asin']) . '</code> ansehen ↗</a>'
-                   . ($e['titel'] !== '' ? '<br><small>' . esc_html($e['titel']) . '</small>' : '') . self::laender_details($e)
+                   . (($e['titel'] ?? '') !== '' ? '<br><small>' . esc_html($e['titel']) . '</small>' : '') . self::laender_details($e)
                    . '<br><button class="button button-small button-primary" name="sab_la" value="ok|' . esc_attr($e['asin']) . '">✓ freigeben</button> <button class="button button-small" name="sab_la" value="ab|' . esc_attr($e['asin']) . '">✗ ablehnen</button></div>';
             }
             $h .= '<p style="margin:6px 0"><a class="button button-small" href="' . esc_url(self::laender_such_url($land, $such)) . '" target="_blank" rel="noopener">Nach UK-Titel suchen ↗</a></p>'
@@ -11664,8 +11664,24 @@ JS;
         return $neu;
     }
 
+    /** Gespeicherte Länder-Daten auf die erwartete Form bringen (Land => Eintrag bzw. Liste von Einträgen mit ASIN); alles andere wird beim Anzeigen ignoriert statt abzustürzen. */
+    private static function laender_bereinigen($d, bool $liste): array {
+        $o = [];
+        foreach ((array) $d as $uk => $ls) {
+            if (!is_array($ls)) { continue; }
+            foreach ($ls as $l => $e) {
+                if (!is_array($e) || !isset(self::LAND_ZIELE[$l])) { continue; }
+                $es = isset($e['asin']) ? [$e] : $e; $ok = [];
+                foreach ($es as $x) { if (is_array($x) && !empty($x['asin']) && is_string($x['asin'])) { $ok[] = $x; } }
+                if (!$ok) { continue; }
+                $o[(string) $uk][$l] = $liste ? $ok : $ok[0];
+            }
+        }
+        return $o;
+    }
+
     private static function laender_html(): string {
-        $map = (array) get_option('sab_laender_map', []); $vor = (array) get_option('sab_laender_vorschlag', []);
+        $map = self::laender_bereinigen(get_option('sab_laender_map', []), false); $vor = self::laender_bereinigen(get_option('sab_laender_vorschlag', []), true);
         $land = self::land(''); $d = self::uebersicht_daten($land, false); $items = (array) ($d['items'] ?? []); $namen = self::produkte();
         $h = '<h2>Länder: eigene Produkte für Besucher aus anderen Ländern</h2><p class="description">Bild, Titel und Preis kommen immer vom Hauptstore (' . esc_html(self::LAENDER[$land][0]) . '). Wer aus den USA, Kanada oder Australien/Neuseeland kommt, wird beim Klick zur freigegebenen ASIN in seinem Land geleitet, ohne ASIN zur Suche dort. Das Land erkennt der Browser aus Sprache und Zeitzone, ohne IP.</p>';
         if (get_option('sab_geo') !== '1') { $h .= '<div class="notice notice-warning inline"><p>Die Länder-Umschaltung ist aus (Einstellungen). Zuordnungen wirken erst, wenn sie an ist.</p></div>'; }
@@ -11800,6 +11816,7 @@ JS;
                 update_option('sab_ebay_ids', sanitize_textarea_field(wp_unslash($_POST['sab_ebay_ids'] ?? '')), false);
                 $dl_ = self::land_schluessel(sanitize_text_field(wp_unslash($_POST['sab_default_land'] ?? 'de'))); update_option('sab_default_land', isset(self::LAENDER[$dl_]) ? $dl_ : 'de', false);
                 update_option('sab_geo', !empty($_POST['sab_geo']) ? '1' : '0', false);
+                update_option('sab_geo_angem', !empty($_POST['sab_geo_angem']) ? '1' : '0', false);
                 update_option('sab_hinweis_auto', !empty($_POST['sab_hinweis_auto']) ? '1' : '0', false);
                 update_option('sab_karten_css', !empty($_POST['sab_karten_css']) ? '1' : '0', false);
                 if (isset($_POST['sab_eigenbilder'])) { update_option('sab_eigenbilder', sanitize_textarea_field(wp_unslash($_POST['sab_eigenbilder'])), false); }
@@ -12192,7 +12209,8 @@ JS;
         } elseif ($tab === 'rotation') {
             echo self::rn_html();
         } elseif ($tab === 'laender') {
-            echo self::laender_html();
+            try { echo self::laender_html(); }
+            catch (\Throwable $e_) { echo '<div class="notice notice-error inline"><p><strong>Der Reiter „Länder“ konnte nicht aufgebaut werden:</strong> ' . esc_html($e_->getMessage()) . ' (Zeile ' . (int) $e_->getLine() . ')</p></div>'; }
         } elseif ($tab === 'lernen') {
             echo self::lernen_html();
         } elseif ($tab === 'kartendesign') {
@@ -12321,7 +12339,7 @@ JS;
                . '<tr><th>Credential Secret</th><td><input type="password" name="sab_client_secret" class="regular-text" autocomplete="new-password" value="" placeholder="'
                . (get_option('sab_client_secret') ? 'gespeichert, leer lassen = unverändert' : '') . '"></td></tr>'
                . '<tr><th>Partner-IDs</th><td>' . self::partner_felder_html() . '<p class="description">Pro Shop eine ID, leer lassen = dort keine. Nicht genutzte Länder einfach leer lassen.</p></td></tr>'
-               . '<tr><th>Länder-Umschaltung</th><td><label><input type="checkbox" name="sab_geo" value="1"' . (get_option('sab_geo') === '1' ? ' checked' : '') . '> Amazon-Links für Besucher aus anderen Ländern auf deren Amazon-Shop (Suche nach dem Produktnamen) umstellen</label><p class="description">Erkennung nur im Browser aus Zeitzone und Browsersprache: keine IP, kein Cookie, nichts wird übertragen. Wirkt nur mit je einer Partner-ID pro Land (oben, Zeile <code>ca=…</code>, <code>com.au=…</code>); auf Slughelp sind die bisherigen IDs vorbelegt. Fehlt etwas, bleibt der normale Link.</p></td></tr>'
+               . '<tr><th>Länder-Umschaltung</th><td><label><input type="checkbox" name="sab_geo" value="1"' . (get_option('sab_geo') === '1' ? ' checked' : '') . '> Amazon-Links für Besucher aus anderen Ländern auf deren Amazon-Shop (Suche nach dem Produktnamen) umstellen</label><p class="description">Erkennung nur im Browser aus Zeitzone und Browsersprache: keine IP, kein Cookie, nichts wird übertragen. Wirkt nur mit je einer Partner-ID pro Land (oben, Zeile <code>ca=…</code>, <code>com.au=…</code>); auf Slughelp sind die bisherigen IDs vorbelegt. Fehlt etwas, bleibt der normale Link.</p><p><label><input type="checkbox" name="sab_geo_angem" value="1"' . (get_option('sab_geo_angem', '0') === '1' ? ' checked' : '') . '> Auch für angemeldete Benutzer umleiten (zum Testen)</label></p><p class="description">Aus (Standard): Wer angemeldet ist, sieht immer den Original-Link im Artikel. Besucher werden unabhängig davon umgeleitet.</p></td></tr>'
                . '<tr><th>Weitere Partner-IDs</th><td><textarea name="sab_tags_extra" rows="3" class="regular-text code">' . esc_textarea((string) get_option('sab_tags_extra', ''))
                . '</textarea><p class="description">Eine ID pro Zeile, zum Beispiel <code>cpflanzhilfe-21</code> (optional mit Notiz dahinter). Nur diese IDs darf ein Platzhalter mit <code>tag="…"</code> oder <code>tracking_id="…"</code> statt der Standard-ID benutzen. Der Umbau übernimmt sie so.</p></td></tr>'
                . '<tr><th>eBay-Kampagnen-IDs</th><td><textarea name="sab_ebay_ids" rows="3" class="regular-text code">' . esc_textarea((string) get_option('sab_ebay_ids', ''))
