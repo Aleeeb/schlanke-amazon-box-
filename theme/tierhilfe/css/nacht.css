@@ -3,7 +3,7 @@
    „html body“ und :not(#x) heben die Regeln über das Zusätzliche CSS der einzelnen Seite. */
 .custom-logo-link picture{display:contents}
 @media screen and (prefers-color-scheme:dark){
-:root{color-scheme:dark;--th-hintergrund:#17191a!important;--th-flaeche:#222627!important;--th-text:#e8e6e3!important;--th-text-leise:#aaa6a1!important;--th-linie:#383d3e!important;--th-schatten:0 10px 28px rgb(0 0 0/.45);--th-fuss:var(--th-nacht-fuss)!important;
+:root{color-scheme:dark;--th-hintergrund:#17191a!important;--th-flaeche:#222627!important;--th-flaeche-2:#2a3031!important;--th-text:#e8e6e3!important;--th-text-leise:#aaa6a1!important;--th-linie:#383d3e!important;--th-schatten:0 10px 28px rgb(0 0 0/.45);--th-fuss:var(--th-nacht-fuss)!important;
 --th-n-link:var(--th-nacht-link,color-mix(in srgb,var(--th-leit) 45%,#fff));--th-n-knopf:var(--th-nacht-knopf,var(--th-leit));--th-n-knopf-text:var(--th-leit-text,#fff);--th-n-grund:color-mix(in srgb,var(--th-leit) 25%,#222627)}
 body,.th-kopf,.th-menue .sub-menu{background-color:var(--th-hintergrund)!important;color:var(--th-text)}
 .th-seitenleiste .widget,.th-widget:not(.th-fuss .th-widget),.th-karte,.ab-karte,.ab-autor,.ab-zusammenfassung,.th-toc,.ab-org,.th-weiterlesen a,.th-suche,.th-seitenleiste .th-suche{background:var(--th-flaeche)!important;color:var(--th-text)!important;border-color:var(--th-linie)!important}
@@ -69,6 +69,12 @@ html body #ab1p .ab1p-h,html body #ab1p .ab1p-t,html body #ab1p .ab1p-x{color:va
 .ip-card :is(h2,h3,h4,strong,a:not([class])){color:#1f6a38!important}
 .th-kommentare a{color:var(--th-n-link)}
 .th-inhalt .ip{color:var(--th-text)}.th-inhalt .ip-card{color:#2a2a2e}
+
+/* beta.99: Textkästen (blockquote) nachts dunkel mit heller Schrift */
+@media (prefers-color-scheme: dark){
+ html body .th-inhalt blockquote,html body .wp-block-quote{background:var(--th-flaeche-2)!important;color:var(--th-text)!important}
+ html body .th-inhalt blockquote :is(p,strong,em,a,span,li),html body .wp-block-quote :is(p,strong,em,span,li){color:var(--th-text)!important}
+}
 
 /* beta.96: Seitenleiste im Nachtmodus: Produkt-Widgets dunkel (Foto bleibt weiß), Spendenlogos ohne grelles Weiß */
 @media (prefers-color-scheme: dark){
