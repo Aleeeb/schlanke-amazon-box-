@@ -20,7 +20,7 @@ v.muted=v.playsInline=!0;v.loop=!e1;v.preload='auto';var bereit=0,frei=function(
 'muted playsinline aria-hidden'.split(' ').forEach(function(a){v.setAttribute(a,a>'b'?'':'true')});
 quellen.forEach(function(q){if(q[1]){s=document.createElement('source');s.type='video/'+q[0];s.src=q[1];v.append(s)}});
 v.onplaying=function(){ort.classList.add('ist-video');if(name&&!ort.querySelector('.th-video-name')){var t=document.createElement('span');t.className='th-video-name';t.textContent=name;(box||ort).append(t)}};
-if(box){v.onloadeddata=v.onplaying}
+if(box){v.onloadeddata=v.onplaying;var hoch=function(b,hh){if(hh>b)ort.classList.add('th-fuss--hoch')};v.onloadedmetadata=function(){hoch(v.videoWidth,v.videoHeight)};/* Handy: erst das Standbild neben dem Hochkant-Video, dann das Video */if(innerWidth<768&&quellen[0]&&/-handy\.mp4$/.test(quellen[0][1])){var bild=new Image();bild.onload=function(){v.poster=bild.src;hoch(bild.naturalWidth,bild.naturalHeight);ort.classList.add('ist-video')};bild.src=quellen[0][1].replace(/\.mp4$/,'-standbild.jpg')}}
 p.type='button';p.className=knopfKl;
 p.onclick=function(x){an=!an;if(x&&an&&e1){da=1;v.play().catch(function(){})}else los(an);zeig()};
 /* nur einmal: am Ende bleibt das letzte Bild stehen, der Knopf spielt es noch einmal ab */
