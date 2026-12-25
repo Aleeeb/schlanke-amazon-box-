@@ -133,7 +133,7 @@ function tierhilfe_bausteine() {
 		'oben'            => (bool) tierhilfe_wert( 'nach_oben' ),
 		'kopf'            => true,
 		'fuss-wunsch'     => '' !== trim( (string) tierhilfe_wert( 'fuss_wunsch' ) ),
-		'autorenbox'      => $einzeln && is_singular( 'post' ) && tierhilfe_wert( 'autorenbox' ),
+		'autorenbox'      => ( ( $einzeln && is_singular( 'post' ) ) || ( is_front_page() && ! is_paged() && 'page' === get_option( 'show_on_front' ) ) ) && tierhilfe_wert( 'autorenbox' ),
 		'starbox'         => ( is_singular( 'post' ) && ( class_exists( 'ABH_Classes_ObjController' ) || defined( 'ABH_VERSION' ) ) ) || $finde( '/\[starbox|\babh_/' ),
 	);
 	// Knöpfe zuletzt: gelten für Hinweis-Widget, Produktknöpfe und Theme-Knöpfe und überschreiben deren Grundform.

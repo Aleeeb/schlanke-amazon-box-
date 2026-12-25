@@ -69,7 +69,7 @@ function get(){try{var v=localStorage.getItem(K);return v==='hell'||v==='dunkel'
 function mt(m,v){return v==='auto'?m:m.replace(R,function(a,w){return(v==='dunkel')===(w==='dark')?A:Z})}
 function walk(rs,v){for(var i=0;i<rs.length;i++){var x=rs[i];if(x.media&&x.media.mediaText!==undefined){var o=O.get(x);if(o===undefined){o=x.media.mediaText;O.set(x,o)}if(o.indexOf('prefers-color-scheme')>-1){var n=mt(o,v);if(x.media.mediaText!==n)x.media.mediaText=n}}if(x.cssRules&&x.cssRules.length)walk(x.cssRules,v)}}
 function an(v){var i,s,r;for(i=0;i<d.styleSheets.length;i++){s=d.styleSheets[i];try{r=s.cssRules}catch(e){continue}if(r)walk(r,v)}
-var q=d.querySelectorAll('source[media*="prefers-color-scheme"]');for(i=0;i<q.length;i++){var e=q[i];if(!e.hasAttribute('data-o'))e.setAttribute('data-o',e.getAttribute('media'));e.setAttribute('media',mt(e.getAttribute('data-o'),v))}
+var q=d.querySelectorAll('source[media*="prefers-color-scheme"],source[data-o]');for(i=0;i<q.length;i++){var e=q[i];if(!e.hasAttribute('data-o'))e.setAttribute('data-o',e.getAttribute('media'));e.setAttribute('media',mt(e.getAttribute('data-o'),v))}
 var b=d.querySelector('.th-modus-knopf');if(b){var t;try{t=JSON.parse(b.getAttribute('data-texte'))}catch(e){t=null}b.setAttribute('data-modus',v);b.hidden=false;if(t&&t[v]){b.setAttribute('aria-label',t[v]);b.setAttribute('title',t[v])}}
 d.documentElement.setAttribute('data-th-modus',v)}
 function run(){an(get())}

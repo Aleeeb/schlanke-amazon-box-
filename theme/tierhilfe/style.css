@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.100
+Version: 1.0.0-beta.102
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -267,3 +267,20 @@ input:focus,textarea:focus,select:focus{border-color:var(--th-leit);outline:0}
 .ab-autor__medium{flex:none}
 .ab-autor__bild--foto{flex:none;max-width:none}
 
+/* ===== beta.102: Breiten am Desktop, große Untermenüs ===== */
+@media (min-width: 960px){
+	/* Mit Seitenleiste: schmaler, mehr Luft am Rand, etwas engerer Spaltenabstand */
+	.th-sl-rechts .th-rahmen.th-breit,.th-sl-links .th-rahmen.th-breit{max-width:min(1120px, 100% - 56px);column-gap:2rem}
+	.th-sl-rechts .th-rahmen{grid-template-columns:minmax(0,1fr) min(var(--th-breite-seitenleiste), 300px)}
+	.th-sl-links .th-rahmen{grid-template-columns:min(var(--th-breite-seitenleiste), 300px) minmax(0,1fr)}
+	/* Startseite ohne Seitenleiste: breiter; Fließtext bleibt gut lesbar */
+	.home.th-sl-aus .th-artikel{max-width:1120px}
+	.home.th-sl-aus .th-artikel__kopf,.home.th-sl-aus .th-inhalt > :not(.alignleft,.alignright,.alignfull,.alignwide){max-width:1080px;margin-inline:auto}
+	.home.th-sl-aus .th-inhalt > :is(p,ul,ol,h2,h3,h4){max-width:50rem}
+}
+@media (min-width: 1100px){
+	/* Untermenüs ab 8 Punkten: ein Feld in Spalten, rechtsbündig am Menü, ragt nie aus dem Fenster */
+	.th-nav{position:relative}
+	.th-menue > li:has(> .sub-menu > li:nth-child(8)){position:static}
+	.th-menue > li > .sub-menu:has(> li:nth-child(8)){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;columns:auto;column-gap:.5rem;left:auto;right:0;width:min(46rem, 100vw - 2rem);min-width:0;max-width:none;max-height:calc(100vh - 8rem);overflow-y:auto}
+}

@@ -19,3 +19,4 @@
 @media (max-width:560px){.th-autor{flex-direction:column;align-items:center;padding:1.4rem 1.2rem;text-align:center}.th-autor__label{justify-content:center}.th-autor__label::after{content:"";width:1.6rem;height:2px;border-radius:2px;background:var(--th-akzent)}}
 @media (prefers-reduced-motion:reduce){.th-autor__mehr span{display:inline-block;transition:none}.th-autor__mehr:hover span{transform:none}}
 @media print{.th-autor{box-shadow:none;break-inside:avoid}}
+.th-start .th-autor{margin-left:auto;margin-right:auto}

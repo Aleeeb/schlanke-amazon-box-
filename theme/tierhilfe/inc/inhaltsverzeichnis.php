@@ -249,9 +249,45 @@ function tierhilfe_toc_inhalt( $inhalt ) {
 		return str_replace( '<!--th-toc-->', '', (string) $neu );
 	}
 	tierhilfe_toc_eintraege( $eintraege );
-	return str_replace( '<!--th-toc-->', $kasten ? tierhilfe_toc_kasten( $eintraege ) : '', $neu );
+	return $kasten ? tierhilfe_toc_einsetzen( $neu, tierhilfe_toc_kasten( $eintraege ) ) : str_replace( '<!--th-toc-->', '', $neu );
 }
 add_filter( 'the_content', 'tierhilfe_toc_inhalt', 200 );
+
+/**
+ * Setzt das Verzeichnis ein. Gibt es davor oder im ersten Abschnitt ein Hochkantbild mit Bildunterschrift
+ * (oder ein Bild mit der Klasse „th-neben-toc“), rückt es neben das Verzeichnis (am Handy darunter).
+ *
+ * @param string $inhalt Text mit der Marke <!--th-toc-->.
+ * @param string $kasten Fertiges Verzeichnis.
+ * @return string
+ */
+function tierhilfe_toc_einsetzen( $inhalt, $kasten ) {
+	$marke = strpos( $inhalt, '<!--th-toc-->' );
+	$bild  = '';
+	if ( false !== $marke && preg_match_all( '#<figure\b[^>]*>(?:(?!</?figure\b).)*</figure>#is', $inhalt, $f, PREG_OFFSET_CAPTURE ) ) {
+		// Gesucht wird nur bis zur zweiten Überschrift ab dem Verzeichnis.
+		$ende = preg_match_all( '#<h2\b#i', $inhalt, $h, PREG_OFFSET_CAPTURE, $marke ) > 1 ? $h[0][1][1] : strlen( $inhalt );
+		foreach ( $f[0] as $treffer ) {
+			list( $html, $stelle ) = $treffer;
+			$gewaehlt = false !== strpos( $html, 'th-neben-toc' );
+			$hochkant = false !== stripos( $html, '<figcaption' )
+				&& preg_match( '#<img\b[^>]*\swidth=["\'](\d+)#i', $html, $b )
+				&& preg_match( '#<img\b[^>]*\sheight=["\'](\d+)#i', $html, $hoehe )
+				&& (int) $hoehe[1] > 1.1 * (int) $b[1];
+			if ( $gewaehlt || ( '' === $bild && $hochkant && $stelle < $ende ) ) {
+				$bild = $html;
+				if ( $gewaehlt ) {
+					break;
+				}
+			}
+		}
+	}
+	if ( '' === $bild ) {
+		return str_replace( '<!--th-toc-->', $kasten, $inhalt );
+	}
+	$inhalt = str_replace( $bild, '', $inhalt );
+	return str_replace( '<!--th-toc-->', '<div class="th-toc-reihe"><div class="th-toc-reihe__toc">' . $kasten . '</div>' . $bild . '</div>', $inhalt );
+}
 
 /**
  * Widget „Inhaltsverzeichnis“: dieselben Einträge wie im Text, für die Seitenleiste.

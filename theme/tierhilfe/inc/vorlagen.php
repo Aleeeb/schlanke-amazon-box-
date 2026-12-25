@@ -174,12 +174,36 @@ function tierhilfe_beitrag_infos() {
 }
 
 /**
+ * Zeitraum fürs Copyright: Jahr des ältesten veröffentlichten Beitrags oder der ältesten Seite bis heute (z. B. 2018–2026).
+ *
+ * @return string
+ */
+function tierhilfe_jahre() {
+	$heute = wp_date( 'Y' );
+	$seit  = get_transient( 'tierhilfe_seit' );
+	if ( false === $seit ) {
+		$alt  = get_posts(
+			array(
+				'post_type'        => array( 'post', 'page' ),
+				'posts_per_page'   => 1,
+				'orderby'          => 'date',
+				'order'            => 'ASC',
+				'suppress_filters' => true,
+			)
+		);
+		$seit = $alt ? substr( $alt[0]->post_date, 0, 4 ) : $heute;
+		set_transient( 'tierhilfe_seit', $seit, DAY_IN_SECONDS );
+	}
+	return (int) $seit > 0 && (int) $seit < (int) $heute ? $seit . '–' . $heute : $heute;
+}
+
+/**
  * Copyright-Zeile mit Jahr und Seitenname.
  */
 function tierhilfe_copyright() {
 	$text = str_replace(
 		array( '{jahr}', '{name}' ),
-		array( wp_date( 'Y' ), get_bloginfo( 'name' ) ),
+		array( tierhilfe_jahre(), get_bloginfo( 'name' ) ),
 		(string) tierhilfe_wert( 'fuss_copyright' )
 	);
 	echo esc_html( $text );
@@ -218,11 +242,30 @@ function tierhilfe_rahmen_zu() {
 }
 
 /**
+ * Ziel der Links in der Autorenbox: die Seite mit allen Artikeln (Slug artikel, articles oder articulos),
+ * weil manche Seiten die Autoren-Archive zur Startseite umleiten. Ohne solche Seite: das Autoren-Archiv.
+ *
+ * @param int $id Autor.
+ * @return string
+ */
+function tierhilfe_autor_ziel( $id ) {
+	$ziel = get_author_posts_url( $id );
+	foreach ( array( 'artikel', 'alle-artikel', 'articles', 'all-articles', 'articulos' ) as $slug ) {
+		$seite = get_page_by_path( $slug );
+		if ( $seite && 'publish' === $seite->post_status ) {
+			$ziel = get_permalink( $seite );
+			break;
+		}
+	}
+	return (string) apply_filters( 'tierhilfe_autor_ziel', $ziel, $id );
+}
+
+/**
  * Autorenbox unter dem Beitrag: Foto (Customizer, sonst Anfangsbuchstabe – nie von Gravatar), Name, Kurztext aus dem Profil, Link auf alle Beiträge. Ersetzt StarBox.
  * Erscheint nur bei Beiträgen, wenn der Autor einen Profiltext hat. Läuft StarBox noch, bleibt das Theme still.
  */
 function tierhilfe_autorenbox() {
-	if ( ! tierhilfe_wert( 'autorenbox' ) || ! is_singular( 'post' ) || class_exists( 'ABH_Classes_ObjController' ) || defined( 'ABH_VERSION' ) ) {
+	if ( ! tierhilfe_wert( 'autorenbox' ) || ! ( is_singular( 'post' ) || ( is_front_page() && is_singular( 'page' ) ) ) || class_exists( 'ABH_Classes_ObjController' ) || defined( 'ABH_VERSION' ) ) {
 		return;
 	}
 	$id   = (int) get_post_field( 'post_author', get_the_ID() );
@@ -231,7 +274,7 @@ function tierhilfe_autorenbox() {
 		return;
 	}
 	$name = get_the_author_meta( 'display_name', $id );
-	$link = get_author_posts_url( $id );
+	$link = tierhilfe_autor_ziel( $id );
 	$foto = (int) tierhilfe_wert( 'autorenbox_foto' );
 	echo '<aside class="th-autor" aria-label="' . esc_attr__( 'About the author', 'tierhilfe' ) . '">';
 	if ( $foto && wp_attachment_is_image( $foto ) ) {

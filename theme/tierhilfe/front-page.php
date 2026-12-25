@@ -55,6 +55,7 @@ if ( tierhilfe_wert( 'hero_an' ) ) {
 			the_post();
 			?>
 			<div class="th-inhalt entry-content th-start__inhalt"><?php the_content(); ?></div>
+			<?php tierhilfe_autorenbox(); ?>
 		<?php endwhile; ?>
 	<?php endif; ?>
 

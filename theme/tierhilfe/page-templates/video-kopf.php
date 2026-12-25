@@ -35,6 +35,7 @@ rewind_posts();
 <div class="th-rahmen th-breit">
 	<div class="th-spalte">
 		<?php get_template_part( 'template-parts/seite', null, array( 'ohne_titel' => true ) ); ?>
+		<?php tierhilfe_autorenbox(); ?>
 	</div>
 </div>
 <?php
