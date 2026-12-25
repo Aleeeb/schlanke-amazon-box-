@@ -339,7 +339,7 @@ function abspeed_webp_batch( $budget = 20 ) {
 		$skip = get_option( 'abspeed_extra_skip', array() );
 		if ( ! is_array( $skip ) ) { $skip = array(); }
 		$n = count( $skip );
-		foreach ( array( 'sab', 'yt-thumbs', 'rh-yt' ) as $folder ) {
+		foreach ( array( 'sab', 'yt-thumbs', 'rh-yt', '1ab-speed/yt' ) as $folder ) {
 			foreach ( (array) glob( $up['basedir'] . '/' . $folder . '/*.{jpg,jpeg,png}', GLOB_BRACE ) as $f ) {
 				foreach ( $sup as $fmt ) {
 					$key = md5( $f . '.' . $fmt );

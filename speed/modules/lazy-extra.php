@@ -122,11 +122,24 @@ function abspeed_page_pass( $html ) {
 
 /** Zum Schluss: WebP-Adressen einsetzen (nur außerhalb von <script>/<style>), dann Hauptbild vorladen (mit den WebP-Adressen) */
 function abspeed_final_pass( $html ) {
+	$html = abspeed_yt_sharpen( $html );
 	if ( function_exists( 'abspeed_img_html' ) && abspeed_img_active() ) {
 		$html = abspeed_protected( $html, 'abspeed_img_html' );
 		if ( function_exists( 'abspeed_img_extra' ) ) { $html = abspeed_img_extra( $html ); } // 0.12: <template> und Hintergrundbilder im style-Attribut
 	}
 	return abspeed_preload_pass( $html );
+}
+
+/** Video-Vorschaubilder aus eigenen Snippets („uploads/yt-thumbs/ID.jpg“, nur 480 px): scharfe Fassung als srcset ergänzen. */
+function abspeed_yt_sharpen( $html ) {
+	if ( ! is_string( $html ) || stripos( $html, '/yt-thumbs/' ) === false || ! function_exists( 'abspeed_yt_local_hd' ) || ! abspeed_active() ) { return $html; }
+	$r = preg_replace_callback( '#<img\b[^>]*\ssrc="([^"]*/yt-thumbs/([A-Za-z0-9_-]{11})\.jpg)"[^>]*>#i', function ( $m ) {
+		if ( stripos( $m[0], ' srcset=' ) !== false ) { return $m[0]; }
+		$hd = abspeed_yt_local_hd( $m[2] );
+		if ( ! $hd ) { return $m[0]; }
+		return preg_replace( '/\ssrc="/i', ' srcset="' . esc_url( $m[1] ) . ' 480w, ' . esc_url( $hd[0] ) . ' ' . (int) $hd[1] . 'w" sizes="(max-width:800px) 100vw, 800px" src="', $m[0], 1 );
+	}, $html );
+	return is_string( $r ) ? $r : $html;
 }
 
 /**
