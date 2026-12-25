@@ -44,3 +44,13 @@
 .th-fuss__spalten--4>:nth-child(4):has(>.widget_search:only-child){justify-self:stretch;width:auto;padding-top:1.75rem;border-top:1px solid rgb(255 255 255 / .16)}
 .th-fuss__spalten--4>:nth-child(4)>.widget_search:only-child{width:min(20rem,100%);margin-inline:auto}
 }
+
+/* beta.109: nur EIN Kasten oben im Fuß (kein Kasten im Kasten), weicher Farbverlauf, noch etwas mehr Rand. */
+.th-fuss .th-fuss__karte :is(.sh-about,.sh-about-in,.sh-about-in>div,.textwidget,.custom-html-widget,.widget){margin:0;background:none!important;border:0!important;box-shadow:none!important;border-radius:0}
+.th-fuss .th-fuss__karte :is(.sh-about,.sh-about-in){padding:0!important}
+.th-fuss .th-fuss__karte .sh-cta{padding:0;background:none!important}
+@media (min-width:900px){
+.th-fuss .th-fuss__karte .sh-cta{padding-left:2rem!important;border-left:1px solid rgb(255 255 255 / .2)!important}
+.th-fuss .th-breit{max-width:min(1100px,100% - 128px)}
+}
+.th-fuss{background-image:radial-gradient(70% 55% at 8% 0%,color-mix(in srgb,var(--th-akzent) 20%,transparent),transparent 70%),radial-gradient(60% 60% at 100% 45%,rgb(255 255 255 / .07),transparent 70%),linear-gradient(180deg,transparent 40%,rgb(0 0 0 / .28))}

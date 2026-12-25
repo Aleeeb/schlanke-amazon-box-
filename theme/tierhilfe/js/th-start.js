@@ -42,4 +42,23 @@
 			warte = false;
 		});
 	}, { passive: true });
+	/* Breite Untermenüs stehen direkt unter ihrem Menüpunkt und ragen nie aus dem Fenster. */
+	var nav = kopf.querySelector('.th-nav');
+	var lege = function () {
+		if (!nav) { return; }
+		var breit = window.matchMedia('(min-width: 1100px)').matches;
+		kopf.querySelectorAll('.th-menue > li > .sub-menu').forEach(function (m) {
+			var li = m.parentNode;
+			if (window.getComputedStyle(li).position !== 'static' || !breit) { m.style.left = ''; m.style.right = ''; return; }
+			var n = nav.getBoundingClientRect();
+			var links = Math.min(li.getBoundingClientRect().left - n.left, n.width - m.offsetWidth);
+			m.style.left = Math.max(links, 16 - n.left) + 'px';
+			m.style.right = 'auto';
+		});
+	};
+	lege();
+	window.addEventListener('load', lege);
+	window.addEventListener('resize', lege);
+	kopf.addEventListener('pointerover', lege);
+	kopf.addEventListener('focusin', lege);
 }());
