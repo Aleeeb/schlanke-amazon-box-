@@ -25,6 +25,8 @@ p.type='button';p.className=knopfKl;
 p.onclick=function(x){an=!an;if(x&&an&&e1){da=1;v.play().catch(function(){})}else los(an);zeig()};
 /* nur einmal: am Ende bleibt das letzte Bild stehen, der Knopf spielt es noch einmal ab */
 v.onended=function(){an=0;zeig()};
+/* Fuß-Video: nach einer Minute auf Pause (beta.151) */
+if(box)v.addEventListener('playing',function(){setTimeout(function(){an=0;v.pause();zeig()},60000)},{once:true});
 if(e1){v.onpause=function(){ort.classList.add('ist-still')};v.onplay=function(){ort.classList.remove('ist-still')}}
 p.onclick();(box||ort).prepend(v);ort.append(p);if(jetzt){da=bereit=1;v.play().catch(function(){})}
 new IntersectionObserver(function(e){da=e[0].isIntersecting;if(an)los(da)},e1?{rootMargin:'0px 0px -20% 0px'}:{}).observe(ort);
