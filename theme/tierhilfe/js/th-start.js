@@ -62,3 +62,22 @@
 	kopf.addEventListener('pointerover', lege);
 	kopf.addEventListener('focusin', lege);
 }());
+
+/* Seitenleiste nicht länger als der Inhalt: überzählige Widgets von unten ausblenden (Suche und „Beliebte Artikel“ bleiben). */
+(function(){
+var sb=document.querySelector('.th-seitenleiste');
+if(!sb)return;
+var col=sb.parentElement.querySelector('.th-spalte');
+function passe(){
+var w=[].filter.call(sb.children,function(e){return !e.matches('.th-beliebt,.widget_search,script,style')});
+w.forEach(function(e){e.classList.remove('th-zuviel')});
+if(!col||innerWidth<960)return;
+/* Höhe des Inhalts ohne die durch die Seitenleiste gestreckte Spalte */
+sb.style.display='none';var k=col.lastElementChild,h=k?k.getBoundingClientRect().bottom-col.getBoundingClientRect().top:0;sb.style.display='';
+var fest=0;[].forEach.call(sb.children,function(e){if(e.matches('.th-beliebt,.widget_search'))fest+=e.offsetHeight+24});
+var summe=fest;
+w.forEach(function(e){var x=e.offsetHeight+24;if(summe+x>h)e.classList.add('th-zuviel');else summe+=x});
+}
+addEventListener('load',passe);
+var t;addEventListener('resize',function(){clearTimeout(t);t=setTimeout(passe,200)});
+}());

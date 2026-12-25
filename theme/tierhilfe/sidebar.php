@@ -39,4 +39,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<?php dynamic_sidebar( 'th-mitlaufend' ); ?>
 		</div>
 	<?php endif; ?>
+	<?php tierhilfe_beliebte_artikel(); ?>
 </aside>
+
+

@@ -127,3 +127,10 @@ html[data-th-modus="auto"] .home main .zh .zh-card p{color:#e0e4da!important}
 /* Video-Kopf der Startseite: gleiche Breite wie der Inhalt, Titel nicht zu groß. */
 .home .th-hero__innen{box-sizing:border-box;width:100%;max-width:min(1040px,84vw)!important;margin-inline:auto!important;padding-inline:0!important}
 .home .th-hero__titel{font-size:clamp(2.1rem,4.4vw,4rem)!important}
+/* beta.117: Welle unter dem Video in der Farbe des ersten Abschnitts, ohne hellen Streifen. */
+.home .th-hero .th-welle--hero{display:none}
+.home .th-start,.home .th-start__inhalt{margin-top:0!important;padding-top:0!important}
+.home main .zh .zh-hero+section{position:relative;z-index:1;margin-top:-64px!important;padding-top:calc(var(--zh-luft) + 30px)!important;background-color:var(--th-hintergrund)!important;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 64' preserveAspectRatio='none'%3E%3Cpath d='M0 40C240 0 480 0 720 28S1200 72 1440 24V64H0Z'/%3E%3C/svg%3E") top/100% 64px no-repeat,linear-gradient(#000 0 0) bottom/100% calc(100% - 63px) no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 64' preserveAspectRatio='none'%3E%3Cpath d='M0 40C240 0 480 0 720 28S1200 72 1440 24V64H0Z'/%3E%3C/svg%3E") top/100% 64px no-repeat,linear-gradient(#000 0 0) bottom/100% calc(100% - 63px) no-repeat}
+/* beta.118: Texte nicht mehr halb durchsichtig einblenden (wirkte grau), nur noch sanft anheben. */
+.home main :is(.zh-sec,section.sec,section.band,.zh-final)>*{animation-name:th-heben}
+@keyframes th-heben{from{translate:0 40px}}
