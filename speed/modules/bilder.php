@@ -307,12 +307,19 @@ function abspeed_webp_batch( $budget = 20 ) {
 	if ( function_exists( 'set_time_limit' ) ) { @set_time_limit( 90 ); }
 	$st  = abspeed_webp_state();
 	$sig = implode( ',', $sup ) . ( abspeed_raw( 'png_webp' ) ? '+png' : '' );
-	if ( $st['sig'] !== $sig ) { $st['sig'] = $sig; $st['last'] = 0; $st['done'] = 0; } // anderes Format/PNG dazugeschaltet: von vorn prüfen (Vorhandenes wird übersprungen)
+	if ( $st['sig'] !== $sig ) { $st['sig'] = $sig; $st['last'] = 0; $st['done'] = 0; $st['cur'] = 0; $st['sub'] = 0; } // anderes Format/PNG dazugeschaltet: von vorn prüfen (Vorhandenes wird übersprungen)
 	$t0  = microtime( true );
 	$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type='attachment' AND post_mime_type IN ('image/jpeg','image/png') AND ID > %d ORDER BY ID ASC LIMIT 25", (int) $st['last'] ) );
 	foreach ( $ids as $id ) {
+		$step = 0;
 		foreach ( abspeed_attachment_files( (int) $id ) as $f ) {
 			foreach ( $sup as $fmt ) {
+				/* Merker je Schritt: schon Versuchtes (auch „nicht kleiner“ oder abgebrochen) nicht erneut rechnen. */
+				$step++;
+				if ( (int) $st['cur'] === (int) $id && $step <= (int) $st['sub'] ) { continue; }
+				$st['cur'] = (int) $id;
+				$st['sub'] = $step;
+				abspeed_webp_state( $st ); // vor der Umwandlung speichern: bricht der Server ab, geht es danach weiter
 				$r = abspeed_convert_file( $f, $fmt );
 				if ( $r > 0 ) {
 					if ( $fmt === 'avif' ) { $st['avif_files']++; $st['avif_saved'] += $r; } else { $st['files']++; $st['saved'] += $r; }
@@ -321,6 +328,8 @@ function abspeed_webp_batch( $budget = 20 ) {
 			}
 		}
 		$st['last'] = (int) $id; // Bild fertig
+		$st['cur']  = 0;
+		$st['sub']  = 0;
 	}
 	if ( ! $ids && $t0 && microtime( true ) - $t0 <= $budget ) {
 		/* Bilder außerhalb der Mediathek (Amazon-Karten in uploads/sab/): kein Anhang, also eigener Durchlauf über den Ordner */
@@ -342,7 +351,7 @@ function abspeed_webp_batch( $budget = 20 ) {
 }
 function abspeed_webp_state( $set = null ) {
 	$st = get_option( 'abspeed_webp_state', array() );
-	$st = array_merge( array( 'last' => 0, 'files' => 0, 'saved' => 0, 'avif_files' => 0, 'avif_saved' => 0, 'errors' => 0, 'done' => 0, 'ts' => 0, 'msg' => '', 'sig' => '' ), is_array( $st ) ? $st : array() );
+	$st = array_merge( array( 'last' => 0, 'files' => 0, 'saved' => 0, 'avif_files' => 0, 'avif_saved' => 0, 'errors' => 0, 'done' => 0, 'ts' => 0, 'msg' => '', 'sig' => '', 'cur' => 0, 'sub' => 0 ), is_array( $st ) ? $st : array() );
 	if ( is_array( $set ) ) { $st = array_merge( $st, $set ); update_option( 'abspeed_webp_state', $st, false ); }
 	return $st;
 }
