@@ -24,3 +24,16 @@
 .th-fuss__spalten--4>:nth-child(4):has(>.widget_search:only-child){grid-column:1/-1;justify-self:center;width:min(22rem,100%)}
 }
 .th-fuss__wunsch strong{display:block;font-style:normal}
+
+/* beta.105: Karte über den Fußspalten (Widget-Bereich footer-karte), Farben folgen dem Farbpaket der Seite. */
+.th-fuss__karte{margin:0 0 2.5rem;padding:clamp(1.25rem,3vw,2.25rem);border:1px solid rgb(255 255 255 / .14);border-radius:24px;background:rgb(255 255 255 / .07)}
+.th-fuss__karte .sh-about-in{display:flex;flex-wrap:wrap;gap:1.75rem;align-items:center;justify-content:space-between}
+.th-fuss__karte .sh-about-in>div:first-child{flex:1 1 24rem}
+.th-fuss__karte h2{margin:0 0 .5rem;color:inherit;font-size:1.5rem}
+.th-fuss__karte h2::after{content:"";display:block;width:2.9rem;height:4px;margin-top:.45rem;border-radius:2px;background:linear-gradient(90deg,#ffd36b,#ff7b54)}
+.th-fuss__karte .sh-eyebrow{margin:0 0 .5rem;font-size:.78rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+.th-fuss__karte .sh-trust{display:flex;flex-wrap:wrap;gap:1.1rem}
+.th-fuss__karte .sh-cta{flex:0 1 22rem;padding:1.5rem;border-radius:16px;background:rgb(0 0 0 / .2)}
+.th-fuss__karte .sh-cta strong{display:block;margin-bottom:.5rem;font-size:1.2rem;line-height:1.3}
+.th-fuss .th-fuss__karte a.sh-btn{display:table;margin-top:1rem;padding:.7rem 1.4rem;border-radius:999px;background:var(--th-akzent);color:var(--th-akzent-text);font-weight:700;text-decoration:none}
+.th-fuss .th-fuss__karte a.sh-btn:hover,.th-fuss .th-fuss__karte a.sh-btn:focus-visible{filter:brightness(1.1);color:var(--th-akzent-text)}

@@ -109,6 +109,16 @@ function tierhilfe_widget_bereiche() {
 			)
 		)
 	);
+	register_sidebar(
+		array_merge(
+			$gemeinsam,
+			array(
+				'name'        => __( 'Footer card (full width)', 'tierhilfe' ),
+				'id'          => 'footer-karte',
+				'description' => __( 'Shown above the footer columns.', 'tierhilfe' ),
+			)
+		)
+	);
 	for ( $i = 1; $i <= 4; $i++ ) {
 		register_sidebar(
 			array_merge(

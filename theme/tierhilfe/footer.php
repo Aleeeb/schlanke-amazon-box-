@@ -26,6 +26,9 @@ for ( $tierhilfe_i = 1; $tierhilfe_i <= $tierhilfe_spalten; $tierhilfe_i++ ) {
 <footer class="th-fuss<?php echo $tierhilfe_fuss_video ? ' th-fuss--video' : ''; ?>"<?php echo $tierhilfe_fuss_video ? ' data-th-fuss-video' . tierhilfe_fuss_video_daten() : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Teil für Teil escapt. ?>>
 	<?php tierhilfe_welle( 'th-welle--fuss' ); ?>
 	<div class="th-breit">
+		<?php if ( is_active_sidebar( 'footer-karte' ) ) : ?>
+			<div class="th-fuss__karte"><?php dynamic_sidebar( 'footer-karte' ); ?></div>
+		<?php endif; ?>
 		<?php if ( $tierhilfe_aktiv ) : ?>
 			<div class="th-fuss__spalten th-fuss__spalten--<?php echo esc_attr( (string) $tierhilfe_spalten ); ?>">
 				<?php for ( $tierhilfe_i = 1; $tierhilfe_i <= $tierhilfe_spalten; $tierhilfe_i++ ) : ?>
