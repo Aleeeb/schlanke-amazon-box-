@@ -282,6 +282,9 @@ return array(
 		'open' => 'offen',
 		'the public list with' => 'die öffentliche Liste mit',
 		'yes' => 'ja',
+		'Display: automatic (device setting)' => 'Anzeige: automatisch (nach Gerät)',
+		'Display: light' => 'Anzeige: hell',
+		'Display: dark' => 'Anzeige: dunkel',
 		"Hello,\n\nplease confirm your signature for “%1\$s” on %2\$s with one click on this link:\n\n%3\$s\n\nOnly then does it count. If this was not you, just ignore this email and nothing happens.\n\nAfter confirmation we delete your email address. Only your display name, place and date stay stored (shown publicly only if you chose so).\n\nYou can delete your entry yourself at any time: %4\$s\n\nThank you for your support!\n%2\$s\n" => "Hallo,\n\nbitte bestätige Deine Unterschrift für „%1\$s“ auf %2\$s mit einem Klick auf diesen Link:\n\n%3\$s\n\nErst danach zählt sie. Wenn Du das nicht warst, ignoriere diese Mail einfach, dann passiert nichts.\n\nNach der Bestätigung wird Deine E-Mail-Adresse gelöscht. Gespeichert bleiben nur Anzeigename, Ort und Datum (öffentlich nur, wenn Du das gewählt hast).\n\nDeinen Eintrag kannst Du jederzeit selbst löschen: %4\$s\n\nDanke für Deine Unterstützung!\n%2\$s\n",
 	),
 );

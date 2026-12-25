@@ -2,6 +2,14 @@
    Farben: eigene Werte aus dem Customizer (--th-nacht-link, --th-nacht-knopf), sonst aus der Leitfarbe der Seite abgeleitet.
    „html body“ und :not(#x) heben die Regeln über das Zusätzliche CSS der einzelnen Seite. */
 .custom-logo-link picture{display:contents}
+/* Schalter Automatisch / Hell / Dunkel (inc/nacht.php): zeigt immer nur das Symbol der aktuellen Wahl */
+.th-modus-knopf{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--th-tipp);height:var(--th-tipp);padding:0;border:2px solid var(--th-linie);border-radius:999px;background:var(--th-hintergrund);color:var(--th-text);cursor:pointer}
+.th-modus-knopf[hidden]{display:none}
+.th-modus-knopf:hover{background:var(--th-leit-hell)}
+.th-modus-knopf:focus-visible{outline:3px solid var(--th-leit);outline-offset:2px}
+.th-modus-knopf *{pointer-events:none}
+.th-modus-symbol{display:none}
+.th-modus-knopf[data-modus="auto"] .th-modus-symbol--auto,.th-modus-knopf[data-modus="hell"] .th-modus-symbol--hell,.th-modus-knopf[data-modus="dunkel"] .th-modus-symbol--dunkel{display:block}
 @media screen and (prefers-color-scheme:dark){
 :root{color-scheme:dark;--th-hintergrund:#17191a!important;--th-flaeche:#222627!important;--th-text:#e8e6e3!important;--th-text-leise:#aaa6a1!important;--th-linie:#383d3e!important;--th-schatten:0 10px 28px rgb(0 0 0/.45);--th-fuss:var(--th-nacht-fuss)!important;
 --th-n-link:var(--th-nacht-link,color-mix(in srgb,var(--th-leit) 45%,#fff));--th-n-knopf:var(--th-nacht-knopf,var(--th-leit));--th-n-knopf-text:var(--th-leit-text,#fff);--th-n-grund:color-mix(in srgb,var(--th-leit) 25%,#222627)}

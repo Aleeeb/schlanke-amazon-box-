@@ -286,6 +286,9 @@ return array(
 		'open' => 'ouverte',
 		'the public list with' => 'la liste publique avec',
 		'yes' => 'oui',
+		'Display: automatic (device setting)' => 'Affichage : automatique (selon l’appareil)',
+		'Display: light' => 'Affichage : clair',
+		'Display: dark' => 'Affichage : sombre',
 		"Hello,\n\nplease confirm your signature for “%1\$s” on %2\$s with one click on this link:\n\n%3\$s\n\nOnly then does it count. If this was not you, just ignore this email and nothing happens.\n\nAfter confirmation we delete your email address. Only your display name, place and date stay stored (shown publicly only if you chose so).\n\nYou can delete your entry yourself at any time: %4\$s\n\nThank you for your support!\n%2\$s\n" => "Bonjour,\n\nveuillez confirmer votre signature pour « %1\$s » sur %2\$s d’un clic sur ce lien :\n\n%3\$s\n\nElle ne compte qu’ensuite. Si ce n’était pas vous, ignorez cet e-mail, il ne se passera rien.\n\nAprès confirmation, nous supprimons votre e-mail. Seuls le nom affiché, le lieu et la date restent enregistrés (publics uniquement si vous l’avez choisi).\n\nVous pouvez supprimer votre entrée à tout moment : %4\$s\n\nMerci de votre soutien !\n%2\$s\n",
 	),
 );
