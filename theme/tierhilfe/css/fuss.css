@@ -57,3 +57,5 @@
 
 /* beta.111: Verlauf so kräftig, dass er auch am Fernseher zu sehen ist. */
 .th-fuss{background-image:radial-gradient(85% 60% at 0% 0%,color-mix(in srgb,var(--th-akzent) 42%,transparent),transparent 72%),radial-gradient(75% 70% at 100% 35%,rgb(255 255 255 / .17),transparent 72%),linear-gradient(180deg,rgb(255 255 255 / .06),transparent 30%,rgb(0 0 0 / .55))}
+/* beta.115: der Hinweis rechts ist wieder eine eigene Karte in der Fuß-Karte. */
+.th-fuss .th-fuss__karte div.sh-cta{padding:1.5rem!important;border:1px solid rgb(255 255 255 / .2)!important;border-radius:18px!important;background:rgb(0 0 0 / .28)!important;box-shadow:0 18px 34px -22px rgb(0 0 0 / .8)!important}

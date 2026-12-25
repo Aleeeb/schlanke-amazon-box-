@@ -55,3 +55,11 @@
 @media (prefers-reduced-motion: reduce) {
 	.th-hero__video,.th-hero__pause,.th-fuss__film{display:none}
 }
+
+/* Handy: das Fuß-Video steht als eigenes Band über dem Fuß-Inhalt, nicht als Hintergrund hinter allem. */
+@media (max-width:767px){
+.th-fuss--video .th-fuss__film{bottom:auto;height:62vw}
+.th-fuss--video.ist-video{padding-top:62vw}
+.th-fuss--video .th-fuss__film::after{background:linear-gradient(to bottom,transparent 70%,var(--th-fuss))}
+.th-fuss--video .th-fuss__film .th-video-name{top:auto;bottom:1rem}
+}

@@ -2,12 +2,16 @@
 (function(){
 var h=document.querySelector('.th-hero[data-th-video]'),f=document.querySelector('.th-fuss[data-th-fuss-video]'),
 q=h||f&&f.dataset.thVideos&&f,n=navigator.connection||{},d=q&&q.dataset;
-if(!q||n.saveData||/2g|3g/.test(n.effectiveType)||innerWidth<+d.thVideoAb||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+if(!q||innerWidth<+d.thVideoAb||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
 addEventListener('load',function(){
-if(performance.now()>2500&&!window._wpCustomizeSettings)return; /* Seite lud langsam (auch iPhone ohne Netzangabe): kein Video */
+/* langsame Verbindung: nur das Standbild mit Abspielknopf, geladen wird erst auf Wunsch (auch iPhone ohne Netzangabe: nach Ladezeit) */
+var langsam=!!(n.saveData||/2g|3g/.test(n.effectiveType)||performance.now()>(n.effectiveType=='4g'?5000:2500)&&!window._wpCustomizeSettings),
+handy=function(){try{return JSON.parse(d.thHandy)||{}}catch(e){return{}}}();
 setTimeout(function(){
 var l=(d.thVideos||'').split(' '),i=0,z,w=d.thWebm,nm=function(){try{return JSON.parse(d.thNamen)||{}}catch(e){return{}}}(),
-film=function(ort,kl,quellen,knopfKl,box,name){
+film=function(ort,kl,quellen,knopfKl,box,name,jetzt){
+if(langsam&&!jetzt){var k=document.createElement('button');k.type='button';k.className=knopfKl;k.setAttribute('aria-pressed','true');k.setAttribute('aria-label',d.thAbspielen);k.onclick=function(){k.remove();film(ort,kl,quellen,knopfKl,box,name,1)};ort.append(k);return}
+if(innerWidth<768)quellen=quellen.map(function(q){return[q[0],handy[q[1]]||q[1]]});
 var v=document.createElement('video'),p=document.createElement('button'),an=0,s,e1=box&&'thFussEinmal' in d,da=0,
 los=function(j){j&&(!e1||da&&!v.ended)?v.play().catch(function(){}):v.pause()},
 zeig=function(){p.setAttribute('aria-pressed',!an);p.setAttribute('aria-label',an?d.thPause:d.thAbspielen)};
@@ -22,7 +26,7 @@ p.onclick=function(x){an=!an;if(x&&an&&e1){da=1;v.play().catch(function(){})}els
 /* nur einmal: am Ende bleibt das letzte Bild stehen, der Knopf spielt es noch einmal ab */
 v.onended=function(){an=0;zeig()};
 if(e1){v.onpause=function(){ort.classList.add('ist-still')};v.onplay=function(){ort.classList.remove('ist-still')}}
-p.onclick();(box||ort).prepend(v);ort.append(p);
+p.onclick();(box||ort).prepend(v);ort.append(p);if(jetzt){da=1;v.play().catch(function(){})}
 new IntersectionObserver(function(e){da=e[0].isIntersecting;if(an)los(da)},e1?{rootMargin:'0px 0px -20% 0px'}:{}).observe(ort);
 };
 if(!h)i=-1; /* Seite ohne Video-Kopf: nur der Fuß */

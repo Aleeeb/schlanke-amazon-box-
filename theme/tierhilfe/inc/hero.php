@@ -88,6 +88,25 @@ function tierhilfe_hero_namen() {
 }
 
 /**
+ * Kleine Handy-Fassungen: liegt neben "name.mp4" eine Datei "name-handy.mp4", nimmt js/th-video.js sie bis 767 px.
+ *
+ * @return string Fertiges Attribut data-th-handy (escaped) oder leer.
+ */
+function tierhilfe_hero_handy() {
+	$liste = array();
+	foreach ( array( 'hero_video', 'hero_video_2', 'hero_video_3' ) as $schluessel ) {
+		$id    = (int) tierhilfe_wert( $schluessel );
+		$datei = $id ? (string) get_attached_file( $id ) : '';
+		$klein = preg_replace( '/(-\d+)?\.mp4$/i', '-handy.mp4', $datei );
+		if ( $datei && $klein !== $datei && file_exists( $klein ) ) {
+			$url = wp_get_attachment_url( $id );
+			$liste[ esc_url_raw( $url ) ] = esc_url_raw( trailingslashit( dirname( $url ) ) . wp_basename( $klein ) );
+		}
+	}
+	return $liste ? ' data-th-handy="' . esc_attr( (string) wp_json_encode( $liste ) ) . '"' : '';
+}
+
+/**
  * Soll der Fuß ein Video zeigen? Wenn die Option an ist und es mindestens zwei Videos gibt
  * (oben eins, unten ein anderes). Ohne Video-Kopf nur mit der Option „hero_video_fuss_ueberall“.
  *
@@ -117,7 +136,7 @@ function tierhilfe_fuss_video_daten() {
 	$daten .= tierhilfe_wert( 'hero_video_fuss_einmal' ) ? ' data-th-fuss-einmal="1"' : '';
 	$daten .= ' data-th-video-ab="' . esc_attr( tierhilfe_wert( 'hero_video_handy' ) ? '0' : (string) (int) tierhilfe_wert( 'hero_video_ab' ) ) . '"';
 	$daten .= ' data-th-pause="' . esc_attr__( 'Pause video', 'tierhilfe' ) . '" data-th-abspielen="' . esc_attr__( 'Play video', 'tierhilfe' ) . '"';
-	$daten .= tierhilfe_hero_namen();
+	$daten .= tierhilfe_hero_namen() . tierhilfe_hero_handy();
 	return $daten;
 }
 
@@ -186,7 +205,7 @@ function tierhilfe_hero( $args = array() ) {
 		$daten .= tierhilfe_wert( 'hero_video_fuss_einmal' ) ? ' data-th-fuss-einmal="1"' : '';
 		$daten .= ' data-th-video-ab="' . esc_attr( tierhilfe_wert( 'hero_video_handy' ) ? '0' : (string) (int) tierhilfe_wert( 'hero_video_ab' ) ) . '"';
 		$daten .= ' data-th-pause="' . esc_attr__( 'Pause video', 'tierhilfe' ) . '" data-th-abspielen="' . esc_attr__( 'Play video', 'tierhilfe' ) . '"';
-		$daten .= tierhilfe_hero_namen();
+		$daten .= tierhilfe_hero_namen() . tierhilfe_hero_handy();
 	}
 	$bild_attr = array(
 		'class'         => 'th-hero__bild',

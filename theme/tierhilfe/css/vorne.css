@@ -93,3 +93,37 @@ html[data-th-modus="dunkel"] .home main .zh section.zh-sec--cream{background-col
 html[data-th-modus="dunkel"] .home main .zh section.zh-sec--green{background-color:#1b2419!important}
 html[data-th-modus="dunkel"] .home main .zh :is(.zh-hero,.zh-sec--cream,.zh-sec--green) :is(h1,h2,h3){color:#f4f5ee!important}
 html[data-th-modus="dunkel"] .home main .zh :is(.zh-hero,.zh-sec--cream,.zh-sec--green) p{color:#d5d9d0!important}
+/* beta.115: Kontrast am Tag – dunklere Schrift statt Grau. */
+.home main .zh .zh-sec :is(p,li){color:#262b23!important}
+.home main .zh .zh-sec :is(h2,h3){color:#161a13!important}
+.home main .zh :is(.zh-chips a,.zh-card a.zh-go,.zh-sec p a:not([class*=btn])){color:#2c430c!important}
+.home main .zh .zh-chips a:is(:hover,:focus-visible){color:#fff!important;background:#2c430c!important}
+/* Schluss-Abschnitt bleibt in beiden Modi dunkel mit weißer Schrift. */
+.home main .zh section.zh-final{background:linear-gradient(135deg,#2a2220,#4a2a28)!important}
+.home main .zh .zh-final :is(h2,p){color:#fff!important}
+.home main .zh .zh-final a.zh-btn--ghost{color:#fff!important;border-color:#fff!important;background:transparent!important}
+/* Kontrast im Nachtmodus (auch bei Geräte-Einstellung dunkel). */
+html[data-th-modus="dunkel"] .home main .zh .zh-sec :is(h2,h3):not(.zh-card h3){color:#f6f7f0!important}
+html[data-th-modus="dunkel"] .home main .zh .zh-sec :is(p,li){color:#e6e9e1!important}
+html[data-th-modus="dunkel"] .home main .zh .zh-sec p a:not([class*=btn]),html[data-th-modus="dunkel"] .home main .zh .zh-card a.zh-go{color:#d3ec9e!important}
+html[data-th-modus="dunkel"] .home main .zh :is(.zh-card,.zh-chips a){background:#25292b!important;border-color:#454c4f!important}
+html[data-th-modus="dunkel"] .home main .zh :is(.zh-card h3,.zh-chips a){color:#f6f7f0!important}
+html[data-th-modus="dunkel"] .home main .zh .zh-card p{color:#e0e4da!important}
+@media (prefers-color-scheme:dark){
+html[data-th-modus="auto"] .home main .zh .zh-sec :is(h2,h3):not(.zh-card h3){color:#f6f7f0!important}
+html[data-th-modus="auto"] .home main .zh .zh-sec :is(p,li){color:#e6e9e1!important}
+html[data-th-modus="auto"] .home main .zh .zh-sec p a:not([class*=btn]),html[data-th-modus="auto"] .home main .zh .zh-card a.zh-go{color:#d3ec9e!important}
+html[data-th-modus="auto"] .home main .zh :is(.zh-card,.zh-chips a){background:#25292b!important;border-color:#454c4f!important}
+html[data-th-modus="auto"] .home main .zh :is(.zh-card h3,.zh-chips a){color:#f6f7f0!important}
+html[data-th-modus="auto"] .home main .zh .zh-card p{color:#e0e4da!important}
+}
+/* Abstände: Text steht über und unter jeder Welle gleich weit weg. */
+.home main .zh{--zh-luft:clamp(3.25rem,6vw,4.75rem)}
+.home main .zh section.zh-sec,.home main .zh section.zh-final{padding-block:var(--zh-luft)!important}
+.home main .zh section:has(+:is(.zh-sec--red,.zh-sec--cream,.zh-sec--green,.zh-final)){padding-bottom:calc(var(--zh-luft) + 34px)!important}
+.home main .zh section:is(.zh-sec--red,.zh-sec--cream,.zh-sec--green,.zh-final){padding-top:calc(var(--zh-luft) + 30px)!important}
+.home main .zh .zh-in>:last-child{margin-bottom:0!important}
+.home main .zh .zh-cards+:is(ul.zh-chips,.zh-cols){margin-top:2.5rem!important}
+/* Video-Kopf der Startseite: gleiche Breite wie der Inhalt, Titel nicht zu groß. */
+.home .th-hero__innen{box-sizing:border-box;width:100%;max-width:min(1040px,84vw)!important;margin-inline:auto!important;padding-inline:0!important}
+.home .th-hero__titel{font-size:clamp(2.1rem,4.4vw,4rem)!important}
