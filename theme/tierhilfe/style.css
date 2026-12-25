@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.147
+Version: 1.0.0-beta.148
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -554,3 +554,12 @@ html body .shh .trust>div span{display:block;font-size:.95rem;line-height:1.5;op
 html[data-th-modus="dunkel"] body .shh .trust.trust>div b{color:#f2f5ef!important;opacity:1!important}
 html[data-th-modus="dunkel"] body .shh .trust.trust>div span{color:#d5ddd3!important;opacity:1!important}
 @media (prefers-color-scheme:dark){html[data-th-modus="auto"] body .shh .trust.trust>div b{color:#f2f5ef!important}html[data-th-modus="auto"] body .shh .trust.trust>div span{color:#d5ddd3!important;opacity:1!important}}
+
+/* beta.148: Buchtitel ohne weissen Kasten, Knoepfe schmaler, Weiterlesen-Karten nachts abgesetzt. */
+html body .sab-karte a.sab-bild img{width:auto!important;max-width:100%!important;background:transparent!important;margin-inline:auto;border-radius:6px;box-shadow:0 10px 22px -10px rgb(0 0 0 / .6)}
+html body .sab-karte .sab-karte-btn.sab-karte-btn.sab-karte-btn{width:auto!important;min-width:12.5rem;max-width:100%;padding-inline:1.6rem;align-self:center!important;margin-inline:auto!important}
+html[data-th-modus="dunkel"] body .ab1wl.ab1wl li a{background:#2b3331!important;border:1px solid rgb(255 255 255 / .2)!important;border-radius:14px;overflow:hidden;box-shadow:0 10px 24px -12px rgb(0 0 0 / .8)}
+@media (prefers-color-scheme:dark){html[data-th-modus="auto"] body .ab1wl.ab1wl li a{background:#2b3331!important;border:1px solid rgb(255 255 255 / .2)!important;border-radius:14px;overflow:hidden;box-shadow:0 10px 24px -12px rgb(0 0 0 / .8)}}
+/* Hochkant-Titelbild der Buecherseite (Original nur 424 px breit) nicht hochziehen. */
+body.page-id-1307 .th-artikel__bild--oben img{width:min(100%,340px)!important;height:auto!important;margin-inline:auto;display:block}
+body.page-id-1307 .th-artikel__bild--oben{background:transparent!important;box-shadow:none!important}

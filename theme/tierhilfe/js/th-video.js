@@ -47,6 +47,8 @@ var box=document.createElement('div');box.className='th-fuss__film';f.prepend(bo
 film(f,'th-fuss__video',[['mp4',u]],'th-hero__pause th-fuss__pause',box,nm[u]);
 }},{rootMargin:(h?2000:600)+'px 0px'});
 b.observe(f);
+/* Pause-Knopf faehrt beim Scrollen durch den Fuss mit */
+addEventListener('scroll',function(){var k=f.querySelector('.th-fuss__pause');if(!k)return;var r=f.getBoundingClientRect(),fest=r.top<100&&r.bottom>230;k.style.position=fest?'fixed':'';k.style.top=fest?'118px':'';k.style.zIndex=fest?'40':''},{passive:true});
 }
 },300)});
 }());
