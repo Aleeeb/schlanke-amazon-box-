@@ -159,7 +159,7 @@ function ab_seo_autorenbox( $inhalt ) {
 	$bild  = '';
 	$klasse = 'ab-autor__bild';
 	if ( $a['bild_id'] ) {
-		$bild   = wp_get_attachment_image( $a['bild_id'], 'medium', false, array( 'class' => 'ab-autor__bild ab-autor__bild--foto', 'loading' => 'lazy', 'alt' => $a['name'] ) );
+		$bild   = wp_get_attachment_image( $a['bild_id'], ab_seo_autor_bildgroesse( $a['bild_id'] ), false, array( 'class' => 'ab-autor__bild ab-autor__bild--foto', 'loading' => 'lazy', 'alt' => $a['name'], 'sizes' => '120px' ) );
 		$klasse = 'ab-autor__bild ab-autor__bild--foto';
 	} else {
 		$logo = (int) get_theme_mod( 'custom_logo' );
@@ -536,3 +536,14 @@ function ab_seo_fussnoten( $inhalt ) {
 	return $text . $liste;
 }
 add_filter( 'the_content', 'ab_seo_fussnoten', 15 );
+
+/**
+ * 0.21.1: Autorenfoto schärfer – Original nehmen, solange es höchstens 900 px breit ist, sonst 'large'.
+ *
+ * @param int $id Anhang-ID.
+ * @return string Bildgröße.
+ */
+function ab_seo_autor_bildgroesse( $id ) {
+	$m = wp_get_attachment_metadata( $id );
+	return ( is_array( $m ) && ! empty( $m['width'] ) && (int) $m['width'] <= 900 ) ? 'full' : 'large';
+}
