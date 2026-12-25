@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.149
+Version: 1.0.0-beta.150
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -42,6 +42,10 @@ body{margin:0;background:var(--th-hintergrund);color:var(--th-text);font-family:
 @media (min-width: 960px){body{font-size:var(--th-schrift-groesse-desktop)}}
 html,body{overflow-x:clip}
 img,video,svg,iframe{max-width:100%;height:auto}
+/* Eingebettete Videos in 16:9 statt 150 px Hoehe (beta.150) */
+iframe[src*="youtube"],iframe[src*="youtu.be"],iframe[src*="vimeo.com"],iframe[src*="dailymotion"]{width:100%;height:auto;aspect-ratio:16/9}
+iframe[width="563"][height="1000"]{width:min(100%,400px);aspect-ratio:9/16;display:block;margin-inline:auto}
+.rh-yt iframe{height:100%;aspect-ratio:auto}
 img:is([sizes="auto" i],[sizes^="auto," i]){contain-intrinsic-size:3000px 1500px}
 h1,h2,h3,h4,h5,h6{font-family:var(--th-schrift-titel);font-weight:var(--th-titel-gewicht);line-height:1.2;margin:1.6em 0 .5em;text-wrap:balance}
 h1{font-size:clamp(1.9rem,5.5vw,2.9rem)} h2{font-size:clamp(1.45rem,3.6vw,1.95rem)} h3{font-size:1.3rem} h4{font-size:1.1rem}
