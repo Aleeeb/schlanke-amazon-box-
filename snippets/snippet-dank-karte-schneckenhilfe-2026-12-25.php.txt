@@ -1,0 +1,95 @@
+// Dank-Karte (Fassung 2, 15.12.2026) am Beitragsende (schneckenhilfe.de). Hand-mit-Herz-Symbol: Lucide (lucide.dev), ISC-Lizenz. Ersetzt den alten Schlusstext (Konsum-Hinweis, Frage, Danke) automatisch durch die Karte.
+// Rückgängig: dieses Snippet deaktivieren, dann steht wieder der alte Text im Beitrag (die Beiträge selbst werden nicht verändert).
+
+if ( ! function_exists( 'dk_karte_html' ) ) {
+function dk_karte_html( $c, $url, $title, $thumb ) {
+	$e = function ( $s ) { return htmlspecialchars( $s, ENT_QUOTES, 'UTF-8' ); };
+	$u = rawurlencode( $url ); $t = rawurlencode( $title );
+	$share = array(
+		'wa' => array( 'WhatsApp', 'https://wa.me/?text=' . $t . '%20' . $u ),
+		'fb' => array( 'Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' . $u ),
+		'pi' => array( 'Pinterest', 'https://www.pinterest.com/pin/create/button/?url=' . $u . ( $thumb ? '&media=' . rawurlencode( $thumb ) : '' ) . '&description=' . $t ),
+		'ml' => array( $c['mail'], 'mailto:?subject=' . $t . '&body=' . $u ),
+	);
+	$logo = array(
+		'wa' => '<svg viewBox="0 0 24 24"><path d="M12 2.5a9.400 9.400 0 0 0-8 14.300L2.700 21.400l4.700-1.200A9.400 9.400 0 1 0 12 2.500zm0 1.700a7.700 7.700 0 1 1-3.900 14.300l-.3-.2-2.700.7.700-2.600-.2-.3A7.700 7.700 0 0 1 12 4.200zM8.700 7.800c-.2 0-.5.100-.7.400-.3.300-.9.900-.9 2.100s.9 2.400 1 2.600c.1.200 1.800 2.800 4.400 3.800 2.100.8 2.600.7 3 .6.500-.1 1.500-.6 1.700-1.200.2-.6.200-1.100.2-1.200-.1-.1-.2-.2-.5-.3l-1.600-.8c-.2-.1-.4-.1-.5.100l-.7.900c-.1.200-.3.200-.5.100-.3-.1-1-.4-1.900-1.200-.7-.6-1.200-1.400-1.300-1.700-.1-.2 0-.4.100-.5l.4-.5c.1-.1.1-.3.200-.4 0-.1 0-.3 0-.4l-.7-1.700c-.2-.5-.4-.4-.5-.4z"/></svg>',
+		'fb' => '<svg viewBox="0 0 24 24"><path d="M13.500 21.500v-8h2.700l.4-3.200h-3.100V8.300c0-.9.300-1.500 1.600-1.500h1.700V3.900c-.3 0-1.300-.1-2.400-.1-2.400 0-4 1.500-4 4.100v2.400H7.700v3.200h2.700v8z"/></svg>',
+		'pi' => '<svg viewBox="0 0 24 24"><path d="M12 2.300a9.700 9.700 0 0 0-3.500 18.800c-.1-.8-.2-2 0-2.800l1.100-4.700s-.3-.6-.3-1.400c0-1.300.8-2.300 1.700-2.300.8 0 1.200.6 1.200 1.300 0 .8-.5 2-.8 3.100-.2.900.5 1.700 1.400 1.700 1.700 0 3-1.800 3-4.300 0-2.300-1.600-3.900-4-3.900-2.700 0-4.300 2-4.300 4.100 0 .8.300 1.700.7 2.200.1.100.1.200.1.300l-.3 1.100c0 .2-.1.200-.3.100-1.200-.6-2-2.400-2-3.800 0-3.100 2.200-5.900 6.400-5.900 3.400 0 6 2.400 6 5.600 0 3.300-2.100 6-5.100 6-1 0-1.900-.5-2.200-1.100l-.6 2.300c-.2.800-.8 1.900-1.200 2.500A9.700 9.700 0 1 0 12 2.300z"/></svg>',
+		'ml' => '<svg viewBox="0 0 24 24"><path d="M3.500 5.500h17a1.500 1.500 0 0 1 1.500 1.500v10a1.500 1.500 0 0 1-1.500 1.500h-17A1.500 1.500 0 0 1 2 17V7a1.500 1.500 0 0 1 1.500-1.500zm.5 2v.2l8 5.300 8-5.300v-.2zm16 2.600l-7.600 5a.8.8 0 0 1-.8 0L4 10.100V17h16z"/></svg>'
+	);
+	$ico = array(
+		'herz' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 14h2a2 2 0 0 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16"/><path d="m14.45 13.39 5.05-4.694C20.196 8 21 6.85 21 5.75a2.75 2.75 0 0 0-4.797-1.837.276.276 0 0 1-.406 0A2.75 2.75 0 0 0 11 5.75c0 1.2.802 2.248 1.5 2.946L16 11.95"/><path d="m2 15 6 6"/><path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a1 1 0 0 0-2.75-2.91"/></svg>',
+		'sprech' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+		'teilen' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="6" r="2.500"/><circle cx="18" cy="18" r="2.500"/><path d="M8.300 10.900l7.400-3.800M8.300 13.100l7.400 3.800"/></svg>',
+		'stern' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500l2.700 5.500 6 .9-4.400 4.200 1 6-5.300-2.800-5.300 2.800 1-6L3.300 9.900l6-.9z"/></svg>'
+	);
+	$h = '<section class="dk-danke" aria-label="' . $e( $c['label'] ) . '"><!-- sh-danke -->';
+	$h .= '<p class="dk-konsum"><span class="dk-konsum-blatt" aria-hidden="true">🌿</span><span><strong>' . $e( $c['konsum_kopf'] ) . '</strong> ' . $e( $c['konsum'] ) . '</span></p>';
+	$h .= '<div class="dk-kopf"><span class="dk-herz" aria-hidden="true">' . $ico['herz'] . '</span><p class="dk-ueber">' . $e( $c['ueber'] ) . '</p><p class="dk-titel">' . $e( $c['titel'] ) . '</p><p class="dk-text">' . $e( $c['text'] ) . '</p></div>';
+	$h .= '<div class="dk-drei">';
+	$h .= '<div class="dk-eins"><span class="dk-ico" aria-hidden="true">' . $ico['sprech'] . '</span><div><strong>' . $e( $c['frage'] ) . '</strong><span>' . $e( $c['frage_text'] ) . '</span></div><div class="dk-tat"><a class="dk-knopf" href="#respond">' . $e( $c['kommentar'] ) . '</a></div></div>';
+	$h .= '<div class="dk-eins"><span class="dk-ico" aria-hidden="true">' . $ico['teilen'] . '</span><div><strong>' . $e( $c['teil_kopf'] ) . '</strong><span>' . $e( $c['teil_text'] ) . '</span></div><div class="dk-teilen">';
+	foreach ( $share as $k => $s ) {
+		$mail = ( 0 === strpos( $s[1], 'mailto:' ) );
+		$h .= '<a class="dk-teil ' . $k . '" href="' . $e( $s[1] ) . '"' . ( $mail ? '' : ' target="_blank" rel="noopener nofollow"' ) . '>' . $logo[ $k ] . '<span>' . $e( $s[0] ) . '</span></a>';
+	}
+	$h .= '</div></div>';
+	$h .= '<div class="dk-eins"><span class="dk-ico" aria-hidden="true">' . $ico['stern'] . '</span><div><strong>' . $e( $c['unt_kopf'] ) . '</strong><span>' . $e( $c['unt_text'] ) . '</span></div><div class="dk-tat"><a class="dk-knopf sanft" href="' . $e( home_url( $c['unt_pfad'] ) ) . '">' . $e( $c['unt_knopf'] ) . '</a></div></div>';
+	$h .= '</div>';
+	$h .= '<p class="dk-schluss">' . $e( $c['schluss'] ) . '</p>';
+	$h .= '<img class="dk-bild" src="https://zeckenhilfe.de/wp-content/uploads/2021/05/Danke.jpeg" alt="Danke" loading="lazy">';
+	$h .= '</section>';
+	return $h;
+}
+}
+if ( ! function_exists( 'dk_ersetze_alten_block' ) ) {
+function dk_ersetze_alten_block( $content, $c, $url, $title, $thumb ) {
+	$p = '(?:[^<]|<(?:span|em|strong|br)\b[^>]*>|</(?:span|em|strong)>)*';
+	$hr = '<hr\s*/?>\s*';
+	$pk = '<p(?:\s[^>]*)?>' . $p . '</p>\s*';
+	$kons = '(?:' . $hr . '(?:<p(?:\s[^>]*)?>(?:&nbsp;|\s)*</p>\s*)?<p(?:\s[^>]*)?>[^<]*(?:' . $c['konsum_re'] . ')' . $p . '</p>\s*)?';
+	$frage = $hr . '<p(?:\s[^>]*)?>(?:<span[^>]*>)?\s*(?:' . $c['frage_re'] . ')' . $p . '</p>\s*';
+	$rest = '(?:(?:<hr\s*/?>|' . $pk . ')\s*)*';
+	$re = '#<section[^>]*class="sh-danke"[^>]*>.*?</section>#su';
+	$neu = dk_karte_html( $c, $url, $title, $thumb );
+	$out = preg_replace_callback( $re, function () use ( $neu ) { return "\n" . $neu . "\n"; }, $content, 1, $n );
+	return ( $n && null !== $out ) ? $out : $content;
+}
+}
+
+$DK = array(
+	'label' => 'Zum Schluss',
+	'ueber' => 'Danke',
+	'titel' => 'Schön, dass es Dich gibt.',
+	'text' => 'Diese Seite lebt von Menschen wie Dir. Von Deinen Fragen und Erfahrungen, vom Weitersagen und von jeder Unterstützung. Dafür sage ich von Herzen Danke.',
+	'frage' => 'Hast Du gefunden, was Du gesucht hast?',
+	'frage_text' => 'Wenn nicht: Schreib mir einen Kommentar. Und wenn Du eigene Erfahrungen mit dem Thema gemacht hast, teile sie gern, davon profitieren auch andere.',
+	'kommentar' => 'Kommentar schreiben',
+	'teil_kopf' => 'Du teilst',
+	'teil_text' => 'Erzähl Freunden davon oder verlinke den Artikel in Foren und auf Deiner Seite. So findet er die, die ihn brauchen.',
+	'unt_kopf' => 'Du unterstützt',
+	'unt_text' => 'Ein guter Stern, ein Daumen nach oben oder ein Einkauf über meine Links hält die Seite am Leben. Hier steht, wie das genau funktioniert.',
+	'unt_knopf' => 'Mehr zur Unterstützung',
+	'unt_pfad' => '/transparenz-unterstuetzung/',
+	'schluss' => 'Von Herzen: Danke an Dich.',
+	'konsum_kopf' => 'Achtsamer Konsum:',
+	'konsum' => 'Bitte kaufe nur, was Du und Dein Garten wirklich brauchen.',
+	'mail' => 'E-Mail',
+	'gruss' => '',
+	'konsum_re' => 'Achtsamer Konsum',
+	'frage_re' => 'Hast [Dd]u gefunden|Haben Sie gefunden',
+	'css' => '.dk-danke{--dk-a:#9b1c1f;--dk-a-h:#7f1619;--dk-a-t:#f8e6e4;--dk-b:#2b66a8;--dk-b-t:#e4eef9;--dk-c:#b8650f;--dk-c-t:#fbeed6;--dk-flaeche:#fdfcf8;--dk-linie:#e4e0d3;--dk-text:#3a3f3b;--dk-leise:#5f6a62;--dk-kopf:#4a0f11;--dk-kopfgrund:linear-gradient(160deg,#f8eeec 0,#faefe9 55%,#fdf3dc 100%);--dk-zeile:#f6f4ee;--dk-schatten:0 1px 2px rgba(45,25,25,.06),0 14px 34px rgba(45,25,25,.09); clear:both;box-sizing:border-box;margin:48px 0 30px;border:1px solid var(--dk-linie);border-radius:22px;background:var(--dk-flaeche);box-shadow:var(--dk-schatten);color:var(--dk-text);text-align:center;overflow:hidden} .dk-danke *{box-sizing:border-box} .dk-danke p{margin:0} .dk-konsum{display:flex;align-items:center;gap:12px;padding:16px 26px;background:var(--dk-a-t);border-bottom:1px solid var(--dk-linie);font-size:17.6px;line-height:1.5;color:var(--dk-text);text-align:left} .dk-konsum-blatt{font-size:27px;line-height:1} .dk-danke::before{content:"";display:block;height:5px;background:linear-gradient(90deg,#ffd470,#ff9a62,var(--dk-a))} .dk-kopf{padding:38px 36px 30px;background:var(--dk-kopfgrund);border-bottom:1px solid var(--dk-linie)} .dk-herz{display:inline-flex;align-items:center;justify-content:center;width:96px;height:96px;border-radius:50%;background:#fff;color:var(--dk-a);margin-bottom:16px;box-shadow:0 2px 8px rgba(45,25,25,.1)} .dk-herz svg{width:52px;height:52px} .dk-ueber{font-size:14px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--dk-a);margin-bottom:8px!important} .dk-titel{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-size:clamp(30.6px,4.6vw,42.3px);line-height:1.18;font-weight:600;color:var(--dk-kopf);margin-bottom:12px!important} .dk-text{max-width:34em;margin:0 auto!important;font-size:18.7px;line-height:1.7} .dk-drei{display:grid;gap:12px;padding:24px 28px 6px;text-align:left} .dk-eins{--t:var(--dk-a);display:grid;grid-template-columns:44px 1fr auto;align-items:center;column-gap:16px;row-gap:14px;padding:18px 20px;border:1px solid var(--dk-linie);border-radius:16px;background:var(--dk-zeile)} .dk-ico{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:var(--dk-a-t);color:var(--dk-a);align-self:start} .dk-ico svg{width:22px;height:22px} .dk-eins strong{display:block;font-size:18.7px;color:var(--dk-kopf);margin-bottom:3px} .dk-eins div>span{display:block;font-size:16.7px;line-height:1.55;color:var(--dk-leise)} .dk-tat{display:flex;grid-column:2/-1;justify-content:flex-start} .dk-eins .dk-teilen{grid-column:2/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px} .dk-danke a.dk-knopf,.dk-danke a.dk-teil{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:999px;font-weight:600;text-decoration:none!important;line-height:1.2} .dk-danke a.dk-knopf{padding:12px 24px;font-size:17.6px;background:var(--dk-a);color:#fff!important;border:1.5px solid var(--dk-a);white-space:nowrap} .dk-danke a.dk-knopf:hover{background:var(--dk-a-h);border-color:var(--dk-a-h)} .dk-danke a.dk-knopf.sanft{background:transparent;color:var(--dk-a)!important} .dk-danke a.dk-knopf.sanft:hover{background:var(--dk-a-t)} .dk-danke a.dk-teil{white-space:nowrap;padding:10px 12px;font-size:16.2px;border:1.5px solid var(--dk-linie);background:var(--dk-flaeche);color:var(--dk-kopf)!important} .dk-danke a.dk-teil:hover{border-color:var(--dk-a)} .dk-teil svg,.dk-knopf svg{width:18px;height:18px;flex:none;fill:currentColor} .dk-teil.wa svg{color:#1fa855}.dk-teil.fb svg{color:#1877f2}.dk-teil.pi svg{color:#e0343c}.dk-teil.ml svg{color:var(--dk-leise)} .dk-schluss{margin:0!important;padding:20px 24px 4px;font-family:"Iowan Old Style",Palatino,Georgia,serif;font-style:italic;font-size:23.4px;color:var(--dk-a)} .dk-hinweis{padding:4px 24px 26px;font-size:15.3px;color:var(--dk-leise)} @media(max-width:700px){.dk-danke{margin:36px 0 24px;border-radius:18px}.dk-kopf{padding:28px 18px 24px}.dk-drei{padding:18px 14px 4px}.dk-eins{grid-template-columns:40px 1fr;padding:16px 14px;column-gap:12px}.dk-ico{width:40px;height:40px}.dk-tat{grid-column:1/-1;justify-content:stretch}.dk-danke a.dk-knopf{width:100%}.dk-eins .dk-teilen{grid-column:1/-1;grid-template-columns:1fr 1fr}} @media(hover:hover){.dk-danke a.dk-knopf,.dk-danke a.dk-teil{transition:transform .2s ease,background-color .2s ease,border-color .2s ease}.dk-danke a.dk-knopf:hover,.dk-danke a.dk-teil:hover{transform:translateY(-2px)}} @keyframes dkschlag{0%{transform:scale(1)}14%{transform:scale(1.25)}28%{transform:scale(1)}42%{transform:scale(1.18)}60%{transform:scale(1)}100%{transform:scale(1)}}.dk-js .dk-kopf>*,.dk-js .dk-eins,.dk-js .dk-schluss{opacity:0;transform:translateY(36px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1.15)}.dk-js .dk-kopf>*:nth-child(2){transition-delay:.12s}.dk-js .dk-kopf>*:nth-child(3){transition-delay:.24s}.dk-js .dk-kopf>*:nth-child(4){transition-delay:.36s}.dk-js .dk-kopf.dk-da>*,.dk-js .dk-eins.dk-da,.dk-js .dk-schluss.dk-da{opacity:1;transform:none}.dk-js .dk-kopf.dk-da .dk-herz{animation:dkschlag 1.4s ease-in-out .8s 2} @media print{.dk-js .dk-kopf>*,.dk-js .dk-eins,.dk-js .dk-schluss{opacity:1!important;transform:none!important}} @media(prefers-reduced-motion:reduce){.dk-danke a.dk-knopf,.dk-danke a.dk-teil{transition:none!important}.dk-danke a.dk-knopf:hover,.dk-danke a.dk-teil:hover{transform:none!important}} .dk-eins .dk-teilen{grid-template-columns:repeat(2,minmax(0,1fr))} .dk-titel,.dk-eins strong,.dk-schluss,.dk-text{text-wrap:balance} .dk-konsum,.dk-eins div>span,.dk-gruss{text-wrap:pretty} .dk-danke img.dk-bild{display:block;width:100%;height:auto;margin:18px 0 0;border-radius:0} @media(max-width:360px){.dk-danke a.dk-teil{gap:5px;padding:10px 4px;font-size:14px}}',
+);
+
+add_filter( 'the_content', function ( $content ) use ( $DK ) {
+	if ( ! is_singular( array( 'post', 'page' ) ) || ! in_the_loop() || ! is_main_query() ) { return $content; }
+	return dk_ersetze_alten_block( $content, $DK, get_permalink(), wp_strip_all_tags( get_the_title() ), get_the_post_thumbnail_url( null, 'large' ) );
+}, 20 );
+add_action( 'wp_head', function () use ( $DK ) {
+	if ( ! is_singular( array( 'post', 'page' ) ) ) { return; }
+	echo '<style id="dank-karte">' . $DK['css'] . '</style>';
+}, 99 );
+add_action( 'wp_footer', function () {
+	if ( ! is_singular( array( 'post', 'page' ) ) ) { return; }
+	echo '<script>(function(){if(!("IntersectionObserver"in window)||matchMedia("(prefers-reduced-motion:reduce)").matches)return;var k=document.querySelector(".dk-danke");if(!k)return;document.documentElement.classList.add("dk-js");var o=new IntersectionObserver(function(a){a.forEach(function(e){if(e.isIntersecting){e.target.classList.add("dk-da");o.unobserve(e.target);}});},{rootMargin:"0px 0px -12% 0px"});k.querySelectorAll(".dk-kopf,.dk-eins,.dk-schluss").forEach(function(x){o.observe(x);});})();</script>';
+}, 99 );

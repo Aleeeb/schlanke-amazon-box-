@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.140
+Version: 1.0.0-beta.143
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -501,3 +501,23 @@ html[data-th-modus="dunkel"] .home .th-start__inhalt section:is(.sec,.band,.cta)
 @media (prefers-color-scheme:dark){
 [data-th-modus="auto"] .th-haupt ol.children{border-left-color:#3f4a44!important}
 }
+
+/* beta.141: Produkttitel nachts hell; eBay-Link deutlicher. */
+[data-th-modus="dunkel"] .entry-content .sab-karte-titel,[data-th-modus="dunkel"] .th-haupt .sab-karte-titel,[data-th-modus="dunkel"] .th-haupt .sab-karte-titel a{color:#eef1ea!important}
+[data-th-modus="dunkel"] .th-haupt .sab-kr-n{background:transparent!important;color:#aab5ac!important}
+[data-th-modus="dunkel"] .th-seitenleiste .widget .th-foerder img.nacht[src*="pro-igel-logo"]{background:#e9ede6!important;border-radius:50%;padding:4px!important}
+@media (prefers-color-scheme:dark){
+[data-th-modus="auto"] .entry-content .sab-karte-titel,[data-th-modus="auto"] .th-haupt .sab-karte-titel,[data-th-modus="auto"] .th-haupt .sab-karte-titel a{color:#eef1ea!important}
+[data-th-modus="auto"] .th-haupt .sab-kr-n{background:transparent!important;color:#aab5ac!important}
+[data-th-modus="auto"] .th-seitenleiste .widget .th-foerder img.nacht[src*="pro-igel-logo"]{background:#e9ede6!important;border-radius:50%;padding:4px!important}
+}
+html[lang^=de] a.sab-karte-ebay{font-size:0!important}
+html[lang^=de] a.sab-karte-ebay::after{content:"Bei eBay vergleichen \2192";font-size:.95rem}
+
+/* beta.142: Produkttitel nachts auch ausserhalb des Beitragstexts hell. */
+[data-th-modus="dunkel"] .sab-karte .sab-karte-titel{color:#eef1ea!important}
+@media (prefers-color-scheme:dark){[data-th-modus="auto"] .sab-karte .sab-karte-titel{color:#eef1ea!important}}
+
+/* beta.143: hoehere Gewichtung fuer Produkttitel nachts. */
+html[data-th-modus="dunkel"] body .sab-karte.sab-karte.sab-karte .sab-karte-titel.sab-karte-titel{color:#eef1ea!important}
+@media (prefers-color-scheme:dark){html[data-th-modus="auto"] body .sab-karte.sab-karte.sab-karte .sab-karte-titel.sab-karte-titel{color:#eef1ea!important}}
