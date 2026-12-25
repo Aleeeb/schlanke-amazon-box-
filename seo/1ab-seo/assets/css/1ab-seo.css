@@ -60,7 +60,7 @@
 .ab-org__logo{max-height:58px;width:auto;max-width:100%;object-fit:contain}
 .ab-hinweis--klein{font-size:.78rem}
 /* Autorenfoto */
-.ab-autor__bild--foto{border-radius:50%;object-fit:cover;aspect-ratio:1/1;width:96px;height:96px}
+.ab-autor__bild--foto{border-radius:50%;object-fit:cover;aspect-ratio:1/1;width:120px;height:120px}
 .ab-autor__text p{margin:.4em 0}
 
 .ab-freiwillig{font-weight:400;font-size:.85em;color:var(--th-text-leise,#545e58)}
