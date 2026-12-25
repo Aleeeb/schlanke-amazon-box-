@@ -106,7 +106,7 @@ var t;addEventListener('resize',function(){clearTimeout(t);t=setTimeout(passe,20
     Array.prototype.forEach.call(liste, function (e) {
       if (/^(IMG|VIDEO|SVG|PATH|IFRAME|CANVAS|PICTURE|SOURCE|OPTION)$/i.test(e.nodeName)) { return; }
       if (e.offsetWidth < 40 || e.offsetHeight < 14) { return; }
-      if (/^(A|BUTTON)$/.test(e.nodeName) && e.offsetWidth < 320) { return; }
+      if (/^(A|BUTTON)$/.test(e.nodeName) && e.offsetWidth < 320 && e.offsetHeight < 90) { return; }
       var s = getComputedStyle(e);
       var verlauf = s.backgroundImage.indexOf('gradient') > -1 && s.backgroundImage.indexOf('url(') === -1 &&
         (s.backgroundImage.match(/(rgba?|color)\([^)]*\)/g) || []).some(hell);

@@ -131,33 +131,3 @@ add_action(
 	},
 	20
 );
-
-/*
- * GeneratePress-"Elements" vom Typ Hook über dem Kommentarformular weiter anzeigen
- * (Hinweis zum Datenschutz). Nur HTML, kein PHP aus der Datenbank.
- */
-add_action(
-	'comment_form_top',
-	function () {
-		if ( 'generatepress' === get_template() ) {
-			return;
-		}
-		$elemente = get_posts(
-			array(
-				'post_type'        => 'gp_elements',
-				'post_status'      => 'publish',
-				'numberposts'      => 3,
-				'meta_key'         => '_generate_hook',
-				'meta_value'       => 'comment_form_top',
-				'suppress_filters' => false,
-			)
-		);
-		foreach ( $elemente as $element ) {
-			$inhalt = (string) get_post_meta( $element->ID, '_generate_element_content', true );
-			if ( '' === trim( $inhalt ) ) {
-				$inhalt = $element->post_content;
-			}
-			echo '<div class="th-element">' . wp_kses_post( do_shortcode( $inhalt ) ) . '</div>';
-		}
-	}
-);

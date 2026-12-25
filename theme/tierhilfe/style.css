@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.129
+Version: 1.0.0-beta.130
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -383,3 +383,7 @@ html[data-th-modus="auto"] .th-seitenleiste .uh-box blockquote{background:transp
 html .th-nachtkarte.th-nachtkarte{background:var(--th-flaeche)!important;border-color:var(--th-linie)!important;color:var(--th-text)!important;box-shadow:none!important}
 html .th-nachtkarte.th-nachtkarte :is(h1,h2,h3,h4,h5,p,li,span,strong,em,b,dt,dd,td,th,label,small,summary,cite,figcaption,blockquote,div:not([class*="btn"]):not([class*="button"])){color:var(--th-text)!important}
 html .th-nachtkarte.th-nachtkarte a:not([class*="btn"]):not([class*="button"]):not([class*="knopf"]){color:var(--th-n-link,#b6c99a)!important}
+
+/* beta.130: Text der Startseiten-Abschnitte im Nachtmodus. */
+html[data-th-modus="dunkel"] .home .th-start__inhalt section:is(.sec,.band,.cta) :is(h2,h3,h4,p,li,small,strong,em,span:not([class*="btn"])){color:var(--th-text)!important;-webkit-text-fill-color:currentColor!important}
+@media (prefers-color-scheme:dark){html[data-th-modus="auto"] .home .th-start__inhalt section:is(.sec,.band,.cta) :is(h2,h3,h4,p,li,small,strong,em,span:not([class*="btn"])){color:var(--th-text)!important;-webkit-text-fill-color:currentColor!important}}
