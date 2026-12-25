@@ -44,6 +44,13 @@
 .th-fuss.ist-video .th-fuss__video{opacity:1}
 .th-fuss__film::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,color-mix(in srgb,var(--th-fuss) 66%,transparent),color-mix(in srgb,var(--th-fuss) 84%,transparent) 55%,var(--th-fuss) 100%)}
 .th-fuss__pause{top:1.25rem;bottom:auto}
+/* Das Video füllt die Welle über dem Fuß: Der Film reicht 47 px über den Fuß, eine Maske schneidet oben die Wellenform aus
+   (gleicher Pfad wie th-welle--fuss), darunter alles. Die einfarbige Welle blendet nach dem Einblenden des Videos aus.
+   Nur wo Masken gehen; alte Browser behalten die einfarbige Welle und das Video beginnt darunter. */
+@supports ((mask-image:linear-gradient(#000,#000)) or (-webkit-mask-image:linear-gradient(#000,#000))){
+.th-fuss--video.ist-video .th-fuss__film{top:-47px;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 48' preserveAspectRatio='none'%3E%3Cpath d='M0 26C180 6 360 6 540 22s360 26 540 10 270-24 360-18V48H0z'/%3E%3C/svg%3E"),linear-gradient(#000,#000);mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 48' preserveAspectRatio='none'%3E%3Cpath d='M0 26C180 6 360 6 540 22s360 26 540 10 270-24 360-18V48H0z'/%3E%3C/svg%3E"),linear-gradient(#000,#000);-webkit-mask-size:100% 48px,100% calc(100% - 47px);mask-size:100% 48px,100% calc(100% - 47px);-webkit-mask-position:0 0,0 47px;mask-position:0 0,0 47px;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+.th-fuss--video.ist-video .th-welle--fuss{visibility:hidden;transition:visibility 0s linear 1.2s}
+}
 
 @media (prefers-reduced-motion: reduce) {
 	.th-hero__video,.th-hero__pause,.th-fuss__film{display:none}
