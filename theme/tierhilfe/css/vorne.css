@@ -49,3 +49,47 @@ body.home:has(.th-join__mehr) .th-themen__knopf{display:none}
 }}
 @keyframes th-auf{from{opacity:0;transform:translateY(34px)}to{opacity:1;transform:none}}
 @keyframes th-zoom{from{scale:.9}to{scale:1}}
+
+/* beta.110: Zecken-Startseite (.zh) – schmaler, zentriert, Wellen-Übergänge, schwebende Karten, Bewegung. */
+.home main .zh .zh-in{max-width:1040px!important;margin-inline:auto!important}
+.home main .zh .zh-sec:not(:has(.zh-split__pic)) .zh-in,.home main .zh .zh-final .zh-in{justify-items:center;text-align:center}
+.home main .zh .zh-sec:not(:has(.zh-split__pic)) .zh-in>:is(h2,p,h3,span){text-align:center!important;margin-inline:auto!important;justify-self:center}
+.home main .zh .zh-sec:not(:has(.zh-split__pic)) .zh-in>.zh-cards,.home main .zh .zh-cols{width:100%}
+.home main .zh .zh-sec:not(:has(.zh-split__pic)) :is(ul.zh-chips,.zh-btns),.home main .zh .zh-final :is(ul.zh-chips,.zh-btns,p){display:flex!important;flex-wrap:wrap;justify-content:center!important;text-align:center;margin-inline:auto!important}
+.home main .zh .zh-card{text-align:center;border-radius:26px!important;overflow:hidden;box-shadow:0 24px 48px -28px rgb(0 0 0 / .45),0 2px 8px rgb(0 0 0 / .06)!important}
+.home main .zh .zh-card .zh-img{overflow:hidden}
+.home main .zh .zh-card .zh-img img{transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.home main .zh .zh-card:hover .zh-img img{transform:scale(1.07)}
+.home main .zh .zh-card .zh-bd{display:flex;flex-direction:column;align-items:center}
+.home main .zh .zh-card h3{font-size:1.45rem}
+.home main .zh .zh-chips a{box-shadow:0 10px 22px -12px rgb(0 0 0 / .5),0 1px 3px rgb(0 0 0 / .1);transition:translate .22s ease,box-shadow .22s ease}
+.home main .zh .zh-chips a:hover,.home main .zh .zh-chips a:focus-visible{translate:0 -4px;box-shadow:0 16px 26px -12px rgb(0 0 0 / .55)}
+.home main .zh .zh-sec h2,.home main .zh .zh-final h2{font-size:clamp(2rem,4vw,3.2rem)!important}
+.home main .zh section:is(.zh-sec--red,.zh-sec--cream,.zh-sec--green,.zh-final){position:relative;margin-top:-64px!important;padding-top:calc(clamp(3rem,6vw,5.5rem) + 64px)!important;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 64' preserveAspectRatio='none'%3E%3Cpath d='M0 40C240 0 480 0 720 28S1200 72 1440 24V64H0Z'/%3E%3C/svg%3E") top/100% 64px no-repeat,linear-gradient(#000 0 0) bottom/100% calc(100% - 63px) no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 64' preserveAspectRatio='none'%3E%3Cpath d='M0 40C240 0 480 0 720 28S1200 72 1440 24V64H0Z'/%3E%3C/svg%3E") top/100% 64px no-repeat,linear-gradient(#000 0 0) bottom/100% calc(100% - 63px) no-repeat}
+@media (prefers-reduced-motion:no-preference){
+.home main .zh .zh-hero__pic{animation:th-schweben 7s ease-in-out infinite}
+@supports (animation-timeline:view()){
+.home main .zh .zh-card{animation:th-rein linear both;animation-timeline:view();animation-range:entry 0% cover 28%}
+.home main .zh .zh-card:nth-child(1){--th-x:-70px;--th-y:30px}
+.home main .zh .zh-card:nth-child(2){--th-x:0px;--th-y:80px}
+.home main .zh .zh-cards--2 .zh-card:nth-child(2),.home main .zh .zh-card:nth-child(3){--th-x:70px;--th-y:30px}
+.home main .zh .zh-chips li{animation:th-rein linear both;animation-timeline:view();animation-range:entry 0% cover 22%}
+.home main .zh .zh-chips li:nth-child(2n){animation-range:entry 20% cover 27%}
+.home main .zh .zh-chips li:nth-child(3n){animation-range:entry 40% cover 31%}
+}}
+@keyframes th-schweben{50%{transform:translateY(-14px) rotate(.6deg)}}
+
+/* beta.111: kräftigere Verläufe auf den Startseiten-Abschnitten. */
+.home main :is(.fh-sec,.al-sec,.mh-sec,.zh-sec,section.sec):nth-of-type(odd){background-image:radial-gradient(70% 90% at 0% 0%,color-mix(in srgb,var(--th-akzent) 24%,transparent),transparent 72%),radial-gradient(65% 85% at 100% 100%,color-mix(in srgb,var(--th-fuss) 30%,transparent),transparent 72%)}
+.home main :is(.fh-sec,.al-sec,.mh-sec,.zh-sec,section.sec):nth-of-type(even){background-image:linear-gradient(160deg,color-mix(in srgb,var(--th-fuss) 24%,transparent),transparent 55%,color-mix(in srgb,var(--th-akzent) 19%,transparent))}
+
+/* beta.112: Nachtmodus – Karten und Knöpfe der Zecken-Startseite dunkel mit hellem Text. */
+html[data-th-modus="dunkel"] .home main .zh :is(.zh-card,.zh-chips a){background:#25292b!important;border-color:#3a4043!important}
+html[data-th-modus="dunkel"] .home main .zh :is(.zh-card h3,.zh-chips a){color:#f4f5ee!important}
+html[data-th-modus="dunkel"] .home main .zh .zh-card p{color:#cfd3cb!important}
+html[data-th-modus="dunkel"] .home main .zh .zh-card .zh-go{color:#c4e08f!important}
+html[data-th-modus="dunkel"] .home main .zh .zh-hero{background-color:#1c2022!important}
+html[data-th-modus="dunkel"] .home main .zh section.zh-sec--cream{background-color:#24221d!important}
+html[data-th-modus="dunkel"] .home main .zh section.zh-sec--green{background-color:#1b2419!important}
+html[data-th-modus="dunkel"] .home main .zh :is(.zh-hero,.zh-sec--cream,.zh-sec--green) :is(h1,h2,h3){color:#f4f5ee!important}
+html[data-th-modus="dunkel"] .home main .zh :is(.zh-hero,.zh-sec--cream,.zh-sec--green) p{color:#d5d9d0!important}
