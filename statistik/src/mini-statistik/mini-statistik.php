@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.67.8
+ * Version: 0.67.14
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -18,7 +18,7 @@ require_once __DIR__ . '/module/replay.php';       // 0.64: Sitzungs-Wiedergabe 
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.67.8';
+    const VERSION = '0.67.14';
     const DB_VERSION = '23'; // 23: Spalte ipc (Land aus Server-Kopf, nur bei Aufrufen ohne Bewegungssignal); 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
     // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
@@ -2815,7 +2815,7 @@ b.innerHTML=h;ex(b);
 
     static function admin_leiste($bar) {
         if (!current_user_can('manage_options') || self::opts()['mode'] === 'off') return;
-        $bar->add_node(['id' => 'ms-statistik', 'title' => '<span class="ab-icon dashicons dashicons-chart-bar" style="font:normal 20px/1 dashicons;margin-top:2px"></span> <span class="ab-label">Statistik</span>', 'href' => admin_url('admin.php?page=mini-statistik'), 'meta' => ['title' => '1AB-Test-Statistik']]);
+        $bar->add_node(['id' => 'ms-statistik', 'title' => '<span class="ab-icon dashicons dashicons-chart-bar" style="font:normal 20px/1 dashicons;margin-top:2px"></span> <span class="screen-reader-text">Statistik</span>', 'href' => admin_url('admin.php?page=mini-statistik'), 'meta' => ['title' => '1AB-Test-Statistik']]);
     }
 
     const STILLE_MIN = 8; // ab so vielen Stunden ohne Aufruf wird überhaupt geprüft

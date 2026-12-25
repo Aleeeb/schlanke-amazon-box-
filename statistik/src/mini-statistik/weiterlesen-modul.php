@@ -5,7 +5,7 @@
 if (!defined('ABSPATH')) exit;
 
 class AB1_Weiterlesen {
-    const VERSION = '0.3.1';
+    const VERSION = '0.3.5';
     const OPT = 'ab1_wl_opt';
     const REST = 'ab1-wl/v1';
     const SEITEN_OHNE_POPUP = 'impressum|datenschutz|kontakt|privacy|aviso-legal|mentions-legales|legal';
@@ -188,7 +188,7 @@ class AB1_Weiterlesen {
             'pop_sek' => 12, 'pop_tage' => 30, 'pop_titel' => 'Bevor du gehst',
             'pop_knopf' => 'Jetzt lesen', 'pop_nein' => 'Nicht mehr anzeigen', 'pop_top3' => 1,
             'ueberschrift_frage' => 'Willst du mehr erfahren?', 'kartenzahlen' => '3,4,5,6',
-            'test_optik' => 0, 'test_frage' => 0, 'test_kartenzahl' => 0, 'qualitaet' => 1,
+            'test_optik' => 0, 'test_kurz' => 0, 'test_frage' => 0, 'test_kartenzahl' => 0, 'qualitaet' => 1,
             'bio_woerter' => '', 'sprache' => 'auto',
         );
     }
@@ -244,6 +244,7 @@ class AB1_Weiterlesen {
         add_filter('the_content', array(__CLASS__, 'inhalt'), 30);
         add_shortcode('ab1_weiterlesen', array(__CLASS__, 'shortcode'));
         add_action('wp_footer', array(__CLASS__, 'popup_ausgeben'), 50);
+        add_action('wp_footer', array(__CLASS__, 'modus_zaehler'), 60);
     }
 
     public static function aktivieren() {
@@ -465,12 +466,57 @@ class AB1_Weiterlesen {
 
     /* ---------- Anzeige Weiterlesen ---------- */
 
+    /** Kurzsatz für die Testvariante: erster Satz des Auszugs (sonst des ersten Absatzes), höchstens 90 Zeichen, nichts erfunden. Leer, wenn es keinen sauberen Satz gibt. */
+    public static function kurzsatz($pid) {
+        $p = get_post($pid);
+        if (!$p) return '';
+        $key = 'ab1wl_ks2_' . (int) $pid . '_' . substr(md5($p->post_modified_gmt . '|' . $p->post_excerpt . '|' . $p->post_title), 0, 8);
+        $c = get_transient($key);
+        if ($c !== false) return (string) $c;
+        $titel = self::titel($pid);
+        $kand = array();
+        if (trim((string) $p->post_excerpt) !== '') $kand[] = (string) $p->post_excerpt;
+        if (preg_match_all('#<p\\b[^>]*>(.*?)</p>#is', strip_shortcodes((string) $p->post_content), $m)) { foreach (array_slice($m[1], 0, 12) as $x) $kand[] = $x; }
+        $r = '';
+        foreach ($kand as $t) {
+            $t = trim(preg_replace('/\\s+/u', ' ', html_entity_decode(wp_strip_all_tags(strip_shortcodes($t)), ENT_QUOTES, 'UTF-8')));
+            if (self::len($t) < 40) continue;
+            $satz = $t;
+            if (preg_match_all('/[.!?](?=\\s+\\S|$)/u', $t, $mm, PREG_OFFSET_CAPTURE)) {
+                foreach ($mm[0] as $tr) {
+                    $vor = substr($t, 0, $tr[1] + 1);
+                    if (preg_match('/(?:^|\\s)(?:z|d|u|o|bzw|ca|usw|etc|vgl|nr|dr|bsp|inkl|ggf|evtl|max|min|sog|St|e\\.g|i\\.e|approx|vs|cf|no|p|pp|ex|env)\\.$|(?:^|\\s)\\p{L}\\.$/iu', $vor)) continue;
+                    if (self::len($vor) < 20) continue;
+                    $satz = trim($vor);
+                    break;
+                }
+            }
+            if (preg_match('/^(?:video|bild|foto|quelle|source|vidéo|vídeo)\\s*:/iu', $satz)) continue;
+            similar_text(mb_strtolower($satz, 'UTF-8'), mb_strtolower($titel, 'UTF-8'), $pr);
+            if ($pr > 60) continue;
+            if (self::len($satz) > 90) {
+                $k = function_exists('mb_substr') ? mb_substr($satz, 0, 90, 'UTF-8') : substr($satz, 0, 90);
+                $sp = strrpos($k, ' ');
+                if ($sp !== false && $sp > 40) $k = substr($k, 0, $sp);
+                $satz = rtrim($k, " ,;:–-") . '…';
+            }
+            $r = $satz;
+            break;
+        }
+        set_transient($key, $r, 7 * DAY_IN_SECONDS);
+        return $r;
+    }
+
+    private static function len($x) { return function_exists('mb_strlen') ? mb_strlen($x, 'UTF-8') : strlen($x); }
+
     private static function karte($pid, $pos, $extra = '') {
+        $o = self::opt();
         $bild = get_the_post_thumbnail_url($pid, 'medium');
         $t = self::titel($pid);
         $h = '<li data-z="' . (int) $pid . '" data-p="' . (int) $pos . '"' . $extra . '><a href="' . esc_url(get_permalink($pid)) . '">';
         if ($bild) $h .= '<img src="' . esc_url($bild) . '" alt="" loading="lazy" decoding="async" width="300" height="200">';
-        return $h . '<span class="ab1wl-t2">' . esc_html($t) . '</span><span class="ab1wl-b">' . esc_html(self::opt()['pop_knopf']) . '</span></a></li>';
+        $k = ($o['test_kurz'] && $bild) ? self::kurzsatz($pid) : '';
+        return $h . '<span class="ab1wl-t2">' . esc_html($t) . '</span>' . ($o['test_kurz'] && $bild ? '<span class="ab1wl-k">' . esc_html($k) . '</span>' : '') . '<span class="ab1wl-b">' . esc_html(self::opt()['pop_knopf']) . '</span></a></li>';
     }
 
     public static function box_html($id) {
@@ -496,7 +542,7 @@ class AB1_Weiterlesen {
         foreach ($liste as $pid) { if ($pos > $max) break; $h .= self::karte($pid, $pos++); }
         $h .= '</ul></aside>';
         // Testschalter für das Skript (welche Dimensionen laufen, Kartenzahlen je Variante A bis D)
-        $h .= '<script type="application/json" class="ab1wl-cfg">' . wp_json_encode(array('kz' => $kz, 'o' => (int) $o['test_optik'], 'f' => (int) $o['test_frage'])) . '</script>';
+        $h .= '<script type="application/json" class="ab1wl-cfg">' . wp_json_encode(array('kz' => $kz, 'o' => (int) $o['test_optik'], 't' => (int) $o['test_kurz'], 'f' => (int) $o['test_frage'])) . '</script>';
         return $h;
     }
 
@@ -550,7 +596,7 @@ class AB1_Weiterlesen {
             . '.ab1wl li{margin:0;padding:0;min-width:0;max-width:100%}.ab1wl,.ab1wl *{box-sizing:border-box}.ab1wl li[hidden],.ab1wl li.vz{display:none}.ab1wl a{display:block;text-decoration:none;color:inherit;border:1px solid rgba(0,0,0,.1);border-radius:12px;overflow:hidden;background:#fff;height:100%;transition:box-shadow .2s,transform .2s}'
             . '.ab1wl a:hover,.ab1wl a:focus{box-shadow:0 6px 18px rgba(0,0,0,.12);transform:translateY(-2px)}.ab1wl img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}'
             . '.ab1wl.ab1wl-t img{display:none}.ab1wl span{display:block;padding:10px 12px;font-weight:600;line-height:1.3}.ab1wl.ab1wl{container-type:inline-size}@container (max-width:859px){.ab1wl.ab1wl ul{grid-template-columns:repeat(2,minmax(0,1fr))}}.ab1wl.ab1wl span{hyphens:manual;word-break:normal;overflow-wrap:break-word}@container (max-width:480px){.ab1wl.ab1wl span{font-size:14px;line-height:1.25;padding:8px 9px;hyphens:auto}}.ab1wl.ab1wl li{min-width:0}.ab1wl.ab1wl,.ab1wl.ab1wl *{box-sizing:border-box}'
-            . '.ab1wl.ab1wl a{display:flex;flex-direction:column}.ab1wl.ab1wl picture{display:block;flex:none;width:100%;max-width:100%}.ab1wl.ab1wl a>img,.ab1wl.ab1wl picture>img{display:block;flex:none;width:100%;max-width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}.ab1wl.ab1wl .ab1wl-t2{flex:1 1 auto}.ab1wl.ab1wl .ab1wl-b{display:inline-block;align-self:flex-start;margin:0 12px 12px;padding:.45em 1em;border-radius:999px;background:#2f7d32;color:#fff!important;text-decoration:none!important;font-weight:600;font-size:.9em;line-height:1.2;transition:background .2s}.ab1wl.ab1wl .ab1wl-b:after{content:" \\2192";white-space:pre}.ab1wl.ab1wl a:hover .ab1wl-b,.ab1wl.ab1wl a:focus .ab1wl-b{background:#256528}@container (max-width:480px){.ab1wl.ab1wl .ab1wl-b{margin:0 9px 9px;font-size:13px;padding:.4em .85em}}.ab1wl-tz{margin:1.5em 0;padding:12px 16px;background:#f4f8f2;border-left:4px solid #6a9a5b;border-radius:6px}@media(prefers-reduced-motion:reduce){.ab1wl a{transition:none}}';
+            . '.ab1wl.ab1wl a{display:flex;flex-direction:column}.ab1wl.ab1wl picture{display:block;flex:none;width:100%;max-width:100%}.ab1wl.ab1wl a>img,.ab1wl.ab1wl picture>img{display:block;flex:none;width:100%;max-width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}.ab1wl.ab1wl .ab1wl-t2{flex:1 1 auto}.ab1wl.ab1wl .ab1wl-b{display:inline-block;align-self:flex-start;margin:0 12px 12px;padding:.45em 1em;border-radius:999px;background:#2f7d32;color:#fff!important;text-decoration:none!important;font-weight:600;font-size:.9em;line-height:1.2;transition:background .2s}.ab1wl.ab1wl .ab1wl-b:after{content:" \\2192";white-space:pre}.ab1wl.ab1wl a:hover .ab1wl-b,.ab1wl.ab1wl a:focus .ab1wl-b{background:#256528}@container (max-width:480px){.ab1wl.ab1wl .ab1wl-b{margin:0 9px 9px;font-size:13px;padding:.4em .85em}}.ab1wl.ab1wl .ab1wl-k{display:none;flex:none;padding:0 12px 10px;font-weight:400;font-size:.88em;line-height:1.3;opacity:.78}.ab1wl.ab1wl.ab1wl-k1 .ab1wl-k{display:block;flex:1 1 auto}.ab1wl.ab1wl.ab1wl-k1 .ab1wl-t2{flex:none;padding-bottom:4px}.ab1wl.ab1wl .ab1wl-k:empty{padding:0}@container (max-width:480px){.ab1wl.ab1wl .ab1wl-k{font-size:12.5px;padding:0 9px 8px}}.ab1wl-tz{margin:1.5em 0;padding:12px 16px;background:#f4f8f2;border-left:4px solid #6a9a5b;border-radius:6px}@media(prefers-reduced-motion:reduce){.ab1wl a{transition:none}}';
         $cfg = array('u' => esc_url_raw(rest_url(self::REST . '/ereignis')));
         $js = <<<'JS'
 (function(){var C=__CFG__;
@@ -563,7 +609,8 @@ D.wl=L.length?L[r(L.length)]:"a";
 [].forEach.call(b.querySelectorAll("[data-s]"),function(e){e.hidden=e.getAttribute("data-s")!==D.wl});
 var li=[].slice.call(b.querySelectorAll("li:not([hidden])"));
 if(K.kz&&K.kz.length){i=r(K.kz.length);if(K.kz.length>1)D.wk="abcd".charAt(i);li.forEach(function(e,j){if(j>=K.kz[i])e.hidden=true})}
-if(K.o){D.wo="ab".charAt(r(2));if(D.wo==="b")b.classList.add("ab1wl-t")}
+if(K.t&&b.querySelector(".ab1wl-k:not(:empty)")){D.wt="ab".charAt(r(2));if(D.wt==="b")b.classList.add("ab1wl-k1")}
+if(K.o&&!K.t){D.wo="ab".charAt(r(2));if(D.wo==="b")b.classList.add("ab1wl-t")}
 if(K.f){D.wf="ab".charAt(r(2));if(D.wf==="b"){var h=b.querySelector("h2");(h.querySelector("span[id]")||h).textContent=h.getAttribute("data-f")}}
 function fit(){var u=b.querySelector("ul");if(!u)return;u.style.gridTemplateColumns="";var a=[].slice.call(u.children).filter(function(e){return e.tagName==="LI"&&!e.hidden}),n=a.length,M,j;a.forEach(function(e){e.classList.remove("vz")});M=getComputedStyle(u).gridTemplateColumns.split(" ").filter(Boolean).length;if(M<2||!n)return;if(n<M){u.style.gridTemplateColumns="repeat("+n+",minmax(0,1fr))";return}for(j=n-n%M;j<n;j++)a[j].classList.add("vz")}
 if(!document.body.classList.contains("tierhilfe")){fit();if(window.ResizeObserver){var bw=b.clientWidth;new ResizeObserver(function(){if(b.clientWidth!==bw){bw=b.clientWidth;fit()}}).observe(b)}}
@@ -610,7 +657,10 @@ JS;
                 $html .= '<span class="ab1p-t">' . esc_html(self::titel($p)) . '</span><span class="ab1p-k">' . esc_html($o['pop_knopf']) . ' &rarr;</span></a>';
             } else {
                 $html .= '<ul class="ab1p-liste">';
-                foreach ($d['ids'] as $i => $p) $html .= '<li><a href="' . esc_url(get_permalink($p)) . '" data-z="' . (int) $p . '">' . esc_html(self::titel($p)) . '</a></li>';
+                foreach ($d['ids'] as $i => $p) {
+                    $mini = get_the_post_thumbnail_url($p, 'thumbnail');   // kleines Titelbild (150 px), erst beim Öffnen geladen
+                    $html .= '<li><a href="' . esc_url(get_permalink($p)) . '" data-z="' . (int) $p . '">' . ($mini ? '<img class="ab1p-mini" data-ab1src="' . esc_url($mini) . '" alt="" width="64" height="64" decoding="async">' : '') . '<span class="ab1p-lt">' . esc_html(self::titel($p)) . '</span></a></li>';
+                }
                 $html .= '</ul>';
             }
             $html .= '</div>';
@@ -624,7 +674,7 @@ JS;
             . '#ab1p.an .ab1p-box{transform:none}.ab1p-h{font-size:1.25em;font-weight:700;margin:0 28px 12px 0;color:#2d4a26}.ab1p-x{position:absolute;top:8px;right:10px;border:0;background:none;font-size:28px;line-height:1;cursor:pointer;color:#666;padding:4px 8px}'
             . '.ab1p-karte{display:block;text-decoration:none;color:inherit;border-radius:12px;overflow:hidden;border:1px solid rgba(0,0,0,.1)}.ab1p-karte img{display:block;width:100%;height:auto;aspect-ratio:8/5;object-fit:cover}'
             . '.ab1p-t{display:block;padding:12px 14px 4px;font-weight:700;font-size:1.05em;line-height:1.3}#ab1p .ab1p-karte .ab1p-k{display:block;margin:6px 14px 14px;padding:.8em 1.2em;border-radius:999px;background:#2f7d32;color:#fff!important;text-decoration:none!important;font-weight:700;text-align:center;box-shadow:0 2px 6px rgba(47,125,50,.35);transition:background .2s,transform .2s}#ab1p .ab1p-karte:hover .ab1p-k,#ab1p .ab1p-karte:focus .ab1p-k{background:#256528;color:#fff!important;transform:translateY(-1px)}'
-            . '.ab1p-liste{list-style:none;margin:0;padding:0}.ab1p-liste li{margin:0;border-top:1px solid rgba(0,0,0,.08)}.ab1p-liste li:first-child{border-top:0}.ab1p-liste a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 4px;font-weight:600;text-decoration:none;color:#2f7d32}.ab1p-liste a:after{text-decoration:none!important;content:"\\2192";flex:none;width:30px;height:30px;border-radius:50%;background:#2f7d32;color:#fff;display:flex;align-items:center;justify-content:center}'
+            . '.ab1p-liste{list-style:none;margin:0;padding:0}.ab1p-liste li{margin:0;border-top:1px solid rgba(0,0,0,.08)}.ab1p-liste li:first-child{border-top:0}.ab1p-liste a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 4px;font-weight:600;text-decoration:none;color:#2f7d32}.ab1p-liste a{gap:12px;justify-content:flex-start}.ab1p-liste .ab1p-mini{flex:none;width:64px;height:64px;border-radius:10px;object-fit:cover}.ab1p-liste .ab1p-lt{flex:1 1 auto;min-width:0}.ab1p-liste a:after{margin-left:auto;text-decoration:none!important;content:"\\2192";flex:none;width:30px;height:30px;border-radius:50%;background:#2f7d32;color:#fff;display:flex;align-items:center;justify-content:center}'
             . '.ab1p-n{display:block;margin-top:12px;font-size:.8em;color:#777;text-align:center}@media(prefers-reduced-motion:reduce){#ab1p,.ab1p-box{transition:none}}';
         $js = '(function(){var C=' . wp_json_encode($cfg) . ',t0=Date.now(),done=0,V,P,att={},tr="",ts=0,cl=0,dev=matchMedia("(pointer:coarse)").matches?"m":"d";'
             . 'function post(u,o){try{var b=new Blob([JSON.stringify(o)],{type:"text/plain"});if(navigator.sendBeacon)navigator.sendBeacon(u,b)}catch(e){}}'
@@ -633,9 +683,9 @@ JS;
             . 'function mel(g){if(att[g])return;att[g]=1;post(C.u+"ereignis",{b:"pu",v:"z",e:"v",g:g,q:C.q,z:0,p:0,d:dev})}'
             . 'function zeig(a){if(done)return mel("b");if(Date.now()-t0<C.sek*1000)return mel("z");done=1;tr=a;'
             . 'fetch(C.u+"popup?q="+C.q+"&v="+C.v.join(""),{credentials:"omit"}).then(function(r){return r.json()}).then(function(j){if(!j||!j.zeigen||C.v.indexOf(j.v)<0){mel(j&&j.grund==="nein"?"n":"g");return}V=j.v;'
-            . 'P=document.getElementById("ab1p");[].forEach.call(P.querySelectorAll(".ab1p-v"),function(e){e.hidden=e.getAttribute("data-v")!==V;if(!e.hidden){var im=e.querySelector("img[data-ab1src]");if(im){im.src=im.getAttribute("data-ab1src");im.removeAttribute("data-ab1src")}}});P.hidden=false;ts=Date.now();void P.offsetWidth;P.classList.add("an");'
+            . 'P=document.getElementById("ab1p");[].forEach.call(P.querySelectorAll(".ab1p-v"),function(e){e.hidden=e.getAttribute("data-v")!==V;if(!e.hidden){[].forEach.call(e.querySelectorAll("img[data-ab1src]"),function(im){im.src=im.getAttribute("data-ab1src");im.removeAttribute("data-ab1src")})}});P.hidden=false;ts=Date.now();void P.offsetWidth;P.classList.add("an");'
             . 'P.querySelector(".ab1p-x").focus();document.addEventListener("keydown",kd);post(C.u+"ereignis",{b:"pu",v:V,e:"i",q:C.q,z:0,p:0,d:dev,a:tr})}).catch(function(){})}'
-            . 'function start(){var P0=document.getElementById("ab1p");P0.addEventListener("click",function(e){var a=e.target.closest("a[data-z]");if(a)post(C.u+"ereignis",{b:"pu",v:V,e:"c",q:C.q,z:+a.getAttribute("data-z"),p:0,d:dev,a:tr});if(e.target===P0)zu("o");else if(e.target.classList.contains("ab1p-x"))zu("x");else if(e.target.closest(".ab1p-n")){var nl=e.target.closest(".ab1p-n");e.preventDefault();if(!cl){cl=1;post(C.u+"ereignis",{b:"pu",v:V,e:"x",g:"n",s:Date.now()-ts<2000?1:0,q:C.q,z:0,p:0,d:dev})}fetch(nl.href,{credentials:"same-origin",redirect:"manual"}).then(function(){zu()}).catch(function(){location.href=nl.href})}});'
+            . 'function start(){var P0=document.getElementById("ab1p");P0.addEventListener("click",function(e){var a=e.target.closest("a[data-z]");if(a)post(C.u+"ereignis",{b:"pu",v:V,e:"c",q:C.q,z:+a.getAttribute("data-z"),p:0,d:dev,a:tr});if(e.target===P0)zu("o");else if(e.target.classList.contains("ab1p-x"))zu("x");else if(e.target.closest(".ab1p-n")){var nl=e.target.closest(".ab1p-n");e.preventDefault();if(!cl){cl=1;post(C.u+"ereignis",{b:"pu",v:V,e:"x",g:"n",s:Date.now()-ts<2000?1:0,q:C.q,z:0,p:0,d:dev})}zu();fetch(nl.href,{credentials:"same-origin",redirect:"manual",keepalive:true}).catch(function(){})}});'
             . 'var touch=matchMedia("(pointer:coarse)").matches;'
             . 'if(!touch){document.addEventListener("mouseout",function(e){if(!e.relatedTarget&&e.clientY<=0)zeig("m")})}'
             . '{var ly=scrollY,mx=0;addEventListener("scroll",function(){var h=document.documentElement.scrollHeight-innerHeight||1,p=scrollY/h;if(p>mx)mx=p;if(mx>.45&&ly-scrollY>140)zeig("h");if(scrollY>ly)ly=scrollY},{passive:true})}}'
@@ -650,6 +700,26 @@ JS;
         $ip = apply_filters('ab1_wl_ip', isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '');
         $ua = isset($_SERVER['HTTP_USER_AGENT']) ? substr((string) $_SERVER['HTTP_USER_AGENT'], 0, 300) : '';
         return self::kennung($ip, $ua, wp_salt('auth'), time(), (int) self::opt('pop_tage'));
+    }
+
+    /** Zählt Klicks auf den Hell/Dunkel/Auto-Schalter des Themes Tierhilfe (Wahl a hell, b dunkel, c auto). Ohne Cookie, ohne Kennung, nur eine Zahl je Tag und Wahl. Nur auf Seiten mit diesem Theme. */
+    public static function modus_zaehler() {
+        if (is_admin() || is_feed() || get_template() !== 'tierhilfe') return;
+        $u = esc_url_raw(rest_url(self::REST . '/ereignis'));
+        echo '<script id="ab1-tm">(function(){var u=' . wp_json_encode($u) . ';document.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest||!t.closest(".th-modus-knopf"))return;setTimeout(function(){try{var v;try{v=localStorage.getItem("th-modus")}catch(x){}v=v==="hell"?"a":v==="dunkel"?"b":"c";var b=new Blob([JSON.stringify({b:"tm",v:v,e:"c"})],{type:"text/plain"});if(navigator.sendBeacon)navigator.sendBeacon(u,b)}catch(x){}},0)})})();</script>' . "\n";
+    }
+
+    private static function modus_tabelle() {
+        global $wpdb;
+        $t = $wpdb->prefix . 'ab1_wl_zaehler';
+        $rows = $wpdb->get_results("SELECT variante,SUM(n) n FROM $t WHERE bereich='tm' AND ereignis='c' AND tag >= (CURDATE() - INTERVAL " . self::tage() . " DAY) GROUP BY variante", ARRAY_A);
+        $n = array('a' => 0, 'b' => 0, 'c' => 0);
+        foreach ($rows as $r) if (isset($n[$r['variante']])) $n[$r['variante']] = (int) $r['n'];
+        $h = '<div class="ab1-karte"><h3>Tag/Nacht-Schalter des Themes</h3><p class="d">Wie oft Besucher den Schalter angeklickt haben, nach der Wahl, die dabei eingestellt wurde. Gezählt wird nur die Zahl, ohne Cookie und ohne Wiedererkennung; ein Besucher kann mehrfach zählen. Der Schalter wechselt der Reihe nach Auto, Hell, Dunkel.</p>';
+        if (!array_sum($n)) return $h . '<p class="d">Noch keine Klicks.</p></div>';
+        $h .= '<table class="ab1-t"><thead><tr><th>Gewählt</th><th>Klicks</th></tr></thead><tbody>';
+        foreach (array('a' => 'Hell', 'b' => 'Dunkel', 'c' => 'Auto (Gerät entscheidet)') as $k => $l) $h .= '<tr><td>' . esc_html($l) . '</td><td>' . $n[$k] . '</td></tr>';
+        return $h . '</tbody></table></div>';
     }
 
     public static function rest() {
@@ -687,7 +757,8 @@ JS;
                 if (!isset($ok[$q])) $ok[$q] = get_post_status($q) === 'publish'; if (empty($ok[$q])) continue;
                 $popz[] = $wpdb->prepare('(%s,%s,%s,%s,%s,%d,%d,1)', gmdate('Y-m-d'), $dv, '', 'v', $g, 0, $q); continue;
             }
-            if (!in_array($b, array('wl', 'wk', 'wo', 'wf', 'wp', 'tz', 'pu'), true) || !preg_match('/^[a-jz]$/', $v) || !in_array($e, array('i', 'c', 's'), true)) continue;
+            if (!in_array($b, array('wl', 'wk', 'wo', 'wt', 'wf', 'wp', 'tz', 'pu', 'tm'), true) || !preg_match('/^[a-jz]$/', $v) || !in_array($e, array('i', 'c', 's'), true)) continue;
+            if ($b === 'tm') { if ($e !== 'c' || !in_array($v, array('a', 'b', 'c'), true)) continue; $zeilen[] = $wpdb->prepare('(%s,%s,%s,%s,%d,%d,%d,1)', gmdate('Y-m-d'), 'tm', $v, 'c', 0, 0, 0); continue; }
             foreach (array($q, $z) as $pid) if ($pid && !isset($ok[$pid])) $ok[$pid] = get_post_status($pid) === 'publish';
             if (!$q || empty($ok[$q]) || ($z && empty($ok[$z]))) continue;
             $zeilen[] = $wpdb->prepare('(%s,%s,%s,%s,%d,%d,%d,1)', gmdate('Y-m-d'), $b, $v, $e, $q, $z, $p);
@@ -764,7 +835,7 @@ JS;
         check_admin_referer('ab1_wl_s');
         $s = self::std(); $in = wp_unslash($_POST);
         $n = array();
-        foreach (array('weiterlesen', 'popup', 'ab', 'teaser_oben', 'push_themenfrei', 'pop_top3', 'test_optik', 'test_frage', 'test_kartenzahl', 'qualitaet') as $k) $n[$k] = empty($in[$k]) ? 0 : 1;
+        foreach (array('weiterlesen', 'popup', 'ab', 'teaser_oben', 'push_themenfrei', 'pop_top3', 'test_optik', 'test_kurz', 'test_frage', 'test_kartenzahl', 'qualitaet') as $k) $n[$k] = empty($in[$k]) ? 0 : 1;
         foreach (array('anzahl' => array(1, 6), 'teaser_absatz' => array(1, 20), 'pop_sek' => array(3, 120), 'pop_tage' => array(1, 90)) as $k => $r) $n[$k] = max($r[0], min($r[1], (int) ($in[$k] ?? $s[$k])));
         foreach (array('ueberschrift', 'ueberschrift_frage', 'pop_titel', 'pop_knopf', 'pop_nein', 'bio_woerter', 'push_sperre') as $k) $n[$k] = sanitize_text_field($in[$k] ?? $s[$k]);
         $n['sprache'] = in_array(($in['sprache'] ?? 'auto'), array('auto', 'de', 'en', 'fr', 'es'), true) ? $in['sprache'] : 'auto';
@@ -883,6 +954,7 @@ JS;
         $o = self::opt();
         $L = array(
             'wo' => array('a' => 'Bild und Titel', 'b' => 'nur Titel'),
+            'wt' => array('a' => 'Bild und Titel', 'b' => 'Bild, Titel und Kurzsatz'),
             'wf' => array('a' => 'Aussage: ' . $o['ueberschrift'], 'b' => 'Frage: ' . $o['ueberschrift_frage']),
             'wp' => array('a' => 'nur am Artikelende', 'b' => 'Ende und Teaser oben'),
         );
@@ -1033,7 +1105,7 @@ JS;
         echo '<div class="ab1-karte"><h3>Schalter</h3><p class="d">Beides ist standardmäßig aus. Contextual Related Posts bleibt aktiv, bis es nach dem Test bewusst abgeschaltet wird.</p>'
             . $ck('weiterlesen', 'Weiterlesen-Box unter den Artikeln') . $ck('popup', 'Exit-Popup') . $ck('ab', 'A/B-Test der gepushten Artikel in der Weiterlesen-Box')
             . $ck('teaser_oben', 'Position testen: Teaser weiter oben im Artikel gegen nur am Ende', 'Nur zwischen normalen Absätzen, nie in Listen, Tabellen oder Boxen.')
-            . $ck('test_optik', 'Optik testen: Bild und Titel gegen nur Titel') . $ck('test_frage', 'Überschrift testen: Frage gegen Aussage')
+            . $ck('test_optik', 'Optik testen: Bild und Titel gegen nur Titel') . $ck('test_kurz', 'Kurzsatz testen: Bild und Titel gegen Bild, Titel und Kurzsatz', 'Kurzsatz = erster Satz des Auszugs, höchstens 90 Zeichen. Solange dieser Test an ist, läuft „nur Titel“ nicht.') . $ck('test_frage', 'Überschrift testen: Frage gegen Aussage')
             . $ck('test_kartenzahl', 'Kartenzahl testen (Varianten A bis D, Zahlen unten)') . $ck('pop_top3', 'Popup-Variante Z: die drei erfolgreichsten Artikel')
             . $ck('qualitaet', 'Erfolgreiche Artikel häufiger empfehlen (Scrolltiefe, Verweildauer, Klicks aus der Statistik; sonst GA-Import)') . '</div>';
         echo '<div class="ab1-karte"><h3>Gepushte Artikel (bis zu zehn, Varianten A bis J)</h3><p class="d">Tippe einen Titel in ein Feld und wähle den Artikel. Jeder gepushte Artikel erscheint im Popup und auf Platz 1 der Weiterlesen-Box. Welcher, entscheidet je Besucher die serverseitige Kennung plus Tageszahl (wechselt täglich, nichts im Browser).</p><div class="ab1-slots">';
@@ -1066,9 +1138,11 @@ JS;
             . self::ergebnis_tabelle('wl', 'Weiterlesen-Box, Platz 1', 'Einblendung zählt, wenn mindestens die Hälfte der Box im Sichtbereich war.')
             . self::ergebnis_tabelle('wk', 'Weiterlesen-Box: Kartenzahl', 'Welche Anzahl Karten wird am besten geklickt (Spalte „Bereinigt“ rechnet die Beliebtheit der gezeigten Artikel heraus).')
             . self::ergebnis_tabelle('wo', 'Weiterlesen-Box: Bild und Titel gegen nur Titel', 'Gleiche Artikel, nur andere Optik.')
+            . self::ergebnis_tabelle('wt', 'Weiterlesen-Box: Bild und Titel gegen Bild, Titel und Kurzsatz', 'Gleiche Artikel, gleiche Bilder; B zeigt zusätzlich den ersten Satz des Auszugs.')
             . self::ergebnis_tabelle('wf', 'Weiterlesen-Box: Frage gegen Aussage', 'Gleiche Artikel, nur andere Überschrift.')
             . self::ergebnis_tabelle('wp', 'Position: Teaser oben gegen nur Ende', 'Klicks auf alle Empfehlungen des Artikels.')
-            . self::ergebnis_tabelle('tz', 'Teaser weiter oben', 'Nur der Teaser selbst.');
+            . self::ergebnis_tabelle('tz', 'Teaser weiter oben', 'Nur der Teaser selbst.')
+            . self::modus_tabelle();
         $z = $GLOBALS['wpdb']->prefix . 'ab1_wl_zaehler';
         $top = $GLOBALS['wpdb']->get_results("SELECT ziel, SUM(n) n FROM $z WHERE ereignis='c' AND bereich='wl' AND tag >= (CURDATE() - INTERVAL 30 DAY) GROUP BY ziel ORDER BY n DESC LIMIT 10", ARRAY_A);
         if ($top) { echo '<div class="ab1-karte"><h3>Meistgeklickte Weiterlesen-Ziele</h3><ol>'; foreach ($top as $r) echo '<li>' . esc_html(self::titel((int) $r['ziel'])) . ' (' . (int) $r['n'] . ')</li>'; echo '</ol></div>'; }

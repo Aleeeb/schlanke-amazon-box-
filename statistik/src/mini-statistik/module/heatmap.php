@@ -206,7 +206,7 @@ class Mini_Statistik_Heatmap {
         if (!is_object($bar) || is_admin() || !self::zeigt_an() || !current_user_can('edit_posts')) return;
         $an = isset($_GET['ms_heat']) || isset($_GET['sab_heat']);
         $url = $an ? remove_query_arg(['ms_heat', 'sab_heat']) : add_query_arg('ms_heat', '1');
-        $bar->add_node(['id' => 'ms-heat', 'title' => '<span class="ab-icon dashicons dashicons-visibility" style="font:normal 20px/1 dashicons;margin-top:2px"></span> <span class="ab-label">' . ($an ? 'Heatmap aus' : 'Heatmap') . '</span>', 'href' => $url, 'meta' => ['title' => $an ? 'Heatmap ausblenden' : 'Heatmap dieser Seite zeigen']]);
+        $bar->add_node(['id' => 'ms-heat', 'title' => '<span class="ab-icon dashicons dashicons-visibility" style="font:normal 20px/1 dashicons;margin-top:2px"></span> <span class="screen-reader-text">' . ($an ? 'Heatmap aus' : 'Heatmap') . '</span>', 'href' => $url, 'meta' => ['title' => $an ? 'Heatmap ausblenden' : 'Heatmap dieser Seite zeigen']]);
     }
 
     /** Heatmap über der Seite (nur Redaktion, nur mit ?ms_heat=1 oder ?sab_heat=1). */
