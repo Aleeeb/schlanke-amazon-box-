@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.134
+Version: 1.0.0-beta.135
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -411,4 +411,20 @@ html[data-th-modus="dunkel"] .home .th-start__inhalt section:is(.sec,.band,.cta)
 [data-th-modus="auto"] .dk-danke a.dk-knopf.sanft{background:transparent!important;border-color:#8fbf6f!important;color:#cfe6bd!important}
 [data-th-modus="auto"] .th-seitenleiste :is(a.th-wknopf,a.sab-wbtn){background:#47702f!important;border-color:#47702f!important;color:#fff!important}
 [data-th-modus="auto"] .th-seitenleiste :is(a.th-wknopf,a.sab-wbtn) *{color:#fff!important}
+}
+
+/* beta.135: Logos in der Seitenleiste unverzerrt; Kasten unter dem Kopfvideo nicht mehr verdeckt; weitere Knöpfe nachts dunkel. */
+.th-seitenleiste .widget_media_image img,.th-seitenleiste .widget img[src*="logo" i]{width:100%;height:auto;max-height:280px;aspect-ratio:auto;object-fit:contain;background:#fff;padding:.4rem}
+.th-start__inhalt .shh .trust{margin-top:1.5rem}
+[data-th-modus="dunkel"] .th-haupt .shh .tabs label{background:#2b302e;color:#eef1ea;border-color:#4a524d}
+[data-th-modus="dunkel"] .th-haupt a.sh-knopf.sh-leicht{background:transparent!important;border:2px solid #8fbf6f!important;color:#cfe6bd!important}
+[data-th-modus="dunkel"] .th-haupt a.comment-reply-link{background:#2b302e!important;color:#eef1ea!important;border-color:#4a524d!important}
+[data-th-modus="dunkel"] .th-haupt .sab-wb a.sab-wbtn{background:#47702f!important;border-color:#47702f!important;color:#fff!important}
+[data-th-modus="dunkel"] .th-haupt .lang a{background:#2b302e!important;color:#eef1ea!important}
+@media (prefers-color-scheme:dark){
+[data-th-modus="auto"] .th-haupt .shh .tabs label{background:#2b302e;color:#eef1ea;border-color:#4a524d}
+[data-th-modus="auto"] .th-haupt a.sh-knopf.sh-leicht{background:transparent!important;border:2px solid #8fbf6f!important;color:#cfe6bd!important}
+[data-th-modus="auto"] .th-haupt a.comment-reply-link{background:#2b302e!important;color:#eef1ea!important;border-color:#4a524d!important}
+[data-th-modus="auto"] .th-haupt .sab-wb a.sab-wbtn{background:#47702f!important;border-color:#47702f!important;color:#fff!important}
+[data-th-modus="auto"] .th-haupt .lang a{background:#2b302e!important;color:#eef1ea!important}
 }
