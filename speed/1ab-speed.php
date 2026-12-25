@@ -278,14 +278,19 @@ function abspeed_iframe( $m ) {
 		$embed = 'https://player.vimeo.com/video/' . $id . '?autoplay=1&dnt=1';
 	}
 	$bg = '';
+	$img = '';
 	/* Ein einziges style-Attribut (vorher zwei: der Browser nahm nur das erste, das Vorschaubild erschien nie) */
 	if ( $provider === 'yt' ) {
 		$thumb = abspeed_opt( 'yt_local' ) ? abspeed_yt_local_thumb( $id ) : '';
 		if ( $thumb === '' && abspeed_opt( 'yt_thumb' ) ) { $thumb = 'https://i.ytimg.com/vi/' . $id . '/hqdefault.jpg'; }
-		if ( $thumb !== '' ) { $bg = ';background-image:url(' . esc_url( $thumb ) . ')'; }
+		$hd = ( $thumb !== '' && abspeed_opt( 'yt_local' ) && strpos( $thumb, 'i.ytimg.com' ) === false ) ? abspeed_yt_local_hd( $id ) : null;
+		if ( $hd ) {
+			/* Echtes <img> mit srcset: kleine Geräte laden 480 px, große Bildschirme die scharfe Fassung. Maße sagt „sizes“. */
+			$img = '<img class="abspeed-yt-img" src="' . esc_url( $thumb ) . '" srcset="' . esc_url( $thumb ) . ' 480w, ' . esc_url( $hd[0] ) . ' ' . (int) $hd[1] . 'w" sizes="auto, (max-width:800px) 100vw, 800px" width="1280" height="720" alt="" loading="lazy" decoding="async">';
+		} elseif ( $thumb !== '' ) { $bg = ';background-image:url(' . esc_url( $thumb ) . ')'; }
 	}
 	$GLOBALS['abspeed_facade'] = true;
-	return '<div class="abspeed-fc" data-embed="' . esc_attr( $embed ) . '" data-title="' . esc_attr( $title ) . '" style="aspect-ratio:' . $w . '/' . $h . $bg . '">'
+	return '<div class="abspeed-fc" data-embed="' . esc_attr( $embed ) . '" data-title="' . esc_attr( $title ) . '" style="aspect-ratio:' . $w . '/' . $h . $bg . '">' . $img
 		. '<button type="button" class="abspeed-play" aria-label="' . esc_attr( $title ) . ' (Video abspielen)"><svg viewBox="0 0 68 48" width="68" height="48" aria-hidden="true"><path d="M66.5 7.7a8 8 0 0 0-5.6-5.7C56 .7 34 .7 34 .7s-22 0-26.900 1.300A8 8 0 0 0 1.500 7.700C.2 12.600.2 24 .2 24s0 11.400 1.300 16.300a8 8 0 0 0 5.600 5.700C12 47.300 34 47.300 34 47.300s22 0 26.900-1.300a8 8 0 0 0 5.600-5.700C67.800 35.400 67.800 24 67.800 24s0-11.400-1.300-16.300z" fill="#212121" fill-opacity=".85"/><path d="M45 24 27 14v20z" fill="#fff"/></svg></button>'
 		. '<noscript><a href="' . esc_url( $embed ) . '">' . esc_html( $title ) . '</a></noscript></div>';
 }
@@ -326,6 +331,37 @@ function abspeed_yt_local_thumb( $id ) {
 	return set_url_scheme( $url );
 }
 
+/**
+ * Scharfe Fassung des Vorschaubilds (maxresdefault 1280 px, sonst sddefault 640 px) lokal ablegen.
+ * Gibt array( Adresse, Breite ) zurück oder null. Gleiche Grenzen je Seitenaufruf wie oben; Fehlschläge 1 Tag gemerkt.
+ */
+function abspeed_yt_local_hd( $id ) {
+	if ( ! preg_match( '/^[A-Za-z0-9_-]{6,15}$/', $id ) ) { return null; }
+	$up = wp_upload_dir( null, false );
+	if ( ! empty( $up['error'] ) ) { return null; }
+	$dir  = trailingslashit( $up['basedir'] ) . '1ab-speed/yt';
+	$url  = trailingslashit( $up['baseurl'] ) . '1ab-speed/yt/';
+	$have = array( 1280 => $id . '-1280.jpg', 640 => $id . '-640.jpg' );
+	foreach ( $have as $w => $n ) { if ( is_file( $dir . '/' . $n ) && filesize( $dir . '/' . $n ) > 1000 ) { return array( set_url_scheme( $url . $n ), $w ); } }
+	if ( get_transient( 'abspeed_ythd_' . $id ) ) { return null; }
+	if ( ! wp_mkdir_p( $dir ) ) { return null; }
+	if ( ! isset( $GLOBALS['abspeed_yt_fetches'] ) ) { $GLOBALS['abspeed_yt_fetches'] = 0; }
+	if ( ! isset( $GLOBALS['abspeed_yt_t0'] ) ) { $GLOBALS['abspeed_yt_t0'] = microtime( true ); }
+	if ( $GLOBALS['abspeed_yt_fetches'] >= 12 || microtime( true ) - $GLOBALS['abspeed_yt_t0'] > 6 ) { return null; }
+	$GLOBALS['abspeed_yt_fetches']++;
+	foreach ( array( 1280 => 'maxresdefault', 640 => 'sddefault' ) as $w => $size ) {
+		$r = wp_remote_get( 'https://i.ytimg.com/vi/' . $id . '/' . $size . '.jpg', array( 'timeout' => 3, 'redirection' => 2 ) );
+		if ( is_wp_error( $r ) || (int) wp_remote_retrieve_response_code( $r ) !== 200 ) { continue; }
+		$b = wp_remote_retrieve_body( $r );
+		if ( strlen( $b ) <= 1000 || substr( $b, 0, 3 ) !== "\xFF\xD8\xFF" ) { continue; }
+		$tmp = $dir . '/' . $have[ $w ] . '.tmp' . wp_rand( 1000, 9999 );
+		if ( @file_put_contents( $tmp, $b ) !== false && @rename( $tmp, $dir . '/' . $have[ $w ] ) ) { return array( set_url_scheme( $url . $have[ $w ] ), $w ); }
+		@unlink( $tmp );
+	}
+	set_transient( 'abspeed_ythd_' . $id, 1, DAY_IN_SECONDS );
+	return null;
+}
+
 /* Facade-CSS + Klick-Skript nur wenn nötig (klein, inline) */
 add_action( 'wp_footer', 'abspeed_footer', 99 );
 function abspeed_footer() {
@@ -333,7 +369,7 @@ function abspeed_footer() {
 		echo '<script>(function(){var l=document.querySelectorAll("iframe[data-abs-src]");function go(f){var s=f.getAttribute("data-abs-src");if(s){f.removeAttribute("data-abs-src");f.src=s;}}if(!("IntersectionObserver" in window)){for(var i=0;i<l.length;i++)go(l[i]);return;}var o=new IntersectionObserver(function(e){for(var i=0;i<e.length;i++){if(e[i].isIntersecting){o.unobserve(e[i].target);go(e[i].target);}}},{rootMargin:"400px 0px"});for(var j=0;j<l.length;j++)o.observe(l[j]);})();</script>';
 	}
 	if ( empty( $GLOBALS['abspeed_facade'] ) ) { return; }
-	echo '<style>.abspeed-fc{position:relative;width:100%;max-width:100%;background:#111 center/cover no-repeat;cursor:pointer;overflow:hidden;border-radius:6px}.abspeed-fc iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.abspeed-play{position:absolute;inset:0;margin:auto;width:68px;height:48px;border:0;padding:0;background:none;cursor:pointer}.abspeed-fc:hover path:first-child{fill:#f00;fill-opacity:1}</style>';
+	echo '<style>.abspeed-fc{position:relative;width:100%;max-width:100%;background:#111 center/cover no-repeat;cursor:pointer;overflow:hidden;border-radius:6px}.abspeed-fc iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.abspeed-fc .abspeed-yt-img{position:absolute!important;inset:0;width:100%!important;height:100%!important;max-width:none!important;margin:0!important;object-fit:cover;border-radius:0;box-shadow:none;pointer-events:none}.abspeed-play{position:absolute;inset:0;margin:auto;width:68px;height:48px;border:0;padding:0;background:none;cursor:pointer}.abspeed-fc:hover path:first-child{fill:#f00;fill-opacity:1}</style>';
 	echo '<script>(function(){function go(b){var e=b.closest(".abspeed-fc");if(!e||e.querySelector("iframe"))return;var f=document.createElement("iframe");f.src=e.getAttribute("data-embed");f.title=e.getAttribute("data-title")||"Video";f.allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture;fullscreen";f.setAttribute("allowfullscreen","");e.appendChild(f);var p=e.querySelector(".abspeed-play");if(p)p.remove();}document.addEventListener("click",function(ev){var t=ev.target.closest&&ev.target.closest(".abspeed-fc");if(t)go(t);});})();</script>';
 }
 
