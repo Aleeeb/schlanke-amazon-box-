@@ -62,7 +62,8 @@ for ( $tierhilfe_i = 1; $tierhilfe_i <= $tierhilfe_spalten; $tierhilfe_i++ ) {
 			}
 			?>
 			<?php if ( '' !== $tierhilfe_wunsch ) : ?>
-				<p class="th-fuss__wunsch"><?php echo esc_html( $tierhilfe_wunsch ); ?></p>
+				<?php $tierhilfe_zeilen = array_map( 'trim', explode( '|', $tierhilfe_wunsch, 2 ) ); ?>
+				<p class="th-fuss__wunsch"><?php echo esc_html( $tierhilfe_zeilen[0] ); ?><?php if ( ! empty( $tierhilfe_zeilen[1] ) ) : ?> <strong><?php echo esc_html( $tierhilfe_zeilen[1] ); ?></strong><?php endif; ?></p>
 			<?php endif; ?>
 			<p class="th-fuss__copyright"><?php tierhilfe_copyright(); ?></p>
 		</div>

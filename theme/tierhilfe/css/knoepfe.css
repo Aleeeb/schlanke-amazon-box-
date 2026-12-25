@@ -22,3 +22,6 @@
 .th-knopf{border-radius:999px}
 
 @media (prefers-reduced-motion:reduce){.uh-box a.uh-btn,.sab-karte-btn,.th-knopf,.uh-box a.uh-btn::after{transition:none}.uh-box a.uh-btn:hover,.sab-karte-btn:hover,.th-knopf:hover{transform:none}}
+
+/* beta.103: grüne Widget-Knöpfe etwas dunkler, weiße Schrift besser lesbar */
+.uh-box a.uh-btn:not(.uh-btn-2){filter:brightness(.85)}
