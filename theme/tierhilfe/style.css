@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.143
+Version: 1.0.0-beta.144
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -521,3 +521,9 @@ html[lang^=de] a.sab-karte-ebay::after{content:"Bei eBay vergleichen \2192";font
 /* beta.143: hoehere Gewichtung fuer Produkttitel nachts. */
 html[data-th-modus="dunkel"] body .sab-karte.sab-karte.sab-karte .sab-karte-titel.sab-karte-titel{color:#eef1ea!important}
 @media (prefers-color-scheme:dark){html[data-th-modus="auto"] body .sab-karte.sab-karte.sab-karte .sab-karte-titel.sab-karte-titel{color:#eef1ea!important}}
+
+/* beta.144: Produktknopf groesser und mittig (Farben bleiben beim Plugin-Test); Statistik nachts lesbar. */
+html body .sab-karte .sab-karte-btn.sab-karte-btn{display:flex!important;justify-content:center!important;align-items:center!important;gap:.5em!important;box-sizing:border-box;width:min(100%,19rem)!important;max-width:100%;margin-inline:auto!important;min-height:44px!important;padding:.55em .9em!important;font-size:.95em!important;font-weight:700!important;line-height:1.25!important;text-align:center!important}
+html body .sab-karte .sab-karte-btn.sab-karte-btn::after{margin:0!important;padding:0!important;position:static!important}
+html[data-th-modus="dunkel"] body .sab-karte .sab-kr-n.sab-kr-n{background:#1b201e!important;color:#f1f4ee!important;border:1px solid #4a554f;border-radius:8px;padding:3px 7px!important}
+@media (prefers-color-scheme:dark){html[data-th-modus="auto"] body .sab-karte .sab-kr-n.sab-kr-n{background:#1b201e!important;color:#f1f4ee!important;border:1px solid #4a554f;border-radius:8px;padding:3px 7px!important}}
