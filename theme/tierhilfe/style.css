@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.145
+Version: 1.0.0-beta.147
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -535,3 +535,22 @@ html[data-th-modus="dunkel"] body .sab-karte .sab-kr-n.sab-kr-n{background:#1b20
 @keyframes sh-kriech{from{left:100%}to{left:-6.5rem}}
 .th-autor .th-autor__bild{width:128px;height:128px}
 @media (max-width:520px){.th-autor .th-autor__bild{width:104px;height:104px}}
+
+/* beta.146: keine Videotitel; Schnecke ohne Zittern; Vertrauens-Karte edler. */
+.th-video-name{display:none!important}
+.shh .sh-kriech{container-type:inline-size;width:100%}
+.shh .sh-kriech span{left:0!important;filter:none;will-change:transform;animation:sh-kriech2 32s linear infinite!important}
+@keyframes sh-kriech2{from{transform:translate3d(100cqw,0,0)}to{transform:translate3d(-6.5rem,0,0)}}
+@media (prefers-reduced-motion:reduce){.shh .sh-kriech span{animation:none!important;transform:translate3d(45cqw,0,0)}}
+html body .th-start__inhalt .shh .trust{gap:0!important;border:1px solid color-mix(in srgb,var(--th-leit) 22%,transparent);border-radius:20px;overflow:hidden;box-shadow:0 18px 40px -22px rgb(0 0 0 / .45);background:var(--th-flaeche,transparent);position:relative}
+html body .th-start__inhalt .shh .trust::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,#3f9a63,#c9d94a,#f2b441)}
+html body .th-start__inhalt .shh .trust>div{text-align:center!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:1.7rem 1.1rem 1.5rem!important;margin:0!important}
+@media (min-width:800px){html body .th-start__inhalt .shh .trust>div+div{border-left:1px solid color-mix(in srgb,var(--th-leit) 16%,transparent)!important}}
+html body .shh .trust>div i{display:flex!important;align-items:center;justify-content:center;width:62px;height:62px;margin:0 auto .8rem!important;border-radius:50%;background:color-mix(in srgb,var(--th-leit) 14%,transparent);font-size:1.75rem!important}
+html body .shh .trust>div b{display:block;font-family:var(--th-schrift-titel);font-size:1.2rem;margin-bottom:.35rem}
+html body .shh .trust>div span{display:block;font-size:.95rem;line-height:1.5;opacity:.85;text-wrap:balance}
+
+/* beta.147: Schrift der Vertrauens-Karte nachts hell. */
+html[data-th-modus="dunkel"] body .shh .trust.trust>div b{color:#f2f5ef!important;opacity:1!important}
+html[data-th-modus="dunkel"] body .shh .trust.trust>div span{color:#d5ddd3!important;opacity:1!important}
+@media (prefers-color-scheme:dark){html[data-th-modus="auto"] body .shh .trust.trust>div b{color:#f2f5ef!important}html[data-th-modus="auto"] body .shh .trust.trust>div span{color:#d5ddd3!important;opacity:1!important}}
