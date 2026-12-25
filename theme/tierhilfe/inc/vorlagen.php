@@ -287,7 +287,7 @@ function tierhilfe_autorenbox() {
 				'alt'      => '',
 				'width'    => 88,
 				'height'   => 88,
-				'sizes'    => '88px',
+				'sizes'    => '176px', // doppelte Anzeigegröße: scharf auch auf großen Bildschirmen
 				'loading'  => 'lazy',
 				'decoding' => 'async',
 			)
