@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.137
+Version: 1.0.0-beta.138
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -414,7 +414,7 @@ html[data-th-modus="dunkel"] .home .th-start__inhalt section:is(.sec,.band,.cta)
 }
 
 /* beta.135: Logos in der Seitenleiste unverzerrt; Kasten unter dem Kopfvideo nicht mehr verdeckt; weitere Knöpfe nachts dunkel. */
-.th-seitenleiste .widget_media_image img,.th-seitenleiste .widget img[src*="logo" i]{width:100%;height:auto;max-height:280px;aspect-ratio:auto;object-fit:contain;background:#fff;padding:.4rem}
+
 .th-start__inhalt .shh .trust{margin-top:1.5rem}
 [data-th-modus="dunkel"] .th-haupt .shh .tabs label{background:#2b302e;color:#eef1ea;border-color:#4a524d}
 [data-th-modus="dunkel"] .th-haupt a.sh-knopf.sh-leicht{background:transparent!important;border:2px solid #8fbf6f!important;color:#cfe6bd!important}
@@ -432,3 +432,49 @@ html[data-th-modus="dunkel"] .home .th-start__inhalt section:is(.sec,.band,.cta)
 /* beta.136: keine doppelte Unterstreichung bei Links im Text (u/span in oder um den Link). */
 .th-haupt a :is(u,ins,span,strong,em,b){text-decoration:none!important}
 .th-haupt :is(u,ins,span[style*="underline"]):has(a){text-decoration:none!important}
+
+/* beta.137: Logos ohne weisse Kaesten (nachts Weiss -> durchsichtig), Symbole, Schnecke als Trennlinie, zentrierte Karten, sanfte Bewegung. */
+.th-seitenleiste .widget img:is([src*="logo" i],[src*="BUND"],[src*="pro-artenvielfalt"],[src*="malakozo"]){width:100%;height:auto;max-height:240px;aspect-ratio:auto;object-fit:contain;background:transparent;border-radius:6px;padding:0}
+[data-th-modus="dunkel"] .th-seitenleiste .widget img:is([src*="logo" i],[src*="BUND"],[src*="pro-artenvielfalt"],[src*="malakozo"]){filter:invert(1) hue-rotate(180deg) brightness(1.05);mix-blend-mode:screen}
+[data-th-modus="dunkel"] .th-start__inhalt .shh .trust div{border-color:rgba(255,255,255,.1)}
+@media (prefers-color-scheme:dark){
+[data-th-modus="auto"] .th-seitenleiste .widget img:is([src*="logo" i],[src*="BUND"],[src*="pro-artenvielfalt"],[src*="malakozo"]){filter:invert(1) hue-rotate(180deg) brightness(1.05);mix-blend-mode:screen}
+[data-th-modus="auto"] .th-start__inhalt .shh .trust div{border-color:rgba(255,255,255,.1)}
+}
+.home .th-start__inhalt .shh h2::after{margin-left:auto;margin-right:auto}
+.home .th-start__inhalt .shh .split h2::after{margin-left:0}
+.shh .trust div i{display:block;font-style:normal;font-size:1.7rem;line-height:1;margin-bottom:.45rem;transition:transform .3s}
+.shh .trust div:hover i{transform:translateY(-4px) scale(1.12)}
+.shh .sh-kriech{position:relative;height:56px;margin:1.6rem auto 0;max-width:900px;overflow:hidden;border-bottom:2px dashed rgba(120,170,110,.45)}
+.shh .sh-kriech span{position:absolute;bottom:0;left:0;font-size:2rem;line-height:1;animation:sh-kriech 32s linear infinite}
+@keyframes sh-kriech{from{left:100%}to{left:-3rem}}
+.home .th-start__inhalt .shh .imgrow{display:flex;flex-wrap:wrap;justify-content:center;gap:1.4rem}
+.home .th-start__inhalt .shh .imgrow a.imc{flex:0 1 380px;margin:0;transition:transform .3s,box-shadow .3s;overflow:hidden;text-align:center}
+.home .th-start__inhalt .shh .imgrow a.imc img{width:100%;height:220px;object-fit:cover;transition:transform .5s}
+.home .th-start__inhalt .shh .imgrow a.imc:hover,.home .th-start__inhalt .shh a.c:hover{transform:translateY(-6px);box-shadow:0 16px 30px rgba(0,0,0,.28)}
+.home .th-start__inhalt .shh .imgrow a.imc:hover img{transform:scale(1.07)}
+.shh .sh-neben{display:grid;gap:1.6rem;align-items:center}
+@media (min-width:860px){.shh .sh-neben{grid-template-columns:3fr 2fr}}
+.shh .sh-neben>img{width:100%;height:auto;border-radius:18px}
+.shh .lang a img{width:20px;height:20px;vertical-align:-4px;margin-right:.45rem;border-radius:4px}
+@supports (animation-timeline:view()){
+@media (prefers-reduced-motion:no-preference){
+.home .th-start__inhalt .shh :is(.three .tx,.imgrow a.imc,a.c,.sh-neben>img,.split>img,.cta){animation:sh-auf linear both;animation-timeline:view();animation-range:entry 0% entry 70%}
+}}
+@keyframes sh-auf{from{opacity:0;translate:0 40px}to{opacity:1;translate:0 0}}
+@media (prefers-reduced-motion:reduce){.shh .sh-kriech span{animation:none;left:45%}}
+
+/* beta.138: Auswahlmenue nachts dunkel; Happy-Farm-Logo nicht hochskaliert. */
+[data-th-modus="dunkel"] .th-start__inhalt .shh .panes a.c{background:#232726!important;border-color:#3b423e!important}
+[data-th-modus="dunkel"] .th-start__inhalt .shh .panes a.c b{color:#eef1ea!important}
+[data-th-modus="dunkel"] .th-start__inhalt .shh .panes a.c span{color:#c3cbc2!important}
+[data-th-modus="dunkel"] .th-start__inhalt .shh .panes a.c img{filter:brightness(.8) saturate(.95);transition:filter .3s}
+[data-th-modus="dunkel"] .th-start__inhalt .shh .panes a.c:hover img{filter:none}
+@media (prefers-color-scheme:dark){
+[data-th-modus="auto"] .th-start__inhalt .shh .panes a.c{background:#232726!important;border-color:#3b423e!important}
+[data-th-modus="auto"] .th-start__inhalt .shh .panes a.c b{color:#eef1ea!important}
+[data-th-modus="auto"] .th-start__inhalt .shh .panes a.c span{color:#c3cbc2!important}
+[data-th-modus="auto"] .th-start__inhalt .shh .panes a.c img{filter:brightness(.8) saturate(.95);transition:filter .3s}
+[data-th-modus="auto"] .th-start__inhalt .shh .panes a.c:hover img{filter:none}
+}
+.th-seitenleiste .widget img[src*="Happy-Farm"]{width:170px;max-width:100%;margin-left:auto;margin-right:auto;filter:none!important;mix-blend-mode:normal!important;border-radius:50%}
