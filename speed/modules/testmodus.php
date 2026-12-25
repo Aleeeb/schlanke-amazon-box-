@@ -55,7 +55,10 @@ function abspeed_view_adminbar( $bar ) {
 	// Die Leiste ist voll: Eintrag nur, solange er vor etwas warnt (Testmodus oder Vergleichsansicht).
 	if ( ! abspeed_testmode_on() && ! isset( $_GET['abspeed'] ) ) { return; } // phpcs:ignore
 	$title = $m === 'off' ? '1AB Speed &amp; Care: AUS (Vergleich)' : ( abspeed_testmode_on() ? '1AB Speed &amp; Care: Testmodus' : '1AB Speed &amp; Care' );
-	$bar->add_node( array( 'id' => 'abspeed', 'title' => esc_html( $title ), 'href' => admin_url( 'admin.php?page=abspeed' ) ) );
+	// Nur ein Symbol, damit die Leiste nicht umbricht; der Text steht im Tooltip und für Screenreader.
+	$color = ( $m === 'off' || abspeed_testmode_on() );
+	$icon  = '<span class="ab-icon dashicons dashicons-performance" aria-hidden="true" style="margin-right:0;top:2px;' . ( $color ? 'color:#f0b849' : '' ) . '"></span><span class="screen-reader-text">' . esc_html( $title ) . '</span>';
+	$bar->add_node( array( 'id' => 'abspeed', 'title' => $icon, 'href' => admin_url( 'admin.php?page=abspeed' ), 'meta' => array( 'title' => wp_specialchars_decode( $title ) ) ) );
 	$here = remove_query_arg( 'abspeed' );
 	$bar->add_node( array( 'parent' => 'abspeed', 'id' => 'abspeed-off', 'title' => 'Diese Seite ohne 1AB Speed &amp; Care ansehen', 'href' => add_query_arg( 'abspeed', 'off', $here ) ) );
 	$bar->add_node( array( 'parent' => 'abspeed', 'id' => 'abspeed-test', 'title' => 'Diese Seite mit allen Funktionen ansehen (Test)', 'href' => add_query_arg( 'abspeed', 'test', $here ) ) );
