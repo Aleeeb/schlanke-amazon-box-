@@ -25,6 +25,13 @@ function ab_seo_ist_artikel() {
 	if ( 'post' === $p->post_type ) {
 		return true;
 	}
+	// Seite mit mindestens einer Kategorie (außer Startseite/Beitragsseite) zählt als Artikel (ab 0.20.1).
+	if ( (int) get_option( 'page_on_front' ) !== (int) $p->ID && (int) get_option( 'page_for_posts' ) !== (int) $p->ID ) {
+		$kat = get_the_terms( $p->ID, 'category' );
+		if ( is_array( $kat ) && $kat ) {
+			return true;
+		}
+	}
 	if ( ! $p->post_parent ) {
 		return false;
 	}
