@@ -245,6 +245,29 @@ add_action(
 			$m[] = array( 'property', 'article:published_time', get_post_time( 'c', true, $post ) );
 			$m[] = array( 'property', 'article:modified_time', get_post_modified_time( 'c', true, $post ) );
 		}
+		// 0.21.0: wie Yoast – Facebook-Seite, X-Konto der Seite und des Autors, Änderungsdatum auch bei Seiten.
+		if ( 'article' !== $typ && $post instanceof WP_Post ) {
+			$m[] = array( 'property', 'article:modified_time', get_post_modified_time( 'c', true, $post ) );
+		}
+		foreach ( ab_seo_social_links() as $l ) {
+			$u = is_array( $l ) ? ( isset( $l['url'] ) ? $l['url'] : ( isset( $l[1] ) ? $l[1] : '' ) ) : '';
+			$n = is_array( $l ) ? strtolower( (string) ( isset( $l['name'] ) ? $l['name'] : ( isset( $l[0] ) ? $l[0] : '' ) ) ) : '';
+			if ( 'facebook' === $n && $u ) {
+				$m[] = array( 'property', 'article:publisher', $u );
+			}
+			if ( in_array( $n, array( 'x', 'twitter' ), true ) && $u && ! isset( $tw_site ) ) {
+				$tw_site = '@' . ltrim( (string) wp_parse_url( $u, PHP_URL_PATH ), '/@' );
+			}
+		}
+		if ( isset( $tw_site ) ) {
+			$m[] = array( 'name', 'twitter:site', $tw_site );
+		}
+		if ( $post instanceof WP_Post && is_singular() ) {
+			$tw_a = trim( (string) get_the_author_meta( 'twitter', $post->post_author ), '@ ' );
+			if ( '' !== $tw_a ) {
+				$m[] = array( 'name', 'twitter:creator', '@' . $tw_a );
+			}
+		}
 		$m[] = array( 'name', 'twitter:card', $tw_bild ? 'summary_large_image' : 'summary' );
 		$m[] = array( 'name', 'twitter:title', $tw_t );
 		$m[] = array( 'name', 'twitter:description', $tw_b );
