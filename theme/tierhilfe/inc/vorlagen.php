@@ -100,7 +100,7 @@ function tierhilfe_hauptmenue() {
 			'container'      => false,
 			'menu_class'     => 'th-menue',
 			'menu_id'        => 'th-menue',
-			'depth'          => 2,
+			'depth'          => 3,
 			'fallback_cb'    => 'tierhilfe_menue_ersatz',
 		)
 	);

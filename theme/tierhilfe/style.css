@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.103
+Version: 1.0.0-beta.104
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -287,3 +287,16 @@ input:focus,textarea:focus,select:focus{border-color:var(--th-leit);outline:0}
 
 /* beta.103: angeheftetes Widget wird nie abgeschnitten */
 @media (min-width:960px){.th-seitenleiste__fest{max-height:calc(100vh - 140px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}}
+
+/* ===== beta.104: Untermenüs in Gruppen (Menüpunkt mit CSS-Klasse th-gruppe, darunter seine Links) ===== */
+.th-menue .sub-menu .sub-menu,.th-js .th-menue .sub-menu .sub-menu{display:block;position:static;opacity:1;visibility:visible;transform:none;box-shadow:none;border:0;background:none;padding:0;width:auto;min-width:0;max-width:none;columns:auto}
+.th-menue .th-gruppe > a{font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--th-leit);pointer-events:none;min-height:2rem;border-bottom:2px solid var(--th-akzent);border-radius:0}
+.th-menue .th-gruppe > .th-unter-knopf{display:none}
+@media (max-width:1099px){.th-menue .th-gruppe{display:block}.th-menue .th-gruppe > .sub-menu{padding-left:.5rem}}
+@media (min-width:1100px){
+	.th-menue > li:has(> .sub-menu > .th-gruppe){position:static}
+	.th-menue > li > .sub-menu:has(> .th-gruppe){display:flex;align-items:flex-start;gap:1.25rem;columns:auto;left:auto;right:0;width:max-content;min-width:0;max-width:calc(100vw - 2rem);max-height:calc(100vh - 8rem);overflow-y:auto;padding:.9rem 1rem}
+	.th-menue .sub-menu > .th-gruppe{width:13.5rem}
+	.th-menue .sub-menu > .th-gruppe a{padding:.25rem .5rem;min-height:2.1rem;white-space:normal;line-height:1.3}
+	.th-menue .sub-menu > li:not(.th-gruppe){max-width:13.5rem}
+}
