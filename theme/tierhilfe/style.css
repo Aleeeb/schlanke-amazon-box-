@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.133
+Version: 1.0.0-beta.134
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -393,3 +393,22 @@ html[data-th-modus="dunkel"] .home .th-start__inhalt section:is(.sec,.band,.cta)
 
 /* beta.133: Hochkant-Video im Fuß (Handy) als Hintergrund über den ganzen Fuß, bleibt beim Scrollen stehen. */
 @media (max-width:767px){.th-fuss--video.th-fuss--hoch.ist-video{padding-top:0}.th-fuss--video.th-fuss--hoch .th-fuss__film{bottom:0;height:auto;overflow:clip}.th-fuss--hoch .th-fuss__film .th-fuss__video{position:sticky;top:0;inset:auto;display:block;width:100%;height:100vh;height:100lvh;object-fit:cover}.th-fuss--video.th-fuss--hoch .th-fuss__film::after{background:color-mix(in srgb,var(--th-fuss) 68%,transparent)}}
+
+/* beta.134: Teilen-Knöpfe ruhig (Tag ohne Rot), im Nachtmodus lesbar; Knöpfe der Seitenleiste nachts grün. */
+.th-haupt .dk-danke a.dk-teil{color:var(--th-text)}
+[data-th-modus="dunkel"] .dk-danke a.dk-teil{background:#2b302e!important;color:#eef1ea!important;border-color:#4a524d!important}
+[data-th-modus="dunkel"] .dk-danke a.dk-teil *{color:inherit}
+[data-th-modus="dunkel"] .dk-danke a.dk-teil.ml svg{color:#c9d1c4}
+[data-th-modus="dunkel"] .dk-danke a.dk-knopf{background:#47702f!important;border-color:#47702f!important;color:#fff!important}
+[data-th-modus="dunkel"] .dk-danke a.dk-knopf.sanft{background:transparent!important;border-color:#8fbf6f!important;color:#cfe6bd!important}
+[data-th-modus="dunkel"] .th-seitenleiste :is(a.th-wknopf,a.sab-wbtn){background:#47702f!important;border-color:#47702f!important;color:#fff!important}
+[data-th-modus="dunkel"] .th-seitenleiste :is(a.th-wknopf,a.sab-wbtn) *{color:#fff!important}
+@media (prefers-color-scheme:dark){
+[data-th-modus="auto"] .dk-danke a.dk-teil{background:#2b302e!important;color:#eef1ea!important;border-color:#4a524d!important}
+[data-th-modus="auto"] .dk-danke a.dk-teil *{color:inherit}
+[data-th-modus="auto"] .dk-danke a.dk-teil.ml svg{color:#c9d1c4}
+[data-th-modus="auto"] .dk-danke a.dk-knopf{background:#47702f!important;border-color:#47702f!important;color:#fff!important}
+[data-th-modus="auto"] .dk-danke a.dk-knopf.sanft{background:transparent!important;border-color:#8fbf6f!important;color:#cfe6bd!important}
+[data-th-modus="auto"] .th-seitenleiste :is(a.th-wknopf,a.sab-wbtn){background:#47702f!important;border-color:#47702f!important;color:#fff!important}
+[data-th-modus="auto"] .th-seitenleiste :is(a.th-wknopf,a.sab-wbtn) *{color:#fff!important}
+}
