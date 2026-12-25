@@ -293,6 +293,8 @@ function abspeed_convert_file( $src, $fmt ) {
 /** Eine Portion umwandeln (höchstens ~$budget Sekunden). Fortschritt in Option abspeed_webp_state. */
 function abspeed_webp_batch( $budget = 20 ) {
 	global $wpdb;
+	/* WP-Cron ruft ohne Wert auf und übergibt dabei '' – dann gilt das normale Zeitbudget. */
+	$budget = ( is_numeric( $budget ) && $budget > 0 ) ? (float) $budget : 20;
 	$targets = abspeed_targets();
 	if ( ! $targets || ( defined( 'ABSPEED_OFF' ) && ABSPEED_OFF ) ) { return 'aus'; }
 	if ( function_exists( 'abspeed_busy' ) && abspeed_busy() ) { return 'Sicherung läuft'; }
@@ -331,17 +333,31 @@ function abspeed_webp_batch( $budget = 20 ) {
 		$st['cur']  = 0;
 		$st['sub']  = 0;
 	}
-	if ( ! $ids && $t0 && microtime( true ) - $t0 <= $budget ) {
-		/* Bilder außerhalb der Mediathek (Amazon-Karten in uploads/sab/): kein Anhang, also eigener Durchlauf über den Ordner */
-		foreach ( (array) glob( $up['basedir'] . '/sab/*.{jpg,jpeg,png}', GLOB_BRACE ) as $f ) {
-			foreach ( $sup as $fmt ) {
-				$r = abspeed_convert_file( $f, $fmt );
-				if ( $r > 0 ) {
-					if ( $fmt === 'avif' ) { $st['avif_files']++; $st['avif_saved'] += $r; } else { $st['files']++; $st['saved'] += $r; }
-				} elseif ( $r < 0 ) { $st['errors']++; }
-				if ( microtime( true ) - $t0 > $budget ) { break 2; }
+	if ( ! $ids && microtime( true ) - $t0 <= $budget ) {
+		/* Bilder außerhalb der Mediathek (Amazon-Karten, Video-Vorschaubilder): kein Anhang, also eigener Durchlauf über die Ordner.
+		 * Schon Versuchtes ohne Ergebnis („nicht kleiner“, Fehler) wird gemerkt, bis sich die Datei ändert – sonst blockiert es den Rest. */
+		$skip = get_option( 'abspeed_extra_skip', array() );
+		if ( ! is_array( $skip ) ) { $skip = array(); }
+		$n = count( $skip );
+		foreach ( array( 'sab', 'yt-thumbs', 'rh-yt' ) as $folder ) {
+			foreach ( (array) glob( $up['basedir'] . '/' . $folder . '/*.{jpg,jpeg,png}', GLOB_BRACE ) as $f ) {
+				foreach ( $sup as $fmt ) {
+					$key = md5( $f . '.' . $fmt );
+					$mt  = (int) @filemtime( $f );
+					if ( isset( $skip[ $key ] ) && $skip[ $key ] === $mt ) { continue; }
+					$r = abspeed_convert_file( $f, $fmt );
+					if ( $r > 0 ) {
+						if ( $fmt === 'avif' ) { $st['avif_files']++; $st['avif_saved'] += $r; } else { $st['files']++; $st['saved'] += $r; }
+					} elseif ( ! is_file( $f . '.' . $fmt ) ) {
+						$skip[ $key ] = $mt;
+						if ( $r < 0 ) { $st['errors']++; }
+					}
+					if ( microtime( true ) - $t0 > $budget ) { break 3; }
+				}
 			}
 		}
+		if ( count( $skip ) > 5000 ) { $skip = array(); }
+		if ( count( $skip ) !== $n ) { update_option( 'abspeed_extra_skip', $skip, false ); }
 	}
 	if ( ! $ids ) { $st['done'] = 1; $st['msg'] = 'Alle vorhandenen Bilder sind umgewandelt.'; } else { $st['done'] = 0; $st['msg'] = ''; }
 	$st['ts'] = time();
@@ -387,6 +403,8 @@ function abspeed_has_sibling( $file, $fmt ) {
 /** Upload-Adresse (ohne Schema) → Dateipfad oder '' */
 function abspeed_url_to_file( $u, $base, $dir ) {
 	$u = preg_replace( '#^https?:#i', '', preg_replace( '/[?#].*$/', '', html_entity_decode( $u ) ) );
+	/* Adressen ohne Domain („/wp-content/…“): Domain der Upload-Adresse ergänzen */
+	if ( isset( $u[1] ) && $u[0] === '/' && $u[1] !== '/' && preg_match( '#^//[^/]+#', $base, $h ) ) { $u = $h[0] . $u; }
 	if ( strpos( $u, $base . '/' ) !== 0 ) { return ''; }
 	$rel = rawurldecode( substr( $u, strlen( $base ) ) );
 	if ( ! preg_match( '/\.(jpe?g|png)$/i', $rel ) || strpos( $rel, "\0" ) !== false ) { return ''; }
@@ -404,7 +422,7 @@ function abspeed_img_html( $html ) {
 	$up = wp_upload_dir( null, false );
 	if ( empty( $up['baseurl'] ) || empty( $up['basedir'] ) ) { return $html; }
 	$base = preg_replace( '#^https?:#i', '', $up['baseurl'] );
-	if ( strpos( $html, $base ) === false ) { return $html; }
+	if ( strpos( $html, $base ) === false && strpos( $html, (string) parse_url( $base, PHP_URL_PATH ) . '/' ) === false ) { return $html; }
 	$dir = $up['basedir'];
 	if ( ! $pic ) { return abspeed_img_swap( $html, $base, $dir ); }
 	return abspeed_img_picture( $html, $base, $dir, $av, $wo );
@@ -471,8 +489,8 @@ function abspeed_img_picture( $html, $base, $dir, $av, $wo ) {
 	$made = 0;
 	$out = preg_replace_callback( '#<img\b[^>]*>#i', function ( $t ) use ( $base, $dir, $av, $wo, &$made ) {
 		$tag = $t[0];
-		if ( function_exists( 'abspeed_excluded' ) && abspeed_excluded( $tag ) ) { return $tag; }
-		if ( stripos( $tag, 'data-no-picture' ) !== false ) { return $tag; }
+		/* „no-lazy“/„skip-lazy“ betrifft nur das verzögerte Laden; auch sofort geladene Hauptbilder bekommen die neuen Formate */
+		if ( stripos( $tag, 'data-no-picture' ) !== false || preg_match( '/\sclass=["\'][^"\']*\bno-picture\b/i', $tag ) ) { return $tag; }
 		if ( ! preg_match( '/\ssrc=(["\'])(.*?)\1/is', $tag, $s ) ) { return $tag; }
 		/* Kandidaten: src + alle srcset-Einträge */
 		$cands = array();
