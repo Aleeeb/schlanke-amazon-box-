@@ -531,7 +531,7 @@ function abspeed_img_picture( $html, $base, $dir, $av, $wo ) {
 	}, $m );
 	if ( ! is_string( $out ) ) { return $html; }
 	if ( $made && stripos( $out, '</head>' ) !== false ) {
-		$out = preg_replace( '#</head>#i', '<style id="abspeed-pic-css">picture.abspeed-pic{display:contents}</style></head>', $out, 1 );
+		$out = preg_replace( '#</head>#i', '<style id="abspeed-pic-css">picture.abspeed-pic{display:contents}picture.abspeed-pic>source{display:none}</style></head>', $out, 1 );
 	}
 	if ( $keep ) {
 		$r = preg_replace_callback( '/\x01ABSPIC(\d+)\x01/', function ( $x ) use ( $keep ) { return $keep[ (int) $x[1] ]; }, $out );
