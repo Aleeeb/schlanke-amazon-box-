@@ -400,6 +400,43 @@ function abspeed_img_html( $html ) {
 	if ( ! $pic ) { return abspeed_img_swap( $html, $base, $dir ); }
 	return abspeed_img_picture( $html, $base, $dir, $av, $wo );
 }
+
+/**
+ * 0.12: Was WebP Express über die Server-Umleitung miterfasste, hier ohne Umleitung:
+ * (a) Bilder in <template> (A/B-Varianten der Karten) bekommen .webp-Adressen,
+ * (b) background-image:url(…jpg/png) in style-Attributen (nur Tags, nicht <style>/<script>) wird auf .webp umgestellt.
+ * Immer nur dort, wo die .webp-Datei wirklich existiert (nicht veraltet, kleiner). Fehler: Seite bleibt unverändert.
+ */
+function abspeed_img_extra( $html ) {
+	if ( ! is_string( $html ) || ! abspeed_opt( 'webp_old' ) || get_option( 'abspeed_webp_broken' ) ) { return $html; }
+	$up = wp_upload_dir( null, false );
+	if ( empty( $up['baseurl'] ) || empty( $up['basedir'] ) ) { return $html; }
+	$base = preg_replace( '#^https?:#i', '', $up['baseurl'] );
+	if ( strpos( $html, $base ) === false ) { return $html; }
+	$dir = $up['basedir'];
+	$q   = preg_quote( $base, '#' );
+	if ( stripos( $html, '<template' ) !== false ) {
+		$r = preg_replace_callback( '#(<template\b[^>]*>)(.*?)(</template\s*>)#is', function ( $m ) use ( $base, $dir ) {
+			$in = abspeed_img_swap( $m[2], $base, $dir );
+			return $m[1] . ( is_string( $in ) ? $in : $m[2] ) . $m[3];
+		}, $html );
+		if ( is_string( $r ) ) { $html = $r; }
+	}
+	if ( stripos( $html, 'url(' ) !== false ) {
+		/* script/style/template/textarea unberührt lassen (Geschütztes wird vorher entnommen) */
+		$html = abspeed_protected( $html, function ( $h ) use ( $q, $base, $dir ) {
+			$r = preg_replace_callback( '#\sstyle\s*=\s*(["\'])(.*?)\1#is', function ( $a ) use ( $q, $base, $dir ) {
+				$st = preg_replace_callback( '#url\(\s*(["\']?)((?:https?:)?' . $q . '/[^"\')\s]+?\.(?:jpe?g|png))\1\s*\)#i', function ( $m ) use ( $base, $dir ) {
+					$f = abspeed_url_to_file( $m[2], $base, $dir );
+					return ( $f !== '' && abspeed_has_sibling( $f, 'webp' ) ) ? 'url(' . $m[1] . $m[2] . '.webp' . $m[1] . ')' : $m[0];
+				}, $a[2] );
+				return is_string( $st ) ? ' style=' . $a[1] . $st . $a[1] : $a[0];
+			}, $h );
+			return is_string( $r ) ? $r : $h;
+		} );
+	}
+	return $html;
+}
 /** Alias für ältere Aufrufer */
 function abspeed_webp_html( $html ) { return abspeed_img_html( $html ); }
 

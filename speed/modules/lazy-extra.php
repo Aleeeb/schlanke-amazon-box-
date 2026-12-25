@@ -122,7 +122,10 @@ function abspeed_page_pass( $html ) {
 
 /** Zum Schluss: WebP-Adressen einsetzen (nur außerhalb von <script>/<style>), dann Hauptbild vorladen (mit den WebP-Adressen) */
 function abspeed_final_pass( $html ) {
-	if ( function_exists( 'abspeed_img_html' ) && abspeed_img_active() ) { $html = abspeed_protected( $html, 'abspeed_img_html' ); }
+	if ( function_exists( 'abspeed_img_html' ) && abspeed_img_active() ) {
+		$html = abspeed_protected( $html, 'abspeed_img_html' );
+		if ( function_exists( 'abspeed_img_extra' ) ) { $html = abspeed_img_extra( $html ); } // 0.12: <template> und Hintergrundbilder im style-Attribut
+	}
 	return abspeed_preload_pass( $html );
 }
 
