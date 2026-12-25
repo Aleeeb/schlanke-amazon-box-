@@ -81,3 +81,42 @@ w.forEach(function(e){var x=e.offsetHeight+24;if(summe+x>h)e.classList.add('th-z
 addEventListener('load',passe);
 var t;addEventListener('resize',function(){clearTimeout(t);t=setTimeout(passe,200)});
 }());
+
+/* Nachtmodus: helle Karten im Inhalt automatisch abdunkeln, auch solche mit eigenem CSS. */
+(function () {
+  var wurzel = document.documentElement;
+  var dunkelSystem = window.matchMedia('(prefers-color-scheme: dark)');
+  function istNacht() {
+    var m = wurzel.getAttribute('data-th-modus');
+    return m === 'dunkel' || (m === 'auto' && dunkelSystem.matches);
+  }
+  function hell(farbe) {
+    var z = (farbe.match(/[\d.]+/g) || []).map(Number);
+    if (z.length < 3) { return false; }
+    var f = farbe.indexOf('color(') === 0 ? 255 : 1;
+    var alpha = z.length > 3 ? z[3] : 1;
+    return alpha > 0.55 && (0.2126 * z[0] + 0.7152 * z[1] + 0.0722 * z[2]) * f > 185;
+  }
+  function pruefen() {
+    var alle = document.querySelectorAll('.th-nachtkarte');
+    Array.prototype.forEach.call(alle, function (e) { e.classList.remove('th-nachtkarte'); });
+    if (!istNacht()) { return; }
+    var liste = document.querySelectorAll('.th-haupt *, .th-seitenleiste *, .th-autor, .th-autor *');
+    var treffer = [];
+    Array.prototype.forEach.call(liste, function (e) {
+      if (/^(IMG|VIDEO|SVG|PATH|IFRAME|CANVAS|PICTURE|SOURCE|OPTION)$/i.test(e.nodeName)) { return; }
+      if (e.offsetWidth < 40 || e.offsetHeight < 14) { return; }
+      if (/^(A|BUTTON)$/.test(e.nodeName) && e.offsetWidth < 320) { return; }
+      var s = getComputedStyle(e);
+      var verlauf = s.backgroundImage.indexOf('gradient') > -1 && s.backgroundImage.indexOf('url(') === -1 &&
+        (s.backgroundImage.match(/(rgba?|color)\([^)]*\)/g) || []).some(hell);
+      if (hell(s.backgroundColor) || verlauf) { treffer.push(e); }
+    });
+    treffer.forEach(function (e) { e.classList.add('th-nachtkarte'); });
+  }
+  var warten;
+  function spaeter() { clearTimeout(warten); warten = setTimeout(pruefen, 60); }
+  new MutationObserver(spaeter).observe(wurzel, { attributes: true, attributeFilter: ['data-th-modus'] });
+  if (dunkelSystem.addEventListener) { dunkelSystem.addEventListener('change', spaeter); }
+  if (document.readyState === 'complete') { pruefen(); } else { document.addEventListener('DOMContentLoaded', pruefen); window.addEventListener('load', spaeter); }
+}());
