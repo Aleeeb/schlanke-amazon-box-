@@ -37,3 +37,10 @@
 .th-fuss__karte .sh-cta strong{display:block;margin-bottom:.5rem;font-size:1.2rem;line-height:1.3}
 .th-fuss .th-fuss__karte a.sh-btn{display:table;margin-top:1rem;padding:.7rem 1.4rem;border-radius:999px;background:var(--th-akzent);color:var(--th-akzent-text);font-weight:700;text-decoration:none}
 .th-fuss .th-fuss__karte a.sh-btn:hover,.th-fuss .th-fuss__karte a.sh-btn:focus-visible{filter:brightness(1.1);color:var(--th-akzent-text)}
+
+/* beta.106: mehr Luft an den Seiten; die Suche unten ist eine eigene Zeile, keine vierte Spalte. */
+@media (min-width:700px){
+.th-fuss .th-breit{max-width:min(1100px,100% - 96px)}
+.th-fuss__spalten--4>:nth-child(4):has(>.widget_search:only-child){justify-self:stretch;width:auto;padding-top:1.75rem;border-top:1px solid rgb(255 255 255 / .16)}
+.th-fuss__spalten--4>:nth-child(4)>.widget_search:only-child{width:min(20rem,100%);margin-inline:auto}
+}

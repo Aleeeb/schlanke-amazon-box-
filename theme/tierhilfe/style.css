@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.105
+Version: 1.0.0-beta.106
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -289,7 +289,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--th-leit);outline:0}
 @media (min-width:960px){.th-seitenleiste__fest{max-height:calc(100vh - 140px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}}
 
 /* ===== beta.104: Untermenüs in Gruppen (Menüpunkt mit CSS-Klasse th-gruppe, darunter seine Links) ===== */
-.th-menue .sub-menu .sub-menu,.th-js .th-menue .sub-menu .sub-menu{display:block;position:static;opacity:1;visibility:visible;transform:none;box-shadow:none;border:0;background:none;padding:0;width:auto;min-width:0;max-width:none;columns:auto}
+.th-menue .sub-menu .sub-menu,.th-js .th-menue .sub-menu .sub-menu{display:block;position:static;opacity:1;visibility:inherit;transform:none;box-shadow:none;border:0;background:none;padding:0;width:auto;min-width:0;max-width:none;columns:auto}
 .th-menue .th-gruppe > a{font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--th-leit);pointer-events:none;min-height:2rem;border-bottom:2px solid var(--th-akzent);border-radius:0}
 .th-menue .th-gruppe > .th-unter-knopf{display:none}
 @media (max-width:1099px){.th-menue .th-gruppe{display:block}.th-menue .th-gruppe > .sub-menu{padding-left:.5rem}}
@@ -299,4 +299,11 @@ input:focus,textarea:focus,select:focus{border-color:var(--th-leit);outline:0}
 	.th-menue .sub-menu > .th-gruppe{width:13.5rem}
 	.th-menue .sub-menu > .th-gruppe a{padding:.25rem .5rem;min-height:2.1rem;white-space:normal;line-height:1.3}
 	.th-menue .sub-menu > li:not(.th-gruppe){max-width:13.5rem}
+}
+
+/* ===== beta.106: Untermenüs warten kurz, bevor sie beim Zeigen öffnen oder schließen (kein Springen) ===== */
+@media (min-width:1100px){
+	.th-menue > li > .sub-menu{transition:opacity .15s ease .3s,transform .15s ease .3s,visibility 0s linear .45s}
+	.th-menue > li:hover > .sub-menu{transition:opacity .15s ease .25s,transform .15s ease .25s,visibility 0s linear .25s;z-index:51}
+	.th-menue > li:focus-within > .sub-menu,.th-menue > li.ist-offen > .sub-menu{transition-delay:0s;z-index:52}
 }
