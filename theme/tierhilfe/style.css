@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.144
+Version: 1.0.0-beta.145
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -527,3 +527,11 @@ html body .sab-karte .sab-karte-btn.sab-karte-btn{display:flex!important;justify
 html body .sab-karte .sab-karte-btn.sab-karte-btn::after{margin:0!important;padding:0!important;position:static!important}
 html[data-th-modus="dunkel"] body .sab-karte .sab-kr-n.sab-kr-n{background:#1b201e!important;color:#f1f4ee!important;border:1px solid #4a554f;border-radius:8px;padding:3px 7px!important}
 @media (prefers-color-scheme:dark){html[data-th-modus="auto"] body .sab-karte .sab-kr-n.sab-kr-n{background:#1b201e!important;color:#f1f4ee!important;border:1px solid #4a554f;border-radius:8px;padding:3px 7px!important}}
+
+/* beta.145: Welle unter dem Startvideo, naturgetreue Schnecke, groesseres Autorenbild. */
+.home .th-hero .th-welle--hero{display:block!important;height:56px;bottom:-1px;z-index:1}
+.shh .sh-kriech{height:66px}
+.shh .sh-kriech span{font-size:0!important;width:96px;height:56px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2096%2056%27%3E%3Cdefs%3E%3CradialGradient%20id%3D%27h%27%20cx%3D%27.38%27%20cy%3D%27.32%27%20r%3D%27.75%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23e8c48a%27%2F%3E%3Cstop%20offset%3D%27.55%27%20stop-color%3D%27%23a9713a%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%235c381b%27%2F%3E%3C%2FradialGradient%3E%3ClinearGradient%20id%3D%27b%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%270%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23b9a184%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23d9c7a8%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20fill%3D%27url(%23b)%27%20stroke%3D%27%237d6549%27%20stroke-width%3D%27.8%27%20d%3D%27M8%2030c2-7%2011-9%2015-3%203%205%204%2012%2010%2016%2012%202%2036%200%2061%208%201%202-2%203-6%203H30c-9%200-17-3-20-10-2-5-3-10-2-14z%27%2F%3E%3Cpath%20fill%3D%27none%27%20stroke%3D%27%238d7456%27%20stroke-width%3D%272.2%27%20stroke-linecap%3D%27round%27%20d%3D%27M13%2027C10%2020%208%2014%206%209M19%2026c0-8%202-14%205-19%27%2F%3E%3Ccircle%20cx%3D%275.6%27%20cy%3D%278%27%20r%3D%272.4%27%20fill%3D%27%233b2c1e%27%2F%3E%3Ccircle%20cx%3D%2724.4%27%20cy%3D%276.4%27%20r%3D%272.4%27%20fill%3D%27%233b2c1e%27%2F%3E%3Cpath%20fill%3D%27none%27%20stroke%3D%27%238d7456%27%20stroke-width%3D%271.4%27%20stroke-linecap%3D%27round%27%20d%3D%27M10%2033l-7%203%27%2F%3E%3Ccircle%20cx%3D%2755%27%20cy%3D%2727%27%20r%3D%2722%27%20fill%3D%27url(%23h)%27%20stroke%3D%27%234a2c14%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20fill%3D%27none%27%20stroke%3D%27%234a2c14%27%20stroke-width%3D%271.5%27%20stroke-linecap%3D%27round%27%20d%3D%27M38%2041c-7-11-3-27%2012-31%2014-3%2025%208%2023%2020-2%2011-15%2016-23%2010-7-5-7-16%201-19%206-2%2012%202%2011%208-1%205-7%206-9%203%27%2F%3E%3Cpath%20fill%3D%27none%27%20stroke%3D%27%23f0d7a6%27%20stroke-width%3D%27.9%27%20opacity%3D%27.65%27%20d%3D%27M44%2012c-5%204-8%2010-8%2016M55%206c-3%200-6%201-9%202M70%2014c3%204%205%209%205%2013M62%2045c4-1%208-4%2010-8%27%2F%3E%3Cg%20fill%3D%27%238d7456%27%20opacity%3D%27.5%27%3E%3Ccircle%20cx%3D%2720%27%20cy%3D%2738%27%20r%3D%271%27%2F%3E%3Ccircle%20cx%3D%2727%27%20cy%3D%2745%27%20r%3D%271.1%27%2F%3E%3Ccircle%20cx%3D%2745%27%20cy%3D%2751%27%20r%3D%271%27%2F%3E%3Ccircle%20cx%3D%2768%27%20cy%3D%2751%27%20r%3D%27.9%27%2F%3E%3Ccircle%20cx%3D%2715%27%20cy%3D%2733%27%20r%3D%27.8%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center/contain no-repeat;filter:drop-shadow(0 2px 2px rgb(0 0 0 / .28))}
+@keyframes sh-kriech{from{left:100%}to{left:-6.5rem}}
+.th-autor .th-autor__bild{width:128px;height:128px}
+@media (max-width:520px){.th-autor .th-autor__bild{width:104px;height:104px}}
