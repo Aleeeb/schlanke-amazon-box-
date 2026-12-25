@@ -5,7 +5,7 @@ q=h||f&&f.dataset.thVideos&&f,n=navigator.connection||{},d=q&&q.dataset;
 if(!q||innerWidth<+d.thVideoAb||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
 addEventListener('load',function(){
 /* langsame Verbindung: nur das Standbild mit Abspielknopf, geladen wird erst auf Wunsch (auch iPhone ohne Netzangabe: nach Ladezeit) */
-var langsam=!!(n.saveData||/2g|3g/.test(n.effectiveType)||performance.now()>(n.effectiveType=='4g'?5000:2500)&&!window._wpCustomizeSettings),
+var langsam=!!(n.saveData||/2g|3g/.test(n.effectiveType)||!n.effectiveType&&performance.now()>4000&&!window._wpCustomizeSettings),
 handy=function(){try{return JSON.parse(d.thHandy)||{}}catch(e){return{}}}();
 setTimeout(function(){
 var l=(d.thVideos||'').split(' '),i=0,z,w=d.thWebm,nm=function(){try{return JSON.parse(d.thNamen)||{}}catch(e){return{}}}(),
@@ -13,20 +13,20 @@ film=function(ort,kl,quellen,knopfKl,box,name,jetzt){
 if(langsam&&!jetzt){var k=document.createElement('button');k.type='button';k.className=knopfKl;k.setAttribute('aria-pressed','true');k.setAttribute('aria-label',d.thAbspielen);k.onclick=function(){k.remove();film(ort,kl,quellen,knopfKl,box,name,1)};ort.append(k);return}
 if(innerWidth<768)quellen=quellen.map(function(q){return[q[0],handy[q[1]]||q[1]]});
 var v=document.createElement('video'),p=document.createElement('button'),an=0,s,e1=box&&'thFussEinmal' in d,da=0,
-los=function(j){j&&(!e1||da&&!v.ended)?v.play().catch(function(){}):v.pause()},
+los=function(j){j&&bereit&&(!e1||da&&!v.ended)?v.play().catch(function(){}):v.pause()},
 zeig=function(){p.setAttribute('aria-pressed',!an);p.setAttribute('aria-label',an?d.thPause:d.thAbspielen)};
 v.className=kl;
-v.muted=v.playsInline=!0;v.loop=v.autoplay=!e1;
+v.muted=v.playsInline=!0;v.loop=!e1;v.preload='auto';var bereit=0,frei=function(){if(bereit)return;bereit=1;if(an&&da)los(1)};v.oncanplaythrough=frei;setTimeout(frei,2500);
 'muted playsinline aria-hidden'.split(' ').forEach(function(a){v.setAttribute(a,a>'b'?'':'true')});
 quellen.forEach(function(q){if(q[1]){s=document.createElement('source');s.type='video/'+q[0];s.src=q[1];v.append(s)}});
 v.onplaying=function(){ort.classList.add('ist-video');if(name&&!ort.querySelector('.th-video-name')){var t=document.createElement('span');t.className='th-video-name';t.textContent=name;(box||ort).append(t)}};
-if(box){v.preload='auto';v.onloadeddata=v.onplaying}
+if(box){v.onloadeddata=v.onplaying}
 p.type='button';p.className=knopfKl;
 p.onclick=function(x){an=!an;if(x&&an&&e1){da=1;v.play().catch(function(){})}else los(an);zeig()};
 /* nur einmal: am Ende bleibt das letzte Bild stehen, der Knopf spielt es noch einmal ab */
 v.onended=function(){an=0;zeig()};
 if(e1){v.onpause=function(){ort.classList.add('ist-still')};v.onplay=function(){ort.classList.remove('ist-still')}}
-p.onclick();(box||ort).prepend(v);ort.append(p);if(jetzt){da=1;v.play().catch(function(){})}
+p.onclick();(box||ort).prepend(v);ort.append(p);if(jetzt){da=bereit=1;v.play().catch(function(){})}
 new IntersectionObserver(function(e){da=e[0].isIntersecting;if(an)los(da)},e1?{rootMargin:'0px 0px -20% 0px'}:{}).observe(ort);
 };
 if(!h)i=-1; /* Seite ohne Video-Kopf: nur der Fuß */

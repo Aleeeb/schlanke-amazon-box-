@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.130
+Version: 1.0.0-beta.132
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -387,3 +387,6 @@ html .th-nachtkarte.th-nachtkarte a:not([class*="btn"]):not([class*="button"]):n
 /* beta.130: Text der Startseiten-Abschnitte im Nachtmodus. */
 html[data-th-modus="dunkel"] .home .th-start__inhalt section:is(.sec,.band,.cta) :is(h2,h3,h4,p,li,small,strong,em,span:not([class*="btn"])){color:var(--th-text)!important;-webkit-text-fill-color:currentColor!important}
 @media (prefers-color-scheme:dark){html[data-th-modus="auto"] .home .th-start__inhalt section:is(.sec,.band,.cta) :is(h2,h3,h4,p,li,small,strong,em,span:not([class*="btn"])){color:var(--th-text)!important;-webkit-text-fill-color:currentColor!important}}
+
+/* beta.132: Handy/Tablet: Logo, Menü-Knopf und Hell-Dunkel-Knopf in einer Zeile; das Logo gibt nach. */
+@media (max-width:1099px){.th-kopf__innen.th-kopf__innen{column-gap:.5rem}.th-kopf__innen > .th-marke{flex:1 1 0;min-width:0;margin-right:0}.th-kopf__innen .th-marke .custom-logo-link{display:block;max-width:100%}.th-kopf__innen .th-marke .custom-logo{width:min(var(--th-logo-breite),100%);max-width:100%;height:auto}.th-kopf__innen > .th-menue-knopf,.th-kopf__innen > .th-modus-knopf{flex:none}.th-kopf__innen > .th-menue-knopf{padding-inline:.7rem}}
