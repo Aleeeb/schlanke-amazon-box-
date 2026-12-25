@@ -5,6 +5,8 @@
 /* Schalter Automatisch / Hell / Dunkel (inc/nacht.php): zeigt immer nur das Symbol der aktuellen Wahl */
 .th-modus-knopf{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--th-tipp);height:var(--th-tipp);padding:0;border:2px solid var(--th-linie);border-radius:999px;background:var(--th-hintergrund);color:var(--th-text);cursor:pointer}
 .th-modus-knopf[hidden]{display:none}
+/* beta.137: Platz für den Knopf von Anfang an freihalten, sonst springt die Kopfzeile, wenn das Skript ihn einblendet. */
+.th-js .th-modus-knopf[hidden]{display:inline-flex;visibility:hidden}
 .th-modus-knopf:hover{background:var(--th-leit-hell)}
 .th-modus-knopf:focus-visible{outline:3px solid var(--th-leit);outline-offset:2px}
 .th-modus-knopf *{pointer-events:none}
