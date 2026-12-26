@@ -1,4 +1,11 @@
-# MindOfLove Etsy Hub – Version 0.2.28
+# MindOfLove Etsy Hub – Version 0.3.0
+
+## 0.3.0 – Weitere eigene Etsy-Shops
+
+- Neuer Shortcode-Zusatz: `[mindoflove_catalog shop="youartnow" limit="60" title="…" text="…" eyebrow="…" price="0"]`.
+- Liest nur öffentliche Angebote; dafür genügt der gespeicherte App-Schlüssel, keine zweite Etsy-Verbindung.
+- Eigener Zwischenspeicher je Shop. Ein Fehler dort berührt MindOfLove nicht.
+- Shopnamen stehen im Menü MindOfLove (voreingestellt: YouArtNow). Bearbeiten und Hochladen gibt es weiter nur für MindOfLove.
 
 ## 0.2.28 – Automatischer Abgleich und Fehlerkorrekturen
 

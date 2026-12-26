@@ -192,3 +192,6 @@
 	.mol-card__price { margin: .65rem 0 .8rem; font-size: .92rem; }
 	.mol-card__link { min-height: 38px; padding: .5rem .65rem; font-size: .78rem; }
 }
+
+/* Nur weitere Shops; die MindOfLove-Seite bleibt unberuehrt. */
+[class*="mol-catalog--"] .mol-bildlink { display: block; }

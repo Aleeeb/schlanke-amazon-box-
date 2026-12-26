@@ -186,7 +186,7 @@ final class MOL_Etsy_Client {
 				'gallery'     => $gallery,
 				'variation_images' => $variation_images,
 				'videos'      => $videos,
-				'price'       => $this->format_money( isset( $listing_data['price'] ) ? $listing_data['price'] : array() ),
+				'price'       => self::format_money( isset( $listing_data['price'] ) ? $listing_data['price'] : array() ),
 				'description' => isset( $listing_data['description'] ) ? sanitize_textarea_field( $listing_data['description'] ) : '',
 				'tags'        => isset( $listing_data['tags'] ) && is_array( $listing_data['tags'] ) ? array_values( array_filter( array_map( 'sanitize_text_field', $listing_data['tags'] ) ) ) : array(),
 				'attributes'  => $attributes,
@@ -522,7 +522,7 @@ final class MOL_Etsy_Client {
 		throw new RuntimeException( sanitize_text_field( $message ) );
 	}
 
-	private function format_money( $money ) {
+	public static function format_money( $money ) {
 		if ( ! is_array( $money ) || ! isset( $money['amount'], $money['divisor'], $money['currency_code'] ) || ! absint( $money['divisor'] ) ) { return ''; }
 		return number_format_i18n( (float) $money['amount'] / absint( $money['divisor'] ), 2 ) . ' ' . sanitize_text_field( $money['currency_code'] );
 	}

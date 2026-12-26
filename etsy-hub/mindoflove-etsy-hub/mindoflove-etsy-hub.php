@@ -2,14 +2,14 @@
 /**
  * Plugin Name: MindOfLove Etsy Hub
  * Description: Displays a curated MindOfLove catalogue on hilftachtsam.de and prepares a private Etsy management area.
- * Version: 0.2.28
+ * Version: 0.3.0
  * Author: Alexander Böckmann
  * Text Domain: mindoflove-etsy-hub
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'MINDOFLOVE_ETSY_HUB_VERSION', '0.2.28' );
+define( 'MINDOFLOVE_ETSY_HUB_VERSION', '0.3.0' );
 define( 'MINDOFLOVE_ETSY_HUB_FILE', __FILE__ );
 define( 'MINDOFLOVE_ETSY_HUB_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MINDOFLOVE_ETSY_HUB_URL', plugin_dir_url( __FILE__ ) );
@@ -19,6 +19,7 @@ require_once MINDOFLOVE_ETSY_HUB_DIR . 'includes/class-mol-admin.php';
 require_once MINDOFLOVE_ETSY_HUB_DIR . 'includes/class-mol-etsy-oauth.php';
 require_once MINDOFLOVE_ETSY_HUB_DIR . 'includes/class-mol-etsy-client.php';
 require_once MINDOFLOVE_ETSY_HUB_DIR . 'includes/class-mol-editor.php';
+require_once MINDOFLOVE_ETSY_HUB_DIR . 'includes/class-mol-shops.php';
 
 final class MindOfLove_Etsy_Hub {
 
@@ -32,6 +33,7 @@ final class MindOfLove_Etsy_Hub {
 		( new MOL_Etsy_Client() )->register();
 		( new MOL_Admin() )->register();
 		( new MOL_Editor() )->register();
+		( new MOL_Shops() )->register();
 	}
 
 	public function register_assets() {

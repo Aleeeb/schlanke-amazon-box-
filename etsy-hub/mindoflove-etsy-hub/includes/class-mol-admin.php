@@ -98,6 +98,8 @@ final class MOL_Admin {
 				<?php if ( $last_sync ) : ?><p><?php printf( esc_html__( 'Dabei wurden %d Galeriebilder in den lokalen Katalog übernommen.', 'mindoflove-etsy-hub' ), absint( get_option( 'mindoflove_etsy_last_sync_image_count', 0 ) ) ); ?></p><?php endif; ?>
 			<?php endif; ?>
 
+			<?php MOL_Shops::render_admin( ! empty( $credentials['keystring'] ) && ! empty( $credentials['shared_secret'] ) ); ?>
+
 			<h2><?php esc_html_e( 'Nächste Ausbaustufe', 'mindoflove-etsy-hub' ); ?></h2>
 			<ol>
 				<li><?php esc_html_e( 'OAuth-Zugang sicher auf dem Server verbinden.', 'mindoflove-etsy-hub' ); ?></li>
@@ -117,6 +119,8 @@ final class MOL_Admin {
 			'oauth_failed'        => array( 'error', __( 'Die Etsy-Verbindung konnte nicht bestätigt werden. Bitte Callback-Adresse und Zugangsdaten prüfen.', 'mindoflove-etsy-hub' ) ),
 			'no_openssl'          => array( 'error', __( 'Dem Server fehlt OpenSSL. Ohne Verschlüsselung werden keine Zugangsdaten gespeichert.', 'mindoflove-etsy-hub' ) ),
 			'sync_complete'       => array( 'success', __( 'Die aktiven Etsy-Angebote wurden lesend in den lokalen Katalog übernommen.', 'mindoflove-etsy-hub' ) ),
+			'shops_complete'      => array( 'success', __( 'Die weiteren Shops wurden lesend abgeglichen.', 'mindoflove-etsy-hub' ) ),
+			'shops_failed'        => array( 'error', __( 'Mindestens ein weiterer Shop konnte nicht abgeglichen werden. Der Grund steht unten beim Shop.', 'mindoflove-etsy-hub' ) ),
 			'sync_not_connected'  => array( 'error', __( 'Bitte zuerst die rein lesende Etsy-Verbindung herstellen.', 'mindoflove-etsy-hub' ) ),
 			'sync_failed'         => array( 'error', __( 'Der Etsy-Katalog konnte nicht abgerufen werden. Zugangsdaten und Verbindung bitte prüfen.', 'mindoflove-etsy-hub' ) ),
 		);

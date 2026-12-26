@@ -74,6 +74,11 @@ final class MOL_Catalog {
 	}
 
 	public static function render_shortcode( $attributes ) {
+		// shop="…": weiterer eigener Shop. Ohne diese Angabe bleibt alles wie bisher (MindOfLove).
+		$shop = is_array( $attributes ) && ! empty( $attributes['shop'] ) ? sanitize_key( $attributes['shop'] ) : '';
+		if ( $shop && 'mindoflove' !== $shop ) {
+			return MOL_Shops::render( $shop, shortcode_atts( array( 'limit' => 12, 'title' => '', 'text' => '', 'eyebrow' => '', 'price' => '1' ), $attributes, 'mindoflove_catalog' ) );
+		}
 		$attributes = shortcode_atts(
 			array(
 				'limit' => 12,
