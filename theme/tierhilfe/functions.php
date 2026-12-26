@@ -131,3 +131,11 @@ add_action(
 	},
 	20
 );
+
+// Suchblock ohne Platzhalter bekommt "Suchen ...".
+add_filter(
+	'render_block_core/search',
+	function ( $html ) {
+		return str_replace( 'placeholder=""', 'placeholder="' . esc_attr_x( 'Search &hellip;', 'placeholder' ) . '"', $html );
+	}
+);
