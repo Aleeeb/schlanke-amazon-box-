@@ -282,6 +282,10 @@ function tierhilfe_toc_einsetzen( $inhalt, $kasten ) {
 			}
 		}
 	}
+	// beta.161: Steht direkt vor dem Verzeichnis ein Bild mit Bildunterschrift (auch Querformat), rückt es daneben.
+	if ( '' === $bild && false !== $marke && preg_match( '#(<figure\b(?:(?!</?figure\b).)*</figure>)\s*$#is', substr( $inhalt, 0, $marke ), $vor ) && false !== stripos( $vor[1], '<figcaption' ) ) {
+		$bild = $vor[1];
+	}
 	if ( '' === $bild ) {
 		return str_replace( '<!--th-toc-->', $kasten, $inhalt );
 	}

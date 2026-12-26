@@ -5,3 +5,5 @@
 .th-inhalt :is(figure,.wp-caption):has(img.th-quer){float:none;width:100%!important;max-width:100%!important;margin-inline:auto}
 .th-inhalt :is(figcaption,.wp-caption-text){text-align:center!important}
 .th-inhalt :is(figure.aligncenter,.wp-caption.aligncenter){margin-inline:auto}
+/* beta.161: Kleine Bilder mit Unterschrift stehen mittig über der Unterschrift (nicht linksbündig). Gilt nicht für links/rechts umflossene Bilder. */
+.th-inhalt>:is(figure,.wp-caption):not(.alignleft):not(.alignright) img{display:block;margin-inline:auto}
