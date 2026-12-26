@@ -60,10 +60,10 @@ function tierhilfe_bilder_quer( $inhalt ) {
 			continue;
 		}
 		$bilder->add_class( 'th-quer' );
-		// Nur ungefaehr 16:9 wird beschnitten; alle anderen (3:2, 4:3, Infografiken) behalten ihr Verhaeltnis.
-		if ( $breite / $hoehe < 1.65 || $breite / $hoehe > 1.9 ) {
-			$stil = rtrim( (string) $bilder->get_attribute( 'style' ), '; ' );
-			$bilder->set_attribute( 'style', ( $stil ? $stil . ';' : '' ) . 'aspect-ratio:' . $breite . '/' . $hoehe );
+		// Fotos immer 16:9. Infografiken (oder Klasse th-ganz) stehen vollstaendig im 16:9-Feld, nichts wird abgeschnitten.
+		$merkmal = $quelle . ' ' . $bilder->get_attribute( 'alt' ) . ' ' . $bilder->get_attribute( 'title' );
+		if ( preg_match( '/infogra|schaubild|diagram/i', $merkmal ) || false !== strpos( $klasse, 'th-ganz' ) ) {
+			$bilder->add_class( 'th-ganz' );
 		}
 		if ( $bilder->get_attribute( 'srcset' ) ) {
 			$bilder->set_attribute( 'sizes', '(max-width: 760px) 100vw, 720px' );

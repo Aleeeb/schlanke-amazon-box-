@@ -7,3 +7,5 @@
 .th-inhalt :is(figure.aligncenter,.wp-caption.aligncenter){margin-inline:auto}
 /* beta.161: Kleine Bilder mit Unterschrift stehen mittig über der Unterschrift (nicht linksbündig). Gilt nicht für links/rechts umflossene Bilder. */
 .th-inhalt>:is(figure,.wp-caption):not(.alignleft):not(.alignright) img{display:block;margin-inline:auto}
+/* beta.164: Infografiken nie beschneiden. */
+.th-inhalt img.th-quer.th-ganz{object-fit:contain!important}
