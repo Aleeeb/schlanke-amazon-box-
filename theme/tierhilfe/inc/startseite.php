@@ -60,6 +60,11 @@ function tierhilfe_bilder_quer( $inhalt ) {
 			continue;
 		}
 		$bilder->add_class( 'th-quer' );
+		// Nur ungefaehr 16:9 wird beschnitten; alle anderen (3:2, 4:3, Infografiken) behalten ihr Verhaeltnis.
+		if ( $breite / $hoehe < 1.65 || $breite / $hoehe > 1.9 ) {
+			$stil = rtrim( (string) $bilder->get_attribute( 'style' ), '; ' );
+			$bilder->set_attribute( 'style', ( $stil ? $stil . ';' : '' ) . 'aspect-ratio:' . $breite . '/' . $hoehe );
+		}
 		if ( $bilder->get_attribute( 'srcset' ) ) {
 			$bilder->set_attribute( 'sizes', '(max-width: 760px) 100vw, 720px' );
 		}
@@ -87,6 +92,35 @@ function tierhilfe_eine_autorenbox( $inhalt ) {
 	return $inhalt;
 }
 add_filter( 'the_content', 'tierhilfe_eine_autorenbox', 9999 );
+
+/**
+ * Zeigt der Autorenkasten von 1AB SEO das Seitenlogo als Foto, wird daraus das Autorenfoto des Themes (oder gar keins).
+ *
+ * @param string $inhalt Beitragstext.
+ * @return string
+ */
+function tierhilfe_autor_ohne_logo( $inhalt ) {
+	$logo = (int) get_theme_mod( 'custom_logo' );
+	if ( ! $logo || false === strpos( $inhalt, 'ab-autor__bild' ) ) {
+		return $inhalt;
+	}
+	$stamm = preg_replace( '/(-scaled)?\.\w+$/', '', wp_basename( (string) get_attached_file( $logo ) ) );
+	if ( '' === $stamm ) {
+		return $inhalt;
+	}
+	return (string) preg_replace_callback(
+		'#<img\b[^>]*\bab-autor__bild\b[^>]*>#',
+		function ( $fund ) use ( $stamm ) {
+			if ( ! preg_match( '#\ssrc="[^"]*/' . preg_quote( $stamm, '#' ) . '(?:-scaled)?(?:-\d+x\d+)?\.#', $fund[0] ) ) {
+				return $fund[0];
+			}
+			$foto = (int) tierhilfe_wert( 'autorenbox_foto' );
+			return $foto ? wp_get_attachment_image( $foto, 'medium', false, array( 'class' => 'ab-autor__bild' ) ) : '';
+		},
+		$inhalt
+	);
+}
+add_filter( 'the_content', 'tierhilfe_autor_ohne_logo', 10000 );
 
 /**
  * Steht das Titelbild auch im Text? Dann wird es oben nicht noch einmal gezeigt.
