@@ -16,7 +16,9 @@ tierhilfe_rahmen_auf();
 ?>
 <div class="th-spalte">
 	<header class="th-listenkopf">
-		<?php if ( is_search() ) : ?>
+		<?php if ( is_search() && '' === trim( get_search_query() ) ) : ?>
+			<h1 class="th-titel"><?php echo esc_html__( 'All Posts' ); ?></h1>
+		<?php elseif ( is_search() ) : ?>
 			<h1 class="th-titel">
 				<?php
 				/* translators: %s: search term */

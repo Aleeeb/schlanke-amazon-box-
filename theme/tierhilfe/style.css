@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.161
+Version: 1.0.0-beta.162
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -632,3 +632,8 @@ html body .th-seitenleiste .uh-box p{text-align:center}
 /* beta.160: Seitenleiste - Unterstrich und Leitspruch im Info-Kasten mittig. */
 html body .th-seitenleiste .uh-title::after{display:block!important;position:static!important;margin:8px auto 0!important}
 html body .th-seitenleiste .uh-motto{border-left:0!important;border-top:2px solid color-mix(in srgb,currentColor 18%,transparent)!important;padding:12px 0 0!important}
+
+/* beta.162: Kartenknopf auch nachts gut lesbar (Hintergrund wurde ueberschrieben). */
+html body .th-karte span.th-karte__knopf.th-karte__knopf{background:var(--th-leit)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html[data-th-modus="dunkel"] body .th-karte span.th-karte__knopf.th-karte__knopf{background:#e7efe4!important;color:#14231a!important;-webkit-text-fill-color:#14231a!important}
+@media (prefers-color-scheme:dark){html[data-th-modus="auto"] body .th-karte span.th-karte__knopf.th-karte__knopf{background:#e7efe4!important;color:#14231a!important;-webkit-text-fill-color:#14231a!important}}
