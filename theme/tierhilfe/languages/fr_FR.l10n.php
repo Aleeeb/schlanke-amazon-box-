@@ -149,6 +149,7 @@ return array(
 		'Sidebar, sticky'                                  => 'Barre latérale fixe',
 		'Skip to content'                                  => 'Aller au contenu',
 		'Small corner radius (px)'                         => 'Petit arrondi des angles (px)',
+		'Discover now' => 'Découvrir',
 		'Snail (forest green, sun yellow)'                 => 'Escargot (vert forêt, jaune soleil)',
 		'Some links on this page are affiliate links. If you buy through them, we receive a small commission. The price stays the same for you. Thank you for supporting our work.' => 'Certains liens de cette page sont des liens affiliés. Si vous achetez par leur biais, nous recevons une petite commission. Le prix reste le même pour vous. Merci de soutenir notre travail.',
 		'Static page only, as it is today'                 => 'Seulement la page statique, comme aujourd’hui',

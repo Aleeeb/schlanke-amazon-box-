@@ -145,6 +145,7 @@ return array(
 		'Sidebar, sticky'                                  => 'Seitenleiste, mitlaufend',
 		'Skip to content'                                  => 'Zum Inhalt springen',
 		'Small corner radius (px)'                         => 'Kleiner Eckenradius (px)',
+		'Discover now' => 'Jetzt entdecken',
 		'Snail (forest green, sun yellow)'                 => 'Schnecke (Waldgrün, Sonnengelb)',
 		'Some links on this page are affiliate links. If you buy through them, we receive a small commission. The price stays the same for you. Thank you for supporting our work.' => 'Einige Links auf dieser Seite sind Partnerlinks. Kaufst du darüber ein, erhalten wir eine kleine Provision. Für dich ändert sich nichts am Preis. Danke, dass du unsere Arbeit unterstützt.',
 		'Static page only, as it is today'                 => 'Nur die statische Seite, wie heute',

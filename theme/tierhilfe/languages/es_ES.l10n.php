@@ -149,6 +149,7 @@ return array(
 		'Sidebar, sticky'                                  => 'Barra lateral fija',
 		'Skip to content'                                  => 'Saltar al contenido',
 		'Small corner radius (px)'                         => 'Radio pequeño de esquinas (px)',
+		'Discover now' => 'Descubrir ahora',
 		'Snail (forest green, sun yellow)'                 => 'Caracol (verde bosque, amarillo sol)',
 		'Some links on this page are affiliate links. If you buy through them, we receive a small commission. The price stays the same for you. Thank you for supporting our work.' => 'Algunos enlaces de esta página son de afiliado. Si compras a través de ellos, recibimos una pequeña comisión. Para ti el precio no cambia. Gracias por apoyar nuestro trabajo.',
 		'Static page only, as it is today'                 => 'Solo la página estática, como hoy',

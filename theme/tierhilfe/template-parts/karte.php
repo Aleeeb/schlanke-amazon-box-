@@ -32,5 +32,6 @@ $tierhilfe_nr = isset( $args['nr'] ) ? (int) $args['nr'] : 9;
 	<div class="th-karte__text">
 		<h2 class="th-karte__titel"><a class="th-karte__link" href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h2>
 		<p class="th-karte__auszug"><?php echo esc_html( wp_trim_words( get_the_excerpt(), 24, ' …' ) ); ?></p>
+		<span class="th-karte__knopf" aria-hidden="true"><?php esc_html_e( 'Discover now', 'tierhilfe' ); ?></span>
 	</div>
 </article>

@@ -22,7 +22,7 @@ h1,h2,h3,h4,.ab-karte__titel,.th-menue a,.th-unter-knopf,.th-mini,.th-menue-knop
 .th-toc,.th-toc-widget{--toc-link:var(--th-n-link);--toc-besucht:var(--th-n-link)}
 .th-toc__nr{color:var(--th-text-leise)!important}
 html body .th-inhalt a:not([class*=btn]):not([class*=knopf]):not([class*=sab]):not(.ab-karte):not([style*=background]),html body .th-seitenleiste .menu a,.th-toc__schalter,.th-toc__schalter span,.ab-zusammenfassung__kopf,.ab-autor__kopf,html body .th-menue .current-menu-ancestor>a{color:var(--th-n-link)!important}
-html body .th-menue a:hover,html body .th-menue .current-menu-item>a{background:var(--th-n-grund)!important;color:var(--th-n-link)!important}
+html body .th-menue li:not([class*=knopf]):not([class*=button]):not([class*=btn])>a:hover,html body .th-menue .current-menu-item>a{background:var(--th-n-grund)!important;color:var(--th-n-link)!important}
 .th-quelle-zurueck__link{background:var(--th-n-grund)!important}
 html body a.th-oben{background:var(--th-n-grund)!important;color:var(--th-n-link)!important;border-color:var(--th-n-grund)!important}
 .th-inhalt table,.th-inhalt th,.th-inhalt td{background-color:var(--th-flaeche)!important;color:var(--th-text)!important;border-color:var(--th-linie)!important}

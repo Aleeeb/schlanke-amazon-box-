@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.154
+Version: 1.0.0-beta.155
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -103,7 +103,7 @@ hr,.wp-block-separator{border:0;height:2px;background:var(--th-linie);margin:2.2
 .th-menue-knopf{display:none;align-items:center;gap:.45rem;min-height:var(--th-tipp);min-width:var(--th-tipp);padding:.4rem .9rem;border:2px solid var(--th-linie);border-radius:999px;background:var(--th-hintergrund);color:var(--th-text);font:inherit;font-weight:600;cursor:pointer}
 .th-menue,.th-menue ul{list-style:none;margin:0;padding:0}
 .th-menue a{display:flex;align-items:center;min-height:var(--th-tipp);padding:.35rem .7rem;color:var(--th-text);font-weight:600;text-decoration:none;border-radius:var(--th-radius-klein)}
-.th-menue a:hover,.th-menue .current-menu-item > a,.th-menue .current-menu-ancestor > a{color:var(--th-leit);background:var(--th-leit-hell)}
+.th-menue li:not([class*=knopf]):not([class*=button]):not([class*=btn]) > a:hover,.th-menue .current-menu-item > a,.th-menue .current-menu-ancestor > a{color:var(--th-leit);background:var(--th-leit-hell)}
 .th-menue li{position:relative}
 .th-unter-knopf{display:none;align-items:center;justify-content:center;width:var(--th-tipp);height:var(--th-tipp);padding:0;border:0;border-radius:var(--th-radius-klein);background:transparent;color:var(--th-text);cursor:pointer}
 .th-unter-knopf:hover{background:var(--th-leit-hell)}
@@ -603,3 +603,16 @@ html[data-th-modus="hell"] body .th-start__inhalt .shh section.cta.cta.cta :is(h
 
 /* beta.154: Inhaltsverzeichnis mittig. */
 html body .th-toc.th-toc,html body #toc_container#toc_container{margin-left:auto!important;margin-right:auto!important;float:none!important}
+
+/* beta.155: Kategorie-Karten mit einladendem Knopf (ganze Karte bleibt klickbar). */
+.th-karte__knopf{display:inline-block;margin-top:.9rem;padding:.6rem 1.3rem;border-radius:999px;background:var(--th-leit);color:#fff;font-weight:700;line-height:1.2;transition:transform .2s,box-shadow .2s}
+.th-karte__knopf::after{content:" \2192"}
+.th-karte:hover .th-karte__knopf,.th-karte:focus-within .th-karte__knopf{transform:translateY(-2px);box-shadow:0 8px 18px rgb(0 0 0 / .25)}
+html[data-th-modus="dunkel"] body .th-karte .th-karte__knopf{background:#e7efe4;color:#14231a!important;-webkit-text-fill-color:#14231a}
+@media (prefers-color-scheme:dark){html[data-th-modus="auto"] body .th-karte .th-karte__knopf{background:#e7efe4;color:#14231a!important;-webkit-text-fill-color:#14231a}}
+
+/* beta.155: Hauptmenue - bei Punkten mit Untermenue nur eine Hover-Flaeche. */
+html body .th-menue > li.menu-item-has-children > a,html body .th-menue > li.menu-item-has-children > a:hover{background:transparent!important}
+
+/* beta.155: Autorenfoto kraeftig, auch nachts (Autorenbox vom Plugin). */
+html body .ab-autor__bild.ab-autor__bild{filter:contrast(1.1) saturate(1.18) brightness(1.02)!important;box-shadow:0 6px 18px rgba(0,0,0,.28)}
