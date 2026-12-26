@@ -42,8 +42,9 @@ d.thVideoNr=i+1;
 film(h,'th-hero__video',[['webm',w],['mp4',l[i]||d.thVideo]],'th-hero__pause',0,nm[l[i]||d.thVideo]);
 }
 /* Fuß: eines der anderen Videos, lädt rechtzeitig vor dem Fuß und zeigt schon das erste Bild, ohne Umspringen */
-if(f&&l[1]){
-var rest=!h&&d.thFest?[l[1]]:l.filter(function(u,k){return k!=i}),u=rest[Math.random()*rest.length|0],
+var pool=f&&f.dataset.thFussVideos?f.dataset.thFussVideos.split(' '):[];
+if(f&&(pool.length||l[1])){
+var rest=pool.length?pool:!h&&d.thFest?[l[1]]:l.filter(function(u,k){return k!=i}),u=rest[Math.random()*rest.length|0],
 b=new IntersectionObserver(function(e){if(e[0].isIntersecting){b.disconnect();
 var box=document.createElement('div');box.className='th-fuss__film';f.prepend(box);
 film(f,'th-fuss__video',[['mp4',u]],'th-hero__pause th-fuss__pause',box,nm[u]);

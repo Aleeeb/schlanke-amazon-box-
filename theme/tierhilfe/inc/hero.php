@@ -75,7 +75,7 @@ function tierhilfe_hero_weitere_videos() {
  */
 function tierhilfe_hero_namen() {
 	$namen = array();
-	foreach ( array( 'hero_video', 'hero_video_2', 'hero_video_3' ) as $schluessel ) {
+	foreach ( array( 'hero_video', 'hero_video_2', 'hero_video_3', 'hero_video_fuss_a', 'hero_video_fuss_b' ) as $schluessel ) {
 		$id    = (int) tierhilfe_wert( $schluessel );
 		$url   = $id && 'video/mp4' === get_post_mime_type( $id ) ? wp_get_attachment_url( $id ) : '';
 		$titel = $id ? trim( wp_strip_all_tags( get_the_title( $id ) ) ) : '';
@@ -94,7 +94,7 @@ function tierhilfe_hero_namen() {
  */
 function tierhilfe_hero_handy() {
 	$liste = array();
-	foreach ( array( 'hero_video', 'hero_video_2', 'hero_video_3' ) as $schluessel ) {
+	foreach ( array( 'hero_video', 'hero_video_2', 'hero_video_3', 'hero_video_fuss_a', 'hero_video_fuss_b' ) as $schluessel ) {
 		$id    = (int) tierhilfe_wert( $schluessel );
 		$datei = $id ? (string) get_attached_file( $id ) : '';
 		$klein = preg_replace( '/(-\d+)?\.mp4$/i', '-handy.mp4', $datei );
@@ -116,8 +116,28 @@ function tierhilfe_fuss_video() {
 	if ( ! tierhilfe_wert( 'hero_video_fuss' ) || ( ! tierhilfe_hat_hero() && ! tierhilfe_wert( 'hero_video_fuss_ueberall' ) ) ) {
 		return false;
 	}
+	if ( tierhilfe_fuss_pool() ) {
+		return true;
+	}
 	$videos = tierhilfe_hero_videos();
 	return isset( $videos['mp4'] ) && (bool) tierhilfe_hero_weitere_videos();
+}
+
+/**
+ * Eigene Fuß-Videos (MP4), unabhängig von den Videos im Kopf.
+ *
+ * @return string[]
+ */
+function tierhilfe_fuss_pool() {
+	$urls = array();
+	foreach ( array( 'hero_video_fuss_a', 'hero_video_fuss_b' ) as $schluessel ) {
+		$id  = (int) tierhilfe_wert( $schluessel );
+		$url = $id && 'video/mp4' === get_post_mime_type( $id ) ? wp_get_attachment_url( $id ) : '';
+		if ( $url ) {
+			$urls[] = $url;
+		}
+	}
+	return $urls;
 }
 
 /**
@@ -126,12 +146,14 @@ function tierhilfe_fuss_video() {
  * @return string Fertig escapt.
  */
 function tierhilfe_fuss_video_daten() {
+	$pool  = array_map( 'esc_url', tierhilfe_fuss_pool() );
+	$eigen = $pool ? ' data-th-fuss-videos="' . esc_attr( implode( ' ', $pool ) ) . '"' : '';
 	if ( tierhilfe_hat_hero() ) {
-		return '';
+		return $eigen;
 	}
 	$videos = tierhilfe_hero_videos();
-	$alle   = array_map( 'esc_url', array_merge( array( $videos['mp4'] ), tierhilfe_hero_weitere_videos() ) );
-	$daten  = ' data-th-videos="' . esc_attr( implode( ' ', $alle ) ) . '"';
+	$alle   = $pool ? $pool : array_map( 'esc_url', array_merge( array( $videos['mp4'] ), tierhilfe_hero_weitere_videos() ) );
+	$daten  = $eigen . ' data-th-videos="' . esc_attr( implode( ' ', $alle ) ) . '"';
 	$daten .= tierhilfe_wert( 'hero_video_fest' ) ? ' data-th-fest="1"' : '';
 	$daten .= tierhilfe_wert( 'hero_video_fuss_einmal' ) ? ' data-th-fuss-einmal="1"' : '';
 	$daten .= tierhilfe_wert( 'hero_video_fuss_dauer' ) ? ' data-th-fuss-dauer="1"' : '';

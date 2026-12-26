@@ -601,6 +601,18 @@ function tierhilfe_optionen() {
 			'bereich'  => 'hero',
 			'label'    => __( 'Third video MP4 (optional, random like the second)', 'tierhilfe' ),
 		),
+		'hero_video_fuss_a' => array(
+			'typ'      => 'video',
+			'standard' => 0,
+			'bereich'  => 'hero',
+			'label'    => __( 'Own footer video MP4 (optional; then the footer only uses these)', 'tierhilfe' ),
+		),
+		'hero_video_fuss_b' => array(
+			'typ'      => 'video',
+			'standard' => 0,
+			'bereich'  => 'hero',
+			'label'    => __( 'Second own footer video MP4 (optional, picked at random)', 'tierhilfe' ),
+		),
 		'hero_video_fuss'   => array(
 			'typ'      => 'janein',
 			'standard' => false,
