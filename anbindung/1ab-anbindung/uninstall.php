@@ -15,7 +15,9 @@ if ( $ab_anb_user ) {
 	$ab_anb_user->remove_role( 'ab_claude' );
 }
 remove_role( 'ab_claude' );
-$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}ab_anb_zugang, {$wpdb->prefix}ab_anb_protokoll" ); // phpcs:ignore
+foreach ( array( 'ab_anb_zugang', 'ab_anb_protokoll' ) as $ab_anb_t ) {
+	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}$ab_anb_t" ); // phpcs:ignore
+}
 foreach ( array( 'ab_anb_an', 'ab_anb_konto', 'ab_anb_client' ) as $ab_anb_o ) {
 	delete_option( $ab_anb_o );
 }

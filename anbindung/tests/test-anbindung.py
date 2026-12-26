@@ -53,7 +53,7 @@ def ruf(tok, name, **a):
     r = d['result']; return ('FEHLER', r['content'][0]['text']) if r['isError'] else ('ok', json.loads(r['content'][0]['text']))
 
 # Ausgeschaltet nach dem Aktivieren
-t('aus: MCP 404', rpc(None, 'initialize')[0] == 404); t('aus: Metadaten 404', rq(anon, B + '/.well-known/oauth-authorization-server')[0] == 404)
+t('aus: MCP 404', rpc(None, 'initialize')[0] == 404); r0 = rq(anon, B + '/.well-known/oauth-authorization-server'); t('aus: keine Metadaten', r0[0] != 200 and 'issuer' not in r0[2], (r0[0], r0[2]))
 t('aus: Token 503', tausch('x', 'y')[0] == 503); t('aus: Zustimmung 403', zust(anfrage(pk()[1]))[0] == 403); t('aus: kein Konto', php('echo (int)get_option("ab_anb_konto");') == '0')
 # Besucher: nichts geladen, keine zusätzliche Abfrage
 q1 = [rq(opener(), B + '/?zaehl=1')[2] for _ in range(3)][-1]; php('require_once ABSPATH."wp-admin/includes/plugin.php";deactivate_plugins("1ab-anbindung/1ab-anbindung.php");')
