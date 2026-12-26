@@ -134,6 +134,7 @@ function tierhilfe_fuss_video_daten() {
 	$daten  = ' data-th-videos="' . esc_attr( implode( ' ', $alle ) ) . '"';
 	$daten .= tierhilfe_wert( 'hero_video_fest' ) ? ' data-th-fest="1"' : '';
 	$daten .= tierhilfe_wert( 'hero_video_fuss_einmal' ) ? ' data-th-fuss-einmal="1"' : '';
+	$daten .= tierhilfe_wert( 'hero_video_fuss_dauer' ) ? ' data-th-fuss-dauer="1"' : '';
 	$daten .= ' data-th-video-ab="' . esc_attr( tierhilfe_wert( 'hero_video_handy' ) ? '0' : (string) (int) tierhilfe_wert( 'hero_video_ab' ) ) . '"';
 	$daten .= ' data-th-pause="' . esc_attr__( 'Pause video', 'tierhilfe' ) . '" data-th-abspielen="' . esc_attr__( 'Play video', 'tierhilfe' ) . '"';
 	$daten .= tierhilfe_hero_namen() . tierhilfe_hero_handy();
@@ -203,6 +204,7 @@ function tierhilfe_hero( $args = array() ) {
 		}
 		$daten .= tierhilfe_wert( 'hero_video_fest' ) ? ' data-th-fest="1"' : '';
 		$daten .= tierhilfe_wert( 'hero_video_fuss_einmal' ) ? ' data-th-fuss-einmal="1"' : '';
+	$daten .= tierhilfe_wert( 'hero_video_fuss_dauer' ) ? ' data-th-fuss-dauer="1"' : '';
 		$daten .= ' data-th-video-ab="' . esc_attr( tierhilfe_wert( 'hero_video_handy' ) ? '0' : (string) (int) tierhilfe_wert( 'hero_video_ab' ) ) . '"';
 		$daten .= ' data-th-pause="' . esc_attr__( 'Pause video', 'tierhilfe' ) . '" data-th-abspielen="' . esc_attr__( 'Play video', 'tierhilfe' ) . '"';
 		$daten .= tierhilfe_hero_namen() . tierhilfe_hero_handy();

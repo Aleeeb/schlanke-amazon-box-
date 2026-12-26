@@ -613,6 +613,12 @@ function tierhilfe_optionen() {
 			'bereich'  => 'hero',
 			'label'    => __( 'Footer video plays only once when it comes into view, then stays as a still image', 'tierhilfe' ),
 		),
+		'hero_video_fuss_dauer' => array(
+			'typ'      => 'janein',
+			'standard' => false,
+			'bereich'  => 'hero',
+			'label'    => __( 'Footer video keeps playing (does not pause after one minute; the pause button still works)', 'tierhilfe' ),
+		),
 		'hero_video_fuss_ueberall' => array(
 			'typ'      => 'janein',
 			'standard' => false,
