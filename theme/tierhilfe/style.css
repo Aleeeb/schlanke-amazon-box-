@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.153
+Version: 1.0.0-beta.154
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -600,3 +600,6 @@ html[data-th-modus="auto"] body .fh .fh-btn.fh-gruen.fh-gruen{background:#2f6b3a
 html[data-th-modus="hell"] body .th-start__inhalt .shh section.cta.cta.cta{background:linear-gradient(135deg,#1f5c3a,#2b6e44)!important}
 html[data-th-modus="hell"] body .th-start__inhalt .shh section.cta.cta.cta :is(h2,h3,p){color:#fff!important}
 @media (prefers-color-scheme:light){html[data-th-modus="auto"] body .th-start__inhalt .shh section.cta.cta.cta{background:linear-gradient(135deg,#1f5c3a,#2b6e44)!important}html[data-th-modus="auto"] body .th-start__inhalt .shh section.cta.cta.cta :is(h2,h3,p){color:#fff!important}}
+
+/* beta.154: Inhaltsverzeichnis mittig. */
+html body .th-toc.th-toc,html body #toc_container#toc_container{margin-left:auto!important;margin-right:auto!important;float:none!important}
