@@ -595,3 +595,8 @@ html[data-th-modus="auto"] body .fh a.fh-btn--ghost.fh-btn--ghost,html[data-th-m
 html[data-th-modus="auto"] body .fh a.fh-btn:not(.fh-btn--ghost):hover{color:#fff!important;background:#155a96!important}
 html[data-th-modus="auto"] body .fh .fh-btn.fh-gruen.fh-gruen{background:#2f6b3a!important;color:#fff!important}
 }
+
+/* beta.153: Schneckenhilfe Tagmodus - Abschluss-Kasten wieder dunkelgruen, Knoepfe lesbar. */
+html[data-th-modus="hell"] body .th-start__inhalt .shh section.cta.cta.cta{background:linear-gradient(135deg,#1f5c3a,#2b6e44)!important}
+html[data-th-modus="hell"] body .th-start__inhalt .shh section.cta.cta.cta :is(h2,h3,p){color:#fff!important}
+@media (prefers-color-scheme:light){html[data-th-modus="auto"] body .th-start__inhalt .shh section.cta.cta.cta{background:linear-gradient(135deg,#1f5c3a,#2b6e44)!important}html[data-th-modus="auto"] body .th-start__inhalt .shh section.cta.cta.cta :is(h2,h3,p){color:#fff!important}}
