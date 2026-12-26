@@ -1,4 +1,13 @@
-# MindOfLove Etsy Hub – Version 0.2.27
+# MindOfLove Etsy Hub – Version 0.2.28
+
+## 0.2.28 – Automatischer Abgleich und Fehlerkorrekturen
+
+- Neuer, rein lesender Abgleich alle 4 Stunden (WP-Cron). Vorher gab es nur den Knopf.
+- Preise erscheinen nur, wenn der letzte Abgleich höchstens 6 Stunden her ist.
+- „Bei Etsy anwenden“ liest das Angebot über die richtige Etsy-Adresse.
+- Mehr als 100 Angebote werden vollständig gelesen.
+- Abgelaufene Zugänge gelten nicht mehr als „verbunden“.
+- Eine Datenbankabfrage weniger auf jeder Besucherseite.
 
 ## 0.2.27 – Sichere Bildposition beim Upload
 
@@ -27,7 +36,7 @@ Dieses WordPress-Plugin ist die Grundlage für einen kleinen MindOfLove-Bereich 
 
 ## Bewusste Sicherheitsentscheidung
 
-Die Etsy-Zugangsdaten werden ausschließlich im privaten WordPress-Menü eingegeben, verschlüsselt gespeichert und nie im öffentlichen Seitenquelltext ausgegeben. Diese Version kann Etsy-Daten nur lesen.
+Die Etsy-Zugangsdaten werden ausschließlich im privaten WordPress-Menü eingegeben, verschlüsselt gespeichert und nie im öffentlichen Seitenquelltext ausgegeben. Schreibende Änderungen laufen nur nach ausdrücklicher Bestätigung im Backend.
 
 ## Geplanter nächster Ausbau
 

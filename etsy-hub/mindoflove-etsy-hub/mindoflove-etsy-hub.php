@@ -2,14 +2,14 @@
 /**
  * Plugin Name: MindOfLove Etsy Hub
  * Description: Displays a curated MindOfLove catalogue on hilftachtsam.de and prepares a private Etsy management area.
- * Version: 0.2.27
+ * Version: 0.2.28
  * Author: Alexander Böckmann
  * Text Domain: mindoflove-etsy-hub
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'MINDOFLOVE_ETSY_HUB_VERSION', '0.2.27' );
+define( 'MINDOFLOVE_ETSY_HUB_VERSION', '0.2.28' );
 define( 'MINDOFLOVE_ETSY_HUB_FILE', __FILE__ );
 define( 'MINDOFLOVE_ETSY_HUB_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MINDOFLOVE_ETSY_HUB_URL', plugin_dir_url( __FILE__ ) );
@@ -48,12 +48,12 @@ final class MindOfLove_Etsy_Hub {
 	}
 
 	public function show_connection_notice() {
-		if ( ! current_user_can( 'manage_options' ) || MOL_Etsy_OAuth::is_connected() ) {
-			return;
-		}
-
+		// Zuerst die Seite pruefen: Sonst wuerde das Token auf jeder Admin-Seite gelesen.
 		$screen = get_current_screen();
 		if ( ! $screen || false === strpos( $screen->id, 'mindoflove' ) ) {
+			return;
+		}
+		if ( ! current_user_can( 'manage_options' ) || MOL_Etsy_OAuth::is_connected() ) {
 			return;
 		}
 
@@ -72,3 +72,5 @@ function mindoflove_etsy_hub() {
 }
 
 mindoflove_etsy_hub()->boot();
+
+register_deactivation_hook( __FILE__, array( 'MOL_Etsy_Client', 'unschedule' ) );

@@ -86,11 +86,15 @@ final class MOL_Admin {
 			<?php if ( MOL_Etsy_OAuth::is_connected() ) : ?>
 				<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post">
 					<?php wp_nonce_field( 'mol_etsy_sync_catalog' ); ?>
-					<input type="hidden" name="action" value="mol_etsy_sync_catalog_v5" />
+					<input type="hidden" name="action" value="mol_etsy_sync_catalog" />
 					<?php submit_button( __( 'Aktive Etsy-Angebote synchronisieren (nur lesen)', 'mindoflove-etsy-hub' ), 'secondary', 'submit', false ); ?>
 				</form>
 				<?php $last_sync = absint( get_option( 'mindoflove_etsy_last_sync', 0 ) ); ?>
 				<?php if ( $last_sync ) : ?><p><?php printf( esc_html__( 'Letzte Synchronisierung: %s', 'mindoflove-etsy-hub' ), esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $last_sync ) ) ); ?></p><?php endif; ?>
+				<?php $next_sync = wp_next_scheduled( MOL_Etsy_Client::CRON_HOOK ); ?>
+				<?php if ( $next_sync ) : ?><p><?php printf( esc_html__( 'Nächster automatischer Abgleich: %s', 'mindoflove-etsy-hub' ), esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $next_sync ) ) ); ?></p><?php endif; ?>
+				<?php $last_error = get_option( MOL_Etsy_Client::LAST_ERROR, array() ); ?>
+				<?php if ( ! empty( $last_error['message'] ) ) : ?><div class="notice notice-error inline"><p><?php printf( esc_html__( 'Letzter Abgleich fehlgeschlagen (%1$s): %2$s', 'mindoflove-etsy-hub' ), esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), absint( $last_error['time'] ) ) ), esc_html( $last_error['message'] ) ); ?></p></div><?php endif; ?>
 				<?php if ( $last_sync ) : ?><p><?php printf( esc_html__( 'Dabei wurden %d Galeriebilder in den lokalen Katalog übernommen.', 'mindoflove-etsy-hub' ), absint( get_option( 'mindoflove_etsy_last_sync_image_count', 0 ) ) ); ?></p><?php endif; ?>
 			<?php endif; ?>
 
@@ -109,8 +113,9 @@ final class MOL_Admin {
 		$messages = array(
 			'credentials_saved'   => array( 'success', __( 'Die Etsy-Zugangsdaten wurden verschlüsselt auf dem Server gespeichert.', 'mindoflove-etsy-hub' ) ),
 			'credentials_missing' => array( 'error', __( 'Keystring und Shared Secret werden beide benötigt.', 'mindoflove-etsy-hub' ) ),
-			'connected'           => array( 'success', __( 'Etsy ist jetzt mit rein lesendem Zugriff verbunden.', 'mindoflove-etsy-hub' ) ),
+			'connected'           => array( 'success', __( 'Etsy ist jetzt verbunden (Lesen und bestätigte Einzeländerungen).', 'mindoflove-etsy-hub' ) ),
 			'oauth_failed'        => array( 'error', __( 'Die Etsy-Verbindung konnte nicht bestätigt werden. Bitte Callback-Adresse und Zugangsdaten prüfen.', 'mindoflove-etsy-hub' ) ),
+			'no_openssl'          => array( 'error', __( 'Dem Server fehlt OpenSSL. Ohne Verschlüsselung werden keine Zugangsdaten gespeichert.', 'mindoflove-etsy-hub' ) ),
 			'sync_complete'       => array( 'success', __( 'Die aktiven Etsy-Angebote wurden lesend in den lokalen Katalog übernommen.', 'mindoflove-etsy-hub' ) ),
 			'sync_not_connected'  => array( 'error', __( 'Bitte zuerst die rein lesende Etsy-Verbindung herstellen.', 'mindoflove-etsy-hub' ) ),
 			'sync_failed'         => array( 'error', __( 'Der Etsy-Katalog konnte nicht abgerufen werden. Zugangsdaten und Verbindung bitte prüfen.', 'mindoflove-etsy-hub' ) ),

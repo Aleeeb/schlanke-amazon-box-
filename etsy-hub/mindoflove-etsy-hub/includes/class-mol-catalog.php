@@ -7,18 +7,16 @@ final class MOL_Catalog {
 	const OPTION_KEY = 'mindoflove_etsy_catalog';
 
 	public function register() {
-		add_action( 'wp_enqueue_scripts', array( $this, 'register_frontend_assets' ) );
 		add_action( 'init', array( $this, 'register_category_routes' ) );
+		add_action( 'admin_init', array( $this, 'maybe_flush_routes' ) );
 		add_filter( 'query_vars', array( $this, 'register_category_query_var' ) );
 	}
 
-	public function register_frontend_assets() {
-		wp_register_style(
-			'mindoflove-etsy-hub',
-			MINDOFLOVE_ETSY_HUB_URL . 'assets/catalog.css',
-			array(),
-			MINDOFLOVE_ETSY_HUB_VERSION
-		);
+	/** Etsy verlangt: Angebotsdaten hoechstens 6 Stunden alt anzeigen. */
+	const MAX_PRICE_AGE = 6 * HOUR_IN_SECONDS;
+
+	public static function prices_are_fresh() {
+		return time() - absint( get_option( 'mindoflove_etsy_last_sync', 0 ) ) <= self::MAX_PRICE_AGE;
 	}
 
 	public static function get_items() {
@@ -28,7 +26,10 @@ final class MOL_Catalog {
 
 	public function register_category_routes() {
 		add_rewrite_rule( '^mindoflove/(kalligrafie-originale|drucke-wandkunst|achtsame-kleidung|alltagsbegleiter|sticker-geschenke)/?$', 'index.php?pagename=mindoflove&mol_category=$matches[1]', 'top' );
+	}
 
+	/** Nur im Backend: spart auf jeder Besucherseite eine Datenbankabfrage. */
+	public function maybe_flush_routes() {
 		if ( '0.2.7' !== get_option( 'mindoflove_category_routes_version', '' ) ) {
 			flush_rewrite_rules( false );
 			update_option( 'mindoflove_category_routes_version', '0.2.7', false );
@@ -150,7 +151,7 @@ final class MOL_Catalog {
 		$title = isset( $item['title'] ) ? $item['title'] : '';
 		$url   = isset( $item['url'] ) ? $item['url'] : '';
 		$image = isset( $item['image'] ) ? $item['image'] : '';
-		$price = isset( $item['price'] ) ? $item['price'] : '';
+		$price = isset( $item['price'] ) && self::prices_are_fresh() ? $item['price'] : '';
 		?>
 		<article class="mol-card">
 			<?php if ( $image ) : ?>

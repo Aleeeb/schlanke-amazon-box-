@@ -4,41 +4,80 @@ defined( 'ABSPATH' ) || exit;
 
 /** Reads the seller's active Etsy listings into the local WordPress cache. */
 final class MOL_Etsy_Client {
+	const CRON_HOOK  = 'mol_etsy_cron_sync';
+	const LAST_ERROR = 'mindoflove_etsy_last_sync_error';
+	const SYNC_LOCK  = 'mindoflove_etsy_sync_lock';
+
 	public function register() {
+		// v5 bleibt als Alias fuer noch offene Verwaltungsseiten erhalten.
 		add_action( 'admin_post_mol_etsy_sync_catalog', array( $this, 'sync_catalog' ) );
-		// A versioned action prevents an outdated PHP worker from silently running
-		// an earlier synchronisation routine after a plugin update.
-		add_action( 'admin_post_mol_etsy_sync_catalog_v2', array( $this, 'sync_catalog_v2' ) );
-		// Keep each deployed synchronisation action unique, so a stale PHP worker
-		// can never silently run a previous, incomplete catalogue importer.
-		add_action( 'admin_post_mol_etsy_sync_catalog_v3', array( $this, 'sync_catalog_v3' ) );
-		add_action( 'admin_post_mol_etsy_sync_catalog_v4', array( $this, 'sync_catalog_v4' ) );
-		add_action( 'admin_post_mol_etsy_sync_catalog_v5', array( $this, 'sync_catalog_v5' ) );
+		add_action( 'admin_post_mol_etsy_sync_catalog_v5', array( $this, 'sync_catalog' ) );
+		add_action( self::CRON_HOOK, array( $this, 'cron_sync' ) );
+		add_action( 'admin_init', array( $this, 'schedule' ) );
+		add_filter( 'cron_schedules', array( $this, 'add_interval' ) );
 	}
 
-	public function sync_catalog_v2() {
-		$this->sync_catalog();
+	public function add_interval( $schedules ) {
+		$schedules['mol_etsy_4h'] = array( 'interval' => 4 * HOUR_IN_SECONDS, 'display' => 'Etsy-Abgleich alle 4 Stunden' );
+		return $schedules;
 	}
 
-	public function sync_catalog_v3() {
-		$this->sync_catalog();
+	public function schedule() {
+		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
+			wp_schedule_event( time() + 5 * MINUTE_IN_SECONDS, 'mol_etsy_4h', self::CRON_HOOK );
+		}
 	}
 
-	public function sync_catalog_v4() {
-		$this->sync_catalog();
+	public static function unschedule() {
+		wp_clear_scheduled_hook( self::CRON_HOOK );
 	}
 
-	public function sync_catalog_v5() {
-		$this->sync_catalog();
+	/** Automatischer, rein lesender Abgleich. */
+	public function cron_sync() {
+		if ( MOL_Etsy_OAuth::is_connected() ) {
+			$this->run_sync();
+		}
 	}
 
 	public function sync_catalog() {
 		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Du hast keine Berechtigung für diese Aktion.', 'mindoflove-etsy-hub' ), 403 ); }
 		check_admin_referer( 'mol_etsy_sync_catalog' );
 		delete_transient( 'mol_etsy_sync_error_' . get_current_user_id() );
+		$result = $this->run_sync();
+		if ( is_wp_error( $result ) ) {
+			set_transient( 'mol_etsy_sync_error_' . get_current_user_id(), $result->get_error_message(), 5 * MINUTE_IN_SECONDS );
+			$this->redirect( 'sync_failed' );
+		}
+		$this->redirect( 'sync_complete' );
+	}
+
+	/** Gemeinsamer Ablauf fuer Knopf und Zeitplan; true oder WP_Error. */
+	public function run_sync() {
+		if ( get_transient( self::SYNC_LOCK ) ) {
+			return new WP_Error( 'mol_sync_running', __( 'Es läuft bereits ein Abgleich. Bitte kurz warten.', 'mindoflove-etsy-hub' ) );
+		}
+		set_transient( self::SYNC_LOCK, 1, 10 * MINUTE_IN_SECONDS );
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 300 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		}
+		try {
+			$this->import_catalog();
+			delete_option( self::LAST_ERROR );
+			$result = true;
+		} catch ( RuntimeException $e ) {
+			update_option( self::LAST_ERROR, array( 'time' => time(), 'message' => $e->getMessage() ), false );
+			$result = new WP_Error( 'mol_sync_failed', $e->getMessage() );
+		}
+		delete_transient( self::SYNC_LOCK );
+		return $result;
+	}
+
+	private function import_catalog() {
 		$credentials = MOL_Etsy_OAuth::get_credentials();
 		$token = MOL_Etsy_OAuth::get_token();
-		if ( empty( $credentials['keystring'] ) || empty( $credentials['shared_secret'] ) || empty( $token['access_token'] ) ) { $this->redirect( 'sync_not_connected' ); }
+		if ( empty( $credentials['keystring'] ) || empty( $credentials['shared_secret'] ) || empty( $token['access_token'] ) ) {
+			$this->fail( __( 'Der Etsy-Zugang ist abgelaufen oder nicht verbunden. Bitte Etsy neu verbinden.', 'mindoflove-etsy-hub' ) );
+		}
 		$user_id = absint( strtok( $token['access_token'], '.' ) );
 		if ( ! $user_id ) { $this->fail( 'Etsy-Benutzerkennung fehlt im Token.' ); }
 		// getShopByOwnerUserId returns one Shop object, not a results array.
@@ -47,23 +86,34 @@ final class MOL_Etsy_Client {
 		if ( empty( $shop['shop_name'] ) || 0 !== strcasecmp( $shop['shop_name'], 'MindOfLove' ) ) {
 			$this->fail( 'Der verbundene Etsy-Shop ist nicht MindOfLove. Bitte das richtige Etsy-Konto verbinden.' );
 		}
-		$listings = $this->request( '/application/shops/' . absint( $shop['shop_id'] ) . '/listings?state=active&includes=Images,Videos&limit=100', $credentials, $token, 'Angebote' );
-		if ( ! isset( $listings['results'] ) || ! is_array( $listings['results'] ) ) { $this->fail( 'Die Etsy-Antwort enthält keine Angebotsliste.' ); }
+		// Etsy liefert hoechstens 100 Angebote je Abruf: weiterblaettern, sonst fehlen Angebote.
+		$listings = array( 'results' => array() );
+		$offset = 0;
+		do {
+			$page = $this->request( '/application/shops/' . absint( $shop['shop_id'] ) . '/listings?state=active&includes=Images,Videos&limit=100&offset=' . $offset, $credentials, $token, 'Angebote' );
+			if ( ! isset( $page['results'] ) || ! is_array( $page['results'] ) ) { $this->fail( 'Die Etsy-Antwort enthält keine Angebotsliste.' ); }
+			$listings['results'] = array_merge( $listings['results'], $page['results'] );
+			$offset += 100;
+		} while ( 100 === count( $page['results'] ) && $offset < 5000 );
 		$listing_ids = array_values( array_filter( array_map( 'absint', wp_list_pluck( $listings['results'], 'listing_id' ) ) ) );
-		$inventory_data = $this->get_listing_inventory_batch( $listing_ids, $credentials, $token );
-		if ( is_wp_error( $inventory_data ) || ! isset( $inventory_data['results'] ) || ! is_array( $inventory_data['results'] ) ) {
-			$this->fail( is_wp_error( $inventory_data ) ? $inventory_data->get_error_message() : __( 'Etsy hat keine Varianten- und Attributdaten geliefert. Der bisherige Katalog bleibt unverändert.', 'mindoflove-etsy-hub' ) );
-		}
+		if ( ! $listing_ids ) { $this->fail( __( 'Etsy hat keine aktiven Angebote geliefert. Der bisherige Katalog bleibt unverändert.', 'mindoflove-etsy-hub' ) ); }
 		$inventories_by_id = array();
-		foreach ( $inventory_data['results'] as $inventory_record ) {
-			if ( empty( $inventory_record['listing_id'] ) ) { continue; }
-			$inventories_by_id[ absint( $inventory_record['listing_id'] ) ] = isset( $inventory_record['inventory'] ) && is_array( $inventory_record['inventory'] ) ? $inventory_record['inventory'] : $inventory_record;
+		foreach ( array_chunk( $listing_ids, 100 ) as $chunk ) {
+			$inventory_data = $this->get_listing_inventory_batch( $chunk, $credentials, $token );
+			if ( is_wp_error( $inventory_data ) || ! isset( $inventory_data['results'] ) || ! is_array( $inventory_data['results'] ) ) {
+				$this->fail( is_wp_error( $inventory_data ) ? $inventory_data->get_error_message() : __( 'Etsy hat keine Varianten- und Attributdaten geliefert. Der bisherige Katalog bleibt unverändert.', 'mindoflove-etsy-hub' ) );
+			}
+			foreach ( $inventory_data['results'] as $inventory_record ) {
+				if ( empty( $inventory_record['listing_id'] ) ) { continue; }
+				$inventories_by_id[ absint( $inventory_record['listing_id'] ) ] = isset( $inventory_record['inventory'] ) && is_array( $inventory_record['inventory'] ) ? $inventory_record['inventory'] : $inventory_record;
+			}
 		}
 		$items = array();
 		$image_count = 0;
 		foreach ( $listings['results'] as $listing ) {
 			if ( empty( $listing['listing_id'] ) || empty( $listing['url'] ) ) { continue; }
 			$listing_id = absint( $listing['listing_id'] );
+			usleep( 250000 ); // Drei Abrufe je Angebot: unter dem Etsy-Limit pro Sekunde bleiben.
 			// getListing is Etsy's authoritative detail record. Its description and
 			// attributes are not guaranteed in the compact/batch list responses.
 			$detail = $this->get_listing_details( $listing_id, $credentials, $token );
@@ -156,7 +206,6 @@ final class MOL_Etsy_Client {
 		update_option( MOL_Catalog::OPTION_KEY, $items, false );
 		update_option( 'mindoflove_etsy_last_sync', time(), false );
 		update_option( 'mindoflove_etsy_last_sync_image_count', $image_count, false );
-		$this->redirect( 'sync_complete' );
 	}
 
 	/** Reads the full authoritative Etsy record for one listing. */
@@ -248,7 +297,8 @@ final class MOL_Etsy_Client {
 			return is_wp_error( $shop ) ? $shop : new WP_Error( 'mol_wrong_shop', __( 'Der verbundene Etsy-Shop ist nicht MindOfLove.', 'mindoflove-etsy-hub' ) );
 		}
 		$listing_path = '/application/shops/' . absint( $shop['shop_id'] ) . '/listings/' . absint( $listing_id );
-		$current = $this->request_data( $listing_path, $credentials, $token, 'GET' );
+		// Lesen geht nur ueber /listings/{id}; unter dem Shop-Pfad gibt es bei Etsy nur PATCH.
+		$current = $this->get_listing_details( $listing_id, $credentials, $token );
 		if ( is_wp_error( $current ) ) { return $current; }
 		$draft_description = isset( $draft['description'] ) ? (string) $draft['description'] : '';
 		$draft_tags = isset( $draft['tags'] ) && is_array( $draft['tags'] ) ? $draft['tags'] : array();
@@ -394,11 +444,21 @@ final class MOL_Etsy_Client {
 		if ( is_wp_error( $response ) ) { return new WP_Error( 'mol_etsy_network', sanitize_text_field( $response->get_error_message() ) ); }
 		$status = wp_remote_retrieve_response_code( $response );
 		$data = json_decode( wp_remote_retrieve_body( $response ), true );
-		if ( $status < 200 || $status > 299 || ! is_array( $data ) ) { return new WP_Error( 'mol_etsy_update_failed', sprintf( __( 'Etsy konnte die Änderung nicht übernehmen (HTTP %d).', 'mindoflove-etsy-hub' ), absint( $status ) ) ); }
+		if ( $status < 200 || $status > 299 || ! is_array( $data ) ) {
+			$text = 'GET' === $method ? __( 'Etsy-Daten konnten nicht gelesen werden (HTTP %d).', 'mindoflove-etsy-hub' ) : __( 'Etsy konnte die Änderung nicht übernehmen (HTTP %d).', 'mindoflove-etsy-hub' );
+			$grund = is_array( $data ) && ! empty( $data['error'] ) && is_string( $data['error'] ) ? ' ' . sanitize_text_field( $data['error'] ) : '';
+			return new WP_Error( 'mol_etsy_request_failed', sprintf( $text, absint( $status ) ) . $grund );
+		}
 		return $data;
 	}
 
 	private function request_multipart( $path, $credentials, $token, $file, $file_field = 'image', $fields = array() ) {
+		// Die Datei liegt beim Senden mehrfach im Speicher; vorher pruefen statt abzustuerzen.
+		wp_raise_memory_limit( 'admin' );
+		$limit = wp_convert_hr_to_bytes( ini_get( 'memory_limit' ) );
+		if ( $limit > 0 && memory_get_usage( true ) + 3 * filesize( $file['tmp_name'] ) > $limit ) {
+			return new WP_Error( 'mol_media_memory', __( 'Die Datei ist für den Arbeitsspeicher des Servers zu groß. Bitte direkt bei Etsy hochladen.', 'mindoflove-etsy-hub' ) );
+		}
 		$contents = file_get_contents( $file['tmp_name'] );
 		if ( false === $contents ) {
 			return new WP_Error( 'mol_image_read_failed', __( 'Das Bild konnte nicht gelesen werden.', 'mindoflove-etsy-hub' ) );
@@ -457,9 +517,9 @@ final class MOL_Etsy_Client {
 		return $data;
 	}
 
+	/** Bricht den Import ab; run_sync() faengt das auf, der alte Katalog bleibt stehen. */
 	private function fail( $message ) {
-		set_transient( 'mol_etsy_sync_error_' . get_current_user_id(), sanitize_text_field( $message ), 5 * MINUTE_IN_SECONDS );
-		$this->redirect( 'sync_failed' );
+		throw new RuntimeException( sanitize_text_field( $message ) );
 	}
 
 	private function format_money( $money ) {
