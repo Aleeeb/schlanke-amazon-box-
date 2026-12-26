@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.10
+ * Version: 0.99.20
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.10';
+    const VERSION = '0.99.20';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -92,6 +92,8 @@ final class SAB {
         add_shortcode('amz_rotation', [__CLASS__, 'sc_rotation']);
         add_shortcode('amz_abc', [__CLASS__, 'sc_abc']);   // ab 0.99.0: kleine Karte, 2 bis 3 Produkte als A/B/C-Test
         add_filter('the_content', [__CLASS__, 'rn_ende'], 30);
+        add_filter('the_content', [__CLASS__, 'kartenbilder_schnell'], 40);
+        add_action('wp_head', [__CLASS__, 'kartenbilder_css'], 99);
         add_action('dynamic_sidebar_before', [__CLASS__, 'leiste_an']);    // Bücher und Rotation konkurrieren nur in der Seitenleiste
         add_action('dynamic_sidebar_after',  [__CLASS__, 'leiste_aus']);
         add_action('in_widget_form', [__CLASS__, 'wg_im_formular'], 10, 3);
@@ -915,6 +917,7 @@ final class SAB {
      * So ist der Zwischenspeicher (Amazon: höchstens 1 Tag) nie leer, auch wenn lange kein Besucher da war oder ein Update stattfand.
      */
     public static function auffrischen(): void {
+        try { self::wackel_pruefen(); } catch (\Throwable $e) { /* optional, darf das Auffrischen nie stören */ }   // 0.99.19: Wackel-Produkte stündlich prüfen
         $land = self::land(''); $n = 0;
         foreach (self::alle_asins() as $asin) {
             if ($n >= 12) { break; }
@@ -1137,7 +1140,7 @@ final class SAB {
 
     /** Prüft alle verwendeten Produkte auf Absturz oder Nicht-Lieferbarkeit und merkt sich die Alarme samt bereitstehendem Ersatz. @return array<string,array> */
     public static function alarm_berechnen(): array {
-        $land = self::land(''); $d = (array) self::uebersicht_daten($land, false); $v = (array) get_option('sab_verlauf', []); $trotz = (array) get_option('sab_trotz', []); $alt = (array) get_option('sab_alarm', []); $neu = []; $abfall = [];
+        $land = self::land(''); $d = (array) self::uebersicht_daten($land, false); $v = (array) get_option('sab_verlauf', []); $trotz = (array) get_option('sab_trotz', []); $alt = (array) get_option('sab_alarm', []); $neu = []; $abfall = []; $abfall_alt = (array) get_option('sab_score_abfall', []);
         foreach (self::alle_asins() as $a) {
             if (!empty($d['fehler'])) { continue; }
             // Rot oben nur, wenn Amazon das Produkt nicht mehr kennt (Bildausfall meldet bild_hinweis). Score-Abfall und „nicht lieferbar“ sind nur Anlass zum Tausch und laufen über den Reiter Austausch.
@@ -1149,6 +1152,15 @@ final class SAB {
             $neu[$a] = ['seit' => $alt[$a]['seit'] ?? time(), 'grund' => $grund, 'ersatz' => array_slice(array_merge($ge, array_diff($er, $ge)), 0, 3)];
         }
         update_option('sab_alarm', $neu, false); update_option('sab_score_abfall', $abfall, false);
+        try {
+            $pn = self::produkte(); $hinweis = "\n\nWas tun: Seitenleiste > Plugin > Austausch bzw. Ausfälle und Wartung.";
+            $z1 = [];
+            foreach ($abfall as $a => $sc) { if (!isset($abfall_alt[$a])) { $z1[] = (($pn[$a] ?? '') ?: $a) . ' (' . $a . '): Score ' . (is_scalar($sc) ? $sc : '?'); } }
+            if ($z1) { self::alarm('score', 'Score-Absturz bei Produkten', "Neu abgestürzt:\n  " . implode("\n  ", $z1) . $hinweis); }
+            $z2 = [];
+            foreach ($neu as $a => $x) { if (!isset($alt[$a])) { $z2[] = (($pn[$a] ?? '') ?: $a) . ' (' . $a . '): ' . (string) ($x['grund'] ?? ''); } }
+            if ($z2) { self::alarm('weg', 'Produkte bei Amazon nicht mehr bekannt', "Neu betroffen:\n  " . implode("\n  ", $z2) . $hinweis); }
+        } catch (\Throwable $e) { /* Mail darf die Berechnung nie stören */ }
         return $neu;
     }
 
@@ -1157,6 +1169,8 @@ final class SAB {
         if (!function_exists('current_user_can') || !current_user_can('manage_options') || strpos((string) ($_GET['page'] ?? ''), 'sab') !== 0) { return; }
         $ab_ = (array) get_option('sab_score_abfall', []);
         if ($ab_) { echo '<div class="notice notice-info inline" style="padding:4px 12px;margin:6px 0"><p style="margin:2px 0"><small>' . count($ab_) . ' Produkt(e) mit Score-Abfall (nur ein Hinweis, kein Muss): <a href="' . esc_url(admin_url('admin.php?page=sab-austausch')) . '">im Austausch ansehen</a></small></p></div>'; }
+        $wr = (array) get_option('sab_wackel_regeln', []);
+        if ($wr) { $pn_ = self::produkte(); $zz = []; foreach ($wr as $a_ => $x_) { $zz[] = esc_html((($pn_[$a_] ?? '') ?: $a_) . ' (' . $a_ . ') → ' . ($x_['neu'] ?? '') . ' auf ' . (int) ($x_['seiten'] ?? 0) . ' Seite(n)'); } echo '<div class="notice notice-error inline" style="padding:6px 12px;margin:6px 0"><p style="margin:2px 0"><strong>Vorübergehend ersetzt, bitte prüfen:</strong> ' . implode('; ', $zz) . '. <a href="' . esc_url(admin_url('admin.php?page=sab-austausch')) . '">Austausch ansehen</a></p></div>'; }
         $al = (array) get_option('sab_alarm', []); if (!$al) { return; }
         echo '<div class="notice notice-info inline" style="padding:4px 12px;margin:6px 0"><p style="margin:2px 0"><small>' . count($al) . ' Produkt(e), die Amazon nicht mehr kennt (nur ein Hinweis): <a href="' . esc_url(admin_url('admin.php?page=sab-austausch')) . '">im Austausch ansehen</a></small></p></div>';
     }
@@ -1770,6 +1784,7 @@ final class SAB {
         foreach (self::slots() as $liste) { $alle = array_merge($alle, $liste); }
         foreach (self::tests() as $liste) { $alle = array_merge($alle, $liste); }
         $alle = array_merge($alle, array_values(self::tausch_regeln()));
+        $alle = array_merge($alle, array_keys((array) get_option('sab_wackel_regeln', [])));   // vorübergehend ersetzte Originale weiter prüfen, damit die Regel zurückgenommen werden kann
         $alle = array_merge($alle, self::alle_asins());   // auch alle Produkte, die in Artikeln stehen (feste Links, Platzhalter, AAWP), nicht nur die der Produktliste
         return array_values(array_unique(array_map('strval', $alle)));
     }
@@ -1778,10 +1793,96 @@ final class SAB {
     private static function pruef_eins(string $asin, array &$lauf): void {
         $p = self::produkt($asin, $lauf['land'], true);
         if (!$p) { $lauf['unerreichbar']++; return; } // Amazon nicht erreichbar: nichts ändern
-        if (self::brauchbar($p)) { self::ausfall_loeschen($asin); $lauf['ok']++; return; }
+        if (self::brauchbar($p)) { self::ausfall_loeschen($asin); $lauf['ok']++; try { self::wackel_zurueck($asin); } catch (\Throwable $e) { /* optional */ } return; }
         self::ausfall_setzen($asin, $lauf['land'], $p);
         $lauf['schlecht']++;
-        if (!isset($lauf['vorher'][$asin])) { $lauf['neu'][] = (self::produkte()[$asin] ?? '') ?: ($p['titel'] ?? '') ?: $asin; }
+        if (!isset($lauf['vorher'][$asin])) {
+            $lauf['neu'][] = (self::produkte()[$asin] ?? '') ?: ($p['titel'] ?? '') ?: $asin;
+            $lauf['neu_asin'][] = $asin;
+            $h = (array) get_option('sab_wackel_hist', []); $h[$asin] = ['n' => (int) ($h[$asin]['n'] ?? 0) + 1, 'letzt' => time()]; update_option('sab_wackel_hist', array_slice($h, -200, null, true), false);   // Ausfall-Chronik: wer öfter ausfällt, wird häufiger geprüft
+        }
+    }
+
+    // ---------- Wackel-Produkte (fallen regelmäßig aus): häufiger prüfen, Sofort-Mail, optional vorübergehend ersetzen ----------
+
+    /** ASINs mit mindestens 2 Ausfällen, die gerade ausgefallen oder von uns vorübergehend ersetzt sind (höchstens 5). */
+    private static function wackel_liste(): array {
+        $aus = (array) get_option('sab_ausfall', []); $reg = (array) get_option('sab_wackel_regeln', []); $out = [];
+        foreach (array_keys($aus) as $a) { $out[] = (string) $a; }   // 0.99.20: alle aktuell ausgefallenen, nicht nur Wiederholungstäter (stündlich, höchstens 8)
+        foreach (array_keys($reg) as $a) { if (!in_array((string) $a, $out, true)) { $out[] = (string) $a; } }
+        return array_slice($out, 0, 8);
+    }
+    /** Stündlich (aus auffrischen()): Wackel-Produkte frisch prüfen, bei neuem Ausfall sofort mailen, danach ggf. ersetzen. */
+    public static function wackel_pruefen(): void {
+        $liste = self::wackel_liste(); if (!$liste) { return; }
+        $wr_ = (array) get_option('sab_wackel_regeln', []);
+        if ($wr_) { $z_ = []; foreach ($wr_ as $a_ => $x_) { $z_[] = ((self::produkte()[$a_] ?? '') ?: $a_) . " ($a_) => " . ($x_['neu'] ?? '') . ' (' . (int) ($x_['seiten'] ?? 0) . ' Seiten)'; } self::alarm('wackel_erinnerung', 'Erinnerung: vorübergehender Ersatz noch aktiv', "Bitte prüfen, ob der Ersatz passt:\n  " . implode("\n  ", $z_) . "\n\nSeitenleiste > " . self::NAME . " > Austausch.", 24 * HOUR_IN_SECONDS); }
+        $lauf = ['land' => self::land(''), 'unerreichbar' => 0, 'ok' => 0, 'schlecht' => 0, 'neu' => [], 'neu_asin' => [], 'vorher' => (array) get_option('sab_ausfall', [])];
+        foreach ($liste as $a) { self::pruef_eins($a, $lauf); }
+        if ($lauf['neu_asin']) { self::ausfall_mail($lauf); }
+        foreach ($liste as $a) { self::wackel_ersetzen($a, $lauf['land']); }
+    }
+
+    /** Mail „Ausfall“ mit Zahl der betroffenen Seiten. */
+    private static function ausfall_mail(array $lauf): void {
+        $asins = array_values(array_unique((array) ($lauf['neu_asin'] ?? []))); $z = [];
+        try { $fund = $asins ? self::fundstellen($asins) : []; } catch (\Throwable $e) { $fund = []; }
+        $pn = self::produkte();
+        foreach ($asins as $a) { $n = count((array) ($fund[$a] ?? [])); $h = (array) get_option('sab_wackel_hist', []); $z[] = (($pn[$a] ?? '') ?: $a) . ' (' . $a . ')' . ($n ? ': auf ' . $n . ' Seite(n)' : '') . ((int) ($h[$a]['n'] ?? 0) >= 2 ? ' – fällt regelmäßig aus (' . (int) $h[$a]['n'] . '. Mal)' : ''); }
+        if (!$z) { foreach ((array) ($lauf['neu'] ?? []) as $nm) { $z[] = (string) $nm; } }
+        if (!$z) { return; }
+        self::alarm('ausfall', 'Produkt nicht mehr verfügbar', "Neu ausgefallen:\n  " . implode("\n  ", $z) . "\n\nÜbersicht: Seitenleiste > " . self::NAME . " > Austausch bzw. Ausfälle und Wartung", 4 * HOUR_IN_SECONDS);
+    }
+
+    /** Hält ein Ausfall länger als eingestellt an und ist die Automatik an, legt das Plugin eine Austausch-Regel auf den besten geprüften Ersatz an (vorübergehend). */
+    private static function wackel_ersetzen(string $asin, string $land): void {
+        $aus = (array) get_option('sab_ausfall', []); $reg = (array) get_option('sab_wackel_regeln', []);
+        if (!isset($aus[$asin]) || isset($reg[$asin]) || isset(self::tausch_regeln()[$asin])) { return; }
+        // 0.99.20: Produkte auf vielen Seiten (mehr als 5 oder mindestens 30 % der Seiten mit Amazon-Links) sofort ersetzen (abschaltbar, Standard an); sonst nur die Wackel-Automatik nach X Stunden (Standard aus)
+        [$ns, $gs] = self::seiten_anteil($asin); $kritisch = $ns > 5 || ($gs > 0 && $ns / $gs >= 0.3);
+        $std = max(1, min(72, (int) get_option('sab_wackel_stunden', 6)));
+        if ($kritisch) { if (get_option('sab_kritisch_auto', '1') !== '1') { return; } }
+        else { if (get_option('sab_wackel_auto') !== '1') { return; } if (time() - (int) ($aus[$asin]['seit'] ?? time()) < $std * HOUR_IN_SECONDS) { return; } }
+        $name = ((self::produkte()[$asin] ?? '') ?: (string) ($aus[$asin]['name'] ?? '') ?: $asin);
+        $er = self::ersatz_fuer($asin, $land); arsort($er);
+        $ge = array_keys(array_filter($er, fn($s) => $s === 'geprüft')); $rest = array_diff(array_keys($er), $ge); $neu = '';
+        foreach (array_merge($ge, $rest) as $b) { $b = (string) $b; if ($b === $asin) { continue; } $pb = self::produkt($b, $land, true); if (self::brauchbar($pb)) { $neu = $b; break; } }
+        if ($neu === '') {   // keine brauchbare Zeile in der Ersatz-Datenbank: den besten Kandidaten der Austausch-Suche nehmen (wie die Auto-Ersetzung)
+            try {
+                $d = (array) self::uebersicht_daten($land, false); $trotz = (array) get_option('sab_trotz', []); $fund = self::fundstellen([$asin]);
+                $k = self::austausch_kandidaten($asin, self::anzeige_name($asin, $d, $fund), $d, $trotz, $fund); $b = $k['liste'][0] ?? null;
+                if ($b && !empty($b['ok']) && $b['score'] !== null && $b['score'] >= (int) get_option('sab_auto_schwelle', 55) && $b['passt'] >= 1) { $neu = (string) $b['asin']; }
+            } catch (\Throwable $e) { /* optional */ }
+        }
+        if ($neu === '') { self::alarm('wackel_kein_ersatz', 'Ausfall: kein brauchbarer Ersatz gefunden', "$name ($asin) ist ausgefallen (auf $ns Seite(n)), aber weder die Ersatz-Datenbank noch die Austausch-Suche hat ein lieferbares Produkt.\nBitte im Backend (Austausch) einen Ersatz eintragen.", 12 * HOUR_IN_SECONDS); return; }
+        $raw = rtrim((string) get_option('sab_tausch', '')); update_option('sab_tausch', ltrim($raw . "\n" . $asin . ' => ' . $neu), false); delete_transient('sab_alle_asins');
+        $reg[$asin] = ['neu' => $neu, 'ts' => time(), 'ok_n' => 0, 'seiten' => $ns]; update_option('sab_wackel_regeln', $reg, false);
+        self::alarm('wackel_auto', ($ns > 5 ? 'BITTE PRÜFEN: Produkt auf ' . $ns . ' Seiten ersetzt' : 'Produkt vorübergehend ersetzt'), "$name ($asin) ist ausgefallen und steht auf $ns Seite(n). Das Plugin zeigt jetzt vorübergehend $neu an (Austausch-Regel, schreibt nichts in die Artikel).\nBitte prüfen, ob der Ersatz passt: Seitenleiste > " . self::NAME . " > Austausch.\nDie Warnung bleibt, bis das Original wieder da ist. Ist es zweimal hintereinander in Ordnung, nimmt das Plugin die Regel selbst zurück. Von Hand: Reiter Produkte und Ersatzlisten, Zeile löschen.", 0);
+    }
+
+    /** [Seiten mit dem Produkt, Seiten mit Amazon-Links insgesamt]. */
+    private static function seiten_anteil(string $asin): array {
+        global $wpdb; $n = 0; $g = 0;
+        try {
+            $f = self::fundstellen([$asin]); $n = count((array) ($f[$asin] ?? []));
+            if (isset($wpdb)) { $g = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_status='publish' AND post_type IN ('post','page') AND (post_content LIKE '%amazon.%' OR post_content LIKE '%[amz\\_%' OR post_content LIKE '%[aawp%' OR post_content LIKE '%[amazon %' OR post_content LIKE '%amzn.to%')"); }
+        } catch (\Throwable $e) { /* optional */ }
+        return [$n, max($g, $n)];
+    }
+
+    /** Original ist wieder in Ordnung: nach 2 guten Prüfungen in Folge die von uns angelegte Regel zurücknehmen. */
+    private static function wackel_zurueck(string $asin): void {
+        $reg = (array) get_option('sab_wackel_regeln', []); if (!isset($reg[$asin])) { return; }
+        $reg[$asin]['ok_n'] = (int) ($reg[$asin]['ok_n'] ?? 0) + 1;
+        if ($reg[$asin]['ok_n'] < 2) { update_option('sab_wackel_regeln', $reg, false); return; }
+        $neu = (string) $reg[$asin]['neu']; $zeilen = [];
+        foreach (preg_split('/\R/', (string) get_option('sab_tausch', '')) as $z) {
+            if (strpos($z, '=>') !== false) { [$x, $y] = array_map('trim', explode('=>', $z, 2)); if (self::asin($x) === $asin && self::asin(explode('|', $y)[0]) === $neu) { continue; } }
+            $zeilen[] = $z;
+        }
+        update_option('sab_tausch', trim(implode("\n", $zeilen)), false); delete_transient('sab_alle_asins');
+        unset($reg[$asin]); update_option('sab_wackel_regeln', $reg, false);
+        self::alarm('wackel_zurueck', 'Wackel-Produkt wieder da', ((self::produkte()[$asin] ?? '') ?: $asin) . " ($asin) ist wieder lieferbar, die vorübergehende Austausch-Regel auf $neu wurde zurückgenommen.", 0);
     }
 
     private static function pruef_neuer_lauf(): array {
@@ -1792,7 +1893,14 @@ final class SAB {
     /** Mails nach dem Lauf: neue Ausfälle, Schnittstelle tot, Wochenbericht. */
     private static function pruef_abschluss(array $lauf): void {
         $gesamt = count($lauf['liste']);
-        if ($lauf['neu']) { self::alarm('ausfall', 'Neue Produkte nicht mehr verfügbar', "Seit dem letzten Lauf ausgefallen:\n  " . implode("\n  ", $lauf['neu']) . "\n\nDas Plugin setzt, wo eine Ersatzliste hinterlegt ist, automatisch den nächsten Ersatz ein.\nÜbersicht: Seitenleiste > " . self::NAME . " > Ausfälle und Wartung"); }
+        if ($lauf['neu']) { self::ausfall_mail($lauf); }   // 0.99.19: mit Zahl der betroffenen Seiten und Hinweis auf wiederkehrende Ausfälle
+        try { foreach (self::wackel_liste() as $wa) { self::wackel_ersetzen($wa, (string) $lauf['land']); } } catch (\Throwable $e) { /* optional */ }
+        $offen = (array) get_option('sab_ausfall', []);
+        if ($offen && !$lauf['neu']) {
+            $zl = [];
+            foreach ($offen as $a => $x) { $zl[] = (string) (($x['name'] ?? '') ?: $a) . ' (' . $a . '): ' . (string) ($x['grund'] ?? ''); }
+            self::alarm('ausfall_offen', 'Ausfälle sind noch offen', "Noch offen:\n  " . implode("\n  ", $zl) . "\n\nWas tun: Seitenleiste > Plugin > Austausch bzw. Ausfälle und Wartung.", 3 * DAY_IN_SECONDS);
+        }
         if ($gesamt > 0 && $lauf['unerreichbar'] === $gesamt) { self::alarm('api', 'Amazon-Schnittstelle antwortet nicht', "Beim täglichen Lauf konnte kein einziges Produkt von Amazon abgerufen werden.\nMögliche Ursachen: Zugangsdaten (Credentials) abgelaufen, Amazon-Konto gesperrt oder Amazon vorübergehend nicht erreichbar.\nDie Seiten zeigen weiter die zwischengespeicherten Daten, solange sie vorhanden sind.\nPrüfen: Seitenleiste > " . self::NAME . " > Übersicht."); }
         try { self::laender_pruefen(30); } catch (\Throwable $e) { /* optional, darf den Lauf nie stören */ }
         self::auto_tausch();
@@ -1962,12 +2070,15 @@ final class SAB {
     }
 
     /** Sofortmeldung per Mail (an dieselbe Adresse wie der Wochenbericht), je Art höchstens einmal in 20 Stunden. */
-    private static function alarm(string $art, string $betreff, string $text): void {
+    private static function alarm(string $art, string $betreff, string $text, int $sperre = 20 * HOUR_IN_SECONDS): void {
         $an = trim((string) get_option('sab_mail_an', ''));
+        if ($an === '') { $an = trim((string) get_option('admin_email', '')); }
         if ($an === '') { return; }
         $z = (array) get_option('sab_alarm_zuletzt', []);
-        if (time() - (int) ($z[$art] ?? 0) < 20 * HOUR_IN_SECONDS) { return; }
-        if (wp_mail($an, self::NAME . ': ' . $betreff, $text)) { $z[$art] = time(); update_option('sab_alarm_zuletzt', $z, false); }
+        if (time() - (int) ($z[$art] ?? 0) < $sperre) { return; }
+        $ok = (bool) wp_mail($an, self::NAME . ': ' . $betreff, $text);
+        update_option('sab_alarm_letzte', ['art' => $art, 'ok' => $ok ? 1 : 0, 'ts' => time(), 'an' => $an], false);
+        if ($ok) { $z[$art] = time(); update_option('sab_alarm_zuletzt', $z, false); }
     }
 
     /** Wöchentliche Mail (Adresse unter Einstellungen): gute Nachrichten zuerst (Klicks, Vergleich zur Vorwoche, Top-Produkte und -Artikel), dann Ausfälle mit Sprung zur Stelle, Schnellzugriffe. Läuft im täglichen Lauf, nie beim Seitenaufruf. */
@@ -2635,7 +2746,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
     const EINZEL_TEXT = ['de' => ['Klick auf das Bild führt zum', 'Angebot bei Amazon'], 'es' => ['Clic en la imagen lleva a la', 'oferta en Amazon'], 'fr' => ["Clic sur l'image mène à l'", 'offre sur Amazon'], 'it' => ["Clic sull'immagine porta all'", 'offerta su Amazon'], 'co.uk' => ['Clicking the image leads to the', 'offer on Amazon'], 'com' => ['Clicking the image leads to the', 'offer on Amazon']];
     const KR_CSS = '.sab-kr{position:absolute;top:8px;left:8px;z-index:3;min-width:34px;height:34px;padding:0 3px;box-sizing:border-box;border-radius:999px;display:flex;align-items:center;justify-content:center;font:700 10px/1 system-ui,sans-serif;color:#fff;background:#8a8f8a;box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:help}.sab-kr-gr{background:#2e8b57}.sab-kr-y{background:#d4a017}.sab-kr-r{background:#c0392b}.sab-kr-n{position:absolute;top:45px;left:6px;z-index:3;padding:1px 5px;border-radius:6px;background:rgba(255,255,255,.92);color:#444;font:600 10px/1.3 system-ui,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.15);white-space:nowrap;pointer-events:none}';
     private static $kr_gesetzt = false;
-    const KARTE_CSS = '.sab-vortitel{text-align:center;font-weight:600;font-size:1.08em;line-height:1.35;color:#2d3b2d;margin:1.6em 0 .5em}.sab-karte{position:relative}.sab-kr{position:absolute;top:8px;left:8px;z-index:3;min-width:34px;height:34px;padding:0 3px;box-sizing:border-box;border-radius:999px;display:flex;align-items:center;justify-content:center;font:700 10px/1 system-ui,sans-serif;color:#fff;background:#8a8f8a;box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:help}.sab-kr-gr{background:#2e8b57}.sab-kr-y{background:#d4a017}.sab-kr-r{background:#c0392b}.sab-kr-n{position:absolute;top:45px;left:6px;z-index:3;padding:1px 5px;border-radius:6px;background:rgba(255,255,255,.92);color:#444;font:600 10px/1.3 system-ui,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.15);white-space:nowrap;pointer-events:none}.sab-karte.sab-karte-einzel{max-width:680px;margin:1em auto;border:0;border-radius:0;box-shadow:none;background:transparent;padding:6px 16px 8px;gap:10px}.sab-karte-einzel a.sab-bild{gap:12px}.sab-karte-einzel .sab-karte-cta{margin-top:2px;gap:8px 14px}.sab-karte-einzel .sab-bild img{border-radius:10px;background:transparent;mix-blend-mode:multiply}.sab-karte-einzel .sab-karte-titel{display:block;-webkit-line-clamp:unset;font-size:1.1em;font-weight:700;margin:0 0 2px;color:#1a1a1a}.sab-karte-einzel .sab-bild img{height:300px!important}.sab-karte-cta{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:.88em;line-height:1.35;color:#555;text-align:center;align-self:center;width:100%}.sab-karte-cta-l{display:inline-flex;align-items:center;justify-content:center;padding:.55em 1.1em;min-height:40px;box-sizing:border-box;border:1px solid #0f3d2e;border-radius:999px;background:#0f3d2e;color:#fff!important;font-weight:600;font-size:1.05em;text-decoration:none!important;white-space:nowrap}.sab-karte-cta-l:after{content:" \\2192";white-space:pre}.sab-karten{display:grid;gap:10px;margin:1.2em 0;align-items:stretch}.sab-karte{display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px 16px 22px;border:1px solid #eceeea;border-radius:14px;background:#fff;text-align:center;min-width:0}.sab-karte .sab-bild{display:block;width:100%}.sab-karte .sab-bild img{display:block;width:100%;height:220px!important;max-height:none;object-fit:contain;margin:0 auto}.sab-karte-titel{font-size:.9em;line-height:1.3;color:#333;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}.sab-karte-btn{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;box-sizing:border-box;padding:.55em .4em;min-height:40px;border:1px solid #0f3d2e;border-radius:999px;background:#0f3d2e;color:#fff!important;font-size:.92em;font-weight:600;text-decoration:none!important}.sab-karte-btn:after{content:" \2192"}.sab-karte-btn:hover{background:#17533f}.sab-karte-ebay{font-size:.8em;color:#666!important}.sab-karte a.sab-bild{display:flex;flex:1 1 auto;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;text-decoration:none!important;color:inherit}span.sab-karte-btn{display:flex;margin-top:auto}.sab-karte>.sab-karte-btn{margin-top:auto}@media(max-width:599px){.sab-etikett{position:static;align-self:center;margin:0 0 2px}.sab-karte.sab-karte-einzel{padding:6px 8px 10px;gap:10px}.sab-karte .sab-bild img{height:160px!important}.sab-karte-einzel .sab-bild img{height:230px!important}.sab-karte{padding:14px 10px 16px}.sab-karte-btn{font-size:.8em;padding:.55em .5em;white-space:normal;line-height:1.25;overflow-wrap:anywhere}}@media(min-width:600px){.sab-karte-einzel .sab-karte-cta{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:10px 14px}.sab-karte{padding:14px;gap:10px}.sab-karte-titel{font-size:.95em}}@media(max-width:320px){.sab-karten{grid-template-columns:1fr!important}}.sab-etikett{position:absolute;top:8px;right:8px;z-index:2;background:#e8590c;color:#fff;font:700 12px/1 system-ui,sans-serif;letter-spacing:.02em;padding:6px 10px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.18);pointer-events:none}@media(min-width:600px){.sab-karte-einzel:has(>.sab-etikett) .sab-karte-titel{padding-inline:112px;box-sizing:border-box}.sab-karte:not(.sab-karte-einzel)>.sab-etikett{position:static;align-self:center;margin:0 0 2px}}.sab-karten[style*="repeat(1,"]{max-width:300px;margin-left:auto;margin-right:auto}.sab-karten.sab-karten-einzel,.sab-karten[style*="repeat(1,"]:has(.sab-karte-einzel){max-width:none!important}.sab-karte.sab-karte-einzel{width:100%;box-sizing:border-box}.sab-karte-einzel .sab-karte-titel{text-align:center}.sab-karte-einzel .sab-karte-cta{width:100%}.sab-karten:has(.sab-karte-ebay) .sab-karte:not(:has(.sab-karte-ebay))::after{content:"\\00a0";display:block;font-size:.8em}.sab-karte a.sab-bild::after{content:"";position:absolute;inset:0;border-radius:inherit}.sab-karte a.sab-karte-ebay,.sab-karte>a.sab-karte-btn{position:relative;z-index:2}@media(max-width:599px){.sab-karte>.sab-etikett{position:static;align-self:center;margin:0 0 2px}}.sab-karte-titel{overflow-wrap:break-word;hyphens:auto}@media(max-width:340px){.sab-karte-einzel .sab-karte-cta-l{white-space:normal;text-align:center;line-height:1.25;border-radius:22px}}@media(prefers-color-scheme:dark){.sab-karte-einzel .sab-bild img{mix-blend-mode:normal;background:#fff}.sab-karte-einzel .sab-karte-titel{color:inherit}.sab-karte-einzel .sab-karte-cta{color:inherit;opacity:.9}.sab-karte-einzel a.sab-karte-ebay{color:inherit!important;opacity:.85}.sab-karte .sab-bild img{background:#fff;border-radius:10px;mix-blend-mode:normal}html body .sab-karte.sab-karte{background:#222627!important;border:1px solid #3a4642!important;color:#e8e6e3!important;box-shadow:none}html body .sab-karte.sab-karte .sab-karte-titel{color:#e8e6e3!important}html body .sab-karte.sab-karte .sab-karte-cta,html body .sab-karte.sab-karte a.sab-karte-ebay{color:#c9cfcb!important;opacity:1}}';
+    const KARTE_CSS = '.sab-vortitel{text-align:center;font-weight:600;font-size:1.08em;line-height:1.35;color:#2d3b2d;margin:1.6em 0 .5em}.sab-karte{position:relative}.sab-kr{position:absolute;top:8px;left:8px;z-index:3;min-width:34px;height:34px;padding:0 3px;box-sizing:border-box;border-radius:999px;display:flex;align-items:center;justify-content:center;font:700 10px/1 system-ui,sans-serif;color:#fff;background:#8a8f8a;box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:help}.sab-kr-gr{background:#2e8b57}.sab-kr-y{background:#d4a017}.sab-kr-r{background:#c0392b}.sab-kr-n{position:absolute;top:45px;left:6px;z-index:3;padding:1px 5px;border-radius:6px;background:rgba(255,255,255,.92);color:#444;font:600 10px/1.3 system-ui,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.15);white-space:nowrap;pointer-events:none}.sab-karte.sab-karte-einzel{max-width:680px;margin:1em auto;border:0;border-radius:0;box-shadow:none;background:transparent;padding:6px 16px 8px;gap:10px}.sab-karte-einzel a.sab-bild{gap:12px}.sab-karte-einzel .sab-karte-cta{margin-top:2px;gap:8px 14px}.sab-karte-einzel .sab-bild img{border-radius:10px;background:transparent;mix-blend-mode:multiply}.sab-karte-einzel .sab-karte-titel{display:block;-webkit-line-clamp:unset;font-size:1.1em;font-weight:700;margin:0 0 2px;color:#1a1a1a}.sab-karte-einzel .sab-bild img{height:300px!important}.sab-karte-cta{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:.88em;line-height:1.35;color:#555;text-align:center;align-self:center;width:100%}.sab-karte-cta-l{display:inline-flex;align-items:center;justify-content:center;padding:.55em 1.1em;min-height:40px;box-sizing:border-box;border:1px solid #0f3d2e;border-radius:999px;background:#0f3d2e;color:#fff!important;font-weight:600;font-size:1.05em;text-decoration:none!important;white-space:nowrap}.sab-karte-cta-l:after{content:" \\2192";white-space:pre}.sab-karten{display:grid;gap:10px;margin:1.2em 0;align-items:stretch}.sab-karte{display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px 16px 22px;border:1px solid #eceeea;border-radius:14px;background:#fff;text-align:center;min-width:0}.sab-karte .sab-bild{display:block;width:100%}.sab-karte .sab-bild img{display:block;width:100%;height:220px!important;max-height:none;object-fit:contain;margin:0 auto}.sab-karte-titel{font-size:.9em;line-height:1.3;color:#333;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}.sab-karte-btn{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;box-sizing:border-box;padding:.55em .4em;min-height:40px;border:1px solid #0f3d2e;border-radius:999px;background:#0f3d2e;color:#fff!important;font-size:.92em;font-weight:600;text-decoration:none!important}.sab-karte-btn:after{content:" \2192"}.sab-karte-btn:hover{background:#17533f}.sab-karte-ebay{font-size:.8em;color:#666!important}.sab-karte a.sab-bild{display:flex;flex:1 1 auto;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;text-decoration:none!important;color:inherit}span.sab-karte-btn{display:flex;margin-top:auto}.sab-karte>.sab-karte-btn{margin-top:auto}@media(max-width:599px){.sab-etikett{position:static;align-self:center;margin:0 0 2px}.sab-karte.sab-karte-einzel{padding:6px 8px 10px;gap:10px}.sab-karte .sab-bild img{height:160px!important}.sab-karte-einzel .sab-bild img{height:230px!important}.sab-karte{padding:14px 10px 16px}.sab-karte-btn{font-size:.8em;padding:.55em .5em;white-space:normal;line-height:1.25;overflow-wrap:anywhere}}@media(min-width:600px){.sab-karte-einzel .sab-karte-cta{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:10px 14px}.sab-karte{padding:14px;gap:10px}.sab-karte-titel{font-size:.95em}}@media(max-width:320px){.sab-karten{grid-template-columns:1fr!important}}.sab-etikett{position:absolute;top:8px;right:8px;z-index:2;background:#e8590c;color:#fff;font:700 12px/1 system-ui,sans-serif;letter-spacing:.02em;padding:6px 10px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.18);pointer-events:none}@media(min-width:600px){.sab-karte-einzel:has(>.sab-etikett) .sab-karte-titel{padding-inline:112px;box-sizing:border-box}.sab-karte:not(.sab-karte-einzel)>.sab-etikett{position:static;align-self:center;margin:0 0 2px}}.sab-karten[style*="repeat(1,"]{max-width:300px;margin-left:auto;margin-right:auto}.sab-karten.sab-karten-einzel,.sab-karten[style*="repeat(1,"]:has(.sab-karte-einzel){max-width:none!important}.sab-karte.sab-karte-einzel{width:100%;box-sizing:border-box}.sab-karte-einzel .sab-karte-titel{text-align:center}.sab-karte-einzel .sab-karte-cta{width:100%}.sab-karten:has(.sab-karte-ebay) .sab-karte:not(:has(.sab-karte-ebay))::after{content:"\\00a0";display:block;font-size:.8em}.sab-karte a.sab-bild::after{content:"";position:absolute;inset:0;border-radius:inherit}.sab-karte a.sab-karte-ebay,.sab-karte>a.sab-karte-btn{position:relative;z-index:2}@media(max-width:599px){.sab-karte>.sab-etikett{position:static;align-self:center;margin:0 0 2px}}.sab-karte-titel{overflow-wrap:break-word;hyphens:auto}@media(max-width:340px){.sab-karte-einzel .sab-karte-cta-l{white-space:normal;text-align:center;line-height:1.25;border-radius:22px}}@media(prefers-color-scheme:dark){.sab-karte-einzel .sab-bild img{mix-blend-mode:normal;background:#fff}.sab-karte-einzel .sab-karte-titel{color:inherit}.sab-karte-einzel .sab-karte-cta{color:inherit;opacity:.9}.sab-karte-einzel a.sab-karte-ebay{color:inherit!important;opacity:.85}.sab-karte .sab-bild img{background:#fff;border-radius:10px;mix-blend-mode:normal}html body .sab-karte.sab-karte{background:#222627!important;border:1px solid #3a4642!important;color:#e8e6e3!important;box-shadow:none}html body .sab-karte.sab-karte .sab-karte-titel{color:#e8e6e3!important}html body .sab-karte.sab-karte .sab-karte-cta,html body .sab-karte.sab-karte a.sab-karte-ebay{color:#e8e6e3!important;opacity:1;text-decoration:underline!important}html body .sab-karte .sab-karte-cta-l,html body .sab-karte a.sab-karte-btn,html body .sab-karte .sab-karte-btn,html body .sab-wb a.sab-wbtn,html body a.sab-wbtn{background:#4cae6e!important;border-color:#4cae6e!important;color:#0b1f14!important}html body .sab-karte .sab-karte-cta-l:hover,html body .sab-karte .sab-karte-btn:hover,html body a.sab-wbtn:hover{background:#6cc78a!important;border-color:#6cc78a!important;color:#0b1f14!important}}';
 
     /** Flache Karten (Bild links, Text rechts). Richtet sich nach der Breite der Karte, nicht des Bildschirms; schmale Karten bleiben wie bisher. */
     const FLACH_CSS = '.sab-karte.sab-karte-einzel,.sab-produkt{container-type:inline-size}'
@@ -3016,10 +3127,10 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         return preg_match('#^https?://[^\s"<>]+$#i', $v) ? $v : '';
     }
 
-    /** Sichtbarer eBay-Linktext ohne „suchen“ (auch in alten Beiträgen): „oder bei eBay suchen“ wird „Preis bei eBay vergleichen“, ebenso ES/FR/EN/IT. Nur der Text, Link und Kennungen bleiben. */
+    /** Sichtbarer eBay-Linktext ohne „suchen“ (auch in alten Beiträgen): „oder bei eBay suchen“ wird „Bei eBay vergleichen“, ebenso ES/FR/EN/IT. Nur der Text, Link und Kennungen bleiben. */
     public static function ebay_ohne_suchen(string $t): string {
         if ($t === '') { return $t; }
-        $m = ['/\bsuchen\b|\bsuche\b/iu' => 'Preis bei eBay vergleichen', '/\bbuscar\b|\bbusca\b/iu' => 'Comparar precio en eBay', '/\bchercher\b|\bcherche\b/iu' => 'Comparer le prix sur eBay', '/\bsearch(?:ing)?\b/iu' => 'Compare price on eBay', '/\bcercare\b|\bcerca\b/iu' => 'Confronta il prezzo su eBay'];
+        $m = ['/\bsuchen\b|\bsuche\b/iu' => 'Bei eBay vergleichen', '/\bbuscar\b|\bbusca\b/iu' => 'Comparar en eBay', '/\bchercher\b|\bcherche\b/iu' => 'Comparer sur eBay', '/\bsearch(?:ing)?\b/iu' => 'Compare on eBay', '/\bcercare\b|\bcerca\b/iu' => 'Confronta su eBay'];
         foreach ($m as $re => $neu) { if (preg_match($re, $t)) { return $neu; } }
         return $t;
     }
@@ -3033,7 +3144,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
             $suche = trim((string) (self::produkte()[$asin] ?? ''));
             if ($suche === '') { $p = self::produkt($asin, self::land($a['land'])); $suche = trim(mb_substr((string) ($p['titel'] ?? ''), 0, 60)); }
         }
-        $inhalt = self::ebay_ohne_suchen((string) $inhalt);   // sichtbarer Linktext nie mit „suchen“: „Preis bei eBay vergleichen“
+        $inhalt = self::ebay_ohne_suchen((string) $inhalt);   // sichtbarer Linktext nie mit „suchen“: „Bei eBay vergleichen“
         if ($suche === '') { return esc_html((string) $inhalt); }
         $standard = ['de' => 'www.ebay.de', 'es' => 'www.ebay.es', 'fr' => 'www.ebay.fr', 'it' => 'www.ebay.it', 'co.uk' => 'www.ebay.co.uk', 'com' => 'www.ebay.com', 'ca' => 'www.ebay.ca', 'com.au' => 'www.ebay.com.au'][self::land($a['land'])] ?? 'www.ebay.es';   // ohne Angabe: eBay-Seite des Landes dieser Webseite
         $host = preg_match('/^(?:www\.)?ebay\.[a-z.]+$/i', (string) $a['host']) ? $a['host'] : $standard;
@@ -3139,7 +3250,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
 
     public static function geo_skript(): void {
         if (get_option('sab_geo') !== '1' || (function_exists('is_admin') && is_admin()) || (function_exists('is_feed') && is_feed())) { return; }
-        if (function_exists('is_user_logged_in') && is_user_logged_in()) { return; }   // Angemeldete (Shogen, Redakteure) werden nie umgeleitet: sie sehen und prüfen den Link, der im Artikel steht
+        if (get_option('sab_geo_angem', '0') !== '1' && function_exists('is_user_logged_in') && is_user_logged_in()) { return; }   // Schalter „auch für Angemeldete“ (Standard aus): Angemeldete sehen und prüfen den Link, der im Artikel steht. Angemeldete werden nie aus dem Seiten-Cache bedient, Besucher bekommen weiter die Umleitung.
         $ids = self::geo_ids(); if (count($ids) < 2) { return; }
         $js = <<<'JS'
 (function(){try{
@@ -4203,16 +4314,19 @@ JS;
 
 
     // ---------- Button-Test (ab 0.99.2): seitenweit, Variante wechselt mit dem Kalendertag (UTC), nichts wird gespeichert ----------
-    // Zwei Varianten, beide Text „Angebot bei Amazon“ und kleiner als bisher: A = dezent (weiß, grüner Rand, Crawler sehen immer A), B = etwas auffälliger (kleiner, grün gefüllt).
+    // Vier Varianten (ab 0.99.15), alle Text „Angebot bei Amazon“, kleiner als bisher: A = Grün dezent (weiß, grüner Rand, Crawler sehen immer A), B = Grün auffällig (gefüllt), C = Orange dezent, D = Orange auffällig (gefüllt).
     // Alle Besucher sehen am selben Tag dieselbe Variante: kein Cookie, kein localStorage, keine Einwilligung nötig. Die Texte werden nur auf deutschen Seiten getauscht.
     // Vorschau für Administratoren: ?sab_button=A, B oder C. Ein/Aus: Reiter Werbeanteil, Haken „Button-Test“.
-    const BUTTON_ID = 'b7e5a001';
-    const BTN_CSS = 'html[data-sab-btn] .sab-karte-cta-l,html[data-sab-btn] .sab-karte-btn,html[data-sab-btn] .sab-wbtn{font-size:.88em!important;padding:.3em .8em!important;min-height:0!important;line-height:1.2!important;font-weight:500!important;box-shadow:none!important;white-space:nowrap!important;gap:.8em!important;column-gap:.9em!important}html[data-sab-btn] .sab-karte-cta-l svg,html[data-sab-btn] .sab-karte-cta-l .sab-pfeil{margin-left:.5em!important}'
-        . 'html[data-sab-btn=A] .sab-karte-cta-l,html[data-sab-btn=A] .sab-karte-btn,html[data-sab-btn=A] .sab-wbtn{background:#fff!important;color:#2f6b3a!important;border:1px solid #a9c8ac!important}'
-        . 'html[data-sab-btn=B] .sab-karte-cta-l,html[data-sab-btn=B] .sab-karte-btn,html[data-sab-btn=B] .sab-wbtn{background:#3f7d4a!important;color:#fff!important;border:1px solid #3f7d4a!important}';
+    const BUTTON_ID = 'b7e5a002';
+    const BTN_CSS = 'html[data-sab-btn] .sab-karte-cta-l,html[data-sab-btn] .sab-karte-btn,html[data-sab-btn] .sab-wbtn{font-size:.88em!important;padding:.3em .8em!important;min-height:0!important;line-height:1.2!important;font-weight:500!important;box-shadow:none!important;white-space:nowrap!important;gap:.8em!important;column-gap:.9em!important;text-align:center!important;justify-content:center!important}html[data-sab-btn] .sab-karte-cta-l svg,html[data-sab-btn] .sab-karte-cta-l .sab-pfeil{margin-left:.5em!important}'
+        . 'html[data-sab-btn=A] .sab-karte-cta-l,html[data-sab-btn=A] .sab-karte-btn,html[data-sab-btn=A] .sab-wbtn{background:#fff!important;color:#1f5f4a!important;border:1px solid #a9c8ac!important}'
+        . 'html[data-sab-btn=B] .sab-karte-cta-l,html[data-sab-btn=B] .sab-karte-btn,html[data-sab-btn=B] .sab-wbtn{background:#1f5f4a!important;color:#fff!important;border:1px solid #1f5f4a!important}'
+        . 'html[data-sab-btn=C] .sab-karte-cta-l,html[data-sab-btn=C] .sab-karte-btn,html[data-sab-btn=C] .sab-wbtn{background:#fff!important;color:#a14a08!important;border:1px solid #efc08f!important}'
+        . 'html[data-sab-btn=D] .sab-karte-cta-l,html[data-sab-btn=D] .sab-karte-btn,html[data-sab-btn=D] .sab-wbtn{background:#b85408!important;color:#fff!important;border:1px solid #b85408!important}'
+        . 'html[data-sab-btn=A] body .sab-wb a.sab-wbtn{background:#fff!important;color:#1f5f4a!important;border:1px solid #a9c8ac!important}html[data-sab-btn=B] body .sab-wb a.sab-wbtn{background:#1f5f4a!important;color:#fff!important;border:1px solid #1f5f4a!important}html[data-sab-btn=C] body .sab-wb a.sab-wbtn{background:#fff!important;color:#a14a08!important;border:1px solid #efc08f!important}html[data-sab-btn=D] body .sab-wb a.sab-wbtn{background:#b85408!important;color:#fff!important;border:1px solid #b85408!important}';
 
     private static function button_vorschau(): string {
-        return (isset($_GET['sab_button']) && preg_match('/^[AB]$/', (string) $_GET['sab_button']) && current_user_can('manage_options')) ? (string) $_GET['sab_button'] : '';
+        return (isset($_GET['sab_button']) && preg_match('/^[ABCD]$/', (string) $_GET['sab_button']) && current_user_can('manage_options')) ? (string) $_GET['sab_button'] : '';
     }
 
     private static function button_anmelden(): void {
@@ -4231,7 +4345,7 @@ JS;
         if ($an) { self::button_anmelden(); }
         $de = strncasecmp((string) get_locale(), 'de', 2) === 0 ? 'true' : 'false';
         $ed = self::ab_editor() ? 'true' : 'false';
-        echo '<style id="sab-btn-css">' . self::BTN_CSS . '</style><script id="sab-btn-js">(function(I,P,DE,ED){var d=document,h=d.documentElement,bot=' . self::AB_BOT_JS . ',v=P||(bot?"A":"AB".charAt(Math.floor(Date.now()/864e5)%2)),T={A:"Angebot bei Amazon",B:"Angebot bei Amazon"},n=0;h.setAttribute("data-sab-btn",v);'
+        echo '<style id="sab-btn-css">' . self::BTN_CSS . '</style><script id="sab-btn-js">(function(I,P,DE,ED){var d=document,h=d.documentElement,bot=' . self::AB_BOT_JS . ',v=P||(bot?"A":"ABCD".charAt(Math.floor(Date.now()/864e5)%4)),T={A:"Angebot bei Amazon",B:"Angebot bei Amazon",C:"Angebot bei Amazon",D:"Angebot bei Amazon"},n=0;h.setAttribute("data-sab-btn",v);'
             . 'function ap(){var i,s=d.querySelectorAll(".sab-karte-cta-l,.sab-karte-btn,.sab-wbtn");for(i=0;i<s.length;i++){var e=s[i];if(e.getAttribute("data-sb"))continue;e.setAttribute("data-sb","1");n++;if(DE&&T[v]&&/Amazon/i.test(e.textContent)&&!e.children.length)e.textContent=T[v]}'
             . 'var a=d.querySelectorAll("a[data-sab-asin]:not([data-sab-slot])");for(i=0;i<a.length;i++){a[i].setAttribute("data-sab-slot","ab-"+I);a[i].setAttribute("data-sab-var",v)}}'
             . 'ap();if(d.readyState==="loading")d.addEventListener("DOMContentLoaded",ap);setTimeout(ap,800);setTimeout(ap,2500);'
@@ -4244,16 +4358,16 @@ JS;
     private static function button_zahlen(): string {
         $z = self::ab_zahlen(); $d = $z[self::BUTTON_ID] ?? []; $o = self::ab_optionen()[self::BUTTON_ID] ?? [];
         $ziel = max(1, (int) ($o['ziel'] ?? 3000));
-        $g = []; foreach (['A', 'B'] as $v) { $g[$v] = [(int) ($d['v'][$v]['n'] ?? 0), (int) ($d['v'][$v]['k'] ?? 0)]; }
+        $g = []; foreach (['A', 'B', 'C', 'D'] as $v) { $g[$v] = [(int) ($d['v'][$v]['n'] ?? 0), (int) ($d['v'][$v]['k'] ?? 0)]; }
         $r = self::ab_bewerten_n($g, $ziel, self::BUTTON_ID);
-        $nm = ['A' => 'A dezent (weiß, Rand)', 'B' => 'B auffälliger (grün gefüllt)'];
+        $nm = ['A' => 'A Grün dezent', 'B' => 'B Grün auffällig', 'C' => 'C Orange dezent', 'D' => 'D Orange auffällig'];
         $zeilen = '';
         foreach ($g as $v => [$n, $k]) { $zeilen .= '<div>' . esc_html($nm[$v]) . ': ' . number_format($n, 0, ',', '.') . ' Aufrufe · ' . number_format($k, 0, ',', '.') . ' Klicks · ' . self::ab_pct($n > 0 ? $k / $n : 0.0) . '</div>'; }
         [, $kurz] = self::ab_status_text($r);
-        $heute = ['A', 'B'][((int) floor(time() / 86400)) % 2];
-        return '<div class="sab-ab-zahlen" style="position:fixed;left:10px;bottom:10px;z-index:99998;max-width:360px;padding:8px 12px;border:2px dashed #8a5a00;border-radius:12px;background:#fffaf0;color:#3a2a00;font:12px/1.45 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2)">'
-            . '<div style="font-weight:700">⚖ Button-Test · nur für dich · heute: ' . $heute . '</div>' . $zeilen . '<div><strong>' . esc_html($kurz) . '</strong> · ' . number_format((int) $r['gesamt'], 0, ',', '.') . ' von ' . number_format($ziel, 0, ',', '.') . '</div>'
-            . '<div style="font-size:11px;opacity:.8">Vorschau: ?sab_button=A oder B · Je Tag eine Variante, nichts wird gespeichert.</div></div>';
+        $heute = ['A', 'B', 'C', 'D'][((int) floor(time() / 86400)) % 4];
+        return '<details class="sab-ab-zahlen" style="position:fixed;left:10px;bottom:10px;z-index:99998;max-width:360px;padding:4px 10px;border:2px dashed #8a5a00;border-radius:12px;background:#fffaf0;color:#3a2a00;font:12px/1.45 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2)">'
+            . '<summary style="cursor:pointer;font-weight:700">⚖ Button-Test · heute: ' . $heute . '</summary><div style="padding:4px 0 6px">' . $zeilen . '<div><strong>' . esc_html($kurz) . '</strong> · ' . number_format((int) $r['gesamt'], 0, ',', '.') . ' von ' . number_format($ziel, 0, ',', '.') . '</div>'
+            . '<div style="font-size:11px;opacity:.8">Nur für dich sichtbar. Vorschau: ?sab_button=A, B, C oder D · Je Tag eine Variante, nichts wird gespeichert.</div></div></details>';
     }
 
     // ---------- Zufallspool: aus mehreren Produkten eines Viererblocks sieht jeder Besucher zwei ----------
@@ -4912,7 +5026,7 @@ JS;
         $r['gesamt'] = $N; $r['fortschritt'] = $ziel > 0 ? min(1, $N / $ziel) : 1.0;
         if ($min < 1) { return $r; }
         $pg = $K / $N; $chi = 0.0;
-        if ($pg > 0 && $pg < 1) { foreach ($r['v'] as $x) { $chi += pow($x['k'] - $x['n'] * $pg, 2) / ($x['n'] * $pg * (1 - $pg)); } $r['chi'] = $chi; $r['chi_p'] = exp(-$chi / 2); }
+        if ($pg > 0 && $pg < 1) { foreach ($r['v'] as $x) { $chi += pow($x['k'] - $x['n'] * $pg, 2) / ($x['n'] * $pg * (1 - $pg)); } $r['chi'] = $chi; $df = count($r['v']) - 1; $r['chi_p'] = $df <= 1 ? (2 * (1 - self::ab_phi(sqrt($chi)))) : ($df === 2 ? exp(-$chi / 2) : (2 * (1 - self::ab_phi(sqrt($chi)))) + sqrt(2 * $chi / M_PI) * exp(-$chi / 2)); }
         uasort($r['v'], fn($a, $b) => $b['p'] <=> $a['p']);   // beste zuerst
         $letters = array_keys($r['v']); $best = $letters[0]; $r['vorn'] = $best; $zweite = $letters[1];
         foreach (array_slice($letters, 1) as $b) {
@@ -4959,20 +5073,20 @@ JS;
         $ta = self::ab_tabelle(); $tk = self::klicktabelle();
         foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT block, var, pfad, tag, SUM(n) n FROM $ta WHERE tag >= %s GROUP BY block, var, pfad, tag", $min), ARRAY_A) as $r) {
             $id = (string) $r['block']; if (!isset($opt[$id]) || (string) $r['tag'] < (string) ($opt[$id]['start'] ?? '')) { continue; }
-            $v = in_array($r['var'], ['A', 'B', 'C'], true) ? (string) $r['var'] : 'A';
+            $v = in_array($r['var'], ['A', 'B', 'C', 'D'], true) ? (string) $r['var'] : 'A';
             $out[$id]['v'][$v]['n'] = ($out[$id]['v'][$v]['n'] ?? 0) + (int) $r['n'];
             $out[$id]['s'][$r['pfad']][$v]['n'] = ($out[$id]['s'][$r['pfad']][$v]['n'] ?? 0) + (int) $r['n'];
             $out[$id]['t'][$r['tag']][$v]['n'] = ($out[$id]['t'][$r['tag']][$v]['n'] ?? 0) + (int) $r['n'];
         }
         foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT slot, var, pfad, DATE(ts) d, COUNT(*) n, SUM(zurueck_s IS NOT NULL) z FROM $tk WHERE slot LIKE 'ab-%%' AND ts >= %s GROUP BY slot, var, pfad, DATE(ts)", $min . ' 00:00:00'), ARRAY_A) as $r) {
             $id = substr((string) $r['slot'], 3); if (!isset($opt[$id]) || (string) $r['d'] < (string) ($opt[$id]['start'] ?? '')) { continue; }
-            $v = in_array($r['var'], ['A', 'B', 'C'], true) ? (string) $r['var'] : 'A';
+            $v = in_array($r['var'], ['A', 'B', 'C', 'D'], true) ? (string) $r['var'] : 'A';
             $out[$id]['v'][$v]['k'] = ($out[$id]['v'][$v]['k'] ?? 0) + (int) $r['n'];
             $out[$id]['v'][$v]['z'] = ($out[$id]['v'][$v]['z'] ?? 0) + (int) $r['z'];
             $out[$id]['s'][$r['pfad']][$v]['k'] = ($out[$id]['s'][$r['pfad']][$v]['k'] ?? 0) + (int) $r['n'];
             $out[$id]['t'][$r['d']][$v]['k'] = ($out[$id]['t'][$r['d']][$v]['k'] ?? 0) + (int) $r['n'];
         }
-        foreach ($out as $id => &$d) { if (!empty($opt[$id]['c']) || !empty($opt[$id]['bw']) || !empty($opt[$id]['btn'])) { $d['r'] = self::ab_bewerten_n(['A' => [(int) ($d['v']['A']['n'] ?? 0), (int) ($d['v']['A']['k'] ?? 0)], 'B' => [(int) ($d['v']['B']['n'] ?? 0), (int) ($d['v']['B']['k'] ?? 0)], 'C' => [(int) ($d['v']['C']['n'] ?? 0), (int) ($d['v']['C']['k'] ?? 0)]], max(1, (int) ($opt[$id]['ziel'] ?? self::AB_ZIEL)), (string) $id); continue; } $d['r'] = self::ab_bewerten((int) ($d['v']['A']['n'] ?? 0), (int) ($d['v']['A']['k'] ?? 0), (int) ($d['v']['B']['n'] ?? 0), (int) ($d['v']['B']['k'] ?? 0), max(1, (int) ($opt[$id]['ziel'] ?? self::AB_ZIEL))); } unset($d);
+        foreach ($out as $id => &$d) { if (!empty($opt[$id]['c']) || !empty($opt[$id]['bw']) || !empty($opt[$id]['btn'])) { $d['r'] = self::ab_bewerten_n(['A' => [(int) ($d['v']['A']['n'] ?? 0), (int) ($d['v']['A']['k'] ?? 0)], 'B' => [(int) ($d['v']['B']['n'] ?? 0), (int) ($d['v']['B']['k'] ?? 0)], 'C' => [(int) ($d['v']['C']['n'] ?? 0), (int) ($d['v']['C']['k'] ?? 0)]] + (!empty($opt[$id]['btn']) ? ['D' => [(int) ($d['v']['D']['n'] ?? 0), (int) ($d['v']['D']['k'] ?? 0)]] : []), max(1, (int) ($opt[$id]['ziel'] ?? self::AB_ZIEL)), (string) $id); continue; } $d['r'] = self::ab_bewerten((int) ($d['v']['A']['n'] ?? 0), (int) ($d['v']['A']['k'] ?? 0), (int) ($d['v']['B']['n'] ?? 0), (int) ($d['v']['B']['k'] ?? 0), max(1, (int) ($opt[$id]['ziel'] ?? self::AB_ZIEL))); } unset($d);
         return $out;
     }
 
@@ -5075,18 +5189,19 @@ JS;
     /** Test-Karte mit drei Varianten. */
     private static function ab_karte_multi_html(string $id, array $o, array $z, bool $voll): string {
         $ziel = max(1, (int) ($o['ziel'] ?? self::AB_ZIEL));
-        $r = $z['r'] ?? self::ab_bewerten_n(['A' => [0, 0], 'B' => [0, 0], 'C' => [0, 0]], $ziel, $id);
+        $vier = !empty($o['btn']);
+        $r = $z['r'] ?? self::ab_bewerten_n(['A' => [0, 0], 'B' => [0, 0], 'C' => [0, 0]] + ($vier ? ['D' => [0, 0]] : []), $ziel, $id);
         [$kl, $titel, $erkl] = self::ab_status_text($r);
-        $h = '<div class="sab-ab-karte"><div class="sab-ab-kopf"><strong>Test ' . esc_html($id) . ' (drei Varianten)</strong><span class="sab-ab-badge ' . $kl . '">' . esc_html($titel) . '</span></div>';
+        $h = '<div class="sab-ab-karte"><div class="sab-ab-kopf"><strong>Test ' . esc_html($id) . ' (' . ($vier ? 'vier' : 'drei') . ' Varianten)</strong><span class="sab-ab-badge ' . $kl . '">' . esc_html($titel) . '</span></div>';
         $h .= '<p class="sab-ab-klein" style="margin:0 0 8px">' . esc_html($erkl) . '</p>';
         $h .= '<div class="sab-ab-balken" title="Fortschritt zum Ziel"><i class="z" style="width:' . round(($r['fortschritt'] ?? 0) * 100) . '%"></i></div>';
         $h .= '<p class="sab-ab-klein" style="margin:0 0 10px">' . (int) $r['gesamt'] . ' von ' . $ziel . ' Besuchen (' . round(($r['fortschritt'] ?? 0) * 100) . ' %) · Start ' . esc_html(date_i18n('d.m.Y', strtotime((string) ($o['start'] ?? 'now')))) . '</p>';
         $h .= '<div class="sab-ab-paare" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">';
         $max = 0.0001; foreach ($r['v'] as $x) { $max = max($max, $x['p'], $x['ci'][1]); }
-        foreach (['A', 'B', 'C'] as $b) {
+        foreach ($vier ? ['A', 'B', 'C', 'D'] : ['A', 'B', 'C'] as $b) {
             $l = strtolower($b); $x = $r['v'][$b] ?? ['n' => 0, 'k' => 0, 'p' => 0.0, 'se' => 0.0, 'ci' => [0.0, 0.0]];
             $sieg = $r['status'] === 'klar' && $r['sieger'] === $b;
-            $h .= '<div class="sab-ab-paar ' . $l . ($sieg ? ' sieg' : '') . '"><h4>' . (!empty($o['btn']) ? ['A' => 'Dezent, weiß mit Rand (A)', 'B' => 'Auffälliger, grün gefüllt (B)'][$b] : (!empty($o['bw']) ? ['A' => 'Keine Bewegung (A)', 'B' => 'Wackeln und Glanz (B)', 'C' => 'Insekt auf Blume (C)'][$b] : 'Variante ' . $b)) . ($sieg ? ' &#127942;' : '') . '</h4>';
+            $h .= '<div class="sab-ab-paar ' . $l . ($sieg ? ' sieg' : '') . '"><h4>' . (!empty($o['btn']) ? ['A' => 'Grün dezent (A)', 'B' => 'Grün auffällig (B)', 'C' => 'Orange dezent (C)', 'D' => 'Orange auffällig (D)'][$b] : (!empty($o['bw']) ? ['A' => 'Keine Bewegung (A)', 'B' => 'Wackeln und Glanz (B)', 'C' => 'Insekt auf Blume (C)'][$b] : 'Variante ' . $b)) . ($sieg ? ' &#127942;' : '') . '</h4>';
             foreach ((array) ($o[$l] ?? []) as $a) { $h .= self::ab_produkt_html((string) $a); }
             $h .= '<div class="sab-ab-zahl">' . self::ab_pct($x['p']) . '</div><div class="sab-ab-klein">Klickrate: ' . (int) $x['k'] . ' Klicks bei ' . (int) $x['n'] . ' Einblendungen</div>'
                . '<div class="sab-ab-bereich" title="95 %-Bereich der wahren Klickrate"><i class="' . $l . '" style="left:' . round(100 * $x['ci'][0] / $max / 1.05, 1) . '%;width:' . max(1, round(100 * ($x['ci'][1] - $x['ci'][0]) / $max / 1.05, 1)) . '%"></i></div>'
@@ -5095,15 +5210,15 @@ JS;
         }
         $h .= '</div>';
         if ($r['chi_p'] !== null) {
-            $h .= '<p style="margin:12px 0 0"><strong>Verlässlichkeit:</strong> Gesamttest „sind die drei Varianten überhaupt verschieden?“: Zufallswert p = ' . number_format((float) $r['chi_p'], 3, ',', '.') . ($r['chi_p'] < 0.05 ? ' (ja, Unterschiede sind wahrscheinlich echt)' : ' (nein, das kann Zufall sein)') . '.</p>';
+            $h .= '<p style="margin:12px 0 0"><strong>Verlässlichkeit:</strong> Gesamttest „sind die ' . ($vier ? 'vier' : 'drei') . ' Varianten überhaupt verschieden?“: Zufallswert p = ' . number_format((float) $r['chi_p'], 3, ',', '.') . ($r['chi_p'] < 0.05 ? ' (ja, Unterschiede sind wahrscheinlich echt)' : ' (nein, das kann Zufall sein)') . '.</p>';
             foreach ($r['vgl'] as $b => $q) { $h .= '<p class="sab-ab-klein" style="margin:3px 0 0">Beste (' . esc_html($r['vorn']) . ') gegen ' . esc_html($b) . ': Vorsprung ' . number_format($q['diff'] * 100, 2, ',', '.') . ' Prozentpunkte, p = ' . number_format($q['p'], 3, ',', '.') . ', nach Korrektur für zwei Vergleiche ' . number_format($q['p_korr'], 3, ',', '.') . ($q['p_korr'] < 0.05 ? ' (sicher besser)' : ' (noch nicht sicher)') . '</p>'; }
             if ($r['noch'] !== null && $r['status'] !== 'klar') { $h .= '<p class="sab-ab-klein" style="margin:4px 0 0">Wenn der heutige Abstand bleibt, braucht der Test noch etwa ' . (int) $r['noch'] . ' Besuche je Variante, um die beste von der zweitbesten sicher zu trennen.</p>'; }
-            if ($r['kleinster'] !== null) { $h .= '<p class="sab-ab-klein" style="margin:4px 0 0">Mit ' . $ziel . ' Besuchen (etwa ' . (int) ($ziel / 3) . ' je Variante) erkennt der Test nur Unterschiede ab etwa ' . number_format($r['kleinster'] * 100, 1, ',', '.') . ' Prozentpunkten.</p>'; }
+            if ($r['kleinster'] !== null) { $h .= '<p class="sab-ab-klein" style="margin:4px 0 0">Mit ' . $ziel . ' Besuchen (etwa ' . (int) ($ziel / ($vier ? 4 : 3)) . ' je Variante) erkennt der Test nur Unterschiede ab etwa ' . number_format($r['kleinster'] * 100, 1, ',', '.') . ' Prozentpunkten.</p>'; }
         }
         if ($voll) {
             if (!empty($z['s'])) {
-                $h .= '<details style="margin:10px 0 0"><summary><strong>Seiten, auf denen der Test läuft (' . count($z['s']) . ')</strong></summary><table class="widefat striped" style="margin-top:6px"><thead><tr><th>Seite</th><th>A: Einbl./Klicks</th><th>B: Einbl./Klicks</th><th>C: Einbl./Klicks</th></tr></thead><tbody>';
-                foreach ($z['s'] as $pf => $d) { $h .= '<tr><td>' . esc_html((string) $pf) . '</td>'; foreach (['A', 'B', 'C'] as $b) { $h .= '<td>' . (int) ($d[$b]['n'] ?? 0) . ' / ' . (int) ($d[$b]['k'] ?? 0) . '</td>'; } $h .= '</tr>'; }
+                $h .= '<details style="margin:10px 0 0"><summary><strong>Seiten, auf denen der Test läuft (' . count($z['s']) . ')</strong></summary><table class="widefat striped" style="margin-top:6px"><thead><tr><th>Seite</th><th>A: Einbl./Klicks</th><th>B: Einbl./Klicks</th><th>C: Einbl./Klicks</th>' . ($vier ? '<th>D: Einbl./Klicks</th>' : '') . '</tr></thead><tbody>';
+                foreach ($z['s'] as $pf => $d) { $h .= '<tr><td>' . esc_html((string) $pf) . '</td>'; foreach ($vier ? ['A', 'B', 'C', 'D'] : ['A', 'B', 'C'] as $b) { $h .= '<td>' . (int) ($d[$b]['n'] ?? 0) . ' / ' . (int) ($d[$b]['k'] ?? 0) . '</td>'; } $h .= '</tr>'; }
                 $h .= '</tbody></table></details>';
             }
             if (!empty($z['t']) && count($z['t']) > 1) { $h .= self::ab_verlauf_svg($z['t']); }
@@ -5243,7 +5358,7 @@ JS;
         $zeilen = [];
         foreach (array_slice($liste, 0, 8) as $e) {
             $b = (string) ($e['b'] ?? ''); $v = (string) ($e['v'] ?? '');
-            if (!preg_match('/^[a-f0-9]{8}$/', $b) || !in_array($v, ['A', 'B', 'C'], true) || empty($akt[$b])) { continue; }
+            if (!preg_match('/^[a-f0-9]{8}$/', $b) || !in_array($v, ['A', 'B', 'C', 'D'], true) || empty($akt[$b])) { continue; }
             $zeilen[] = $wpdb->prepare("(%s, %s, %s, %s, 1)", $b, $v, $tag, $pf);
         }
         if ($zeilen) { $wpdb->query("INSERT INTO $t (block, var, tag, pfad, n) VALUES " . implode(', ', $zeilen) . " ON DUPLICATE KEY UPDATE n = n + 1"); }   // eine Abfrage für alle Tests der Seite
@@ -7302,16 +7417,17 @@ JS;
             elseif (preg_match('/(?<![\d.,])(\d{1,4}(?:[.,]\d+)?)(?![\d])\s*(%|teilig|-teilig|stück|x)?/iu', $t, $m) && !preg_match('/^(19|20)\d\d$/', $m[1])) { $merk = str_replace('.', ',', $m[1]) . (($m[2] ?? '') !== '' ? ' ' . ltrim($m[2], '-') : ''); }
         }
         $t0 = $t;
+        $t = (string) (preg_replace('/\s+/u', ' ', $t) ?? $t);   // kein gültiges UTF-8: preg_* liefert sonst false/null und count() stürzt ab
         if (preg_match('/^\S+(?:\s\S+)?\s[-–|:]\s+(.{12,})$/u', $t, $mb)) { $t = $mb[1]; }   // „Marke – Produktname“: Marke vorn weglassen
-        $w = preg_split('/\s+/u', $t);   // unbekannte Marke vorn ist schon in titel_ohne_marke() entfernt
-        $art = trim(preg_split('/\s[-–|]\s|[,:(]|\s(?:con|para|contra|mit|für|de\s+\d)\s/iu', implode(' ', $w), 2)[0]);
-        $art = preg_replace('/\s*\d.*$/u', '', $art);   // ab der ersten Zahl abschneiden
-        $art = trim(implode(' ', array_slice(preg_split('/\s+/u', $art), 0, 5)), " -–|,");
+        $w = (array) (preg_split('/\s+/u', $t) ?: [$t]);   // unbekannte Marke vorn ist schon in titel_ohne_marke() entfernt
+        $art = trim((string) (preg_split('/\s[-–|]\s|[,:(]|\s(?:con|para|contra|mit|für|de\s+\d)\s/iu', implode(' ', $w), 2) ?: [implode(' ', $w)])[0]);
+        $art = (string) (preg_replace('/\s*\d.*$/u', '', $art) ?? $art);   // ab der ersten Zahl abschneiden
+        $art = trim(implode(' ', array_slice((array) (preg_split('/\s+/u', $art) ?: [$art]), 0, 5)), " -–|,");
         if ($art === '') { $art = mb_substr($t, 0, 40); }
-        if (count(preg_split('/\s+/u', $art)) < 3) {   // zu kurz, um das Produkt zu beschreiben: mindestens drei Wörter aus dem Titel nehmen
-            $lang = trim(preg_replace('/\s*[\d(,].*$/u', '', $t));
-            $wl = preg_split('/\s+/u', $lang !== '' ? $lang : $t);
-            if (count($wl) < 3) { $wl = preg_split('/\s+/u', $t); }
+        if (count((array) (preg_split('/\s+/u', $art) ?: [$art])) < 3) {   // zu kurz, um das Produkt zu beschreiben: mindestens drei Wörter aus dem Titel nehmen
+            $lang = trim((string) (preg_replace('/\s*[\d(,].*$/u', '', $t) ?? $t));
+            $wl = (array) (preg_split('/\s+/u', $lang !== '' ? $lang : $t) ?: [$t]);
+            if (count($wl) < 3) { $wl = (array) (preg_split('/\s+/u', $t) ?: [$t]); }
             $art = trim(implode(' ', array_slice($wl, 0, min(4, max(3, count($wl))))), " -–|,");
         }
         $art = mb_strtoupper(mb_substr($art, 0, 1)) . mb_substr($art, 1);
@@ -9854,6 +9970,9 @@ JS;
         $h .= '<h3 style="margin-top:2em">Automatik</h3><form method="post">' . wp_nonce_field('sab_speichern', '_wpnonce', true, false) . '<input type="hidden" name="sab_tab" value="austausch"><input type="hidden" name="sab_form" value="austausch_auto">'
             . '<p><label><input type="checkbox" name="sab_auto_tausch" value="1"' . ($auto ? ' checked' : '') . '> Produkte, die Amazon nicht mehr kennt, im täglichen Lauf selbst ersetzen</label></p>'
             . '<p>Nur wenn der beste passende Kandidat lieferbar ist und mindestens Score <input type="number" name="sab_auto_schwelle" min="0" max="100" value="' . $schwelle . '" style="width:70px"> hat. Das Plugin legt dann eine <strong>Austausch-Regel</strong> an (Reiter „Produkte und Ersatzlisten“): Sie wirkt sofort auf alle Platzhalter, schreibt aber nichts in die Artikel. Rückgängig: Regel löschen. Du bekommst eine Mail.</p>'
+            . '<p><label><input type="checkbox" name="sab_kritisch_auto" value="1"' . (get_option('sab_kritisch_auto', '1') === '1' ? ' checked' : '') . '> Fällt ein Produkt aus, das auf mehr als 5 Seiten oder auf mindestens 30 % der Seiten steht, sofort vorübergehend durch den besten Ersatz ersetzen (mit Mail „bitte prüfen“, die Warnung bleibt bis das Original wieder da ist)</label></p>'
+            . '<p><label><input type="checkbox" name="sab_wackel_auto" value="1"' . (get_option('sab_wackel_auto') === '1' ? ' checked' : '') . '> Produkte, die regelmäßig ausfallen („Wackel-Produkte“), nach <input type="number" name="sab_wackel_stunden" min="1" max="72" value="' . (int) get_option('sab_wackel_stunden', 6) . '" style="width:60px"> Stunden Ausfall vorübergehend durch den besten geprüften Ersatz ersetzen</label></p>'
+            . '<p class="description">Aus ist die Voreinstellung. Wackel-Produkte (mindestens 2 Ausfälle) werden stündlich geprüft. Ist das Original zweimal hintereinander wieder in Ordnung, nimmt das Plugin die Regel selbst zurück. Beides kommt per Mail.</p>'
             . '<p><button class="button">Speichern</button></p></form>';
         if ($log) {
             $nf = self::tausch_regeln();
@@ -11183,7 +11302,7 @@ JS;
            . 'Gemessen wird in deinem Browser, so wie Besucher die Seite ohne Skripte sehen. Für Besucher ändert sich nichts. Die Werte sind eigene Näherungen, keine Zahlen von Google.</p>'
            . '<form method="post" style="background:#fff;border:1px solid #c3c4c7;padding:8px 12px;max-width:900px">' . wp_nonce_field('sab_speichern', '_wpnonce', true, false)
            . '<input type="hidden" name="sab_tab" value="werbung"><input type="hidden" name="sab_form" value="flach">'
-           . '<label style="margin-right:18px"><input type="checkbox" name="sab_btn_an" value="1"' . (get_option('sab_btn_test') === '1' ? ' checked' : '') . '> <strong>Button-Test</strong> (A/B im Tageswechsel, vorher ansehen: <code>?sab_button=B</code>)</label>' . '<label style="margin-right:18px"><input type="checkbox" name="sab_kompakt_an" value="1"' . (get_option('sab_karten_kompakt') === '1' ? ' checked' : '') . '> <strong>Kleine Einzelkarten</strong> (ca. 130 px hoch, Vorschau: <code>?sab_kompakt=1</code>)</label>' . '<label><input type="checkbox" name="sab_flach_an" value="1"' . (get_option('sab_karten_flach') === '1' ? ' checked' : '') . '> <strong>Flache Karten für alle Besucher</strong> (Bild links, Text rechts)</label> <button class="button">Speichern</button>'
+           . '<label style="margin-right:18px"><input type="checkbox" name="sab_btn_an" value="1"' . (get_option('sab_btn_test') === '1' ? ' checked' : '') . '> <strong>Button-Test</strong> (4 Farben im Tageswechsel: Grün/Orange, dezent/auffällig; vorher ansehen: <code>?sab_button=D</code>)</label>' . '<label style="margin-right:18px"><input type="checkbox" name="sab_kompakt_an" value="1"' . (get_option('sab_karten_kompakt') === '1' ? ' checked' : '') . '> <strong>Kleine Einzelkarten</strong> (ca. 130 px hoch, Vorschau: <code>?sab_kompakt=1</code>)</label>' . '<label><input type="checkbox" name="sab_flach_an" value="1"' . (get_option('sab_karten_flach') === '1' ? ' checked' : '') . '> <strong>Flache Karten für alle Besucher</strong> (Bild links, Text rechts)</label> <button class="button">Speichern</button>'
            . '<p class="description" style="margin:4px 0 0">Erst ansehen: unter jedem Seitentitel steht „mit flachen Karten ansehen“ (sieht nur ein Administrator). Nach dem Umschalten den Seiten-Cache leeren und neu messen.</p></form>'
            . '<p><strong style="color:#c5221f">● ' . $zahl['rot'] . ' rot</strong> &nbsp; <strong style="color:#e8a200">● ' . $zahl['gelb'] . ' gelb</strong> &nbsp; <strong style="color:#1e8e3e">● ' . $zahl['gruen'] . ' grün</strong> &nbsp; ' . $offen . ' noch nicht oder nicht mehr aktuell gemessen</p>'
            . '<p><button type="button" class="button button-primary" id="sab-wm-neu">Neue und geänderte messen (' . $offen . ')</button> <button type="button" class="button" id="sab-wm-alle">Alle messen</button> <button type="button" class="button" id="sab-wm-stop" hidden>Anhalten</button> <span id="sab-wm-stand" role="status"></span></p>'
@@ -11562,7 +11681,7 @@ JS;
             } else { $h .= '<div style="margin:4px 0;color:#8a5a00">noch keine ASIN: Besucher bekommen nur die Suche in diesem Land.</div>'; }
             foreach ($vl as $e) {
                 $h .= '<div style="margin:6px 0;padding:6px;background:#fff8e1;border-radius:4px"><small>Vorschlag:</small> <a href="' . esc_url('https://www.amazon.' . $land . '/dp/' . $e['asin']) . '" target="_blank" rel="noopener"><code>' . esc_html($e['asin']) . '</code> ansehen ↗</a>'
-                   . ($e['titel'] !== '' ? '<br><small>' . esc_html($e['titel']) . '</small>' : '') . self::laender_details($e)
+                   . (($e['titel'] ?? '') !== '' ? '<br><small>' . esc_html($e['titel']) . '</small>' : '') . self::laender_details($e)
                    . '<br><button class="button button-small button-primary" name="sab_la" value="ok|' . esc_attr($e['asin']) . '">✓ freigeben</button> <button class="button button-small" name="sab_la" value="ab|' . esc_attr($e['asin']) . '">✗ ablehnen</button></div>';
             }
             $h .= '<p style="margin:6px 0"><a class="button button-small" href="' . esc_url(self::laender_such_url($land, $such)) . '" target="_blank" rel="noopener">Nach UK-Titel suchen ↗</a></p>'
@@ -11664,8 +11783,47 @@ JS;
         return $neu;
     }
 
+    /** Kartenbilder am Artikelende (.sm-mimg): kleine Größe per srcset, sofort laden statt erst beim Sichtbarwerden, asynchron dekodieren. Keine zusätzlichen Anfragen, nur kleinere Dateien. */
+    public static function kartenbilder_schnell($c) {
+        if (!is_string($c) || strpos($c, 'sm-mimg') === false || is_admin() || is_feed()) { return $c; }
+        return (string) preg_replace_callback('~(<span|<div|<a)([^>]*class="[^"]*\bsm-mimg\b[^"]*"[^>]*>)\s*(<img\b[^>]*>)~i', function ($m) {
+            $img = $m[3];
+            if (stripos($img, 'srcset=') === false && preg_match('~\bsrc="([^"]+)"~i', $img, $u)) {
+                $id = (int) attachment_url_to_postid($u[1]);
+                if ($id > 0) {
+                    $ss = wp_get_attachment_image_srcset($id, 'medium_large'); 
+                    if ($ss) { $img = preg_replace('~<img\b~i', '<img srcset="' . esc_attr($ss) . '" sizes="(min-width:900px) 360px, 92vw"', $img, 1); }
+                }
+            }
+            $img = preg_replace('~\sloading="lazy"~i', ' loading="eager"', $img);
+            if (stripos($img, 'decoding=') === false) { $img = preg_replace('~<img\b~i', '<img decoding="async"', $img, 1); }
+            return $m[1] . $m[2] . $img;
+        }, $c);
+    }
+
+    public static function kartenbilder_css(): void {
+        if (!is_singular()) { return; }
+        echo '<style id="sab-kb">.sm-mimg{background:#cfe6d6}html.dark .sm-mimg,body.dark-mode .sm-mimg,body.nacht .sm-mimg,[data-theme="dark"] .sm-mimg{background:#1f2a24}@media(prefers-color-scheme:dark){.sm-mimg{background:#1f2a24}}.sm-mimg img{aspect-ratio:16/9}</style>';
+    }
+
+    /** Gespeicherte Länder-Daten auf die erwartete Form bringen (Land => Eintrag bzw. Liste von Einträgen mit ASIN); alles andere wird beim Anzeigen ignoriert statt abzustürzen. */
+    private static function laender_bereinigen($d, bool $liste): array {
+        $o = [];
+        foreach ((array) $d as $uk => $ls) {
+            if (!is_array($ls)) { continue; }
+            foreach ($ls as $l => $e) {
+                if (!is_array($e) || !isset(self::LAND_ZIELE[$l])) { continue; }
+                $es = isset($e['asin']) ? [$e] : $e; $ok = [];
+                foreach ($es as $x) { if (is_array($x) && !empty($x['asin']) && is_string($x['asin'])) { $ok[] = $x; } }
+                if (!$ok) { continue; }
+                $o[(string) $uk][$l] = $liste ? $ok : $ok[0];
+            }
+        }
+        return $o;
+    }
+
     private static function laender_html(): string {
-        $map = (array) get_option('sab_laender_map', []); $vor = (array) get_option('sab_laender_vorschlag', []);
+        $map = self::laender_bereinigen(get_option('sab_laender_map', []), false); $vor = self::laender_bereinigen(get_option('sab_laender_vorschlag', []), true);
         $land = self::land(''); $d = self::uebersicht_daten($land, false); $items = (array) ($d['items'] ?? []); $namen = self::produkte();
         $h = '<h2>Länder: eigene Produkte für Besucher aus anderen Ländern</h2><p class="description">Bild, Titel und Preis kommen immer vom Hauptstore (' . esc_html(self::LAENDER[$land][0]) . '). Wer aus den USA, Kanada oder Australien/Neuseeland kommt, wird beim Klick zur freigegebenen ASIN in seinem Land geleitet, ohne ASIN zur Suche dort. Das Land erkennt der Browser aus Sprache und Zeitzone, ohne IP.</p>';
         if (get_option('sab_geo') !== '1') { $h .= '<div class="notice notice-warning inline"><p>Die Länder-Umschaltung ist aus (Einstellungen). Zuordnungen wirken erst, wenn sie an ist.</p></div>'; }
@@ -11800,6 +11958,7 @@ JS;
                 update_option('sab_ebay_ids', sanitize_textarea_field(wp_unslash($_POST['sab_ebay_ids'] ?? '')), false);
                 $dl_ = self::land_schluessel(sanitize_text_field(wp_unslash($_POST['sab_default_land'] ?? 'de'))); update_option('sab_default_land', isset(self::LAENDER[$dl_]) ? $dl_ : 'de', false);
                 update_option('sab_geo', !empty($_POST['sab_geo']) ? '1' : '0', false);
+                update_option('sab_geo_angem', !empty($_POST['sab_geo_angem']) ? '1' : '0', false);
                 update_option('sab_hinweis_auto', !empty($_POST['sab_hinweis_auto']) ? '1' : '0', false);
                 update_option('sab_karten_css', !empty($_POST['sab_karten_css']) ? '1' : '0', false);
                 if (isset($_POST['sab_eigenbilder'])) { update_option('sab_eigenbilder', sanitize_textarea_field(wp_unslash($_POST['sab_eigenbilder'])), false); }
@@ -11961,6 +12120,9 @@ JS;
             } elseif ($form === 'austausch_auto') {
                 update_option('sab_auto_tausch', !empty($_POST['sab_auto_tausch']) ? '1' : '0', false);
                 update_option('sab_auto_schwelle', max(0, min(100, (int) ($_POST['sab_auto_schwelle'] ?? 55))), false);
+                update_option('sab_wackel_auto', !empty($_POST['sab_wackel_auto']) ? '1' : '0', false);
+                update_option('sab_kritisch_auto', !empty($_POST['sab_kritisch_auto']) ? '1' : '0', false);
+                update_option('sab_wackel_stunden', max(1, min(72, (int) ($_POST['sab_wackel_stunden'] ?? 6))), false);
                 $meldung = 'Automatik gespeichert: ' . (!empty($_POST['sab_auto_tausch']) ? 'an' : 'aus') . '.';
             } elseif ($form === 'auto_log') {
                 if (!empty($_POST['auto_leeren'])) { update_option('sab_auto_log', [], false); $meldung = 'Liste geleert. Die Tausche bleiben bestehen.'; }
@@ -12192,7 +12354,8 @@ JS;
         } elseif ($tab === 'rotation') {
             echo self::rn_html();
         } elseif ($tab === 'laender') {
-            echo self::laender_html();
+            try { echo self::laender_html(); }
+            catch (\Throwable $e_) { echo '<div class="notice notice-error inline"><p><strong>Der Reiter „Länder“ konnte nicht aufgebaut werden:</strong> ' . esc_html($e_->getMessage()) . ' (Zeile ' . (int) $e_->getLine() . ')</p></div>'; }
         } elseif ($tab === 'lernen') {
             echo self::lernen_html();
         } elseif ($tab === 'kartendesign') {
@@ -12321,7 +12484,7 @@ JS;
                . '<tr><th>Credential Secret</th><td><input type="password" name="sab_client_secret" class="regular-text" autocomplete="new-password" value="" placeholder="'
                . (get_option('sab_client_secret') ? 'gespeichert, leer lassen = unverändert' : '') . '"></td></tr>'
                . '<tr><th>Partner-IDs</th><td>' . self::partner_felder_html() . '<p class="description">Pro Shop eine ID, leer lassen = dort keine. Nicht genutzte Länder einfach leer lassen.</p></td></tr>'
-               . '<tr><th>Länder-Umschaltung</th><td><label><input type="checkbox" name="sab_geo" value="1"' . (get_option('sab_geo') === '1' ? ' checked' : '') . '> Amazon-Links für Besucher aus anderen Ländern auf deren Amazon-Shop (Suche nach dem Produktnamen) umstellen</label><p class="description">Erkennung nur im Browser aus Zeitzone und Browsersprache: keine IP, kein Cookie, nichts wird übertragen. Wirkt nur mit je einer Partner-ID pro Land (oben, Zeile <code>ca=…</code>, <code>com.au=…</code>); auf Slughelp sind die bisherigen IDs vorbelegt. Fehlt etwas, bleibt der normale Link.</p></td></tr>'
+               . '<tr><th>Länder-Umschaltung</th><td><label><input type="checkbox" name="sab_geo" value="1"' . (get_option('sab_geo') === '1' ? ' checked' : '') . '> Amazon-Links für Besucher aus anderen Ländern auf deren Amazon-Shop (Suche nach dem Produktnamen) umstellen</label><p class="description">Erkennung nur im Browser aus Zeitzone und Browsersprache: keine IP, kein Cookie, nichts wird übertragen. Wirkt nur mit je einer Partner-ID pro Land (oben, Zeile <code>ca=…</code>, <code>com.au=…</code>); auf Slughelp sind die bisherigen IDs vorbelegt. Fehlt etwas, bleibt der normale Link.</p><p><label><input type="checkbox" name="sab_geo_angem" value="1"' . (get_option('sab_geo_angem', '0') === '1' ? ' checked' : '') . '> Auch für angemeldete Benutzer umleiten (zum Testen)</label></p><p class="description">Aus (Standard): Wer angemeldet ist, sieht immer den Original-Link im Artikel. Besucher werden unabhängig davon umgeleitet.</p></td></tr>'
                . '<tr><th>Weitere Partner-IDs</th><td><textarea name="sab_tags_extra" rows="3" class="regular-text code">' . esc_textarea((string) get_option('sab_tags_extra', ''))
                . '</textarea><p class="description">Eine ID pro Zeile, zum Beispiel <code>cpflanzhilfe-21</code> (optional mit Notiz dahinter). Nur diese IDs darf ein Platzhalter mit <code>tag="…"</code> oder <code>tracking_id="…"</code> statt der Standard-ID benutzen. Der Umbau übernimmt sie so.</p></td></tr>'
                . '<tr><th>eBay-Kampagnen-IDs</th><td><textarea name="sab_ebay_ids" rows="3" class="regular-text code">' . esc_textarea((string) get_option('sab_ebay_ids', ''))
