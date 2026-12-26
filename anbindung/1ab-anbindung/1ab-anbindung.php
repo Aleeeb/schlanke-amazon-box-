@@ -1,0 +1,86 @@
+<?php
+/**
+ * Plugin Name: 1AB Anbindung
+ * Description: Verbindet diese Website sicher mit Claude (MCP mit OAuth-Anmeldung). Claude darf Inhalte lesen und eigene Entwürfe anlegen, aber nichts veröffentlichen oder löschen. Nach dem Aktivieren ausgeschaltet. Lädt für Besucher nichts.
+ * Version: 0.1.0
+ * Requires at least: 6.5
+ * Requires PHP: 7.4
+ * Author: Alexander Böckmann
+ * License: GPL-2.0-or-later
+ * Text Domain: 1ab-anbindung
+ *
+ * @package AB_ANB
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+define( 'AB_ANB_VERSION', '0.1.0' );
+define( 'AB_ANB_DIR', plugin_dir_path( __FILE__ ) );
+define( 'AB_ANB_ROLLE', 'ab_claude' );
+
+/**
+ * Das Konto „Claude“ ist nur für diese Schnittstelle da: keine Anmeldung mit Passwort,
+ * kein Anwendungspasswort, kein Zurücksetzen. Die Filter laufen nur bei einer Anmeldung, nicht bei Besuchern.
+ */
+add_filter(
+	'wp_authenticate_user',
+	static function ( $user ) {
+		if ( $user instanceof WP_User && in_array( AB_ANB_ROLLE, (array) $user->roles, true ) ) {
+			return new WP_Error( 'ab_anb_gesperrt', 'Dieses Konto kann sich nicht anmelden.' );
+		}
+		return $user;
+	},
+	99
+);
+add_filter(
+	'wp_is_application_passwords_available_for_user',
+	static function ( $ja, $user ) {
+		return $user instanceof WP_User && in_array( AB_ANB_ROLLE, (array) $user->roles, true ) ? false : $ja;
+	},
+	99,
+	2
+);
+add_filter(
+	'allow_password_reset',
+	static function ( $ja, $id ) {
+		$user = get_userdata( $id );
+		return $user && in_array( AB_ANB_ROLLE, (array) $user->roles, true ) ? false : $ja;
+	},
+	99,
+	2
+);
+
+/**
+ * Weiche: Der Rest wird nur im Backend und bei Aufrufen der Schnittstelle geladen.
+ * Ein normaler Seitenaufruf endet hier, ohne Datenbankabfrage, CSS oder JavaScript.
+ */
+$ab_anb_uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : ''; // phpcs:ignore WordPress.Security
+if ( is_admin() || false !== strpos( $ab_anb_uri, '1ab-anbindung/' ) || false !== strpos( $ab_anb_uri, '1ab-anbindung%2F' ) || 0 === strpos( $ab_anb_uri, '/.well-known/oauth-' ) ) {
+	require_once AB_ANB_DIR . 'inc/kern.php';
+	require_once AB_ANB_DIR . 'inc/oauth.php';
+	require_once AB_ANB_DIR . 'inc/werkzeuge.php';
+	require_once AB_ANB_DIR . 'inc/mcp.php';
+	if ( is_admin() ) {
+		require_once AB_ANB_DIR . 'inc/admin.php';
+	}
+}
+unset( $ab_anb_uri );
+
+register_activation_hook(
+	__FILE__,
+	static function () {
+		require_once AB_ANB_DIR . 'inc/kern.php';
+		ab_anb_tabellen();
+		// Immer ausgeschaltet starten, auch nach erneutem Aktivieren.
+		update_option( 'ab_anb_an', '0', false );
+	}
+);
+register_deactivation_hook(
+	__FILE__,
+	static function () {
+		require_once AB_ANB_DIR . 'inc/kern.php';
+		ab_anb_sperren();
+	}
+);
