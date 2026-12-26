@@ -320,7 +320,7 @@ function tierhilfe_artikel_kopf( $beitrag ) {
 				array(
 					'loading'       => 'eager',
 					'fetchpriority' => 'high',
-					'sizes'         => '(max-width: 680px) 100vw, 640px',
+					'sizes'         => is_front_page() ? '(max-width: 991px) 100vw, 1100px' : '(max-width: 680px) 100vw, 760px',
 				)
 			)
 			. '</figure>';
