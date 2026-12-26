@@ -97,11 +97,11 @@ function tierhilfe_leiste_vorrat() {
 		if ( has_post_thumbnail( $eintrag ) ) {
 			echo get_the_post_thumbnail(
 				$eintrag,
-				'thumbnail',
+				'medium',
 				array(
 					'alt'     => '',
 					'loading' => 'lazy',
-					'sizes'   => '84px',
+					'sizes'   => '168px',
 				)
 			);
 		}

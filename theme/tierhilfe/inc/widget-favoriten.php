@@ -81,7 +81,7 @@ class Tierhilfe_Favoriten_Widget extends WP_Widget {
 		foreach ( $artikel as $beitrag ) {
 			$bild = get_the_post_thumbnail(
 				$beitrag,
-				'thumbnail',
+				'medium',
 				array(
 					'class'    => 'th-fav__bild',
 					'alt'      => '',

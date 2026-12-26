@@ -162,7 +162,7 @@ function tierhilfe_mix_top_ausgeben() {
 	foreach ( $liste as $beitrag ) {
 		$bild = get_the_post_thumbnail(
 			$beitrag,
-			'thumbnail',
+			'medium',
 			array(
 				'class'    => 'th-fav__bild',
 				'alt'      => '',

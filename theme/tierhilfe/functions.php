@@ -85,7 +85,7 @@ function tierhilfe_beliebte_artikel() {
 	$titel = $deutsch ? 'Beliebte Artikel' : __( 'Popular posts', 'tierhilfe' );
 	echo '<div class="th-beliebt"><h2>' . esc_html( $titel ) . '</h2><ul>';
 	foreach ( array_slice( $eintraege, 0, 5 ) as $eintrag ) {
-		echo '<li><a href="' . esc_url( $eintrag[0] ) . '">' . ( $eintrag[2] ? get_the_post_thumbnail( $eintrag[2], 'thumbnail', array( 'alt' => '', 'loading' => 'lazy' ) ) : '' ) . '<span>' . esc_html( $eintrag[1] ) . '</span></a></li>';
+		echo '<li><a href="' . esc_url( $eintrag[0] ) . '">' . ( $eintrag[2] ? get_the_post_thumbnail( $eintrag[2], 'medium', array( 'alt' => '', 'loading' => 'lazy' ) ) : '' ) . '<span>' . esc_html( $eintrag[1] ) . '</span></a></li>';
 	}
 	echo '</ul></div>';
 }
