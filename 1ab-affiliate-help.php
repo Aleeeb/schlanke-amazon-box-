@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.30
+ * Version: 0.99.31
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.30';
+    const VERSION = '0.99.31';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -87,6 +87,8 @@ final class SAB {
         add_shortcode('amz_karten',  [__CLASS__, 'sc_karten']);
         add_shortcode('amz_rezension', [__CLASS__, 'sc_rezension']);
         add_shortcode('amz_karte',   [__CLASS__, 'sc_karte']);
+        add_shortcode('amz_ebay_karte', [__CLASS__, 'sc_ebay_karte']);   // ab 0.99.31: Karte aus eBay-Daten (Modul ebay/ebay.php, lädt erst bei Gebrauch)
+        add_action('sab_ebay_auffrischen', [__CLASS__, 'ebay_cron']);
         add_shortcode('amz_hinweis', [__CLASS__, 'sc_hinweis']);
         add_shortcode('amz_widget',  [__CLASS__, 'sc_widget']);
         add_shortcode('amz_rotation', [__CLASS__, 'sc_rotation']);
@@ -174,6 +176,7 @@ final class SAB {
         add_action('admin_init',     [__CLASS__, 'tabelle']);
         add_action('admin_init',     [__CLASS__, 'einmal_importe']);
         if (!wp_next_scheduled('sab_pruefen')) { wp_schedule_event(time() + 300, 'daily', 'sab_pruefen'); }
+        if (get_option('sab_ebay_client_id', '') !== '' && !wp_next_scheduled('sab_ebay_auffrischen')) { wp_schedule_event(time() + 900, 'twicedaily', 'sab_ebay_auffrischen'); }   // ab 0.99.31, nur mit eBay-Schlüsseln
         if (!wp_next_scheduled('sab_auffrischen')) { wp_schedule_event(time() + 600, 'hourly', 'sab_auffrischen'); }   // Produkte und Bilder rechtzeitig vor Ablauf erneuern, damit nie ein Bild fehlt
     }
 
@@ -2855,6 +2858,18 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
     }
 
     /** [amz_karte asin="…" land="es" titel="" ebay_host/campid/suche/customid="…" text="Ver en Amazon" ebay_text="o en eBay"] */
+    /** eBay-Modul erst bei Gebrauch laden: Seiten ohne eBay-Karte lesen die Datei nie. */
+    public static function ebay_laden(): bool {
+        if (class_exists('SAB_Ebay', false)) { return true; }
+        $f = __DIR__ . '/ebay/ebay.php';
+        if (!is_file($f)) { return false; }
+        require_once $f; return class_exists('SAB_Ebay', false);
+    }
+    public static function sc_ebay_karte($a, $inhalt = ''): string { return self::ebay_laden() ? SAB_Ebay::karte($a) : ''; }
+    public static function ebay_cron(): void { if (self::ebay_laden()) { SAB_Ebay::auffrischen(); } }
+    /** Das Karten-Stylesheet auch für Karten aus Modulen einschalten. */
+    public static function karten_css_an(): void { self::$genutzt = true; self::$karten = true; }
+
     public static function sc_karte($a, $inhalt = ''): string {
         $a = shortcode_atts(['asin' => '', 'land' => '', 'titel' => '', 'text' => '', 'ebay' => '', 'host' => '', 'campid' => '', 'suche' => '', 'customid' => '', 'ebay_text' => '', 'tag' => '', 'stil' => '', 'eigenbild' => '', 'etikett' => '', 'rez' => '', 'rez_text' => ''], $a);
         $orig = self::asin($a['asin']); $asin = self::getauscht($orig); $land = self::land($a['land']);
@@ -11455,6 +11470,7 @@ JS;
         'helfer'        => 'Helferaufgaben',
         'laender'       => 'Länder',
         'rotation'      => 'Rotation',
+        'ebay'          => 'eBay',
         'partner'       => 'Partnerlinks',
         'lernen'        => 'Lernen',
         'scan'          => 'Seite scannen',
@@ -12408,6 +12424,8 @@ JS;
             echo self::partner_html();
         } elseif ($tab === 'rotation') {
             echo self::rn_html();
+        } elseif ($tab === 'ebay') {
+            echo self::ebay_laden() ? SAB_Ebay::admin_html() : '<p>Das eBay-Modul fehlt (Ordner ebay im Plugin).</p>';
         } elseif ($tab === 'laender') {
             try { echo self::laender_html(); }
             catch (\Throwable $e_) { echo '<div class="notice notice-error inline"><p><strong>Der Reiter „Länder“ konnte nicht aufgebaut werden:</strong> ' . esc_html($e_->getMessage()) . ' (Zeile ' . (int) $e_->getLine() . ')</p></div>'; }
