@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.29
+ * Version: 0.99.30
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.29';
+    const VERSION = '0.99.30';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -96,6 +96,7 @@ final class SAB {
         // ab 0.99.27: Kennzeichnung rel="sponsored" für Amazon- und eBay-Links in Texten, Kommentaren (0.99.28), Widgets und Menüs (früher ein Code-Snippet je Website)
         foreach (['the_content' => 98, 'widget_text' => 98, 'widget_block_content' => 98, 'widget_custom_html_content' => 98, 'walker_nav_menu_start_el' => 98, 'comment_text' => 98] as $wo => $prio) { add_filter($wo, [__CLASS__, 'sponsored_ergaenzen'], $prio); }
         add_filter('the_content', [__CLASS__, 'karten_schmal'], 45);   // ab 0.99.21: große Einzelkarte am Artikelanfang als schmale Querkarte
+        add_filter('the_content', [__CLASS__, 'zweier_klein'], 46);   // ab 0.99.30: Zweierblock in den ersten 20 % des Artikels kleiner
         add_action('wp_head', [__CLASS__, 'kartenbilder_css'], 99);
         add_action('dynamic_sidebar_before', [__CLASS__, 'leiste_an']);    // Bücher und Rotation konkurrieren nur in der Seitenleiste
         add_action('dynamic_sidebar_after',  [__CLASS__, 'leiste_aus']);
@@ -2492,6 +2493,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         }
         if (get_option('sab_karten_css') !== '0' && self::flach_an()) { echo '<style id="sab-flach">' . self::FLACH_CSS . '</style>'; }
         if (get_option('sab_karten_css') !== '0' && self::kompakt_an()) { echo '<style id="sab-kompakt">' . str_replace('.sab-abc ', '', self::ABC_CSS) . '.sab-karte-einzel{margin:.8em auto;max-width:560px}</style>'; }   // ab 0.99.1: kleine Einzelkarten überall (ohne den ABC-Rahmen)
+        if (self::$zweier_genutzt && get_option('sab_karten_css') !== '0') { echo '<style id="sab-zweier">' . self::ZWEIER_CSS . '</style>'; }
         if (self::$schmal_genutzt && get_option('sab_karten_css') !== '0') { echo '<style id="sab-schmal">' . self::SCHMAL_CSS . ((string) get_option('sab_schmal_stil') === 'rand' || (!empty($_GET['sab_schmal_stil']) && $_GET['sab_schmal_stil'] === 'rand' && current_user_can('manage_options')) ? '' : self::SCHMAL_LINIENLOS_CSS) . self::SCHMAL_OHNE_TRENNER_CSS . '</style>'; }
         $n = self::$links;
         if ($n >= self::LINK_WARNUNG && function_exists('get_queried_object_id')) {
@@ -2719,6 +2721,37 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
 
     /** Standard seit 0.99.28: ohne Rahmenlinien, weiche Fläche statt Rand und Schatten. Mit Option sab_schmal_stil = rand kommt der feine Rand zurück. */
     const SCHMAL_LINIENLOS_CSS = 'html body .sab-karte.sab-karte-einzel.sab-karte-schmal{border:0!important;box-shadow:none!important;background:#f3f8f1}html body .sab-karte-schmal a.sab-bild img{border:0}@media(hover:hover){html body .sab-karte.sab-karte-einzel.sab-karte-schmal:hover{box-shadow:none!important;transform:none;background:#ecf4e9}}@media(prefers-color-scheme:dark){html body .sab-karte.sab-karte-einzel.sab-karte-schmal{border:0!important;background:#222627!important}}';
+
+    private static $zweier_genutzt = false;
+    const ZWEIER_ANTEIL = 20;
+
+    /** Zweierblock (zwei Karten nebeneinander) weit vorn im Artikel: kleinere Bilder, engere Abstände, kleinerer Knopf. */
+    const ZWEIER_CSS = 'html body .sab-karten.sab-karten-klein{margin:.9em 0;gap:10px}'
+        . 'html body .sab-karten-klein .sab-karte{padding:10px 12px 12px;gap:6px}'
+        . 'html body .sab-karten-klein .sab-karte .sab-bild img{height:120px!important;max-height:120px!important}'
+        . 'html body .sab-karten-klein .sab-karte-titel{min-height:0;font-size:.9em;line-height:1.3;-webkit-line-clamp:2}'
+        . 'html body .sab-karten-klein .sab-karte-btn{min-height:34px;padding:.4em .6em;font-size:.88em}'
+        . 'html body .sab-karten-klein .sab-karte-ebay{font-size:.78em;margin-top:-2px}'
+        . '@media(max-width:599px){html body .sab-karten-klein .sab-karte{padding:8px 8px 10px;gap:5px}html body .sab-karten-klein .sab-karte .sab-bild img{height:96px!important;max-height:96px!important}html body .sab-karten-klein .sab-karte-titel{font-size:.85em}html body .sab-karten-klein .sab-karte-btn{font-size:.8em;min-height:32px}}';
+
+    /** the_content: Zweierblöcke in den ersten ZWEIER_ANTEIL % des Artikeltextes bekommen die Klasse sab-karten-klein. Ausschalten: Option sab_zweier_klein = 0; Anteil: sab_zweier_anteil. */
+    public static function zweier_klein($c) {
+        if (!is_string($c) || strpos($c, 'repeat(2,') === false || get_option('sab_zweier_klein') === '0') { return $c; }
+        if (function_exists('is_singular') && !is_singular()) { return $c; }
+        $gesamt = self::schmal_textlaenge($c);
+        if ($gesamt < 400 || !preg_match_all('#<div class="sab-karten"( style="grid-template-columns:repeat\(2,)#', $c, $m, PREG_OFFSET_CAPTURE)) { return $c; }
+        $anteil = (int) get_option('sab_zweier_anteil', self::ZWEIER_ANTEIL); if ($anteil < 1 || $anteil > 90) { $anteil = self::ZWEIER_ANTEIL; }
+        $treffer = false;
+        foreach (array_reverse($m[0]) as $t) {
+            $o = $t[1];
+            if (self::schmal_textlaenge(substr($c, 0, $o)) * 100 < $gesamt * $anteil) {
+                $c = substr_replace($c, '<div class="sab-karten sab-karten-klein"', $o, strlen('<div class="sab-karten"'));
+                $treffer = true;
+            }
+        }
+        if ($treffer) { self::$zweier_genutzt = true; }
+        return $c;
+    }
 
     /** Länge des sichtbaren Textes: Skripte, Styles und <template>-Inhalte (A/B-Hüllen) zählen nicht mit, auch nicht ein am Ende offener Block. */
     private static function schmal_textlaenge(string $h): int {
