@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.164
+Version: 1.0.0-beta.165
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -331,7 +331,7 @@ body{background-image:linear-gradient(180deg,color-mix(in srgb,var(--th-fuss) 14
 .th-seitenleiste .widget_media_image img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:14px;transition:transform .3s ease}
 .th-seitenleiste .widget_media_image a:hover img{transform:scale(1.03)}
 .th-seitenleiste .widget_media_image :is(figcaption,.wp-caption-text){display:block!important;margin:.75rem 0 .15rem!important;padding:0!important;background:none!important;text-align:center!important;font:700 1.08rem/1.35 var(--th-schrift-titel);color:var(--th-text)!important}
-.th-seitenleiste .widget_media_image :is(figcaption,.wp-caption-text) a{color:inherit!important;text-decoration:none!important}
+.th-seitenleiste .widget_media_image :is(figcaption,.wp-caption-text) a{color:inherit!important;text-decoration:none!important;background:none!important;border:0!important;padding:0!important}
 /* beta.119: beliebte Artikel, bleibt beim Scrollen stehen. */
 .th-beliebt{padding:1rem 1rem .6rem;border:1px solid var(--th-linie);border-radius:var(--th-radius);background:var(--th-flaeche)}
 @media (min-width:960px){.th-beliebt{position:sticky;top:110px}}

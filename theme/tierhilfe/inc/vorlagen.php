@@ -261,7 +261,7 @@ function tierhilfe_autor_ziel( $id ) {
 }
 
 /**
- * Autorenbox unter dem Beitrag: Foto (Customizer, sonst Anfangsbuchstabe – nie von Gravatar), Name, Kurztext aus dem Profil, Link auf alle Beiträge. Ersetzt StarBox.
+ * Autorenbox unter dem Beitrag: Foto (Customizer, sonst Benutzerprofil, sonst Anfangsbuchstabe – nie von Gravatar), Name, Kurztext aus dem Profil, Link auf alle Beiträge. Ersetzt StarBox.
  * Erscheint nur bei Beiträgen, wenn der Autor einen Profiltext hat. Läuft StarBox noch, bleibt das Theme still.
  */
 function tierhilfe_autorenbox() {
@@ -276,6 +276,9 @@ function tierhilfe_autorenbox() {
 	$name = get_the_author_meta( 'display_name', $id );
 	$link = tierhilfe_autor_ziel( $id );
 	$foto = (int) tierhilfe_wert( 'autorenbox_foto' );
+	if ( ! $foto ) {
+		$foto = (int) get_user_meta( $id, 'ab_seo_foto', true ); // Foto aus dem Benutzerprofil (Feld von 1AB SEO), wenn im Customizer keins gewählt ist.
+	}
 	echo '<aside class="th-autor" aria-label="' . esc_attr__( 'About the author', 'tierhilfe' ) . '">';
 	if ( $foto && wp_attachment_is_image( $foto ) ) {
 		echo wp_get_attachment_image(

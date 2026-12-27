@@ -26,3 +26,6 @@ html .sab-karte-btn:hover,html .sab-karte-btn:focus-visible{background:color-mix
 .sab-karten .sab-karte-ebay{font-size:.78em;color:var(--th-text-leise) !important;text-decoration:underline;text-underline-offset:2px}
 /* „Werbung“-Schild auf Produktbildern: lesbarer Kontrast. */
 body .sab-wtag{background:#a54e0c!important}
+
+/* beta.165: Etikett „Empfehlung“: kräftigeres Orange, damit die weiße Schrift lesbar ist. */
+html .sab-karte .sab-etikett.sab-etikett{background:#bf4408!important;color:#fff!important}

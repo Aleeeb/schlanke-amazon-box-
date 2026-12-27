@@ -119,4 +119,14 @@ var t;addEventListener('resize',function(){clearTimeout(t);t=setTimeout(passe,20
   new MutationObserver(spaeter).observe(wurzel, { attributes: true, attributeFilter: ['data-th-modus'] });
   if (dunkelSystem.addEventListener) { dunkelSystem.addEventListener('change', spaeter); }
   if (document.readyState === 'complete') { pruefen(); } else { document.addEventListener('DOMContentLoaded', pruefen); window.addEventListener('load', spaeter); }
+  /* Nachträglich eingefügte Karten (z. B. Browser-Check) ebenfalls abdunkeln; höchstens zehnmal je Seite. */
+  var haupt = document.querySelector('.th-haupt'), rest = 10;
+  if (haupt) {
+    var waechter = new MutationObserver(function (m) {
+      if (!istNacht() || !m.some(function (x) { return x.addedNodes.length && x.addedNodes[0].nodeType === 1; })) { return; }
+      if (!rest--) { waechter.disconnect(); return; }
+      spaeter();
+    });
+    waechter.observe(haupt, { childList: true, subtree: true });
+  }
 }());

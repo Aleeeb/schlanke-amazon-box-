@@ -49,7 +49,7 @@ a.sm-btn-2:hover{background:var(--a);color:#fff}
 .sm-ico{width:18px;height:18px;flex:0 0 18px;margin-top:2px;color:var(--a)}
 .sm-world{position:relative;isolation:isolate}
 .sm-world .sm-mimg,.sm-world a.sm-pimg,.sm-world .sm-ul img,.sm-world a.sm-nc{position:relative;z-index:3}
-.sm-swipe{display:block;margin-top:4px;font-size:13px;color:#6b8074}
+.sm-swipe{display:block;margin-top:4px;font-size:13px;color:#56695e}
 .sm-track{display:flex;gap:18px;overflow-x:auto;padding:6px 22px 18px;margin:0 -22px;scroll-snap-type:x mandatory;scroll-padding:0 22px;scrollbar-width:auto;scrollbar-color:var(--a2) rgba(14,59,46,.12)}
 .sm-full a.sm-nc{position:relative;flex:0 0 min(78vw,300px);height:380px;overflow:hidden;border-radius:18px;scroll-snap-align:start;text-decoration:none;color:#fff;background:#0e3b2e;box-shadow:0 8px 20px rgba(14,59,46,.22);animation:sm-in .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*.12s)}
 .sm-nc img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;margin:0;border:0;box-shadow:none;transition:transform .4s}

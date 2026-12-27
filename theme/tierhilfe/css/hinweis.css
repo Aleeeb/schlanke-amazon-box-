@@ -2,7 +2,7 @@
    Kommt aus dem alten Zusätzlichen CSS (Neve/GeneratePress); jetzt im Theme, damit ein Theme-Wechsel es nicht mehr verliert.
    Geladen von inc/bausteine.php nur, wenn uh-box oder sh-pop auf der Seite vorkommt. Übersicht: DESIGN.md, Abschnitt 9. */
 
-.uh-box{--uh-a:#2f8f4e;--uh-ah:#26763f;--uh-tint:#f7fbf8;--uh-line:#e4ebe6;--uh-a2:#c9d94a;font-size:15px;line-height:1.6;color:#3b3b3b}
+.uh-box{--uh-a:#27793f;--uh-ah:#1f6434;--uh-tint:#f7fbf8;--uh-line:#e4ebe6;--uh-a2:#c9d94a;font-size:15px;line-height:1.6;color:#3b3b3b}
 .uh-box p{margin:0 0 .9em}
 .uh-box a{color:var(--uh-a)}
 .uh-box .uh-ico{width:18px;height:18px;flex:0 0 18px;margin-top:2px}

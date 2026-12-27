@@ -88,3 +88,19 @@ html body #ab1p .ab1p-h,html body #ab1p .ab1p-t,html body #ab1p .ab1p-x{color:va
  html body .th-seitenleiste .ab-org__logobox{background:#2b3032;padding:4px}
  html body .th-seitenleiste .ab-org__logo{filter:brightness(.78);border-radius:8px}
 }
+
+/* beta.165: Lesbarkeit im Nachtmodus (Prüfung aller Beiträge am 27.12.2026). */
+@media screen and (prefers-color-scheme:dark){
+html body .th-autor .th-autor__label,html body .th-autor a.th-autor__mehr{color:var(--th-n-link)!important}
+/* Produktkarten sind nachts dunkel (1AB Affiliate Help ab 0.99.10): Text darin hell, auch wenn th-start.js Teile markiert. */
+html .sab-karte.sab-karte{--th-text:#e8e6e3;--th-text-leise:#b9b5b0;--th-flaeche:#222627}
+html .sab-karte .sab-weg.sab-weg.sab-weg{background:#2b3032!important;border-color:#5a6263!important;color:#e8e6e3!important}
+html .sab-karte.sab-karte :is(.sab-karte-btn,.sab-karte-cta-l){--th-text:#10231a}
+html body .th-inhalt :is(.sab-vortitel,.ip-fig figcaption,.wp-caption-text span,.note){color:var(--th-text-leise)!important}
+html body .th-inhalt [style*="color:#333"],html body .th-inhalt [style*="color: #333"],html body .th-inhalt [style*="color:#222"],html body .th-inhalt [style*="color: #222"],html body .th-inhalt [style*="color: rgb(34, 34, 34)"]{color:inherit!important}
+/* Hilftachtsam: Knöpfe in der Seitenleiste, Termine, schwarzes Sea-Shepherd-Logo */
+html body .hh-card.hh-card a.hh-btn:not(#x):not(#y):not(#z){-webkit-text-fill-color:#0f1a2b!important}
+html body .hk-card a.hk-btn{border-color:#d98a84!important;color:#f3b4ae!important}
+html body .hk-card a.hk-btn:hover{color:#fff!important}
+html body img[src*="sea-shepherd-logo"]{filter:invert(1) brightness(1.2)!important}
+}
