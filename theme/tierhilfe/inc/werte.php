@@ -871,7 +871,7 @@ function tierhilfe_optionen() {
 		),
 		'kopf_schmal'       => array(
 			'typ'      => 'janein',
-			'standard' => false,
+			'standard' => true, // beta.168: ganze Kopfzeile wird beim Scrollen schmal (Alexanders Wunsch, 27.12.2026).
 			'bereich'  => 'layout',
 			'label'    => __( 'Header shrinks while scrolling', 'tierhilfe' ),
 		),
