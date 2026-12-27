@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.27
+ * Version: 0.99.28
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.27';
+    const VERSION = '0.99.28';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -93,8 +93,8 @@ final class SAB {
         add_shortcode('amz_abc', [__CLASS__, 'sc_abc']);   // ab 0.99.0: kleine Karte, 2 bis 3 Produkte als A/B/C-Test
         add_filter('the_content', [__CLASS__, 'rn_ende'], 30);
         add_filter('the_content', [__CLASS__, 'kartenbilder_schnell'], 40);
-        // ab 0.99.27: Kennzeichnung rel="sponsored" für Amazon- und eBay-Links in Texten, Widgets und Menüs (früher ein Code-Snippet je Website)
-        foreach (['the_content' => 98, 'widget_text' => 98, 'widget_block_content' => 98, 'widget_custom_html_content' => 98, 'walker_nav_menu_start_el' => 98] as $wo => $prio) { add_filter($wo, [__CLASS__, 'sponsored_ergaenzen'], $prio); }
+        // ab 0.99.27: Kennzeichnung rel="sponsored" für Amazon- und eBay-Links in Texten, Kommentaren (0.99.28), Widgets und Menüs (früher ein Code-Snippet je Website)
+        foreach (['the_content' => 98, 'widget_text' => 98, 'widget_block_content' => 98, 'widget_custom_html_content' => 98, 'walker_nav_menu_start_el' => 98, 'comment_text' => 98] as $wo => $prio) { add_filter($wo, [__CLASS__, 'sponsored_ergaenzen'], $prio); }
         add_filter('the_content', [__CLASS__, 'karten_schmal'], 45);   // ab 0.99.21: große Einzelkarte am Artikelanfang als schmale Querkarte
         add_action('wp_head', [__CLASS__, 'kartenbilder_css'], 99);
         add_action('dynamic_sidebar_before', [__CLASS__, 'leiste_an']);    // Bücher und Rotation konkurrieren nur in der Seitenleiste
