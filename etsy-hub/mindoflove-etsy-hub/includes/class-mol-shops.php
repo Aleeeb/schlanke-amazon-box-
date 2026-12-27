@@ -7,7 +7,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * Liest ausschliesslich oeffentliche Daten (findShops, findAllActiveListingsByShop,
  * getListingsByListingIds). Etsy verlangt dafuer nur den App-Schluessel, keine eigene
- * OAuth-Verbindung. MindOfLove laeuft unveraendert ueber MOL_Etsy_Client.
+ * OAuth-Verbindung; ist eine vorhanden, wird sie mitgeschickt. MindOfLove laeuft unveraendert ueber MOL_Etsy_Client.
  */
 final class MOL_Shops {
 	const NAMES_OPTION = 'mindoflove_etsy_extra_shops';
@@ -96,6 +96,8 @@ final class MOL_Shops {
 		$offset   = 0;
 		do {
 			$page = self::get( '/application/shops/' . $shop_id . '/listings/active?limit=100&offset=' . $offset, $credentials );
+			// Nur die ersten 100 sind besser als gar keine, falls Etsy das Weiterblaettern ablehnt.
+			if ( is_wp_error( $page ) && $listings && false !== strpos( $page->get_error_message(), 'HTTP 400' ) ) { break; }
 			if ( is_wp_error( $page ) ) { return $page; }
 			if ( ! isset( $page['results'] ) || ! is_array( $page['results'] ) ) { return new WP_Error( 'mol_shop_data', __( 'Die Etsy-Antwort enthält keine Angebotsliste.', 'mindoflove-etsy-hub' ) ); }
 			foreach ( $page['results'] as $listing ) {
@@ -135,7 +137,12 @@ final class MOL_Shops {
 	}
 
 	private static function get( $path, $credentials ) {
-		$response = wp_remote_get( 'https://api.etsy.com/v3' . $path, array( 'timeout' => 20, 'headers' => array( 'x-api-key' => $credentials['keystring'] . ':' . $credentials['shared_secret'] ) ) );
+		$headers = array( 'x-api-key' => $credentials['keystring'] . ':' . $credentials['shared_secret'] );
+		// Ohne Anmeldung begrenzt Etsy das Blaettern in grossen Shops. Eine bestehende Verbindung wird deshalb
+		// mitgeschickt (weiterhin nur GET auf oeffentliche Angebote).
+		$token = MOL_Etsy_OAuth::get_token();
+		if ( ! empty( $token['access_token'] ) ) { $headers['Authorization'] = 'Bearer ' . $token['access_token']; }
+		$response = wp_remote_get( 'https://api.etsy.com/v3' . $path, array( 'timeout' => 20, 'headers' => $headers ) );
 		if ( is_wp_error( $response ) ) { return new WP_Error( 'mol_etsy_network', sanitize_text_field( $response->get_error_message() ) ); }
 		$status = absint( wp_remote_retrieve_response_code( $response ) );
 		$data   = json_decode( wp_remote_retrieve_body( $response ), true );

@@ -1,4 +1,7 @@
-# MindOfLove Etsy Hub – Version 0.3.0
+# MindOfLove Etsy Hub – Version 0.3.1
+
+## 0.3.1
+- Große Shops: Etsy begrenzt das Blättern ohne Anmeldung. Eine bestehende Etsy-Verbindung wird deshalb beim Lesen mitgeschickt; ohne Verbindung erscheinen die ersten 100 Angebote.
 
 ## 0.3.0 – Weitere eigene Etsy-Shops
 
