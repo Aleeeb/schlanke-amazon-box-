@@ -1,4 +1,7 @@
-# MindOfLove Etsy Hub – Version 0.3.1
+# MindOfLove Etsy Hub – Version 0.3.2
+
+## 0.3.2
+- Sperrt Etsy das Blättern auch mit Verbindung, holen andere Sortierungen weitere Angebote. Die Verwaltung zeigt „x von y“.
 
 ## 0.3.1
 - Große Shops: Etsy begrenzt das Blättern ohne Anmeldung. Eine bestehende Etsy-Verbindung wird deshalb beim Lesen mitgeschickt; ohne Verbindung erscheinen die ersten 100 Angebote.

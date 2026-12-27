@@ -46,7 +46,7 @@ final class MOL_Shops {
 
 	public static function data( $slug ) {
 		$data = get_option( self::DATA_PREFIX . $slug, array() );
-		return array_merge( array( 'shop_id' => 0, 'items' => array(), 'time' => 0, 'error' => '', 'error_time' => 0 ), is_array( $data ) ? $data : array() );
+		return array_merge( array( 'shop_id' => 0, 'items' => array(), 'total' => 0, 'time' => 0, 'error' => '', 'error_time' => 0 ), is_array( $data ) ? $data : array() );
 	}
 
 	public function sync_from_admin() {
@@ -94,6 +94,7 @@ final class MOL_Shops {
 
 		$listings = array();
 		$offset   = 0;
+		$total    = 0;
 		do {
 			$page = self::get( '/application/shops/' . $shop_id . '/listings/active?limit=100&offset=' . $offset, $credentials );
 			// Nur die ersten 100 sind besser als gar keine, falls Etsy das Weiterblaettern ablehnt.
@@ -103,8 +104,18 @@ final class MOL_Shops {
 			foreach ( $page['results'] as $listing ) {
 				if ( ! empty( $listing['listing_id'] ) && ! empty( $listing['url'] ) ) { $listings[ absint( $listing['listing_id'] ) ] = $listing; }
 			}
+			$total = isset( $page['count'] ) ? absint( $page['count'] ) : $total;
 			$offset += 100;
 		} while ( 100 === count( $page['results'] ) && $offset < 2000 );
+		// Lehnt Etsy das Blaettern ab, liefern andere Sortierungen weitere Angebote (je hoechstens 100).
+		foreach ( array( 'sort_on=created&sort_order=asc', 'sort_on=price&sort_order=asc', 'sort_on=price&sort_order=desc' ) as $sort ) {
+			if ( ! $listings || count( $listings ) >= $total ) { break; }
+			$page = self::get( '/application/shops/' . $shop_id . '/listings/active?limit=100&offset=0&' . $sort, $credentials );
+			if ( is_wp_error( $page ) || empty( $page['results'] ) || ! is_array( $page['results'] ) ) { break; }
+			foreach ( $page['results'] as $listing ) {
+				if ( ! empty( $listing['listing_id'] ) && ! empty( $listing['url'] ) ) { $listings += array( absint( $listing['listing_id'] ) => $listing ); }
+			}
+		}
 		if ( ! $listings ) { return new WP_Error( 'mol_shop_empty', __( 'Etsy hat keine aktiven Angebote geliefert. Der bisherige Katalog bleibt unverändert.', 'mindoflove-etsy-hub' ) ); }
 
 		// Die oeffentliche Liste enthaelt keine Bilder; die kommen gesammelt fuer je 100 Angebote.
@@ -133,7 +144,7 @@ final class MOL_Shops {
 			);
 		}
 		if ( ! $items ) { return new WP_Error( 'mol_shop_images', __( 'Etsy hat keine Produktbilder geliefert. Der bisherige Katalog bleibt unverändert.', 'mindoflove-etsy-hub' ) ); }
-		return array( 'shop_id' => $shop_id, 'items' => $items );
+		return array( 'shop_id' => $shop_id, 'items' => $items, 'total' => max( $total, count( $listings ) ) );
 	}
 
 	private static function get( $path, $credentials ) {
@@ -206,7 +217,7 @@ final class MOL_Shops {
 		</form>
 		<ul>
 		<?php foreach ( self::names() as $slug => $name ) : $data = self::data( $slug ); ?>
-			<li><strong><?php echo esc_html( $name ); ?></strong>: <?php printf( esc_html__( '%1$d Angebote, Stand %2$s', 'mindoflove-etsy-hub' ), count( $data['items'] ), $data['time'] ? esc_html( wp_date( $format, absint( $data['time'] ) ) ) : '–' ); ?> · <code>[mindoflove_catalog shop="<?php echo esc_html( $slug ); ?>" limit="60"]</code>
+			<li><strong><?php echo esc_html( $name ); ?></strong>: <?php printf( esc_html__( '%1$d von %3$d Angebote, Stand %2$s', 'mindoflove-etsy-hub' ), count( $data['items'] ), $data['time'] ? esc_html( wp_date( $format, absint( $data['time'] ) ) ) : '–', absint( $data['total'] ) ); ?> · <code>[mindoflove_catalog shop="<?php echo esc_html( $slug ); ?>" limit="60"]</code>
 			<?php if ( $data['error'] ) : ?><br /><?php printf( esc_html__( 'Letzter Abgleich fehlgeschlagen (%1$s): %2$s', 'mindoflove-etsy-hub' ), esc_html( wp_date( $format, absint( $data['error_time'] ) ) ), esc_html( $data['error'] ) ); ?><?php endif; ?></li>
 		<?php endforeach; ?>
 		</ul>
