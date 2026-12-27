@@ -134,3 +134,21 @@ html[data-th-modus="auto"] .home main .zh .zh-card p{color:#e0e4da!important}
 /* beta.118: Texte nicht mehr halb durchsichtig einblenden (wirkte grau), nur noch sanft anheben. */
 .home main :is(.zh-sec,section.sec,section.band,.zh-final)>*{animation-name:th-heben}
 @keyframes th-heben{from{translate:0 40px}}
+
+/* Maulwurfhilfe Startseite 27.12.2026: Knopf-Abstaende, Ausrichtung, sanftes Leuchten */
+body:has(.mh-home) .th-hero__knoepfe{gap:1rem}
+@media(min-width:900px){body:has(.mh-home) .th-hero__knoepfe{flex-wrap:nowrap;width:max-content;max-width:92vw}body:has(.mh-home) .th-hero__knoepfe .th-knopf{white-space:nowrap}}
+@media(max-width:600px){body:has(.mh-home) .th-hero__knoepfe{flex-direction:column;align-items:stretch;max-width:20rem;gap:.9rem}body:has(.mh-home) .th-hero__knoepfe .th-knopf{justify-content:center;text-align:center}}
+.mh-home .mh-card__body>p:last-child,.mh-home .mh-choice__content>p:last-child{margin-top:auto;margin-bottom:0}
+.mh-home .mh-card__body,.mh-home .mh-choice__content{gap:.5rem}
+.mh-home .mh-more{gap:1rem;margin-top:2.25rem;margin-bottom:.75rem}
+.mh-home>section{padding-block:clamp(2.5rem,5vw,4rem)}
+.mh-home ul.mh-values__list{margin:1.75rem 0 0!important;padding:0!important}
+.mh-home .mh-values h2,.mh-home .mh-author h2{margin-top:.1rem}
+.mh-home .mh-final__knoepfe{gap:1rem;margin-top:1.5rem}
+@media(max-width:600px){.mh-home .mh-more,.mh-home .mh-final__knoepfe{flex-direction:column;align-items:stretch;max-width:20rem;margin-inline:auto}}
+.mh-home .mh-btn,body:has(.mh-home) .th-hero .th-knopf--akzent{box-shadow:0 8px 22px -10px color-mix(in srgb,var(--th-akzent) 90%,transparent)}
+.mh-home .mh-btn:hover,.mh-home .mh-btn:focus-visible,body:has(.mh-home) .th-hero .th-knopf--akzent:hover{box-shadow:0 0 0 3px color-mix(in srgb,var(--th-akzent) 35%,transparent),0 0 26px -2px color-mix(in srgb,var(--th-akzent) 75%,transparent)}
+.mh-home .mh-final{box-shadow:0 26px 60px -28px color-mix(in srgb,var(--th-leit) 85%,transparent)}
+.mh-home .mh-final .mh-btn--hell{box-shadow:inset 0 0 0 2px #fff}
+.mh-home :is(.mh-choice,.mh-card,.mh-step,.mh-values__list li,.mh-section-head,.mh-author,.mh-final){animation-range:entry 0% entry 45%}
