@@ -132,6 +132,8 @@ function tierhilfe_bausteine() {
 		'fuss-themen'     => $finde( '/\bth-themen\b/' ),
 		'oben'            => (bool) tierhilfe_wert( 'nach_oben' ),
 		'kopf'            => true,
+		// beta.170: kleine Lichtakzente (Kopfkarte, Überschriften, Knöpfe, Hinweise); ca. 2 KB, mit gebündelt.
+		'licht'           => true,
 		'fuss-wunsch'     => '' !== trim( (string) tierhilfe_wert( 'fuss_wunsch' ) ),
 		'autorenbox'      => ( ( $einzeln && is_singular( 'post' ) ) || ( is_front_page() && ! is_paged() && 'page' === get_option( 'show_on_front' ) ) ) && tierhilfe_wert( 'autorenbox' ),
 		'starbox'         => ( is_singular( 'post' ) && ( class_exists( 'ABH_Classes_ObjController' ) || defined( 'ABH_VERSION' ) ) ) || $finde( '/\[starbox|\babh_/' ),

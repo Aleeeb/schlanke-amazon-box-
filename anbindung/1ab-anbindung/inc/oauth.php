@@ -15,10 +15,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 const AB_ANB_RUECKSPRUNG  = 'https://claude.ai/api/mcp/auth_callback';
+const AB_ANB_CHATGPT      = 'https://chatgpt.com/connector_platform_oauth_redirect';
 const AB_ANB_CODE_SEK     = 120;
 const AB_ANB_ZUGRIFF_SEK  = 3600;
 const AB_ANB_ERNEUERN_SEK = 30 * 86400;
 const AB_ANB_ENDE_SEK     = 90 * 86400;
+
+/** Feste Liste zugelassener Rücksprung-Adressen (Claude und ChatGPT). */
+function ab_anb_ruecksprung_ok( $u ) {
+	return is_string( $u ) && in_array( $u, array( AB_ANB_RUECKSPRUNG, AB_ANB_CHATGPT ), true );
+}
 
 /** Aussteller. */
 function ab_anb_issuer() {
@@ -41,13 +47,14 @@ function ab_anb_meta_server() {
 	return array(
 		'issuer'                                         => ab_anb_issuer(),
 		'authorization_endpoint'                         => admin_url( 'admin-post.php' ),
+		'registration_endpoint'                          => rest_url( '1ab-anbindung/v1/register' ),
 		'token_endpoint'                                 => rest_url( '1ab-anbindung/v1/token' ),
 		'response_types_supported'                       => array( 'code' ),
 		'response_modes_supported'                       => array( 'query' ),
 		'grant_types_supported'                          => array( 'authorization_code', 'refresh_token' ),
 		'code_challenge_methods_supported'               => array( 'S256' ),
 		'token_endpoint_auth_methods_supported'          => array( 'none' ),
-		'client_id_metadata_document_supported'          => true,
+		'client_id_metadata_document_supported'          => '1' === (string) get_option( 'ab_anb_offen', '0' ),
 		'authorization_response_iss_parameter_supported' => true,
 		'scopes_supported'                               => array( 'lesen', 'entwurf' ),
 	);
@@ -86,6 +93,10 @@ function ab_anb_client_ok( $id ) {
 	if ( '' !== $eigen && hash_equals( $eigen, $id ) ) {
 		return true;
 	}
+	// Standard: nur die eigene Kennung. Kennungen auf claude.ai/claude.com nur, wenn der Administrator es ausdrücklich erlaubt.
+	if ( '1' !== (string) get_option( 'ab_anb_offen', '0' ) ) {
+		return false;
+	}
 	// Streng: genau diese Hosts, ein Pfad, keine Zugangsdaten, kein Port, keine Abfrage, kein Fragment, keine „..“.
 	return 1 === preg_match( '~^https://(?:claude\.ai|claude\.com)/[A-Za-z0-9._/-]+$~D', $id ) && false === strpos( $id, '..' );
 }
@@ -118,6 +129,8 @@ function ab_anb_ausstellen( $art, array $z ) {
 			'client'    => $z['client'],
 			'umfang'    => $z['umfang'],
 			'challenge' => 'code' === $art ? $z['challenge'] : '',
+			'name'      => isset( $z['name'] ) ? (string) $z['name'] : '',
+			'ruecksprung' => isset( $z['ruecksprung'] ) ? (string) $z['ruecksprung'] : '',
 			'ablauf'    => min( time() + $dauer[ $art ], (int) $z['ende'] ),
 			'ende'      => (int) $z['ende'],
 			'erstellt'  => time(),
@@ -157,7 +170,7 @@ function ab_anb_anfrage( array $q ) {
 	if ( ! ab_anb_client_ok( $w['client_id'] ) ) {
 		return new WP_Error( 'client', 'Unbekannte Anwendung. Zugelassen ist nur Claude.' );
 	}
-	if ( AB_ANB_RUECKSPRUNG !== $w['redirect_uri'] ) {
+	if ( ! ab_anb_ruecksprung_ok( $w['redirect_uri'] ) ) {
 		return new WP_Error( 'ruecksprung', 'Die Rücksprung-Adresse ist nicht zugelassen.' );
 	}
 	if ( 'code' !== $w['response_type'] ) {
@@ -176,14 +189,15 @@ function ab_anb_anfrage( array $q ) {
 }
 
 /** Zurück zu Claude. */
-function ab_anb_zurueck( array $p, $state ) {
+function ab_anb_zurueck( array $p, $state, $ziel = AB_ANB_RUECKSPRUNG ) {
+	$ziel     = ab_anb_ruecksprung_ok( $ziel ) ? $ziel : AB_ANB_RUECKSPRUNG;
 	$p['iss'] = ab_anb_issuer();
 	if ( '' !== $state ) {
 		$p['state'] = $state;
 	}
 	nocache_headers();
 	header( 'Referrer-Policy: no-referrer' );
-	wp_redirect( AB_ANB_RUECKSPRUNG . '?' . http_build_query( $p, '', '&', PHP_QUERY_RFC3986 ), 302, '1AB' ); // phpcs:ignore -- feste Adresse.
+	wp_redirect( $ziel . '?' . http_build_query( $p, '', '&', PHP_QUERY_RFC3986 ), 302, '1AB' ); // phpcs:ignore -- feste Adresse.
 	exit;
 }
 
@@ -235,6 +249,12 @@ function ab_anb_zustimmung_pruefen( array $q ) {
 	return $w;
 }
 
+/** Name der Verbindung bereinigen. */
+function ab_anb_name( $n, $ziel ) {
+	$n = is_string( $n ) ? trim( wp_strip_all_tags( $n ) ) : '';
+	return '' !== $n ? mb_substr( $n, 0, 60 ) : ( AB_ANB_CHATGPT === $ziel ? 'ChatGPT' : 'Claude' );
+}
+
 /** Die Prüfzahl gilt nur für genau diese Anfrage. */
 function ab_anb_nonce_name( array $w ) {
 	ksort( $w );
@@ -247,14 +267,14 @@ function ab_anb_zustimmung_seite( array $q ) {
 	header( 'Content-Type: text/html; charset=utf-8' );
 	header( 'X-Frame-Options: DENY' );
 	header( 'Referrer-Policy: no-referrer' );
-	header( "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://claude.ai; frame-ancestors 'none'; base-uri 'none'" );
+	header( "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://claude.ai https://chatgpt.com; frame-ancestors 'none'; base-uri 'none'" );
 	$name = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 	?>
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Claude verbinden</title>
 <style>:root{color-scheme:light dark}body{font:17px/1.55 system-ui,sans-serif;max-width:34rem;margin:8vh auto;padding:0 1rem}fieldset{border:1px solid #8886;border-radius:10px;padding:1rem;margin:1rem 0}label{display:block;margin:.4rem 0}button{font:inherit;padding:.65rem 1.2rem;border-radius:8px;border:1px solid #8888;cursor:pointer;margin:.3rem .4rem 0 0}.ja{background:#1f5c36;color:#fff;border-color:#1f5c36}small{opacity:.8}</style></head><body>
 <h1>Claude mit „<?php echo esc_html( $name ); ?>“ verbinden?</h1>
-<p>Die Anfrage kommt von <strong>Claude</strong>. Nach Deiner Zustimmung geht es zurück zu <strong>claude.ai</strong>.</p>
+<p>Die Anfrage kommt von <strong><?php echo esc_html( AB_ANB_CHATGPT === $w['redirect_uri'] ? 'ChatGPT' : 'Claude' ); ?></strong>. Nach Deiner Zustimmung geht es zurück zu <strong><?php echo esc_html( AB_ANB_CHATGPT === $w['redirect_uri'] ? 'chatgpt.com' : 'claude.ai' ); ?></strong>.</p>
 <p>Bestätige nur, wenn Du die Verbindung <strong>gerade eben selbst</strong> in Claude gestartet hast.</p>
 <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 	<?php
@@ -264,6 +284,8 @@ function ab_anb_zustimmung_seite( array $q ) {
 	wp_nonce_field( ab_anb_nonce_name( $w ), 'ab_anb_nonce', false );
 	?>
 	<input type="hidden" name="action" value="ab_anb_zustimmen">
+	<p><label>Name dieser Verbindung (z. B. „Claude Cowork“ oder „ChatGPT“): <input type="text" name="ab_anb_name" maxlength="60" style="font:inherit;width:100%;box-sizing:border-box"></label></p>
+	<p><label>Zur Sicherheit Dein Passwort: <input type="password" name="ab_anb_pw" autocomplete="current-password" style="font:inherit;width:100%;box-sizing:border-box"></label></p>
 	<fieldset><legend>Was darf Claude?</legend>
 	<label><input type="radio" name="umfang" value="lesen" checked> Nur lesen</label>
 	<label><input type="radio" name="umfang" value="lesen entwurf"> Lesen und eigene Entwürfe anlegen</label>
@@ -287,7 +309,12 @@ add_action(
 			wp_die( 'Die Seite ist abgelaufen. Bitte die Verbindung in Claude neu starten.', '1AB Anbindung', array( 'response' => 403 ) );
 		}
 		if ( ! isset( $q['antwort'] ) || 'ja' !== $q['antwort'] ) {
-			ab_anb_zurueck( array( 'error' => 'access_denied' ), $w['state'] );
+			ab_anb_zurueck( array( 'error' => 'access_denied' ), $w['state'], $w['redirect_uri'] );
+		}
+		$pw = isset( $q['ab_anb_pw'] ) && is_string( $q['ab_anb_pw'] ) ? $q['ab_anb_pw'] : '';
+		if ( '' === $pw || ! wp_check_password( $pw, wp_get_current_user()->user_pass, get_current_user_id() ) ) {
+			ab_anb_log( 'Zustimmung abgelehnt', 'Passwort falsch', 0, false );
+			wp_die( 'Das Passwort stimmt nicht. Bitte die Verbindung in Claude neu starten.', '1AB Anbindung', array( 'response' => 403 ) );
 		}
 		$code = ab_anb_ausstellen(
 			'code',
@@ -297,14 +324,16 @@ add_action(
 				'client'    => $w['client_id'],
 				'umfang'    => isset( $q['umfang'] ) && 'lesen entwurf' === $q['umfang'] ? 'lesen entwurf' : 'lesen',
 				'challenge' => $w['code_challenge'],
+				'name'      => ab_anb_name( isset( $q['ab_anb_name'] ) ? $q['ab_anb_name'] : '', $w['redirect_uri'] ),
+				'ruecksprung' => $w['redirect_uri'],
 				'ende'      => time() + AB_ANB_ENDE_SEK,
 			)
 		);
 		if ( ! $code ) {
-			ab_anb_zurueck( array( 'error' => 'server_error' ), $w['state'] );
+			ab_anb_zurueck( array( 'error' => 'server_error' ), $w['state'], $w['redirect_uri'] );
 		}
 		ab_anb_log( 'Verbindung erlaubt', wp_get_current_user()->user_login );
-		ab_anb_zurueck( array( 'code' => $code ), $w['state'] );
+		ab_anb_zurueck( array( 'code' => $code ), $w['state'], $w['redirect_uri'] );
 	}
 );
 
@@ -342,6 +371,11 @@ function ab_anb_token( WP_REST_Request $req ) {
 	if ( ! ab_anb_an() || ! ab_anb_sicher() ) {
 		return ab_anb_token_fehler( 'temporarily_unavailable', 503 );
 	}
+	$n = (int) get_transient( 'ab_anb_tok' );
+	if ( $n >= 30 ) {
+		return ab_anb_token_fehler( 'temporarily_unavailable', 429 );
+	}
+	set_transient( 'ab_anb_tok', $n + 1, MINUTE_IN_SECONDS );
 	$b = $req->get_body_params();
 	foreach ( array( 'grant_type', 'code', 'refresh_token', 'client_id', 'redirect_uri', 'code_verifier', 'resource' ) as $k ) {
 		$p[ $k ] = isset( $b[ $k ] ) && is_string( $b[ $k ] ) ? $b[ $k ] : '';
@@ -373,7 +407,7 @@ function ab_anb_token( WP_REST_Request $req ) {
 	}
 	if ( 'code' === $z['art'] ) {
 		$v = $p['code_verifier'];
-		if ( AB_ANB_RUECKSPRUNG !== $p['redirect_uri'] || 1 !== preg_match( '~^[A-Za-z0-9._\~-]{43,128}$~D', $v )
+		if ( '' === $z['ruecksprung'] || $z['ruecksprung'] !== $p['redirect_uri'] || 1 !== preg_match( '~^[A-Za-z0-9._\~-]{43,128}$~D', $v )
 			|| ! hash_equals( $z['challenge'], rtrim( strtr( base64_encode( hash( 'sha256', $v, true ) ), '+/', '-_' ), '=' ) ) ) { // phpcs:ignore
 			// Falscher Prüfwert: Code verbrauchen, kein zweiter Versuch.
 			ab_anb_einloesen( $z['hash'] );
@@ -420,4 +454,58 @@ function ab_anb_ausweis() {
 		return null;
 	}
 	return $z;
+}
+
+/* ------------------------------------------------- Registrierung (ohne Speicherung) */
+
+add_action(
+	'rest_api_init',
+	static function () {
+		register_rest_route(
+			'1ab-anbindung/v1',
+			'/register',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => '__return_true',
+				'callback'            => 'ab_anb_registrieren',
+				'show_in_index'       => false,
+			)
+		);
+	}
+);
+
+/**
+ * Für ChatGPT und andere Programme, die sich selbst anmelden wollen. Es wird nichts gespeichert und nichts Neues erzeugt:
+ * Es gibt immer die feste Client-ID dieser Website zurück, und nur, wenn alle genannten Rücksprung-Adressen auf der festen Liste stehen.
+ */
+function ab_anb_registrieren( WP_REST_Request $req ) {
+	if ( ! ab_anb_an() || ! ab_anb_sicher() ) {
+		return ab_anb_token_fehler( 'temporarily_unavailable', 503 );
+	}
+	$n = (int) get_transient( 'ab_anb_reg' );
+	if ( $n >= 20 ) {
+		return ab_anb_token_fehler( 'temporarily_unavailable', 429 );
+	}
+	set_transient( 'ab_anb_reg', $n + 1, MINUTE_IN_SECONDS );
+	$j = json_decode( $req->get_body(), true, 8 );
+	$u = is_array( $j ) && isset( $j['redirect_uris'] ) && is_array( $j['redirect_uris'] ) ? array_values( $j['redirect_uris'] ) : array();
+	if ( ! $u || count( $u ) > 4 ) {
+		return ab_anb_token_antwort( array( 'error' => 'invalid_redirect_uri' ), 400 );
+	}
+	foreach ( $u as $r ) {
+		if ( ! ab_anb_ruecksprung_ok( $r ) ) {
+			return ab_anb_token_antwort( array( 'error' => 'invalid_redirect_uri' ), 400 );
+		}
+	}
+	return ab_anb_token_antwort(
+		array(
+			'client_id'                  => (string) get_option( 'ab_anb_client', '' ),
+			'redirect_uris'              => $u,
+			'token_endpoint_auth_method' => 'none',
+			'grant_types'                => array( 'authorization_code', 'refresh_token' ),
+			'response_types'             => array( 'code' ),
+			'client_name'                => isset( $j['client_name'] ) && is_string( $j['client_name'] ) ? mb_substr( wp_strip_all_tags( $j['client_name'] ), 0, 60 ) : '',
+		),
+		201
+	);
 }

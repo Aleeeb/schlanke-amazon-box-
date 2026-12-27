@@ -17,3 +17,12 @@
 .th-listenkopf__text{color:var(--th-text-leise);max-width:var(--th-lesebreite)}
 .th-leer{padding-block:1rem 3rem}
 .th-leer .th-suche{max-width:30rem;margin-bottom:1.5rem}
+
+/* beta.171: Knoepfe in Kartenreihen (Kategorie-, Such- und Startseite) stehen auf einer Hoehe, immer unten in der Karte. */
+.th-karte .th-karte__text{display:flex;flex-direction:column;flex:1 1 auto}
+.th-karte .th-karte__text > .th-karte__auszug{margin-bottom:.9rem}
+.th-karte .th-karte__text > span.th-karte__knopf{margin-top:auto;align-self:flex-start}
+.home .th-karte .th-karte__text > span.th-karte__knopf{align-self:center}
+
+/* beta.172: Der Knopf in der Karte ist nur Anzeige. Klicks gehen durch ihn hindurch auf den Kartenlink (sonst verdeckt er ihn beim Ueberfahren). */
+.th-karte .th-karte__text > span.th-karte__knopf{pointer-events:none}

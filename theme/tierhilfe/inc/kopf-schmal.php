@@ -35,7 +35,7 @@ function tierhilfe_kopf_schmal_dateien() {
 	$css .= '.th-schmal .th-menue{flex-wrap:nowrap;gap:0}';
 	$css .= '.th-schmal .th-menue a,.th-schmal .th-unter-knopf{font-size:.8rem;min-height:32px!important;padding-top:.1rem!important;padding-bottom:.1rem!important}';
 	$css .= '.th-schmal .th-menue>li>a{padding-left:.45rem!important;padding-right:.2rem!important}';
-	$css .= '.th-schmal button{min-height:32px!important}.th-schmal .th-menue .th-unter-knopf{margin-left:.1rem}';
+	$css .= '.th-schmal button{min-height:32px!important}.th-schmal .th-menue>li>.th-unter-knopf{margin-left:-.45rem}';
 	$css .= '.th-schmal .th-kopf__suche{transform:scale(.7);transform-origin:right center;margin:-8px 0}';
 	$css .= '.th-schmal.th-gross .th-kopf__innen{padding-top:.55rem!important;padding-bottom:.55rem!important}';
 	$css .= '.th-schmal.th-gross .custom-logo{height:46px!important}';

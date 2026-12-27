@@ -282,3 +282,52 @@ function tierhilfe_footer_karten_bildsatz( $inhalt ) {
 	);
 }
 add_filter( 'widget_custom_html_content', 'tierhilfe_footer_karten_bildsatz', 20 );
+
+
+/**
+ * Fehlende Breite und Höhe an Bildern im Text nachtragen (beta.170): Bilder, die WordPress nicht als Anhang erkennt
+ * (altes Format, ohne wp-image-Klasse), bekommen die Maße aus der Datei im Upload-Ordner. Das verhindert Springen der Seite (CLS).
+ * Nur Dateien aus dem eigenen Upload-Ordner, Maße je Datei einmal gelesen und im Objekt-Cache gemerkt.
+ *
+ * @param string $inhalt Fertiger Beitragstext.
+ * @return string
+ */
+function tierhilfe_bild_masse_nachtragen( $inhalt ) {
+	if ( is_admin() || is_feed() || false === strpos( $inhalt, '<img' ) ) {
+		return $inhalt;
+	}
+	$up    = wp_upload_dir( null, false );
+	$basis = $up['baseurl'];
+	return (string) preg_replace_callback(
+		'#<img\b[^>]*>#i',
+		function ( $t ) use ( $up, $basis ) {
+			$tag = $t[0];
+			if ( preg_match( '/\swidth=["\']?\d+/i', $tag ) && preg_match( '/\sheight=["\']?\d+/i', $tag ) ) {
+				return $tag;
+			}
+			if ( ! preg_match( '/\ssrc=["\']([^"\']+)["\']/i', $tag, $q ) || 0 !== strpos( $q[1], $basis . '/' ) ) {
+				return $tag;
+			}
+			$pfad = strtok( substr( $q[1], strlen( $basis ) ), '?' );
+			if ( false === $pfad || false !== strpos( $pfad, '..' ) ) {
+				return $tag;
+			}
+			$schluessel = 'th_masse_' . md5( $pfad );
+			$masse      = wp_cache_get( $schluessel, 'tierhilfe' );
+			if ( false === $masse ) {
+				$datei  = $up['basedir'] . $pfad;
+				$m      = is_file( $datei ) ? wp_getimagesize( $datei ) : false;
+				$masse  = $m && $m[0] > 0 && $m[1] > 0 ? array( (int) $m[0], (int) $m[1] ) : array( 0, 0 );
+				wp_cache_set( $schluessel, $masse, 'tierhilfe', DAY_IN_SECONDS );
+			}
+			if ( ! $masse[0] ) {
+				return $tag;
+			}
+			// Vorhandene Teil-Angaben entfernen, dann beide sauber setzen.
+			$tag = (string) preg_replace( '/\s(width|height)=["\']?\d*["\']?/i', '', $tag );
+			return (string) preg_replace( '/<img\b/i', '<img width="' . $masse[0] . '" height="' . $masse[1] . '"', $tag, 1 );
+		},
+		$inhalt
+	);
+}
+add_filter( 'the_content', 'tierhilfe_bild_masse_nachtragen', 22 );

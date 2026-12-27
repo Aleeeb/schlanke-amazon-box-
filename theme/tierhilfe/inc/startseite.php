@@ -59,10 +59,15 @@ function tierhilfe_bilder_quer( $inhalt ) {
 		if ( ! preg_match( '/\.(?:jpe?g|webp)(?:\?|$)/i', $quelle ) || preg_match( '/\b(?:alignleft|alignright|sab-|ab-|rh-)/', $klasse ) ) {
 			continue;
 		}
-		$bilder->add_class( 'th-quer' );
-		// Fotos immer 16:9. Infografiken (oder Klasse th-ganz) stehen vollstaendig im 16:9-Feld, nichts wird abgeschnitten.
+		// beta.176: Das 16:9-Feld schneidet nur noch Fotos, die schon fast 16:9 sind. Alle anderen bleiben ganz (Ausnahme: Infografiken).
 		$merkmal = $quelle . ' ' . $bilder->get_attribute( 'alt' ) . ' ' . $bilder->get_attribute( 'title' );
-		if ( preg_match( '/infogra|schaubild|diagram/i', $merkmal ) || false !== strpos( $klasse, 'th-ganz' ) ) {
+		$grafik  = preg_match( '/infogra|schaubild|diagram/i', $merkmal ) || false !== strpos( $klasse, 'th-ganz' );
+		if ( ! $grafik && ( $breite / $hoehe < 1.68 || $breite / $hoehe > 1.88 ) ) {
+			continue;
+		}
+		$bilder->add_class( 'th-quer' );
+		// Infografiken stehen vollstaendig im 16:9-Feld, nichts wird abgeschnitten.
+		if ( $grafik ) {
 			$bilder->add_class( 'th-ganz' );
 		}
 		if ( $bilder->get_attribute( 'srcset' ) ) {
@@ -233,3 +238,30 @@ function tierhilfe_produkt_einmal( $inhalt ) {
 	return $inhalt;
 }
 add_filter( 'the_content', 'tierhilfe_produkt_einmal', 9999 );
+
+/**
+ * Kacheln: Titelbilder mit Schrift, Plakate und Grafiken ganz zeigen (Liste in inc/kacheln.json).
+ */
+function tierhilfe_kachel_ausschnitt( $html, $post_id, $bild_id, $groesse ) {
+	static $liste = null;
+	if ( is_admin() || 'medium_large' !== $groesse || '' === $html || ! class_exists( 'WP_HTML_Tag_Processor' ) ) {
+		return $html;
+	}
+	if ( null === $liste ) {
+		$liste = json_decode( (string) file_get_contents( __DIR__ . '/kacheln.json' ), true );
+		$liste = is_array( $liste ) ? $liste : array();
+	}
+	$bild = new WP_HTML_Tag_Processor( $html );
+	if ( ! $bild->next_tag( 'img' ) ) {
+		return $html;
+	}
+	$name = strtolower( rawurldecode( basename( (string) wp_parse_url( (string) $bild->get_attribute( 'src' ), PHP_URL_PATH ) ) ) );
+	$name = (string) preg_replace( array( '/\.(?:avif|webp)(?=\.\w+$)/', '/\.(?:jpe?g|webp|png|avif)$/', '/-\d+x\d+$/' ), '', $name );
+	if ( ! isset( $liste[ $name ] ) ) {
+		return $html;
+	}
+	$wert = (string) $liste[ $name ];
+	$bild->set_attribute( 'style', 'g' === $wert ? 'object-fit:contain' : 'object-position:50% ' . (int) $wert . '%' );
+	return $bild->get_updated_html();
+}
+add_filter( 'post_thumbnail_html', 'tierhilfe_kachel_ausschnitt', 20, 4 );

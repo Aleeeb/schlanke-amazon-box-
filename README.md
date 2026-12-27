@@ -1,5 +1,7 @@
 # 1AB Affiliate Help
 
+> **Regel:** Die neueste Version aller Themes und Pakete muss immer auf `main` liegen. Details in [CLAUDE.md](CLAUDE.md).
+
 WordPress-Plugin für Amazon-Partnerlinks (Ersatz für AAWP).
 
 ## Release

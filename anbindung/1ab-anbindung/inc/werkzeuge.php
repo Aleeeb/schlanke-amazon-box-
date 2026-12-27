@@ -103,9 +103,96 @@ function ab_anb_werkzeuge() {
 			'schreibt' => false,
 			'tu'       => 'ab_anb_w_menues',
 		),
+		'begriffe_lesen'  => array(
+			'titel'    => 'Kategorien und Schlagwörter lesen',
+			'text'     => 'Listet Kategorien oder Schlagwörter mit Anzahl.',
+			'felder'   => array(
+				'art'   => array(
+					'type' => 'string',
+					'enum' => array( 'category', 'post_tag' ),
+				),
+				'seite' => $seite,
+			),
+			'pflicht'  => array( 'art' ),
+			'schreibt' => false,
+			'tu'       => 'ab_anb_w_begriffe',
+		),
+		'kommentare_lesen' => array(
+			'titel'    => 'Kommentare lesen',
+			'text'     => 'Listet freigegebene Kommentare (ohne E-Mail und IP), neueste zuerst, je 50.',
+			'felder'   => array(
+				'beitrag' => $id,
+				'seite'   => $seite,
+			),
+			'pflicht'  => array(),
+			'schreibt' => false,
+			'tu'       => 'ab_anb_w_kommentare',
+		),
+		'medien_hochladen' => array(
+			'titel'    => 'Bild hochladen',
+			'text'     => 'Lädt ein Bild (JPEG, PNG, GIF, WebP, bis 10 MB) in die Mediathek. Entweder „url“ (https, nur static.inaturalist.org, inaturalist-open-data.s3.amazonaws.com, upload.wikimedia.org oder die eigene Seite) oder „daten“ (Base64, höchstens ca. 650 KB). „alt“ und „quelle“ (Urheber, Lizenz, Adresse) sind Pflicht. Videos werden nicht hochgeladen, sondern als iFrame eingebunden. Das Bild ist sofort öffentlich unter seiner Adresse erreichbar. Löschen kann nur ein Mensch.',
+			'felder'   => array(
+				'url'       => array(
+					'type'      => 'string',
+					'maxLength' => 500,
+				),
+				'daten'     => array(
+					'type'      => 'string',
+					'maxLength' => 900000,
+				),
+				'dateiname' => array(
+					'type'      => 'string',
+					'maxLength' => 100,
+				),
+				'titel'     => $titel,
+				'alt'       => array(
+					'type'      => 'string',
+					'maxLength' => 200,
+				),
+				'quelle'    => array(
+					'type'      => 'string',
+					'maxLength' => 500,
+				),
+			),
+			'pflicht'  => array( 'alt', 'quelle' ),
+			'schreibt' => true,
+			'tu'       => 'ab_anb_w_hochladen',
+		),
+		'seo_lesen'       => array(
+			'titel'    => 'SEO-Felder lesen',
+			'text'     => 'Liest die 1AB-SEO-Felder eines Inhalts (Titel, Beschreibung, Keyword, Synonyme, noindex, canonical, Eckpfeiler).',
+			'felder'   => array( 'id' => $id ),
+			'pflicht'  => array( 'id' ),
+			'schreibt' => false,
+			'tu'       => 'ab_anb_w_seo',
+		),
+		'weiterleitungen_lesen' => array(
+			'titel'    => 'Weiterleitungen lesen',
+			'text'     => 'Liest die Weiterleitungsliste von 1AB SEO.',
+			'felder'   => array(),
+			'pflicht'  => array(),
+			'schreibt' => false,
+			'tu'       => 'ab_anb_w_weiterleitungen',
+		),
+		'widgets_lesen'   => array(
+			'titel'    => 'Widgets lesen',
+			'text'     => 'Seitenleisten und Fußbereiche mit ihren Widgets (Art, Titel, Text/HTML).',
+			'felder'   => array(),
+			'pflicht'  => array(),
+			'schreibt' => false,
+			'tu'       => 'ab_anb_w_widgets',
+		),
+		'zusatz_css_lesen' => array(
+			'titel'    => 'Zusätzliches CSS lesen',
+			'text'     => 'Liest das Zusatz-CSS aus dem Customizer.',
+			'felder'   => array(),
+			'pflicht'  => array(),
+			'schreibt' => false,
+			'tu'       => 'ab_anb_w_css',
+		),
 		'entwurf_anlegen' => array(
 			'titel'    => 'Entwurf anlegen',
-			'text'     => 'Legt einen neuen Entwurf an. Mit „kopie_von“ wird der Text eines veröffentlichten Inhalts übernommen, um dort Änderungen vorzuschlagen. Veröffentlichen kann nur ein Mensch.',
+			'text'     => 'Legt einen neuen Entwurf an. Mit „kopie_von“ wird der Text eines veröffentlichten Inhalts übernommen, um dort Änderungen vorzuschlagen. Veröffentlichen kann nur ein Mensch. Videos: nur als iFrame mit src https://www.youtube-nocookie.com/embed/ID oder https://player.vimeo.com/video/ID, andere iFrames werden abgelehnt. Erlaubt sind außerdem picture/source, figure, Klassen, data-Attribute und sichere style-Angaben; style-Tags und script-Tags werden entfernt (Zusatz-CSS und Skripte gehören ins Theme).',
 			'felder'   => array(
 				'typ'       => $typ,
 				'titel'     => $titel,
@@ -192,6 +279,8 @@ function ab_anb_w_suchen( array $a ) {
 		'ignore_sticky_posts' => true,
 		'post_status'         => 'publish',
 		'has_password'        => false,
+		'update_post_meta_cache' => false,
+		'update_post_term_cache' => false,
 	);
 	if ( isset( $a['status'] ) && 'entwurf' === $a['status'] ) {
 		$q['post_status'] = 'draft';
@@ -304,6 +393,256 @@ function ab_anb_w_menues() {
 	return array( 'menues' => $l );
 }
 
+function ab_anb_w_begriffe( array $a ) {
+	$t = get_terms(
+		array(
+			'taxonomy'   => $a['art'],
+			'hide_empty' => false,
+			'number'     => 50,
+			'offset'     => ( ( isset( $a['seite'] ) ? $a['seite'] : 1 ) - 1 ) * 50,
+		)
+	);
+	if ( is_wp_error( $t ) ) {
+		return new WP_Error( 'fehlt', 'Nicht lesbar.' );
+	}
+	$l = array();
+	foreach ( $t as $b ) {
+		$l[] = array(
+			'id'     => (int) $b->term_id,
+			'name'   => $b->name,
+			'slug'   => $b->slug,
+			'anzahl' => (int) $b->count,
+			'unter'  => (int) $b->parent,
+		);
+	}
+	return array( 'ergebnisse' => $l );
+}
+
+function ab_anb_w_kommentare( array $a ) {
+	$q = array(
+		'status'  => 'approve',
+		'number'  => 50,
+		'offset'  => ( ( isset( $a['seite'] ) ? $a['seite'] : 1 ) - 1 ) * 50,
+		'orderby' => 'comment_date_gmt',
+		'order'   => 'DESC',
+	);
+	if ( isset( $a['beitrag'] ) ) {
+		$q['post_id'] = $a['beitrag'];
+	}
+	$l = array();
+	foreach ( get_comments( $q ) as $c ) {
+		if ( ! ab_anb_lesbar( get_post( (int) $c->comment_post_ID ) ) ) {
+			continue;
+		}
+		$l[] = array(
+			'id'      => (int) $c->comment_ID,
+			'beitrag' => (int) $c->comment_post_ID,
+			'autor'   => $c->comment_author,
+			'zeit'    => $c->comment_date_gmt . ' UTC',
+			'text'    => mb_substr( $c->comment_content, 0, 2000 ),
+		);
+	}
+	return array( 'ergebnisse' => $l );
+}
+
+function ab_anb_w_seo( array $a ) {
+	$p = get_post( $a['id'] );
+	if ( ! ab_anb_lesbar( $p ) ) {
+		return new WP_Error( 'fehlt', 'Nicht gefunden oder nicht freigegeben.' );
+	}
+	$r = array( 'id' => $p->ID );
+	foreach ( array( 'titel', 'beschr', 'keyword', 'synonyme', 'zusatz', 'noindex', 'canonical', 'eckpfeiler' ) as $k ) {
+		$r[ $k ] = (string) get_post_meta( $p->ID, '_ab_seo_' . $k, true );
+	}
+	return $r;
+}
+
+function ab_anb_w_weiterleitungen() {
+	return array( 'liste' => mb_substr( (string) get_option( 'ab_seo_weiterleitungen', '' ), 0, AB_ANB_STUECK ) );
+}
+
+function ab_anb_w_widgets() {
+	$ausgabe = array();
+	foreach ( (array) get_option( 'sidebars_widgets', array() ) as $bereich => $ids ) {
+		if ( ! is_array( $ids ) || 'wp_inactive_widgets' === $bereich || 'array_version' === $bereich ) {
+			continue;
+		}
+		$liste = array();
+		foreach ( $ids as $wid ) {
+			if ( ! is_string( $wid ) || ! preg_match( '~^(.+)-(\d+)$~D', $wid, $m ) ) {
+				continue;
+			}
+			$opt = (array) get_option( 'widget_' . $m[1], array() );
+			$w   = isset( $opt[ (int) $m[2] ] ) && is_array( $opt[ (int) $m[2] ] ) ? $opt[ (int) $m[2] ] : array();
+			$e   = array( 'id' => $wid );
+			foreach ( array( 'title', 'text', 'content' ) as $k ) {
+				if ( isset( $w[ $k ] ) && is_string( $w[ $k ] ) ) {
+					$e[ $k ] = mb_substr( $w[ $k ], 0, 5000 );
+				}
+			}
+			$liste[] = $e;
+		}
+		$ausgabe[ $bereich ] = $liste;
+	}
+	return array( 'bereiche' => $ausgabe );
+}
+
+const AB_ANB_BILD_BYTES  = 10485760;
+const AB_ANB_UPLOADS_STD = 20;
+
+/** Erlaubte Quellen für „url“. */
+function ab_anb_bild_hosts() {
+	return array( 'static.inaturalist.org', 'inaturalist-open-data.s3.amazonaws.com', 'upload.wikimedia.org', strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) );
+}
+
+function ab_anb_w_hochladen( array $a ) {
+	global $wpdb;
+	if ( isset( $a['url'] ) === isset( $a['daten'] ) ) {
+		return new WP_Error( 'quelle', 'Entweder „url“ oder „daten“ angeben.' );
+	}
+	$pt = ab_anb_t( 'protokoll' );
+	$n  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $pt WHERE was = %s AND zeit > %d", 'medien_hochladen', time() - 3600 ) ); // phpcs:ignore
+	if ( $n >= AB_ANB_UPLOADS_STD ) {
+		return new WP_Error( 'limit', 'Zu viele Uploads in dieser Stunde.' );
+	}
+	if ( isset( $a['url'] ) ) {
+		$p = wp_parse_url( $a['url'] );
+		if ( ! $p || empty( $p['scheme'] ) || 'https' !== $p['scheme'] || empty( $p['host'] ) || isset( $p['user'] ) || isset( $p['port'] ) || ! in_array( strtolower( $p['host'] ), ab_anb_bild_hosts(), true ) ) {
+			return new WP_Error( 'host', 'Nur https-Adressen von static.inaturalist.org, inaturalist-open-data.s3.amazonaws.com, upload.wikimedia.org und der eigenen Seite sind erlaubt.' );
+		}
+		$r = wp_safe_remote_get(
+			$a['url'],
+			array(
+				'timeout'             => 15,
+				'redirection'         => 0,
+				'limit_response_size' => AB_ANB_BILD_BYTES + 1,
+			)
+		);
+		if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) {
+			return new WP_Error( 'abruf', 'Der Abruf des Bildes ist fehlgeschlagen.' );
+		}
+		$roh = wp_remote_retrieve_body( $r );
+	} else {
+		$roh = base64_decode( $a['daten'], true ); // phpcs:ignore
+		if ( false === $roh ) {
+			return new WP_Error( 'daten', 'Ungültige Base64-Daten.' );
+		}
+	}
+	if ( '' === $roh || strlen( $roh ) > AB_ANB_BILD_BYTES ) {
+		return new WP_Error( 'groesse', 'Das Bild ist leer oder größer als 10 MB.' );
+	}
+	$tmp = wp_tempnam( 'abanb' );
+	if ( ! $tmp || false === file_put_contents( $tmp, $roh ) ) { // phpcs:ignore
+		return new WP_Error( 'temp', 'Zwischenspeichern fehlgeschlagen.' );
+	}
+	unset( $roh );
+	$gi    = @getimagesize( $tmp ); // phpcs:ignore
+	$typen = array(
+		IMAGETYPE_JPEG => 'jpg',
+		IMAGETYPE_PNG  => 'png',
+		IMAGETYPE_GIF  => 'gif',
+		IMAGETYPE_WEBP => 'webp',
+	);
+	if ( ! $gi || ! isset( $typen[ $gi[2] ] ) || $gi[0] > 6000 || $gi[1] > 6000 || $gi[0] * $gi[1] > 25000000 ) {
+		wp_delete_file( $tmp );
+		return new WP_Error( 'bild', 'Nur JPEG, PNG, GIF oder WebP bis 6000 px und 25 Megapixel.' );
+	}
+	require_once ABSPATH . 'wp-admin/includes/file.php';
+	require_once ABSPATH . 'wp-admin/includes/media.php';
+	require_once ABSPATH . 'wp-admin/includes/image.php';
+	$basis  = isset( $a['dateiname'] ) ? sanitize_file_name( pathinfo( $a['dateiname'], PATHINFO_FILENAME ) ) : '';
+	$basis  = '' !== $basis ? $basis : 'bild';
+	$quelle = wp_strip_all_tags( $a['quelle'] );
+	$id     = media_handle_sideload(
+		array(
+			'name'     => $basis . '.' . $typen[ $gi[2] ],
+			'tmp_name' => $tmp,
+		),
+		0,
+		null,
+		array(
+			'post_title'   => isset( $a['titel'] ) ? wp_strip_all_tags( $a['titel'] ) : $basis,
+			'post_excerpt' => $quelle,
+			'post_content' => $quelle,
+		)
+	);
+	if ( is_wp_error( $id ) ) {
+		wp_delete_file( $tmp );
+		return new WP_Error( 'speichern', 'Speichern fehlgeschlagen.' );
+	}
+	$alt = wp_strip_all_tags( $a['alt'] );
+	update_post_meta( $id, '_wp_attachment_image_alt', $alt );
+	$url = wp_get_attachment_url( $id );
+	return array(
+		'id'      => (int) $id,
+		'adresse' => $url,
+		'breite'  => (int) $gi[0],
+		'hoehe'   => (int) $gi[1],
+		'html'    => '<figure class="wp-block-image"><img src="' . esc_url( $url ) . '" alt="' . esc_attr( $alt ) . '" class="wp-image-' . (int) $id . '"/><figcaption>' . esc_html( $quelle ) . '</figcaption></figure>',
+	);
+}
+
+/** Erlaubte iFrame-Adressen (beide werden von 1AB Speed erst nach Klick geladen). */
+function ab_anb_iframe_ok( $src ) {
+	return 1 === preg_match( '~^https://www\.youtube-nocookie\.com/embed/[A-Za-z0-9_-]{6,15}(?:\?[A-Za-z0-9_=&%.-]{0,100})?$~D', $src )
+		|| 1 === preg_match( '~^https://player\.vimeo\.com/video/\d{5,12}(?:\?[A-Za-z0-9_=&%.-]{0,100})?$~D', $src );
+}
+
+/**
+ * Text bereinigen wie bei „Beitrag“, zusätzlich iFrames nur von den erlaubten Adressen.
+ *
+ * @param string $html   Eingabe.
+ * @param bool   $streng true: fremde iFrames ergeben einen Fehler, false: sie werden entfernt (bei Kopien).
+ * @return string|WP_Error
+ */
+function ab_anb_inhalt_pruefen( $html, $streng = true ) {
+	$erlaubt           = wp_kses_allowed_html( 'post' );
+	$erlaubt['iframe'] = array(
+		'src'             => true,
+		'width'           => true,
+		'height'          => true,
+		'title'           => true,
+		'loading'         => true,
+		'allowfullscreen' => true,
+		'frameborder'     => true,
+		'class'           => true,
+		'referrerpolicy'  => true,
+	);
+	// Für Galerien und Bilder in mehreren Formaten: <picture> und <source> (nur Adressen und Maße, kein Skript).
+	$erlaubt['picture'] = array(
+		'class' => true,
+		'id'    => true,
+	);
+	$erlaubt['source']  = array(
+		'srcset' => true,
+		'sizes'  => true,
+		'media'  => true,
+		'type'   => true,
+		'width'  => true,
+		'height' => true,
+	);
+	$sauber            = wp_kses( $html, $erlaubt, wp_allowed_protocols() );
+	$fehler            = false;
+	$sauber            = preg_replace_callback(
+		'~<iframe\b[^>]*>(?:\s*</iframe>)?~i',
+		static function ( $m ) use ( &$fehler ) {
+			if ( 1 === preg_match( '~\ssrc="([^"]*)"~i', $m[0], $s ) && ab_anb_iframe_ok( html_entity_decode( $s[1], ENT_QUOTES ) ) ) {
+				return $m[0];
+			}
+			$fehler = true;
+			return '';
+		},
+		$sauber
+	);
+	if ( $fehler && $streng ) {
+		return new WP_Error( 'iframe', 'iFrame nicht erlaubt. Erlaubt sind nur https://www.youtube-nocookie.com/embed/ID und https://player.vimeo.com/video/ID.' );
+	}
+	return $sauber;
+}
+function ab_anb_w_css() {
+	return array( 'css' => mb_substr( (string) wp_get_custom_css(), 0, AB_ANB_STUECK ) );
+}
+
 function ab_anb_w_anlegen( array $a ) {
 	$inhalt = isset( $a['inhalt'] ) ? $a['inhalt'] : '';
 	$auszug = isset( $a['auszug'] ) ? $a['auszug'] : '';
@@ -318,22 +657,29 @@ function ab_anb_w_anlegen( array $a ) {
 		$inhalt = $v->post_content;
 		$auszug = '' !== $auszug ? $auszug : $v->post_excerpt;
 	}
+	$gewollt = $inhalt;
+	$inhalt  = ab_anb_inhalt_pruefen( $inhalt, ! isset( $a['kopie_von'] ) );
+	if ( is_wp_error( $inhalt ) ) {
+		return $inhalt;
+	}
+	kses_remove_filters(); // Der Text ist oben schon geprüft (iFrames nur von der Liste).
 	$id = wp_insert_post(
 		wp_slash(
 			array(
 				'post_type'      => $a['typ'],
 				'post_status'    => 'draft', // Fest. Es gibt kein Feld für den Status.
 				'post_author'    => get_current_user_id(),
-				'post_title'     => $a['titel'],
+				'post_title'     => wp_strip_all_tags( $a['titel'] ),
 				'post_content'   => $inhalt,
-				'post_excerpt'   => $auszug,
+				'post_excerpt'   => wp_kses_post( $auszug ),
 				'comment_status' => 'closed',
 				'ping_status'    => 'closed',
 			)
 		),
 		true
 	);
-	return is_wp_error( $id ) ? new WP_Error( 'speichern', 'Speichern fehlgeschlagen.' ) : ab_anb_gespeichert( $id, $inhalt );
+	kses_init_filters();
+	return is_wp_error( $id ) ? new WP_Error( 'speichern', 'Speichern fehlgeschlagen.' ) : ab_anb_gespeichert( $id, $gewollt );
 }
 
 function ab_anb_w_aendern( array $a ) {
@@ -356,19 +702,26 @@ function ab_anb_w_aendern( array $a ) {
 	} elseif ( isset( $a['inhalt'] ) ) {
 		$inhalt = $a['inhalt'];
 	}
+	$gewollt = $inhalt;
+	$inhalt  = ab_anb_inhalt_pruefen( $inhalt, true );
+	if ( is_wp_error( $inhalt ) ) {
+		return $inhalt;
+	}
+	kses_remove_filters(); // Der Text ist oben schon geprüft (iFrames nur von der Liste).
 	$id = wp_update_post(
 		wp_slash(
 			array(
 				'ID'           => $p->ID,
 				'post_status'  => 'draft',
-				'post_title'   => isset( $a['titel'] ) ? $a['titel'] : $p->post_title,
+				'post_title'   => isset( $a['titel'] ) ? wp_strip_all_tags( $a['titel'] ) : $p->post_title,
 				'post_content' => $inhalt,
-				'post_excerpt' => isset( $a['auszug'] ) ? $a['auszug'] : $p->post_excerpt,
+				'post_excerpt' => isset( $a['auszug'] ) ? wp_kses_post( $a['auszug'] ) : $p->post_excerpt,
 			)
 		),
 		true
 	);
-	return is_wp_error( $id ) ? new WP_Error( 'speichern', 'Speichern fehlgeschlagen.' ) : ab_anb_gespeichert( $id, $inhalt );
+	kses_init_filters();
+	return is_wp_error( $id ) ? new WP_Error( 'speichern', 'Speichern fehlgeschlagen.' ) : ab_anb_gespeichert( $id, $gewollt );
 }
 
 /** Antwort nach dem Speichern, mit Hinweis, falls WordPress unsicheres HTML entfernt hat. */

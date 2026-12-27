@@ -46,6 +46,10 @@ add_action(
 			ab_anb_sperren();
 			ab_anb_log( 'Gesperrt, alle Zugänge gelöscht', $wer );
 			$info = 'aus';
+		} elseif ( 'offen_an' === $was || 'offen_aus' === $was ) {
+			update_option( 'ab_anb_offen', 'offen_an' === $was ? '1' : '0', false );
+			ab_anb_log( 'offen_an' === $was ? 'Fremde Kennungen erlaubt' : 'Nur eigene Kennung', $wer );
+			$info = 'offen';
 		} elseif ( 'trennen' === $was && isset( $_POST['familie'] ) ) {
 			$f = sanitize_key( wp_unslash( $_POST['familie'] ) );
 			ab_anb_familie_loeschen( $f );
@@ -76,6 +80,7 @@ function ab_anb_seite() {
 		'an'         => 'Eingeschaltet. Jetzt die Adresse in Claude eintragen.',
 		'aus'        => 'Gesperrt. Alle Zugänge sind gelöscht.',
 		'getrennt'   => 'Die Verbindung ist getrennt.',
+		'offen'      => 'Die Einstellung zur Client-Kennung ist gespeichert.',
 		'https'      => 'Nicht eingeschaltet: Die Seite läuft hier nicht über HTTPS.',
 		'permalinks' => 'Nicht eingeschaltet: Bitte zuerst sprechende Permalinks einstellen.',
 		'konto'      => 'Nicht eingeschaltet: Das Konto „Claude“ fehlt oder hat andere Rechte bekommen. Bitte das Konto prüfen.',
@@ -84,7 +89,7 @@ function ab_anb_seite() {
 	$an    = ab_anb_an();
 	echo '<div class="wrap"><h1>1AB Anbindung</h1>';
 	if ( isset( $texte[ $info ] ) ) {
-		echo '<div class="notice notice-' . ( in_array( $info, array( 'an', 'aus', 'getrennt' ), true ) ? 'success' : 'error' ) . '"><p>' . esc_html( $texte[ $info ] ) . '</p></div>';
+		echo '<div class="notice notice-' . ( in_array( $info, array( 'an', 'aus', 'getrennt', 'offen' ), true ) ? 'success' : 'error' ) . '"><p>' . esc_html( $texte[ $info ] ) . '</p></div>';
 	}
 	echo '<p>Verbindet diese Website mit Claude. Claude kann lesen und eigene Entwürfe anlegen. Veröffentlichen, Löschen, Plugins, Benutzer und Einstellungen sind nicht möglich.</p>';
 	echo '<h2>' . ( $an ? 'Eingeschaltet' : 'Ausgeschaltet' ) . '</h2><p>';
@@ -96,17 +101,21 @@ function ab_anb_seite() {
 	echo '</p>';
 	if ( $an ) {
 		echo '<h2>In Claude eintragen</h2><table class="form-table"><tr><th>Adresse</th><td><input class="large-text code" readonly value="' . esc_attr( ab_anb_mcp_url() ) . '"></td></tr>';
-		echo '<tr><th>Client-ID (nur falls Claude danach fragt)</th><td><input class="large-text code" readonly value="' . esc_attr( (string) get_option( 'ab_anb_client', '' ) ) . '"><p class="description">Ein Client-Geheimnis gibt es nicht, das Feld bleibt leer.</p></td></tr></table>';
+		echo '<tr><th>Client-ID (in Claude unter erweiterten Einstellungen eintragen)</th><td><input class="large-text code" readonly value="' . esc_attr( (string) get_option( 'ab_anb_client', '' ) ) . '"><p class="description">Ein Client-Geheimnis gibt es nicht, das Feld bleibt leer.</p></td></tr></table>';
+		$offen = '1' === (string) get_option( 'ab_anb_offen', '0' );
+		echo '<p>' . ( $offen ? 'Auch Kennungen von claude.ai sind zugelassen (weniger sicher).' : 'Zugelassen ist nur die Client-ID oben (sicher). ChatGPT und Claude melden sich damit automatisch an.' ) . ' ';
+		ab_anb_knopf( $offen ? 'offen_aus' : 'offen_an', $offen ? 'Nur diese Client-ID zulassen' : 'Auch claude.ai-Kennungen zulassen', '' );
+		echo '</p>';
 	}
-	$fam = $wpdb->get_results( $wpdb->prepare( 'SELECT familie, MIN(erstellt) erstellt, MAX(erstellt) zuletzt, MAX(ende) ende, MAX(umfang) umfang, MAX(admin_id) admin_id FROM ' . ab_anb_t( 'zugang' ) . " WHERE art = 'erneuern' AND ende > %d GROUP BY familie ORDER BY erstellt DESC LIMIT 50", time() ) ); // phpcs:ignore
+	$fam = $wpdb->get_results( $wpdb->prepare( 'SELECT familie, MIN(erstellt) erstellt, MAX(erstellt) zuletzt, MAX(ende) ende, MAX(umfang) umfang, MAX(admin_id) admin_id, MAX(name) name FROM ' . ab_anb_t( 'zugang' ) . " WHERE art = 'erneuern' AND ende > %d GROUP BY familie ORDER BY erstellt DESC LIMIT 50", time() ) ); // phpcs:ignore
 	echo '<h2>Verbindungen</h2>';
 	if ( ! $fam ) {
 		echo '<p>Keine.</p>';
 	} else {
-		echo '<table class="widefat striped"><thead><tr><th>Zuletzt erneuert</th><th>Erlaubt von</th><th>Umfang</th><th>Endet</th><th></th></tr></thead><tbody>';
+		echo '<table class="widefat striped"><thead><tr><th>Name</th><th>Zuletzt erneuert</th><th>Erlaubt von</th><th>Umfang</th><th>Endet</th><th></th></tr></thead><tbody>';
 		foreach ( $fam as $f ) {
 			$u = get_userdata( (int) $f->admin_id );
-			echo '<tr><td>' . esc_html( wp_date( 'd.m.Y H:i', (int) $f->zuletzt ) ) . '</td><td>' . esc_html( $u ? $u->user_login : '–' ) . '</td><td>' . esc_html( 'lesen entwurf' === $f->umfang ? 'Lesen und Entwürfe' : 'Nur lesen' ) . '</td><td>' . esc_html( wp_date( 'd.m.Y', (int) $f->ende ) ) . '</td><td>';
+			echo '<tr><td>' . esc_html( (string) $f->name ) . '</td><td>' . esc_html( wp_date( 'd.m.Y H:i', (int) $f->zuletzt ) ) . '</td><td>' . esc_html( $u ? $u->user_login : '–' ) . '</td><td>' . esc_html( 'lesen entwurf' === $f->umfang ? 'Lesen und Entwürfe' : 'Nur lesen' ) . '</td><td>' . esc_html( wp_date( 'd.m.Y', (int) $f->ende ) ) . '</td><td>';
 			ab_anb_knopf( 'trennen', 'Trennen', '', $f->familie );
 			echo '</td></tr>';
 		}

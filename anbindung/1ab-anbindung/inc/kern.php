@@ -29,6 +29,8 @@ function ab_anb_tabellen() {
   client varchar(191) NOT NULL,
   umfang varchar(60) NOT NULL,
   challenge varchar(64) NOT NULL DEFAULT '',
+  name varchar(60) NOT NULL DEFAULT '',
+  ruecksprung varchar(120) NOT NULL DEFAULT '',
   ablauf bigint(20) unsigned NOT NULL,
   ende bigint(20) unsigned NOT NULL,
   benutzt bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -119,6 +121,10 @@ function ab_anb_sperren() {
 	global $wpdb;
 	update_option( 'ab_anb_an', '0', false );
 	$wpdb->query( 'DELETE FROM ' . ab_anb_t( 'zugang' ) ); // phpcs:ignore
+	$k = (int) get_option( 'ab_anb_konto', 0 );
+	if ( $k && get_userdata( $k ) ) {
+		wp_set_password( wp_generate_password( 64, true, true ), $k );
+	}
 }
 
 /**

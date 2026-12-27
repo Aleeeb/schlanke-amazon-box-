@@ -18,6 +18,6 @@ remove_role( 'ab_claude' );
 foreach ( array( 'ab_anb_zugang', 'ab_anb_protokoll' ) as $ab_anb_t ) {
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}$ab_anb_t" ); // phpcs:ignore
 }
-foreach ( array( 'ab_anb_an', 'ab_anb_konto', 'ab_anb_client' ) as $ab_anb_o ) {
+foreach ( array( 'ab_anb_an', 'ab_anb_konto', 'ab_anb_client', 'ab_anb_offen' ) as $ab_anb_o ) {
 	delete_option( $ab_anb_o );
 }

@@ -23,6 +23,12 @@
 		var b = e.target.closest('.th-unter-knopf');
 		if (!b) { return; }
 		var li = b.parentNode;
+		/* beta.171: Mit der Maus ist der Pfeil kein eigenes Ziel. Das Untermenue oeffnet beim Zeigen, ein Klick folgt dem Menuepunkt. */
+		var a = li.querySelector(':scope > a');
+		if (e.detail > 0 && a && a.getAttribute('href') !== '#' && li.parentNode.classList.contains('th-menue') && window.matchMedia('(min-width: 1100px) and (hover: hover) and (pointer: fine)').matches) {
+			window.location.href = a.href;
+			return;
+		}
 		var ja = !li.classList.contains('ist-offen');
 		zu(li);
 		auf(li, b, ja);

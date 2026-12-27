@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Anbindung
  * Description: Verbindet diese Website sicher mit Claude (MCP mit OAuth-Anmeldung). Claude darf Inhalte lesen und eigene Entwürfe anlegen, aber nichts veröffentlichen oder löschen. Nach dem Aktivieren ausgeschaltet. Lädt für Besucher nichts.
- * Version: 0.1.0
+ * Version: 0.4.1
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Alexander Böckmann
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AB_ANB_VERSION', '0.1.0' );
+define( 'AB_ANB_VERSION', '0.4.1' );
 define( 'AB_ANB_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AB_ANB_ROLLE', 'ab_claude' );
 
@@ -67,6 +67,11 @@ if ( is_admin() || false !== strpos( $ab_anb_uri, '1ab-anbindung/' ) || false !=
 	}
 }
 unset( $ab_anb_uri );
+
+// Auto-Update: nur im Backend und im Cron (dort läuft die automatische Aktualisierung), nie bei Besuchern.
+if ( is_admin() || wp_doing_cron() ) {
+	require_once AB_ANB_DIR . 'inc/updater.php';
+}
 
 register_activation_hook(
 	__FILE__,

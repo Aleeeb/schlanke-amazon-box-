@@ -13,6 +13,7 @@ const AB_ANB_PROTOKOLLE   = array( '2025-11-25', '2025-06-18', '2025-03-26' );
 const AB_ANB_MAX_BYTES    = 1048576;
 const AB_ANB_JE_MINUTE    = 60;
 const AB_ANB_SCHREIB_STD  = 60;
+const AB_ANB_JE_VERBINDUNG = 20; // Aufrufe je Verbindung und Minute: Ein Agent bremst die anderen nicht aus.
 
 add_action(
 	'rest_api_init',
@@ -195,8 +196,9 @@ function ab_anb_aufruf( $id, array $p, array $z ) {
 	// Begrenzung für die ganze Website, gezählt im Protokoll.
 	$pt  = ab_anb_t( 'protokoll' );
 	$min = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $pt WHERE zeit > %d", time() - 60 ) ); // phpcs:ignore
+	$je  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $pt WHERE familie = %s AND zeit > %d", $z['familie'], time() - 60 ) ); // phpcs:ignore
 	$std = $t['schreibt'] ? (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $pt WHERE schreibt = 1 AND zeit > %d", time() - 3600 ) ) : 0; // phpcs:ignore
-	if ( $min >= AB_ANB_JE_MINUTE || $std >= AB_ANB_SCHREIB_STD ) {
+	if ( $min >= AB_ANB_JE_MINUTE || $je >= AB_ANB_JE_VERBINDUNG || $std >= AB_ANB_SCHREIB_STD ) {
 		return ab_anb_rpc( $id, ab_anb_inhalt( 'Zu viele Aufrufe. Bitte später noch einmal.', true ) );
 	}
 	$konto = ab_anb_konto();
