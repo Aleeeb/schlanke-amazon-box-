@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.30
+ * Version: 0.99.33
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.30';
+    const VERSION = '0.99.33';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -2495,6 +2495,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         if (get_option('sab_karten_css') !== '0' && self::kompakt_an()) { echo '<style id="sab-kompakt">' . str_replace('.sab-abc ', '', self::ABC_CSS) . '.sab-karte-einzel{margin:.8em auto;max-width:560px}</style>'; }   // ab 0.99.1: kleine Einzelkarten überall (ohne den ABC-Rahmen)
         if (self::$zweier_genutzt && get_option('sab_karten_css') !== '0') { echo '<style id="sab-zweier">' . self::ZWEIER_CSS . '</style>'; }
         if (self::$schmal_genutzt && get_option('sab_karten_css') !== '0') { echo '<style id="sab-schmal">' . self::SCHMAL_CSS . ((string) get_option('sab_schmal_stil') === 'rand' || (!empty($_GET['sab_schmal_stil']) && $_GET['sab_schmal_stil'] === 'rand' && current_user_can('manage_options')) ? '' : self::SCHMAL_LINIENLOS_CSS) . self::SCHMAL_OHNE_TRENNER_CSS . '</style>'; }
+        if (self::$karten && get_option('sab_trenner_karten') === '1' && get_option('sab_karten_css') !== '0') { echo '<style id="sab-trenner">' . self::TRENNER_ALLE_CSS . '</style>'; }
         $n = self::$links;
         if ($n >= self::LINK_WARNUNG && function_exists('get_queried_object_id')) {
             $id = (int) get_queried_object_id();
@@ -2716,6 +2717,9 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         . '@media(hover:hover){html body .sab-karte.sab-karte-einzel.sab-karte-schmal:hover{box-shadow:0 8px 26px rgba(30,70,30,.16);transform:translateY(-2px);border-color:#bcd3b8}html body .sab-karte-schmal:hover a.sab-bild img{transform:scale(1.04)}html body .sab-karte-schmal:hover .sab-karte-cta-l{background:#17533f;box-shadow:0 4px 12px rgba(15,61,46,.32)}}'
         . '@media(max-width:480px){html body .sab-karte.sab-karte-einzel.sab-karte-schmal{grid-template-columns:88px minmax(0,1fr);column-gap:14px;padding:10px 12px;margin:0;border-radius:14px}html body .sab-karte.sab-karte-schmal a.sab-bild img{width:88px!important;height:88px!important;max-width:88px;max-height:88px!important;padding:6px;border-radius:12px}html body .sab-karte-schmal a.sab-bild>.sab-karte-titel{font-size:1.02em;margin-bottom:8px}html body .sab-karte-schmal a.sab-bild>.sab-karte-cta{flex-direction:column;align-items:flex-start;gap:8px}html body .sab-karte-schmal .sab-karte-cta-l{font-size:1.05em;padding:.55em 1.1em}html body .sab-karte-schmal>a.sab-karte-ebay{margin-top:6px}}'
         . '@media(prefers-color-scheme:dark){html body .sab-karte.sab-karte-einzel.sab-karte-schmal{box-shadow:0 2px 14px rgba(0,0,0,.35)!important;background-image:none!important}html body .sab-karte-schmal a.sab-bild img{border-color:#3a4642}}';
+    /** Option sab_trenner_karten: Trennlinien direkt vor und nach jedem Kartenblock aus; der Block bekommt dafür etwas Luft. */
+    const TRENNER_ALLE_CSS = 'hr:has(+.sab-karten),.wp-block-separator:has(+.sab-karten),.sab-karten+hr,.sab-karten+.wp-block-separator{display:none!important}.sab-karten{margin:.9em 0}';
+
     /** Keine Trennlinien (hr, Gutenberg-Trenner) direkt vor oder nach einer flachen Karte, auch nicht zwischen zwei flachen Karten. */
     const SCHMAL_OHNE_TRENNER_CSS = '.sab-karten:has(>.sab-karte-schmal){margin:.9em 0}hr:has(+.sab-karten>.sab-karte-schmal),.wp-block-separator:has(+.sab-karten>.sab-karte-schmal),.sab-karten:has(>.sab-karte-schmal)+hr,.sab-karten:has(>.sab-karte-schmal)+.wp-block-separator{display:none!important}';
 
@@ -2860,6 +2864,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         $orig = self::asin($a['asin']); $asin = self::getauscht($orig); $land = self::land($a['land']);
         if (strlen($asin) !== 10) { return ''; }
         self::$genutzt = true; self::$karten = true;
+        if ($a['ebay'] === '' && $a['campid'] === '' && !self::$ab_in && get_option('sab_karten_ebay_auto') === '1' && trim((string) get_option('sab_ebay_ids', '')) !== '') { $a['ebay'] = '1'; }   // ab 0.99.33: eBay-Link an jeder Karte (Option)
         if (!self::$ab_in && !self::$ab_ctx && ($ez = self::ab_einzel($orig))) { $eh = self::ab_einzel_html($a, $ez); if ($eh !== '') { return $eh; } }
         if (!self::$ab_in && !self::$ab_ctx && $a['stil'] === 'einzel' && ($et = self::etikett_test($asin))) { $eh = self::etikett_html($a, $et); if ($eh !== '') { return $eh; } }
         $p = self::produkt($asin, $land);
@@ -2875,7 +2880,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         }
         $btn = self::sc_link(['asin' => $asin, 'land' => $land, 'class' => 'sab-karte-btn', 'tag' => $a['tag']], $a['text'] !== '' ? $a['text'] : (self::BUTTON_TEXT[$land] ?? self::BUTTON_TEXT['de']));
         if ($a['text'] !== '' && $a['rez'] === '' && preg_match(self::REZ_TEXT_RE, (string) $a['text']) && strpos($rzb = self::sc_rezension(['asin' => $asin, 'land' => $land, 'class' => 'sab-karte-btn'], (string) $a['text']), '<a ') === 0) { $btn = $rzb; if (preg_match('#\bhref="([^"]*)"#', $rzb, $rh_)) { $bild = preg_replace('#\bhref="[^"]*"#', 'href="' . $rh_[1] . '"', $bild, 1); } }   // Karte „Rezensionen bei Amazon“ (Produkt, von dem abgeraten wird): der Knopf führt zu den Rezensionen, nicht zum Produkt
-        $ebay = $a['ebay'] !== '' || $a['campid'] !== '' ? self::sc_ebay(['asin' => $orig, 'land' => $land, 'host' => $a['host'], 'campid' => $a['campid'], 'suche' => $a['suche'], 'customid' => $a['customid']], $a['ebay_text'] !== '' ? $a['ebay_text'] : 'eBay') : '';
+        $ebay = $a['ebay'] !== '' || $a['campid'] !== '' ? self::sc_ebay(['asin' => $orig, 'land' => $land, 'host' => $a['host'], 'campid' => $a['campid'], 'suche' => $a['suche'], 'customid' => $a['customid']], $a['ebay_text'] !== '' ? $a['ebay_text'] : (get_option('sab_karten_ebay_auto') === '1' ? self::schmal_ebay_text() : 'eBay')) : '';
         if ($ebay !== '') { $ebay = str_replace('<a ', '<a class="sab-karte-ebay" ', $ebay); }
         if ($a['rez'] !== '') {   // Link zu den Rezensionen des Produkts bei Amazon (Partner-ID des Landes), klein neben dem eBay-Link
             $rz = self::sc_rezension(['asin' => $asin, 'land' => $land], trim((string) $a['rez_text']) !== '' ? (string) $a['rez_text'] : 'Rezensionen');
@@ -12014,6 +12019,7 @@ JS;
                 } else { update_option('sab_tags', sanitize_textarea_field(wp_unslash($_POST['sab_tags'] ?? '')), false); }
                 update_option('sab_tags_extra', sanitize_textarea_field(wp_unslash($_POST['sab_tags_extra'] ?? '')), false);
                 update_option('sab_ebay_ids', sanitize_textarea_field(wp_unslash($_POST['sab_ebay_ids'] ?? '')), false);
+                update_option('sab_karten_ebay_auto', !empty($_POST['sab_karten_ebay_auto']) ? '1' : '0', false); update_option('sab_trenner_karten', !empty($_POST['sab_trenner_karten']) ? '1' : '0', false);
                 $dl_ = self::land_schluessel(sanitize_text_field(wp_unslash($_POST['sab_default_land'] ?? 'de'))); update_option('sab_default_land', isset(self::LAENDER[$dl_]) ? $dl_ : 'de', false);
                 update_option('sab_geo', !empty($_POST['sab_geo']) ? '1' : '0', false);
                 update_option('sab_geo_angem', !empty($_POST['sab_geo_angem']) ? '1' : '0', false);
@@ -12544,6 +12550,8 @@ JS;
                . '</textarea><p class="description">Eine ID pro Zeile, zum Beispiel <code>cpflanzhilfe-21</code> (optional mit Notiz dahinter). Nur diese IDs darf ein Platzhalter mit <code>tag="…"</code> oder <code>tracking_id="…"</code> statt der Standard-ID benutzen. Der Umbau übernimmt sie so.</p></td></tr>'
                . '<tr><th>eBay-Kampagnen-IDs</th><td><textarea name="sab_ebay_ids" rows="3" class="regular-text code">' . esc_textarea((string) get_option('sab_ebay_ids', ''))
                . '</textarea><p class="description">Eine Kampagnen-ID (campid) pro Zeile, die erste ist der Standard. Beispiel: <code>5338619899 Standard</code>. Sie gilt, wenn bei einem eBay-Link keine eigene <code>campid</code> steht.</p></td></tr>'
+               . '<tr><th>eBay-Link an Karten</th><td><label><input type="checkbox" name="sab_karten_ebay_auto" value="1"' . (get_option('sab_karten_ebay_auto') === '1' ? ' checked' : '') . '> Jede Produktkarte bekommt automatisch einen kleinen eBay-Link („Preise bei eBay vergleichen“), wenn oben eine Kampagnen-ID steht und die Karte keinen eigenen hat. Die Karte wird dadurch nicht höher als nötig.</label></td></tr>'
+               . '<tr><th>Trennlinien an Karten</th><td><label><input type="checkbox" name="sab_trenner_karten" value="1"' . (get_option('sab_trenner_karten') === '1' ? ' checked' : '') . '> Waagrechte Linien (hr) direkt vor und nach einem Kartenblock ausblenden; die Karte hat selbst genug Abstand. Flache Karten blenden sie immer aus.</label></td></tr>'
                . '<tr><th>Pflichthinweis</th><td><label><input type="checkbox" name="sab_hinweis_auto" value="1"' . (get_option('sab_hinweis_auto') === '1' ? ' checked' : '')
                . '> automatisch im Fuß jeder Seite mit Partnerlinks</label><br><input type="text" name="sab_hinweis_text" class="large-text" placeholder="leer = Standardsatz je Land" value="'
                . esc_attr((string) get_option('sab_hinweis_text', '')) . '"></td></tr>'
