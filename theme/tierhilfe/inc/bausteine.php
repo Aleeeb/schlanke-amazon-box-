@@ -284,7 +284,7 @@ add_action( 'template_redirect', 'tierhilfe_bausteine_ersatz', 0 );
  */
 function tierhilfe_alle_bausteine() {
 	// Ohne nacht.css: Der Editor bleibt hell.
-	$dateien = array_diff( (array) glob( get_template_directory() . '/css/*.css' ), array( get_template_directory() . '/css/nacht.css' ) );
+	$dateien = array_diff( (array) glob( get_template_directory() . '/css/*.css' ), array( get_template_directory() . '/css/nacht.css' ), (array) glob( get_template_directory() . '/css/altstil-*.css' ) );
 	return array_map(
 		function ( $pfad ) {
 			return 'css/' . basename( $pfad );

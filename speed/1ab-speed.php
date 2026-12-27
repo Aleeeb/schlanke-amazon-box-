@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Speed & Care
  * Description: Schlankes Lazy Load für Bilder, Hintergrundbilder, Videos und Iframes (ersetzt a3 Lazy Load; YouTube-Klickvorschau ohne Datenabfrage vor dem Klick), Inline-CSS als Datei, Hauptbild vorladen, Bilder als WebP/AVIF (Reiter Bilder), Testmodus, Übersicht, Aufräumen, Auswertung mit Bilder-Check.
- * Version: 0.12.3
+ * Version: 0.12.4
  * Requires at least: 5.0
  * Requires PHP: 7.4
  * Author: 1AB
@@ -11,7 +11,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'ABSPEED_VER', '0.12.3' );
+define( 'ABSPEED_VER', '0.12.4' );
 define( 'ABSPEED_REPO', 'https://github.com/Aleeeb/schlanke-amazon-box-/' );
 define( 'ABSPEED_JSON', 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-1ab-speed.json' );
 
@@ -22,6 +22,7 @@ function abspeed_defaults() {
 		'skip_first'  => 1, // erstes Bild (LCP) nie verzögern, fetchpriority=high
 		'iframes'     => 1, // loading=lazy für Iframes
 		'youtube'     => 1, // YouTube/Vimeo als Klickvorschau
+		'audio_klick' => 1, // Player von xeno-canto und Wikimedia Commons erst nach Klick
 		'yt_thumb'    => 0, // Vorschaubild direkt von YouTube laden (Datenschutz: nein)
 		'yt_local'    => 1, // Vorschaubild einmal auf den eigenen Server holen und von dort zeigen (Besucher verbinden sich nicht mit Google)
 		'video'       => 1, // <video> preload=none
@@ -144,7 +145,7 @@ function abspeed_protected( $html, $cb ) {
 }
 
 function abspeed_content_inner( $html ) {
-	if ( ( abspeed_opt( 'youtube' ) || abspeed_opt( 'iframes' ) ) && stripos( $html, '<iframe' ) !== false ) {
+	if ( ( abspeed_opt( 'youtube' ) || abspeed_opt( 'iframes' ) || abspeed_opt( 'audio_klick' ) ) && stripos( $html, '<iframe' ) !== false ) {
 		$html = preg_replace_callback( '#<iframe\b[^>]*>.*?</iframe>#is', 'abspeed_iframe', $html );
 	}
 	if ( abspeed_opt( 'images' ) && stripos( $html, '<img' ) !== false ) {
@@ -241,6 +242,25 @@ function abspeed_video( $m ) {
 	return preg_replace( '/<video\b/i', '<video preload="none"', $tag, 1 );
 }
 
+/** Platzhalter für Player von xeno-canto und Wikimedia Commons (ab 0.12.4, früher ein Code-Snippet auf Federhilfe): lädt erst beim Klick. */
+function abspeed_audio_klick( $tag, $src, $quelle ) {
+	$w = preg_match( '/\swidth=["\']?(\d+)(?!\d*%)/i', $tag, $a ) && $a[1] > 0 ? (int) $a[1] : 340;
+	$h = preg_match( '/\sheight=["\']?(\d+)(?!\d*%)/i', $tag, $b ) && $b[1] > 0 ? max( 70, (int) $b[1] ) : 220;
+	$t = array(
+		'de' => array( 'Aufnahme anhören', 'Player von %s wird beim Klick geladen' ),
+		'en' => array( 'Listen to the recording', 'The player from %s loads when you click' ),
+		'es' => array( 'Escuchar la grabación', 'El reproductor de %s se carga al hacer clic' ),
+		'fr' => array( 'Écouter l’enregistrement', 'Le lecteur de %s se charge au clic' ),
+	);
+	$l = substr( (string) get_locale(), 0, 2 );
+	$t = isset( $t[ $l ] ) ? $t[ $l ] : $t['en'];
+	$titel = preg_match( '/\stitle=["\']([^"\']+)["\']/i', $tag, $x ) ? html_entity_decode( $x[1], ENT_QUOTES, 'UTF-8' ) : $t[0];
+	$GLOBALS['abspeed_audio'] = true;
+	return '<span class="abspeed-ton" style="max-width:' . $w . 'px;height:' . $h . 'px" data-embed="' . esc_attr( preg_replace( '#^http:#i', 'https:', $src ) ) . '" data-title="' . esc_attr( $titel ) . '">'
+		. '<button type="button"><span class="abspeed-ton-i" aria-hidden="true"></span><span class="abspeed-ton-t">' . esc_html( $titel ) . '<small>' . esc_html( sprintf( $t[1], $quelle ) ) . '</small></span></button>'
+		. '<noscript><a href="' . esc_url( $src ) . '">' . esc_html( $titel ) . '</a></noscript></span>';
+}
+
 function abspeed_iframe( $m ) {
 	$tag = $m[0];
 	if ( abspeed_excluded( $tag ) ) { return $tag; }
@@ -249,6 +269,7 @@ function abspeed_iframe( $m ) {
 	if ( ! preg_match( '/\ssrc=["\']([^"\']+)["\']/i', $tag, $s ) ) { return $tag; }
 	$src = html_entity_decode( $s[1] );
 	if ( strpos( $src, '//' ) === 0 ) { $src = 'https:' . $src; }
+	if ( abspeed_opt( 'audio_klick' ) && preg_match( '#^https?://(?:www\.)?(xeno-canto\.org|commons\.wikimedia\.org)/#i', $src, $q ) ) { return abspeed_audio_klick( $tag, $src, strtolower( $q[1] ) ); }
 	$id = '';
 	$provider = '';
 	if ( ! abspeed_opt( 'youtube' ) ) { /* Klickvorschau aus: wie andere Iframes behandeln */ }
@@ -368,6 +389,10 @@ function abspeed_footer() {
 	if ( ! empty( $GLOBALS['abspeed_lziframe'] ) ) {
 		echo '<script>(function(){var l=document.querySelectorAll("iframe[data-abs-src]");function go(f){var s=f.getAttribute("data-abs-src");if(s){f.removeAttribute("data-abs-src");f.src=s;}}if(!("IntersectionObserver" in window)){for(var i=0;i<l.length;i++)go(l[i]);return;}var o=new IntersectionObserver(function(e){for(var i=0;i<e.length;i++){if(e[i].isIntersecting){o.unobserve(e[i].target);go(e[i].target);}}},{rootMargin:"400px 0px"});for(var j=0;j<l.length;j++)o.observe(l[j]);})();</script>';
 	}
+	if ( ! empty( $GLOBALS['abspeed_audio'] ) ) {
+		echo '<style>.abspeed-ton{display:block;position:relative;width:100%;margin:1em auto;min-height:70px;background:var(--th-flaeche-2,#eef4f9);border:1px solid var(--th-linie,#cfdde9);border-radius:10px;overflow:hidden}.abspeed-ton button{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;height:100%;padding:8px 14px;border:0;background:none;color:var(--th-text,#1f2a24);font:inherit;text-align:left;cursor:pointer}.abspeed-ton button:focus-visible{outline:3px solid currentColor;outline-offset:-4px}.abspeed-ton-i{flex:none;width:44px;height:44px;border-radius:50%;background:var(--th-leit,#1e73be);position:relative}.abspeed-ton-i::before{content:"";position:absolute;left:17px;top:13px;border-style:solid;border-width:9px 0 9px 14px;border-color:transparent transparent transparent #fff}.abspeed-ton-t{font-weight:600;line-height:1.3}.abspeed-ton-t small{display:block;font-weight:400;font-size:.8em;color:var(--th-text-leise,#5a6b7b)}.abspeed-ton iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style>';
+		echo '<script>document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest(".abspeed-ton button");if(!b)return;var e=b.parentNode,f=document.createElement("iframe");f.src=e.getAttribute("data-embed");f.title=e.getAttribute("data-title");f.allow="autoplay;fullscreen";f.setAttribute("scrolling","no");e.replaceChild(f,b);});</script>';
+	}
 	if ( empty( $GLOBALS['abspeed_facade'] ) ) { return; }
 	echo '<style>.abspeed-fc{position:relative;width:100%;max-width:100%;background:#111 center/cover no-repeat;cursor:pointer;overflow:hidden;border-radius:6px}.abspeed-fc iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.abspeed-fc .abspeed-yt-img{position:absolute!important;inset:0;width:100%!important;height:100%!important;max-width:none!important;margin:0!important;object-fit:cover;border-radius:0;box-shadow:none;pointer-events:none}.abspeed-play{position:absolute;inset:0;margin:auto;width:68px;height:48px;border:0;padding:0;background:none;cursor:pointer}.abspeed-fc:hover path:first-child{fill:#f00;fill-opacity:1}</style>';
 	echo '<script>(function(){function go(b){var e=b.closest(".abspeed-fc");if(!e||e.querySelector("iframe"))return;var f=document.createElement("iframe");f.src=e.getAttribute("data-embed");f.title=e.getAttribute("data-title")||"Video";f.allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture;fullscreen";f.setAttribute("allowfullscreen","");e.appendChild(f);var p=e.querySelector(".abspeed-play");if(p)p.remove();}document.addEventListener("click",function(ev){var t=ev.target.closest&&ev.target.closest(".abspeed-fc");if(t)go(t);});})();</script>';
@@ -385,7 +410,7 @@ add_action( 'admin_init', function () {
 } );
 function abspeed_sanitize( $in ) {
 	$out = array();
-	foreach ( array( 'images', 'skip_first', 'iframes', 'youtube', 'yt_local', 'yt_thumb', 'video', 'dims', 'emojis', 'page', 'avatars', 'bg', 'css_file', 'jq_migrate', 'testmode', 'preload', 'spec', 'xmlrpc', 'embeds', 'head_clean', 'heartbeat', 'vgw_css', 'srcset_fix' ) as $k ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
+	foreach ( array( 'images', 'skip_first', 'iframes', 'youtube', 'audio_klick', 'yt_local', 'yt_thumb', 'video', 'dims', 'emojis', 'page', 'avatars', 'bg', 'css_file', 'jq_migrate', 'testmode', 'preload', 'spec', 'xmlrpc', 'embeds', 'head_clean', 'heartbeat', 'vgw_css', 'srcset_fix' ) as $k ) { $out[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
 	/* Bild-Einstellungen (Reiter Bilder): fehlen sie im Formular, bleiben die gespeicherten Werte */
 	$old = get_option( 'abspeed_options', array() );
 	if ( function_exists( 'abspeed_img_sanitize' ) ) { $out = array_merge( $out, abspeed_img_sanitize( $in, $old ) ); }
@@ -446,6 +471,7 @@ function abspeed_settings_page() {
 		'skip_first' => 'Erstes Bild im Beitrag sofort laden (schnellere Hauptbild-Anzeige)',
 		'iframes'    => 'Andere Iframes (Karten, Audio, …) verzögert laden',
 		'youtube'    => 'YouTube/Vimeo erst nach Klick laden (youtube-nocookie, spart viel Ladezeit)',
+		'audio_klick' => 'Tierstimmen und Medien von xeno-canto und Wikimedia Commons erst nach Klick laden (vorher keine Verbindung dorthin)',
 		'yt_local'   => 'YouTube-Vorschaubild über die eigene Seite zeigen (wird einmal vom Server geholt und gespeichert; Besucher verbinden sich nicht mit Google)',
 		'yt_thumb'   => 'Falls kein eigenes Vorschaubild da ist: direkt von YouTube laden (verbindet beim Seitenaufruf mit Google)',
 		'video'      => 'Eigene Videos: erst beim Abspielen laden (preload=none)',

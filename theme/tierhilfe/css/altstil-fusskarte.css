@@ -1,0 +1,9 @@
+/* Reste der alten Fußgestaltung (Snippets „Fuß-Gestaltung“ auf Schnecken-, Feder- und Zeckenhilfe), beta.167: Über-Karte im Fuß.
+   Nur für diese Websites, geladen von inc/uebernahme.php. */
+.sh-about-in{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr);gap:36px;align-items:center;padding:34px 36px;border:1px solid rgba(255,255,255,.14);border-radius:24px;background:linear-gradient(135deg,rgba(255,255,255,.1),rgba(255,255,255,.04))}
+.sh-eyebrow{color:#f2b84b;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin:0 0 8px}
+.sh-trust{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0}
+.sh-trust a{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.sh-cta{display:grid;gap:8px;padding:22px 24px;border-radius:18px;background:rgba(0,0,0,.2);color:#e3e9ef}
+.sh-cta strong{color:#fff;font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:1.25rem;line-height:1.25}
+@media (max-width:768px){.sh-about-in{grid-template-columns:1fr;gap:20px;padding:24px 20px}}

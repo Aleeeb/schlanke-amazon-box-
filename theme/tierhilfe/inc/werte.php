@@ -410,6 +410,15 @@ function tierhilfe_paket_der_seite() {
 }
 
 /**
+ * Domain der Website ohne „www.“, klein geschrieben (für Voreinstellungen einzelner Websites).
+ *
+ * @return string
+ */
+function tierhilfe_host() {
+	return (string) preg_replace( '/^www\./', '', strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) );
+}
+
+/**
  * Alle übrigen Einstellungen (keine CSS-Variablen). typ: janein | auswahl | text | textlang | url | bild | video | schriftdatei | zahl.
  *
  * @return array<string,array<string,mixed>>
@@ -865,6 +874,24 @@ function tierhilfe_optionen() {
 			'standard' => false,
 			'bereich'  => 'layout',
 			'label'    => __( 'Header shrinks while scrolling', 'tierhilfe' ),
+		),
+		'weiterlesen_bewegung' => array(
+			'typ'      => 'janein',
+			'standard' => true,
+			'bereich'  => 'layout',
+			'label'    => __( '“Read more” cards float in once while scrolling', 'tierhilfe' ),
+		),
+		'kommentarform_oben' => array(
+			'typ'      => 'janein',
+			'standard' => in_array( tierhilfe_host(), array( 'schneckenhilfe.de', 'federhilfe.de', 'zeckenhilfe.de', 'maulwurfhilfe.de' ), true ),
+			'bereich'  => 'layout',
+			'label'    => __( 'Comment form above the comments', 'tierhilfe' ),
+		),
+		'knopf_leitfarbe'   => array(
+			'typ'      => 'janein',
+			'standard' => 'rattenhilfe.net' === tierhilfe_host(),
+			'bereich'  => 'layout',
+			'label'    => __( 'Search and form buttons in the main colour instead of green', 'tierhilfe' ),
 		),
 		'toc_klapp'         => array(
 			'typ'      => 'janein',

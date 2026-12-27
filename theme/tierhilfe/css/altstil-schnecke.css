@@ -1,0 +1,6 @@
+/* Schneckenhilfe: Hintergrund, Überschriften mit Serifen, Linkfarbe (früher Snippet „neues Design“), beta.167. Geladen von inc/uebernahme.php. */
+body{background:#f4f8f4}
+.entry-title,.entry-content h2,.entry-content h3{font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;color:#0e3b2e}
+.entry-content a{color:#1d6b4a}
+.sh-eyebrow{color:#ffd470}
+.sh-cta{color:#d6efe0}

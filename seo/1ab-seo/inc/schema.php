@@ -18,7 +18,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 function ab_seo_faq_aus_html( $html ) {
 	$out = array();
-	if ( ! preg_match( '~<h2[^>]*id="(?:faq|haeufige-fragen|frequently-asked-questions)"[^>]*>.*?</h2>(.*?)(?=<h2|\z)~is', (string) $html, $abschnitt ) ) {
+	if ( preg_match( '~<div class="sh-faq">(.*?)</div>~is', (string) $html, $kasten ) && ( ! function_exists( 'ab_seo_snippet_aktiv' ) || ! ab_seo_snippet_aktiv( 'sh-faq' ) ) ) {
+		$abschnitt = $kasten; // Kasten „sh-faq“ (Schneckenhilfe), ab 0.22.0. Solange das alte Snippet läuft, gibt es das Schema dort.
+	} elseif ( ! preg_match( '~<h2[^>]*id="(?:faq|haeufige-fragen|frequently-asked-questions)"[^>]*>.*?</h2>(.*?)(?=<h2|\z)~is', (string) $html, $abschnitt ) ) {
 		return $out;
 	}
 	if ( ! preg_match_all( '~<h3[^>]*>(.*?)</h3>(.*?)(?=<h3|\z)~is', $abschnitt[1], $paare, PREG_SET_ORDER ) ) {

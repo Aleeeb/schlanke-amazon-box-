@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.166
+Version: 1.0.0-beta.167
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -569,8 +569,8 @@ body.page-id-1307 .th-artikel__bild--oben img{width:min(100%,340px)!important;he
 body.page-id-1307 .th-artikel__bild--oben{background:transparent!important;box-shadow:none!important}
 
 /* beta.149: ein Knopfgruen wie in der Seitenleiste (Amazon-Karten bleiben im Farbtest). */
-html body :is(.th-suche__knopf.th-suche__knopf,.ab1wl.ab1wl .ab1wl-b,input[type=submit]:not(#adminbar-search input),button[type=submit]:not([class*="sab"]),.wp-element-button){background:#47702f!important;border-color:#47702f!important;color:#fff!important}
-html body :is(.th-suche__knopf.th-suche__knopf,.ab1wl.ab1wl .ab1wl-b,input[type=submit]:not(#adminbar-search input),button[type=submit]:not([class*="sab"]),.wp-element-button):is(:hover,:focus-visible){background:#3a5c26!important;border-color:#3a5c26!important}
+html body :is(.th-suche__knopf.th-suche__knopf,.ab1wl.ab1wl .ab1wl-b,input[type=submit]:not(#adminbar-search input),button[type=submit]:not([class*="sab"]),.wp-element-button){background:var(--th-kf,#47702f)!important;border-color:var(--th-kf,#47702f)!important;color:#fff!important}
+html body :is(.th-suche__knopf.th-suche__knopf,.ab1wl.ab1wl .ab1wl-b,input[type=submit]:not(#adminbar-search input),button[type=submit]:not([class*="sab"]),.wp-element-button):is(:hover,:focus-visible){background:var(--th-kfh,#3a5c26)!important;border-color:var(--th-kfh,#3a5c26)!important}
 
 /* Suchfeld im Fuss lesbar (beta.151) */
 .th-fuss input[type=search]{color:#1c2b22!important;background:#fffdf7!important}
@@ -648,3 +648,10 @@ html body .th-haupt .dk-danke.dk-danke a.dk-teil.dk-teil span{color:inherit!impo
 html body .th-haupt .dk-danke.dk-danke a.dk-teil.dk-teil svg{color:var(--i)!important}
 .dk-danke .dk-eins:nth-child(2) .dk-ico{background:color-mix(in srgb,#2b66a8 14%,transparent);color:#2b66a8}
 .dk-danke .dk-eins:nth-child(3) .dk-ico{background:color-mix(in srgb,#e8833a 18%,transparent);color:#a8530f}
+
+/* beta.167: Knöpfe in der Leitfarbe (Schalter „knopf_leitfarbe“, Rattenhilfe rot). */
+.th-knopf-leit{--th-kf:var(--th-leit);--th-kfh:var(--th-leit-dunkel)}
+/* beta.167: Marke „AI“ an KI-Bildern (inc/ki-bilder.php). */
+.sab-ki{position:relative;display:inline-block;max-width:100%;line-height:0}
+.featured-image .sab-ki{display:block}
+.sab-ki-c::after{content:"AI";content:"AI" / "";position:absolute;right:5px;bottom:3px;font:400 8px/1 system-ui,sans-serif;letter-spacing:.03em;color:rgb(255 255 255 / .5);text-shadow:0 0 2px rgb(0 0 0 / .5);pointer-events:none;user-select:none}

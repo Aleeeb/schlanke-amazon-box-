@@ -17,3 +17,6 @@
 /* Zwei Datenschutz-Hinweise (zwei Quellen): nur der ausführliche bleibt. */
 .comment-form:has(.ab-datenschutz) .scp-fold{display:none}
 body .ab-datenschutz a{color:inherit!important;text-decoration:underline}
+/* beta.167: Formular über den Kommentaren (Schalter „kommentarform_oben“). */
+.th-form-oben #comments{display:flex;flex-direction:column}
+.th-form-oben #comments>#respond{order:-1;margin-top:0;margin-bottom:34px}
