@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/_klasse.php';
 // Offline-Test 0.96.0: neue Produkt-Rotation. php tests/test-rotation-neu.php
 class WP_REST_Response { public $data; public $status; public $h = []; function __construct($d = null, $s = 200) { $this->data = $d; $this->status = $s; } function header($k, $v) { $this->h[$k] = $v; } }
 class Req { function __construct(public string $b) {} function get_body() { return $this->b; } }
@@ -81,7 +82,7 @@ ok($r->status === 200 && $r->data['a'] === 'B0AAAAAAA5', 'schon gezeigte Produkt
 
 
 // Reiter: Anzeige und Speichern
-$mH = new ReflectionMethod('SAB', 'rn_html'); $mH->setAccessible(true); $mS = new ReflectionMethod('SAB', 'rn_speichern'); $mS->setAccessible(true);
+$mH = new ReflectionMethod(sab_kl('rn_html'), 'rn_html'); $mH->setAccessible(true); $mS = new ReflectionMethod(sab_kl('rn_speichern'), 'rn_speichern'); $mS->setAccessible(true);
 $ht = $mH->invoke(null); ok(strpos($ht, 'kein Produkt und kein Link') !== false && strpos($ht, 'B0AAAAAAA1') !== false && strpos($ht, '[amz_rotation ort="artikel"]') !== false, 'Reiter zeigt Pool und Einsetz-Hinweise');
 $_POST = ['rn_tag' => 'rattenhilfe-21', 'rn_gruppe' => '6', 'rn_min' => '500', 'rn_wa' => '5', 'rn_we' => '5', 'rn_ende' => '1', 'rn_ueber' => 'Friedliche Nagerabwehr', 'rn_text' => 'T'];
 $m = $mS->invoke(null, 'rn_einst'); ok($GLOBALS['opt']['sab_rn_set']['gruppe'] === 6 && $GLOBALS['opt']['sab_rn_set']['ende'] === '1' && SAB::rn_set()['tag'] === 'rattenhilfe-21', 'Einstellungen speichern');

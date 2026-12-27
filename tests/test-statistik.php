@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/_klasse.php';
 // Offline-Test ohne WordPress: php test-offline.php  (Stubs für die benötigten WP-Funktionen)
 define('SAB_SYNC', 1); define('ABSPATH', dirname(__DIR__) . '/');
 const MB_IN_BYTES = 1048576; const DAY_IN_SECONDS = 86400; const HOUR_IN_SECONDS = 3600; const MINUTE_IN_SECONDS = 60;
@@ -46,7 +47,7 @@ class FW { public $prefix = 'wp_'; function prepare($q, ...$a) { return $q; } fu
   return [['asin' => 'B000000001', 'n' => 5, 'b' => 3, 'x' => 2, 'z' => 1, 'm' => 120], ['asin' => 'B000000002', 'n' => 2, 'b' => 0, 'x' => 2, 'z' => 0, 'm' => null]]; } }
 $GLOBALS['wpdb'] = new FW;
 require dirname(__DIR__) . '/1ab-affiliate-help.php';
-$m = new ReflectionMethod('SAB', 'statistik_html'); $m->setAccessible(true);
+$m = new ReflectionMethod(sab_kl('statistik_html'), 'statistik_html'); $m->setAccessible(true);
 $h = $m->invoke(null);
 $fail = 0; function ok($c, $n) { global $fail; echo ($c ? 'OK   ' : 'FEHLER ') . $n . "\n"; if (!$c) $fail++; }
 ok(strpos($h, 'Aufrufe') !== false, 'Statistik: Produktzeile nennt die Aufrufe (oder dass sie unbekannt sind)');

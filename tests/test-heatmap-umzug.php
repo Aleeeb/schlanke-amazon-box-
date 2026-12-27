@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/_klasse.php';
 // Offline-Test Heatmap-Umzug (1AB Affiliate Help 0.94 + 1AB-Test-Statistik 0.63): php tests/test-heatmap-umzug.php
 // Prüft mit BEIDEN echten Plugins: Genau eines erfasst die Heatmap, nie beide; ohne neue Statistik bleibt alles wie bisher.
 require dirname(__DIR__) . '/tests-wl/lib/wp-stubs.php';
@@ -66,7 +67,7 @@ ok(isset($leiste()['sab-heat']) && !isset($b->n['ms-heat']), 'Statistik aus: nur
 $GLOBALS['cap'] = false; $GLOBALS['login'] = false; unset($_GET['sab_heat']);
 
 // Dieselben Daten: gleiche Tabelle, Affiliate Help nimmt alte Meldungen (Seiten aus dem Cache) weiter an
-$tab = new ReflectionMethod('SAB', 'heattabelle'); $tab->setAccessible(true);
+$tab = new ReflectionMethod(sab_kl('heattabelle'), 'heattabelle'); $tab->setAccessible(true);
 ok($tab->invoke(null) === Mini_Statistik_Heatmap::tabelle(), 'beide Plugins: dieselbe Tabelle ' . Mini_Statistik_Heatmap::tabelle());
 $GLOBALS['opt']['mini_statistik'] = ['mode' => 'hub', 'sites' => "x.test|k"];
 $GLOBALS['wpdb']->q = [];

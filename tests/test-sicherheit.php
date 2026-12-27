@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/_klasse.php';
 // Offline-Test ohne WordPress: php test-offline.php  (Stubs für die benötigten WP-Funktionen)
 define('SAB_SYNC', 1); define('ABSPATH', dirname(__DIR__) . '/');
 const MB_IN_BYTES = 1048576; const DAY_IN_SECONDS = 86400; const HOUR_IN_SECONDS = 3600; const MINUTE_IN_SECONDS = 60;
@@ -59,15 +60,15 @@ class Wpdb2 { public $prefix = 'wp_'; public $q = []; public $ins = [];
 $GLOBALS['wpdb'] = new Wpdb2;
 require dirname(__DIR__) . '/1ab-affiliate-help.php';
 $fail = 0; function ok($c, $n) { global $fail; echo ($c ? 'OK   ' : 'FEHLER ') . $n . "\n"; if (!$c) $fail++; }
-$pf = new ReflectionMethod('SAB', 'pfad_sauber'); $pf->setAccessible(true);
+$pf = new ReflectionMethod(sab_kl('pfad_sauber'), 'pfad_sauber'); $pf->setAccessible(true);
 ok($pf->invoke(null, '/schnecken/kupferband/?x=1') === '/schnecken/kupferband/', 'Pfad: Query wird entfernt');
 ok($pf->invoke(null, '/a b/<script>') === '', 'Pfad: Sonderzeichen werden abgelehnt');
 ok($pf->invoke(null, 'javascript:alert(1)') === '', 'Pfad: kein Pfad = leer');
 ok(strlen($pf->invoke(null, '/' . str_repeat('a', 400))) === 190, 'Pfad: höchstens 190 Zeichen');
-$me = new ReflectionMethod('SAB', 'messung_erlaubt'); $me->setAccessible(true);
+$me = new ReflectionMethod(sab_kl('messung_erlaubt'), 'messung_erlaubt'); $me->setAccessible(true);
 $GLOBALS['tr'] = []; $n = 0; for ($i = 0; $i < 700; $i++) { if ($me->invoke(null)) { $n++; } }
 ok($n === 600, 'Messung: nach 600 je Minute wird abgelehnt (erlaubt: ' . $n . ')');
-$ma = new ReflectionMethod('SAB', 'messdaten_aufraeumen');
+$ma = new ReflectionMethod(sab_kl('messdaten_aufraeumen'), 'messdaten_aufraeumen');
 $GLOBALS['opt']['sab_aufbewahrung_tage'] = 100; $GLOBALS['wpdb']->q = []; $ma->invoke(null);
 ok(count($GLOBALS['wpdb']->q) === 4 && strpos(implode(' ', $GLOBALS['wpdb']->q), 'sab_klicks') !== false && strpos(implode(' ', $GLOBALS['wpdb']->q), 'sab_heat') !== false, 'Aufräumen: Klicks, A/B, Seiten und Heatmap werden gekürzt');
 $GLOBALS['opt']['sab_aufbewahrung_tage'] = 0; $GLOBALS['wpdb']->q = []; $ma->invoke(null);

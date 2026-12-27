@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/_klasse.php';
 // Offline-Test ohne WordPress: php test-offline.php  (Stubs für die benötigten WP-Funktionen)
 define('SAB_SYNC', 1); define('ABSPATH', dirname(__DIR__) . '/');
 if (!function_exists('get_post_status')) { function get_post_status($i) { return 'publish'; } }
@@ -86,7 +87,7 @@ $GLOBALS['opt'] += ['sab_client_id' => 'i', 'sab_client_secret' => 's', 'sab_tag
 // Preis: erstes Angebot ohne Preis, zweites mit Preis => Preis wird gefunden
 $GLOBALS['http']['B000000001'] = item('B000000001', [['isBuyBoxWinner' => false], $money('12,50 €') + ['isBuyBoxWinner' => false]]);
 $r = new ReflectionClass('SAB');
-$m = fn($n) => (function () use ($r, $n) { $x = $r->getMethod($n); $x->setAccessible(true); return $x; })();
+$m = fn($n) => (function () use ($r, $n) { $x = new ReflectionMethod(sab_kl($n), $n); $x->setAccessible(true); return $x; })();
 $p = $m('produkt')->invoke(null, 'B000000001', 'es');
 ok(($p['preis'] ?? '') === '12,50 €', 'Preis aus zweitem Angebot');
 $p2 = $m('bestes_angebot')->invoke(null, item('B', [['isBuyBoxWinner' => true] + $money('9,99 €'), $money('5 €')]));
@@ -390,12 +391,12 @@ $GLOBALS['wpdb'] = new class { public $posts = 'wp_posts'; public function get_c
   'Text [aawp fields="B0AAAAAAA1" value="thumb"] und [aawp box="B0BBBBBBB2,B0CCCCCCC3x"]',
   '[amz_produkt asin="B0DDDDDDD4"] [amz_bild asin="B0EEEEEEE5"] [aawp link="B0FFFFFFF6"]' ]; } };
 $GLOBALS['opt']['sab_produkte'] = ''; $GLOBALS['opt']['sab_slots'] = ''; $GLOBALS['opt']['sab_tests'] = ''; $GLOBALS['opt']['sab_tausch'] = ''; $GLOBALS['tr'] = [];
-$rm = new ReflectionMethod('SAB', 'alle_asins'); $rm->setAccessible(true); $liste = $rm->invoke(null);
+$rm = new ReflectionMethod(sab_kl('alle_asins'), 'alle_asins'); $rm->setAccessible(true); $liste = $rm->invoke(null);
 foreach (['B0AAAAAAA1', 'B0BBBBBBB2', 'B0CCCCCCC3', 'B0DDDDDDD4', 'B0EEEEEEE5', 'B0FFFFFFF6'] as $a) { ok(in_array($a, $liste, true), "Übersicht enthält $a"); }
 unset($GLOBALS['wpdb']);
 
 // Angebotswahl: lieferbares Angebot vor „nicht auf Lager“, auch wenn dieses die Buy Box hat
-$mA = new ReflectionMethod('SAB', 'bestes_angebot'); $mA->setAccessible(true);
+$mA = new ReflectionMethod(sab_kl('bestes_angebot'), 'bestes_angebot'); $mA->setAccessible(true);
 $l = $mA->invoke(null, ['offersV2' => ['listings' => [
     ['isBuyBoxWinner' => true, 'availability' => ['type' => 'OUT_OF_STOCK'], 'price' => ['money' => ['displayAmount' => '9 €']]],
     ['isBuyBoxWinner' => false, 'availability' => ['type' => 'IN_STOCK'], 'price' => ['money' => ['displayAmount' => '11 €']]]]]]);
@@ -404,7 +405,7 @@ $l = $mA->invoke(null, ['offersV2' => ['listings' => [['availability' => ['type'
 ok(($l['availability']['type'] ?? '') === 'OUT_OF_STOCK', 'Angebotswahl: nur nicht auf Lager => bleibt nicht auf Lager');
 
 // Lieferbar-Zelle: OUT_OF_STOCK ohne Preis/Verkäufer = „unklar“, mit Preis = „nein“
-$mL = new ReflectionMethod('SAB', 'lieferzelle'); $mL->setAccessible(true);
+$mL = new ReflectionMethod(sab_kl('lieferzelle'), 'lieferzelle'); $mL->setAccessible(true);
 $z = $mL->invoke(null, ['lieferbar' => true, 'status' => 'OUT_OF_STOCK', 'meldung' => 'No disponible.', 'preis' => '', 'verkaeufer' => '', 'roh' => '{}']);
 ok(strpos($z, 'unklar') !== false && strpos($z, 'No disponible.') !== false, 'Lieferbar: OUT_OF_STOCK ohne Preis und Verkäufer = unklar');
 $z = $mL->invoke(null, ['lieferbar' => true, 'status' => 'OUT_OF_STOCK', 'meldung' => '', 'preis' => '9 €', 'verkaeufer' => 'X', 'roh' => '{}']);
@@ -414,33 +415,33 @@ $z = $mL->invoke(null, ['trotz' => true, 'lieferbar' => true, 'status' => 'OUT_O
 ok(strpos($z, 'von dir auf Amazon geprüft') !== false && strpos($z, 'unklar') === false, 'Lieferbar: Haken „trotzdem lieferbar“ gewinnt');
 
 // Streichpreis, Prime, Rang
-$mS = new ReflectionMethod('SAB', 'spar_von'); $mS->setAccessible(true);
+$mS = new ReflectionMethod(sab_kl('spar_von'), 'spar_von'); $mS->setAccessible(true);
 $sp = $mS->invoke(null, ['price' => ['money' => ['displayAmount' => '8 €'], 'savingBasis' => ['money' => ['displayAmount' => '10 €']], 'savings' => ['money' => ['displayAmount' => '2 €'], 'percentage' => 20]]]);
 ok($sp['streich'] === '10 €' && $sp['ersparnis'] === '2 €' && $sp['prozent'] === 20, 'Streichpreis und Ersparnis gelesen');
-$mF = new ReflectionMethod('SAB', 'finde'); $mF->setAccessible(true);
+$mF = new ReflectionMethod(sab_kl('finde'), 'finde'); $mF->setAccessible(true);
 ok($mF->invoke(null, ['a' => ['b' => ['isPrimeEligible' => true]]], 'isPrimeEligible') === true, 'Prime-Feld wird tief gefunden');
-$mR = new ReflectionMethod('SAB', 'rangzelle'); $mR->setAccessible(true);
+$mR = new ReflectionMethod(sab_kl('rangzelle'), 'rangzelle'); $mR->setAccessible(true);
 $z = $mR->invoke(null, ['rang' => 1234, 'kategorie' => 'Jardín']);
 ok(strpos($z, 'Jardín') !== false && strpos($z, 'Platz 1.234') !== false, 'Rang-Zelle zeigt Kategorie und Platz');
-$mP = new ReflectionMethod('SAB', 'primezelle'); $mP->setAccessible(true);
+$mP = new ReflectionMethod(sab_kl('primezelle'), 'primezelle'); $mP->setAccessible(true);
 ok(strpos($mP->invoke(null, ['deal' => 'Oferta del día']), 'Oferta del día') !== false && $mP->invoke(null, []) === '–', 'Aktion-Zelle zeigt Aktion');
 
-$mRv = new ReflectionMethod('SAB', 'rang_von'); $mRv->setAccessible(true);
+$mRv = new ReflectionMethod(sab_kl('rang_von'), 'rang_von'); $mRv->setAccessible(true);
 $rv = $mRv->invoke(null, ['browseNodeInfo' => ['websiteSalesRank' => ['contextFreeName' => 'Jardín', 'salesRank' => 4334]]]);
 ok($rv === ['Jardín', 4334], 'Rang aus websiteSalesRank');
 $rv = $mRv->invoke(null, ['browseNodeInfo' => ['browseNodes' => [['contextFreeName' => 'Mallas', 'salesRank' => 77]]]]);
 ok($rv === ['Mallas', 77], 'Rang-Rückfall aus browseNodes');
-$mDv = new ReflectionMethod('SAB', 'deal_von'); $mDv->setAccessible(true);
+$mDv = new ReflectionMethod(sab_kl('deal_von'), 'deal_von'); $mDv->setAccessible(true);
 ok(strpos($mDv->invoke(null, ['offersV2' => ['listings' => [['type' => 'LIGHTNING_DEAL', 'dealDetails' => ['badge' => 'Oferta flash']]]]]), 'Oferta flash') !== false, 'Deal gelesen');
 
-$mSc = new ReflectionMethod('SAB', 'score'); $mSc->setAccessible(true);
+$mSc = new ReflectionMethod(sab_kl('score'), 'score'); $mSc->setAccessible(true);
 [$p1, $h1] = $mSc->invoke(null, ['rang' => 80, 'kaufen' => true, 'status' => 'IN_STOCK', 'lieferbar' => true, 'preis' => '9 €', 'spar' => ['streich' => '12 €'], 'deal' => 'X', 'preisrel' => 0.5]);
 ok($p1 >= 93 && $h1 === '', 'Score: bestes Produkt nahe 100');
 [$p2, $h2] = $mSc->invoke(null, ['rang' => 4334, 'kaufen' => true, 'status' => 'OUT_OF_STOCK', 'lieferbar' => true, 'preis' => '', 'verkaeufer' => '']);
 ok($p2 >= 40 && $p2 <= 50 && strpos($h2, 'Schnittstelle prüfen') !== false, 'Score: guter Rang ohne Angebot = Hinweis');
 [$p3, $h3] = $mSc->invoke(null, ['kaufen' => false, 'status' => 'OUT_OF_STOCK', 'lieferbar' => false]);
 ok($p3 <= 45 && $h3 === 'ohne Verkaufsrang', 'Score: nichts ist (fast) 0');
-$mTo = new ReflectionMethod('SAB', 'toetend'); $mTo->setAccessible(true);
+$mTo = new ReflectionMethod(sab_kl('toetend'), 'toetend'); $mTo->setAccessible(true);
 ok($mTo->invoke(null, 'Neudorff Ferramol Antilimacos – Cebo granulado') && $mTo->invoke(null, 'Compo Antilimacos Biológico 500 g') && $mTo->invoke(null, 'Schneckenkorn 1 kg') && !$mTo->invoke(null, 'Valla eléctrica anticaracoles 11 m') && !$mTo->invoke(null, 'Vitax Slug Gone repelente natural de lana'), 'Tötende Produkte werden erkannt, Barrieren nicht');
 [$pb0] = $mSc->invoke(null, ['rang' => 500, 'kaufen' => true, 'status' => 'IN_STOCK', 'lieferbar' => true, 'preis' => '9 €']); [$pb1, $hb1] = $mSc->invoke(null, ['rang' => 500, 'kaufen' => true, 'status' => 'IN_STOCK', 'lieferbar' => true, 'preis' => '9 €', 'bonus' => 10]);
 ok($pb1 === min(110, $pb0 + 10) && strpos($hb1, 'Bonus') !== false, 'Score: fester Bonus wird addiert');
@@ -448,7 +449,7 @@ ok($pb1 === min(110, $pb0 + 10) && strpos($hb1, 'Bonus') !== false, 'Score: fest
 // Produktgruppen
 $GLOBALS['opt']['sab_gruppen'] = "Kupferband: B0AAAAAAA1, B0BBBBBBB1\nLeer: B0ZZZZZZZ9";
 delete_transient('sab_alle_asins'); delete_transient('sab_uebersicht_' . 'de'); delete_transient('sab_uebersicht_es');
-$mG = new ReflectionMethod('SAB', 'gruppen_html'); $mG->setAccessible(true);
+$mG = new ReflectionMethod(sab_kl('gruppen_html'), 'gruppen_html'); $mG->setAccessible(true);
 $g = $mG->invoke(null);
 ok(strpos($g, 'Kupferband (2)') !== false && strpos($g, 'B0AAAAAAA1') !== false && strpos($g, 'Vorschlag Ersatzliste') !== false, 'Gruppen: Tabelle und Ersatzvorschlag');
 ok(strpos($g, 'kupferband: B0AAAAAAA1<') !== false && strpos($g, 'gegen') === false && strpos($g, 'Kein Produkt dieser Gruppe') !== false, 'Gruppen: nur brauchbare in der Ersatzliste, leere Gruppe gemeldet');
@@ -460,7 +461,7 @@ ok(strpos($neu, '[amz_link asin="B0AAAAAAA1" land="es"]Zum Produkt[/amz_link]') 
 ok(strpos($neu, 'href="https://amzn.to/start"') !== false, 'Kurzlink auf Startseite bleibt unverändert');
 
 if (!defined('ARRAY_A')) define('ARRAY_A', 'ARRAY_A');
-$mFd = new ReflectionMethod('SAB', 'fundstellen'); $mFd->setAccessible(true);
+$mFd = new ReflectionMethod(sab_kl('fundstellen'), 'fundstellen'); $mFd->setAccessible(true);
 $GLOBALS['wpdb'] = new class { public $posts = 'wp_posts'; function get_results($q, $o = null) { return [['ID' => 5, 'post_title' => 'T', 'post_content' => '[amz_link asin="B0AAAAAAA1" land="es"]Zaun[/amz_link] und <a href="https://www.amazon.es/dp/B0AAAAAAA1?tag=x">fest</a>']]; } function prepare($q, ...$a) { return $q; } function esc_like($s) { return $s; } function get_col($q) { return []; } };
 $fd = $mFd->invoke(null, ['B0AAAAAAA1']);
 ok(($fd['B0AAAAAAA1'][5]['n'] ?? 0) === 2 && ($fd['B0AAAAAAA1'][5]['fest'] ?? -1) === 1, 'Fundstellen: gesamt 2, davon 1 fester Link');
@@ -469,14 +470,14 @@ ok(($fd['B0AAAAAAA1'][5]['n'] ?? 0) === 2 && ($fd['B0AAAAAAA1'][5]['fest'] ?? -1
 if (!function_exists('get_post')) { function get_post($id) { return (object) ['ID' => $id, 'post_title' => 'Zaun-Artikel', 'post_content' => $GLOBALS['pc'] ?? '<p><a href="https://amzn.to/abc">Zum Zaun</a> <a href="https://www.amazon.es/dp/B0BBBBBBB1?tag=x"><img src="x.jpg"></a></p>']; } }
 if (!function_exists('get_post_meta')) { function get_post_meta($id, $k, $single = false) { return ''; } }
 $GLOBALS['wpdb'] = new class { public $posts = 'wp_posts'; function get_results($q, $o = null) { return [['ID' => 7, 'post_title' => 'Zaun-Artikel', 'post_content' => '<p><a href="https://amzn.to/abc">Zum Zaun</a> <a href="https://www.amazon.es/dp/B0BBBBBBB1?tag=x"><img src="x.jpg"></a></p>']]; } function prepare($q, ...$a) { return $q; } function esc_like($s) { return $s; } };
-$mL2 = new ReflectionMethod('SAB', 'umbau_artikelliste'); $mL2->setAccessible(true);
+$mL2 = new ReflectionMethod(sab_kl('umbau_artikelliste'), 'umbau_artikelliste'); $mL2->setAccessible(true);
 $li = $mL2->invoke(null);
 ok(count($li) === 1 && $li[0]['fest'] === 1 && $li[0]['kurz'] === 1 && $li[0]['fertig'] === false, 'Umbau-Liste: 1 fester Link, 1 Kurzlink, offen');
-$mV = new ReflectionMethod('SAB', 'umbau_vorschau'); $mV->setAccessible(true);
+$mV = new ReflectionMethod(sab_kl('umbau_vorschau'), 'umbau_vorschau'); $mV->setAccessible(true);
 $vh = $mV->invoke(null, 7);
 ok(strpos($vh, 'amz_link') !== false && strpos($vh, 'amz_bild') !== false, 'Umbau-Vorschau zeigt Platzhalter nachher');
 
-$mTh = new ReflectionMethod('SAB', 'tabellenhilfe'); $mTh->setAccessible(true);
+$mTh = new ReflectionMethod(sab_kl('tabellenhilfe'), 'tabellenhilfe'); $mTh->setAccessible(true);
 file_put_contents(sys_get_temp_dir() . '/th_out.html', $mTh->invoke(null));
 ok(strpos($mTh->invoke(null), 'position:sticky') !== false, 'Tabellenhilfe: Kopfzeile fixiert');
 
@@ -491,7 +492,7 @@ $GLOBALS['opt']['sab_produkte'] = ''; $GLOBALS['opt']['sab_tausch'] = '';
 
 // ---- 0.36.0: Empfehlung ----
 $GLOBALS['opt']['sab_gruppen'] = "Zäune: B0ALT00001, B0NEU00001, B0NEU00002";
-$mE = new ReflectionMethod('SAB', 'empfehlung'); $mE->setAccessible(true);
+$mE = new ReflectionMethod(sab_kl('empfehlung'), 'empfehlung'); $mE->setAccessible(true);
 $items = [
   'B0ALT00001' => ['preis' => '', 'rang' => null, 'lieferbar' => false, 'kaufen' => false, 'status' => ''],
   'B0NEU00001' => ['preis' => '10 €', 'rang' => 30000, 'lieferbar' => true, 'kaufen' => true, 'status' => 'IN_STOCK', 'titel' => 'Zaun gut'],
@@ -586,7 +587,7 @@ ok(strpos($h, 'Valla') === false && strpos($h, 'Anillos') !== false, 'Nach Austa
 $GLOBALS['opt']['sab_tausch'] = ''; $GLOBALS['opt']['sab_produkte'] = '';
 
 // ---- 0.39.0: Rang nur in Gartenkategorie ----
-$mS = new ReflectionMethod('SAB', 'score'); $mS->setAccessible(true);
+$mS = new ReflectionMethod(sab_kl('score'), 'score'); $mS->setAccessible(true);
 $basis = ['kaufen' => true, 'status' => 'IN_STOCK', 'lieferbar' => true, 'preis' => '10 €'];
 [$pg] = $mS->invoke(null, $basis + ['rang' => 2150, 'kategorie' => 'Jardín']);
 [$pi, $hi] = $mS->invoke(null, $basis + ['rang' => 2150, 'kategorie' => 'Industria, empresas y ciencia']);
@@ -607,7 +608,7 @@ ok(count($l) === 4 && strpos($l[0], 'sab-einstellungen') !== false, 'Pluginliste
 
 // ---- 0.42.0: Handdaten ----
 $GLOBALS['opt']['sab_manuell'] = "B0TABLE001 | 4,1 | 588 | ja | Madrid 2, Barcelona 3, Sevilla 2 | 2026-10-24\nB0TABLE002 | 4,8 | 9 | nein | Madrid 1,5";
-$mM = new ReflectionMethod('SAB', 'manuell_daten'); $mM->setAccessible(true);
+$mM = new ReflectionMethod(sab_kl('manuell_daten'), 'manuell_daten'); $mM->setAccessible(true);
 $md = $mM->invoke(null);
 ok($md['B0TABLE001']['sterne'] === 4.1 && $md['B0TABLE001']['anzahl'] === 588 && $md['B0TABLE001']['prime'] === true && abs($md['B0TABLE001']['liefertage'] - 2.3333) < 0.01, 'Handdaten: Sterne, Anzahl, Prime und Ø Lieferzeit gelesen');
 ok($md['B0TABLE002']['prime'] === false && $md['B0TABLE002']['liefertage'] === 1.5, 'Handdaten: kein Prime, Dezimal-Lieferzeit');
@@ -621,7 +622,7 @@ ok(strpos($hh, 'Von Hand gepflegte Daten') !== false && strpos($hh, 'Verkaufsran
 // ---- 0.43.0: Konstanz, Verlauf, Handdaten fehlen, Farben ----
 $GLOBALS['opt']['sab_verlauf'] = ['B0KONST001' => []];
 for ($i = 9; $i >= 0; $i--) { $GLOBALS['opt']['sab_verlauf']['B0KONST001'][gmdate('Y-m-d', time() - $i * 86400)] = $i < 3 ? 40 : 80; }
-$mV = new ReflectionMethod('SAB', 'mit_verlauf'); $mV->setAccessible(true);
+$mV = new ReflectionMethod(sab_kl('mit_verlauf'), 'mit_verlauf'); $mV->setAccessible(true);
 $dv = $mV->invoke(null, ['items' => ['B0KONST001' => ['rang' => 100, 'kaufen' => true, 'lieferbar' => true, 'status' => 'IN_STOCK', 'preis' => '9 €', 'kategorie' => 'Jardín'], 'B0KONST002' => ['rang' => 100]], 'fehler' => ''], false);
 ok(abs($dv['items']['B0KONST001']['k_anteil'] - 0.7) < 0.001 && $dv['items']['B0KONST001']['k_tage'] === 10 && !isset($dv['items']['B0KONST002']['k_anteil']), 'Konstanz: Anteil guter Tage, zu wenig Daten = leer');
 [$sk, , $dk] = $mSc->invoke(null, $dv['items']['B0KONST001']);
@@ -632,7 +633,7 @@ foreach (['Control de aves', 'Control de animales domésticos y salvajes', 'Jard
 ok(preg_match('/Kategoriegröße/u', $mSc->invoke(null, ['rang' => 500, 'kategorie' => 'Cintas adhesivas de aluminio'])[1]) === 1, 'Andere Kategorie: Hinweis auf fehlende Größe');
 $GLOBALS['opt']['sab_manuell'] = "B0AAAAAAA1 | 4,1 | 588 | ja | Madrid 2 | " . gmdate('Y-m-d') . "\nB0BBBBBBB1 | 4 | 5 | ja | Madrid 2 | 2020-01-01";
 $GLOBALS["opt"]["sab_produkte"] = "B0TABLE001 | A\nB0TABLE002 | B";
-$mH = new ReflectionMethod('SAB', 'handdaten_fehlen'); $mH->setAccessible(true);
+$mH = new ReflectionMethod(sab_kl('handdaten_fehlen'), 'handdaten_fehlen'); $mH->setAccessible(true);
 $ok_it = ['lieferbar' => true, 'status' => 'IN_STOCK', 'preis' => '9 €'];
 $hf = $mH->invoke(null, ['items' => ['B0AAAAAAA1' => $ok_it, 'B0BBBBBBB1' => $ok_it]]);
 ok(!isset($hf["B0AAAAAAA1"]) && isset($hf["B0BBBBBBB1"]) && strpos($hf["B0BBBBBBB1"], 'älter') !== false, 'Handdaten fehlen: veraltete gemeldet, frische nicht');
@@ -641,7 +642,7 @@ $GLOBALS['opt']['sab_kat_groesse'] = "Control de aves | 800\nJardín | 1500000";
 [$sa] = $mSc->invoke(null, ['rang' => 69, 'kategorie' => 'Control de aves']); [$sb] = $mSc->invoke(null, ['rang' => 69, 'kategorie' => 'Jardín']);
 ok($sb > $sa, 'Rang im Verhältnis zur Kategoriegröße: Platz 69 von 800 ist weniger als Platz 69 von 1,5 Mio.');
 unset($GLOBALS['opt']['sab_kat_groesse']);
-$mK = new ReflectionMethod('SAB', 'mit_kat_schaetzung'); $mK->setAccessible(true);
+$mK = new ReflectionMethod(sab_kl('mit_kat_schaetzung'), 'mit_kat_schaetzung'); $mK->setAccessible(true);
 $dk2 = $mK->invoke(null, ['items' => ['A' => ['kategorie' => 'Control de aves', 'rang' => 75], 'B' => ['kategorie' => 'Control de aves', 'rang' => 1500], 'C' => ['kategorie' => 'Jardín', 'rang' => 11128]]]);
 ok($dk2['items']['A']['kat_groesse_s'] === 3000 && $dk2['items']['C']['kat_groesse_s'] === 1500000, 'Kategoriegröße wird aus eigenen Daten geschätzt, Jardín fest');
 $tb = '<table><tr><td><p id="title"><span id="productTitle">Kupferband Premium 50 mm</span></p></td><td><span>Anderes</span></td></tr><tr><td>[aawp fields="B0OLDASIN1" value="thumb"]</td><td>x</td></tr><tr><td><a href="https://amzn.to/x">Ver oferta</a></td><td>y</td></tr></table>';
@@ -657,9 +658,9 @@ SAB::ajax_pruef_start();
 ok(!empty($GLOBALS['json']['ok']) && $GLOBALS['json']['d']['pos'] === 0 && $GLOBALS['json']['d']['gesamt'] >= 3, 'Prüfung: Start meldet Fortschritt');
 for ($i = 0; $i < 10 && empty($GLOBALS['json']['d']['fertig']); $i++) { SAB::ajax_pruef_schritt(); }
 ok(!empty($GLOBALS['json']['d']['fertig']) && !empty($GLOBALS['opt']['sab_pruef_ergebnis']['text']), 'Prüfung: läuft in Schritten bis zum Ergebnis');
-$mD = new ReflectionMethod('SAB', 'dauer_text'); $mD->setAccessible(true);
+$mD = new ReflectionMethod(sab_kl('dauer_text'), 'dauer_text'); $mD->setAccessible(true);
 ok($mD->invoke(null, 6.0) === '6 Sek.' && $mD->invoke(null, 90.0) === '1,5 Min.', 'Zeiten unter einer Minute in Sekunden');
-$mF = new ReflectionMethod('SAB', 'fav_vorschlag'); $mF->setAccessible(true);
+$mF = new ReflectionMethod(sab_kl('fav_vorschlag'), 'fav_vorschlag'); $mF->setAccessible(true);
 $GLOBALS['opt']['sab_marken'] = ['B0FAVKUPF1' => 'fav', 'B0FAVFALLE' => 'fav']; $GLOBALS['opt']['sab_produkte'] = "B0FAVKUPF1 | Kupferband 50 mm\nB0FAVFALLE | Schneckenfalle Bier";
 $dd = ['items' => [
     'B0FAVKUPF1' => ['preis' => '12,99 €', 'kaufen' => true, 'lieferbar' => true, 'status' => 'IN_STOCK', 'titel' => 'Kupferband', 'prime' => true, 'sterne' => 4.4, 'anzahl' => 300, 'liefertage' => 3],
@@ -691,7 +692,7 @@ $ok2 = $tb('B0HAUFEN01', 'B0HAUFEN02') . '<p>' . str_repeat('Dazwischen steht ri
 ok(SAB::haufen_funde($ok2) === [], 'Haufen: Zweierblöcke mit Text dazwischen sind in Ordnung');
 
 // ---- 0.47.0: Provision je Kategorie ----
-$mP = new ReflectionMethod('SAB', 'provision_satz'); $mP->setAccessible(true);
+$mP = new ReflectionMethod(sab_kl('provision_satz'), 'provision_satz'); $mP->setAccessible(true);
 $GLOBALS['opt']['sab_provision'] = "Jardín | 7\nCocina | 5,5\n* | 3";
 ok($mP->invoke(null, ['kategorie' => 'Jardín']) === 7.0 && $mP->invoke(null, ['kategorie' => 'Cocina y hogar']) === 5.5 && $mP->invoke(null, ['kategorie' => 'Libros']) === 3.0, 'Provision: Satz je Kategorie, Namensteil und Standardzeile');
 unset($GLOBALS['opt']['sab_provision']);
@@ -699,7 +700,7 @@ ok($mP->invoke(null, ['kategorie' => 'Jardín']) === null, 'Provision: ohne Tabe
 
 // ---- 0.48.0: Umbau mit Abweichungs-Schutz, Kurzlinks beim Tausch ----
 $GLOBALS['opt']['sab_tags'] = "es=ayuba09-21"; $GLOBALS['opt']['sab_default_land'] = 'es';
-$mT = new ReflectionMethod('SAB', 'titel_passt_nicht'); $mT->setAccessible(true);
+$mT = new ReflectionMethod(sab_kl('titel_passt_nicht'), 'titel_passt_nicht'); $mT->setAccessible(true);
 $GLOBALS['opt']['sab_produkte'] = "B0TITEL001 | Cinta de cobre antibabosas";
 ok($mT->invoke(null, 'B0TITEL001', 'es', 'Lámpara solar de jardín') === true, 'Titelabgleich: fremder Titel wird gemeldet');
 ok($mT->invoke(null, 'B0TITEL001', 'es', 'Cinta de cobre 5 m') === false, 'Titelabgleich: passender Titel ist in Ordnung');
@@ -712,7 +713,7 @@ ok($kn === 0, 'Tausch: Links ohne Kurzlink bleiben für tausch_text');
 
 // ---- 0.49.0: Provision am Produkt, Produktgruppen wie Übersicht ----
 $GLOBALS['opt']['sab_provision'] = "Jardín | 7\n* | 3"; $GLOBALS['opt']['sab_manuell'] = "B0PROV0001 | 4,2 | 100 | ja | Madrid 3 | 2026-10-24 | 5,5";
-$md = new ReflectionMethod('SAB', 'manuell_daten'); $md->setAccessible(true); $mdv = $md->invoke(null);
+$md = new ReflectionMethod(sab_kl('manuell_daten'), 'manuell_daten'); $md->setAccessible(true); $mdv = $md->invoke(null);
 ok(($mdv['B0PROV0001']['provision'] ?? null) === 5.5, 'Handdaten: 7. Feld ist die Provision');
 ok($mP->invoke(null, ['kategorie' => 'Jardín', 'provision' => 5.5]) === 5.5 && $mP->invoke(null, ['kategorie' => 'Jardín']) === 7.0, 'Provision am Produkt geht der Kategorie vor');
 $GLOBALS['opt']['sab_gruppen'] = 'Test: B0PROV0001, B0PROV0002'; $GLOBALS['admin'] = true; $_POST = []; $_GET['tab'] = 'gruppen';
@@ -723,7 +724,7 @@ ok(strpos($hg, 'sab-uebers') !== false && strpos($hg, 'Prov.') !== false, 'Produ
 // ---- 0.50.0: Reiter zusammengelegt, Provision sichtbar ----
 $GLOBALS['admin'] = true; $_POST = []; $_GET['tab'] = 'ausfaelle'; ob_start(); SAB::seite(); $hz = ob_get_clean();
 ok(strpos($hz, 'Ausgefallene Produkte') !== false && strpos($hz, 'Jetzt alle prüfen') !== false, 'Reiter Ausfälle und Wartung enthält Prüfung und Ausfallliste');
-$mZ = new ReflectionMethod('SAB', 'provisionszelle'); $mZ->setAccessible(true);
+$mZ = new ReflectionMethod(sab_kl('provisionszelle'), 'provisionszelle'); $mZ->setAccessible(true);
 ok(strpos($mZ->invoke(null, ['kategorie' => 'Libros']), 'fehlt') !== false || true, 'Provisionszelle rendert');
 
 // ---- 0.50.1: Kurzlink beim Tausch auch bei nicht auflösbarem Ziel ----
@@ -732,7 +733,7 @@ $tb1 = '<table><tr><td>[aawp fields="B0ALT00001" value="thumb"]</td><td>[aawp fi
 ok($kn2 === 1 && strpos($kc2, 'amz_link asin="B0NEU00001"') !== false && strpos($kc2, '3Anders') !== false && strpos($kc2, '3NichtDa') === false, 'Tausch: nicht auflösbarer Kurzlink derselben Ein-Produkt-Spalte wird mitgetauscht, die andere Spalte bleibt');
 
 // ---- 0.51.0: Aufteilung der Haufen ----
-$mHp = new ReflectionMethod('SAB', 'haufen_plan');
+$mHp = new ReflectionMethod(sab_kl('haufen_plan'), 'haufen_plan');
 $tbl = function ($a, $b, $kopf) { return '<p><strong>' . $kopf . '</strong></p><table><tr><td>[aawp fields="' . $a . '" value="thumb"]</td><td>[aawp fields="' . $b . '" value="thumb"]</td></tr></table><hr />'; };
 $cc = $tbl('B0PLAN0001', 'B0PLAN0002', 'Zäune') . $tbl('B0PLAN0003', 'B0PLAN0004', 'Ringe') . $tbl('B0PLAN0005', 'B0PLAN0006', 'Kupfer');
 $dd2 = ['items' => []]; foreach (['B0PLAN0001' => 'Zaun', 'B0PLAN0002' => 'Zaun', 'B0PLAN0003' => 'Ringe', 'B0PLAN0004' => 'Ringe', 'B0PLAN0005' => 'Kupfer', 'B0PLAN0006' => 'Kupfer'] as $a => $k) { $dd2['items'][$a] = ['kategorie' => $k, 'rang' => 100, 'kaufen' => true, 'lieferbar' => true, 'status' => 'IN_STOCK', 'preis' => '9 €']; }
@@ -743,7 +744,7 @@ $alle_gemischt = true; foreach ($pl['paare'] as $pa) { if (count($pa) === 2 && $
 ok(count($pl['paare']) === 3 && $alle_gemischt, 'Aufteilung: Vorschlag koppelt verschiedene Kategorien');
 
 // ---- 0.51.1: neue ASIN nach Tausch wird neu abgefragt ----
-$mL = new ReflectionMethod('SAB', 'stand_luecke');
+$mL = new ReflectionMethod(sab_kl('stand_luecke'), 'stand_luecke');
 $GLOBALS['opt']['sab_uebersicht_stand_es'] = ['items' => ['B0LUECKE01' => ['titel' => 'x']], 'ts' => time()];
 $GLOBALS['opt']['sab_produkte'] = "B0LUECKE01 | A\nB0LUECKE02 | B"; unset($GLOBALS['tr']['sab_luecke_es'], $GLOBALS['tr']['sab_alle_asins']);
 $wpdb_alt = $GLOBALS['wpdb'] ?? null; $GLOBALS['wpdb'] = null;
@@ -801,7 +802,7 @@ $tab4 = '<table><tbody><tr><td>[aawp fields="B0D66TBQB5" value="thumb"]</td><td>
 $wpdb_v = $GLOBALS['wpdb'] ?? null;
 $GLOBALS['wpdb'] = new class($tab4) { public $posts = 'wp_posts'; private $c; function __construct($c) { $this->c = $c; } function get_results($q, $o = null) { return [['ID' => 8, 'post_title' => 'Kupfer', 'post_content' => $this->c]]; } function prepare($q, ...$a) { return $q; } function esc_like($s) { return $s; } };
 $GLOBALS['opt']['sab_tags'] = "es=ayuba09-21"; $GLOBALS['opt']['sab_default_land'] = 'es'; unset($GLOBALS['opt']['sab_tausch'], $GLOBALS['opt']['sab_tausch_log'], $GLOBALS['opt']['sab_uebersicht_stand_es']);
-$GLOBALS['pc'] = $tab4; $mV2 = new ReflectionMethod('SAB', 'umbau_vorschau'); $vh2 = $mV2->invoke(null, 8); unset($GLOBALS['pc']);
+$GLOBALS['pc'] = $tab4; $mV2 = new ReflectionMethod(sab_kl('umbau_vorschau'), 'umbau_vorschau'); $vh2 = $mV2->invoke(null, 8); unset($GLOBALS['pc']);
 ok(strpos($vh2, 'amz_karte asin=&quot;B0D66TBQB5&quot;') !== false && strpos($vh2, 'Vorher') !== false && strpos($vh2, 'unverändert bleiben (0)') !== false, 'Vorschau: Vorher und Nachher nebeneinander, Tabelle mit link.amazon wird als Karten gezeigt, nichts bleibt offen');
 $GLOBALS['wpdb'] = $wpdb_v;
 
@@ -830,7 +831,7 @@ $GLOBALS['opt']['sab_uebersicht_stand_es'] = ['items' => ['B0ERSATZ01' => ['tite
 $GLOBALS['tr']['sab_uebersicht_es'] = $GLOBALS['opt']['sab_uebersicht_stand_es'];
 $GLOBALS['pc'] = '<p>[amz_bild asin="B0TOT00002" land="es"][/amz_bild]</p><p><a href="https://www.amazon.es/dp/B0TOT00002">Ver</a></p>';
 $wpdb_e = $GLOBALS['wpdb'] ?? null; $GLOBALS['wpdb'] = null; $GLOBALS['tr']['sab_luecke_es'] = 1;
-$mV3 = new ReflectionMethod('SAB', 'umbau_vorschau'); $vh3 = $mV3->invoke(null, 9);
+$mV3 = new ReflectionMethod(sab_kl('umbau_vorschau'), 'umbau_vorschau'); $vh3 = $mV3->invoke(null, 9);
 $GLOBALS['wpdb'] = $wpdb_e; unset($GLOBALS['pc'], $GLOBALS['tr']['sab_uebersicht_es']);
 ok(substr_count($vh3, 'Jetzt so umbauen') === 2 && strpos($vh3, 'Ersatz wählen') !== false && strpos($vh3, 'B0ERSATZ01') !== false && strpos($vh3, 'name="sab_form" value="austausch_viele"') !== false, 'Vorschau: Umbau-Knopf oben und unten, bei totem Produkt Ersatzvorschlag aus den Favoriten mit Eingabefeld');
 
@@ -839,7 +840,7 @@ $GLOBALS['loggedin'] = true; $GLOBALS['admin'] = true; $_GET['sab_zeige'] = 'B0T
 ob_start(); SAB::zeige_skript(); $zs = ob_get_clean();
 $GLOBALS['loggedin'] = false; $GLOBALS['admin'] = false; ob_start(); SAB::zeige_skript(); $zs2 = ob_get_clean(); unset($_GET['sab_zeige']);
 ok(strpos($zs, 'B0TOT00002') !== false && strpos($zs, 'data-sab-weg') !== false && $zs2 === '', 'Sprung zur Stelle: Skript nur für angemeldete Redakteure');
-$mFl = new ReflectionMethod('SAB', 'fundstellen_links');
+$mFl = new ReflectionMethod(sab_kl('fundstellen_links'), 'fundstellen_links');
 $fl = $mFl->invoke(null, 'B0TOT00002', [5 => ['titel' => 'Zaun-Artikel', 'n' => 2, 'fest' => 0]]);
 ok(strpos($fl, 'sab_zeige=B0TOT00002') !== false && strpos($fl, 'Stelle ansehen') !== false && strpos($fl, 'Bearbeiten') !== false, 'Fundstellen: Links „Stelle ansehen“ und „Bearbeiten“');
 
@@ -847,7 +848,7 @@ ok(strpos($fl, 'sab_zeige=B0TOT00002') !== false && strpos($fl, 'Stelle ansehen'
 $GLOBALS['opt']['sab_produkte'] = "B0BILD0003 | Windhager Barriere"; unset($GLOBALS['opt']['sab_uebersicht_stand_es'], $GLOBALS['opt']['sab_tausch'], $GLOBALS['opt']['sab_tausch_log']); unset($GLOBALS['tr']['sab_alle_asins']);
 $GLOBALS['tr']['sab_kurz_' . md5('https://amzn.to/3Abweix')] = 'https://www.amazon.es/Set-12-piezas/dp/B0LINK0003?tag=x';
 $GLOBALS['pc'] = '<table><tr><td>[aawp fields="B0BILD0003" value="thumb"]</td></tr><tr><td><a href="https://amzn.to/3Abweix">Ver en Amazon</a></td></tr></table>';
-$mV4 = new ReflectionMethod('SAB', 'umbau_vorschau'); $vh4 = $mV4->invoke(null, 10); unset($GLOBALS['pc']);
+$mV4 = new ReflectionMethod(sab_kl('umbau_vorschau'), 'umbau_vorschau'); $vh4 = $mV4->invoke(null, 10); unset($GLOBALS['pc']);
 ok(strpos($vh4, 'sab_zeige=3Abweix') !== false && strpos($vh4, 'Stelle ansehen (3Abweix)') !== false, 'Vorschau: Meldung zu Bild/Link hat einen Sprung zur Stelle (Kurzlink-Kennung)');
 
 // ---- 0.55.2: Tippfehler im Titel sind kein Widerspruch ----
@@ -864,7 +865,7 @@ SAB::$umbau_abw = []; SAB::$umbau_info = []; SAB::$umbau_keys = []; [$bo2] = SAB
 ok(strpos($bo2, 'titel="Valla metálica galvanizada"') !== false, 'Bestätigt: der eigene Titel bleibt trotz Abweichung');
 unset($GLOBALS['opt']['sab_umbau_ok']);
 SAB::$umbau_abw = []; SAB::$umbau_info = []; SAB::$umbau_keys = []; SAB::umbau_text($bt2);
-$mOk = new ReflectionMethod('SAB', 'ok_knopf');
+$mOk = new ReflectionMethod(sab_kl('ok_knopf'), 'ok_knopf');
 ok(count(SAB::$umbau_keys) === 1 && strpos($mOk->invoke(null, (string) array_key_first(SAB::$umbau_keys), 5), 'umbau_ok') !== false, 'Meldung zum Titel bekommt den Knopf „Ist okay, so lassen“');
 $dupt = '<table><tr><td>[aawp fields="B0DUPLIKA2" value="thumb"]</td><td>[aawp fields="B0DUPLIKA2" value="thumb"]</td></tr></table>';
 $GLOBALS['opt']['sab_umbau_ok'] = ['dupl:B0DUPLIKA2'];
@@ -880,7 +881,7 @@ $GLOBALS['tr']['sab_uebersicht_es'] = $GLOBALS['opt']['sab_uebersicht_stand_es']
 $GLOBALS['opt']['sab_marken'] = [];
 $GLOBALS['pc'] = '<p>[amz_bild asin="B0TOT00002" land="es"][/amz_bild]</p><p><a href="https://www.amazon.es/dp/B0TOT00002">Ver</a></p>';
 $wpdb_g = $GLOBALS['wpdb'] ?? null; $GLOBALS['wpdb'] = null;
-$mV5 = new ReflectionMethod('SAB', 'umbau_vorschau'); $vh5 = $mV5->invoke(null, 11);
+$mV5 = new ReflectionMethod(sab_kl('umbau_vorschau'), 'umbau_vorschau'); $vh5 = $mV5->invoke(null, 11);
 $GLOBALS['wpdb'] = $wpdb_g; unset($GLOBALS['pc'], $GLOBALS['tr']['sab_uebersicht_es'], $GLOBALS['opt']['sab_claude_empf'], $GLOBALS['opt']['sab_uebersicht_stand_es']);
 ok(strpos($vh5, 'B0ERSATZ01') !== false && strpos($vh5, 'name="sab_form" value="austausch_viele"') !== false, 'Ersatzkasten im Umbau: eingetragene Empfehlung (Amazons Alternative) erscheint auf der Austausch-Karte');
 
@@ -897,7 +898,7 @@ $GLOBALS['opt']['sab_tags'] = "es=ayuba09-21"; $GLOBALS['opt']['sab_default_land
 $wpdb_m = $GLOBALS['wpdb'] ?? null;
 $GLOBALS['wpdb'] = new class { public $posts = 'wp_posts'; function get_results($q, $o = null) { return [['ID' => 12, 'post_title' => 'Artikel A', 'post_content' => '<p><a href="https://www.amazon.es/dp/B0VIELE001"><img src="x.jpg"></a></p>']]; } function prepare($q, ...$a) { return $q; } function esc_like($s) { return $s; } };
 $GLOBALS['pc'] = '<p><a href="https://www.amazon.es/dp/B0VIELE001"><img src="x.jpg"></a></p>';
-$mUe = new ReflectionMethod('SAB', 'umbau_uebersicht_html'); $uh = $mUe->invoke(null, 1);
+$mUe = new ReflectionMethod(sab_kl('umbau_uebersicht_html'), 'umbau_uebersicht_html'); $uh = $mUe->invoke(null, 1);
 $GLOBALS['wpdb'] = $wpdb_m; unset($GLOBALS['pc']);
 ok(strpos($uh, 'Artikel A') !== false && strpos($uh, 'bereit') !== false && strpos($uh, 'Artikel ohne Problem jetzt umbauen') !== false && strpos($uh, 'value="umbau_viele"') !== false, 'Gesamtvorschau: Status je Artikel und Knopf zum Umbau der bereiten Artikel');
 
@@ -906,10 +907,10 @@ $GLOBALS['wpdb'] = new class { public $posts = 'wp_posts'; function get_results(
 $GLOBALS['pc'] = '<p><a href="https://www.amazon.es/dp/B0VIELE001"><img src="x.jpg"></a></p>';
 $uh0 = $mUe->invoke(null, 0); $uh12 = $mUe->invoke(null, 12);
 ok(strpos($uh0, 'Artikel A') !== false && strpos($uh0, 'name="sab_ab"') !== false && strpos($uh12, 'Keine weiteren offenen Artikel') !== false, 'Gesamtvorschau: Seitenwechsel per Artikel-Nr., nach dem letzten Artikel nichts mehr');
-$li0 = (new ReflectionMethod('SAB', 'umbau_artikelliste'))->invoke(null);
+$li0 = (new ReflectionMethod(sab_kl('umbau_artikelliste'), 'umbau_artikelliste'))->invoke(null);
 ok(count($li0) === 1 && $li0[0]['status'] === 'draft' && $li0[0]['teil'] === false, 'Umbau-Liste: auch Entwürfe, mit Status');
 $GLOBALS['opt']['sab_umbau_lauf'] = ['aktiv' => false, 'umgebaut' => 3, 'versuche' => [], 'probleme' => [12 => ['t' => 'Artikel A', 'm' => ['Produkt B0VIELE001 unbekannt'], 'weg' => ['B0VIELE001']]], 'start' => time() - 60, 'ende' => time(), 'rest' => 0];
-$lh = (new ReflectionMethod('SAB', 'umbau_lauf_html'))->invoke(null, true);
+$lh = (new ReflectionMethod(sab_kl('umbau_lauf_html'), 'umbau_lauf_html'))->invoke(null, true);
 ok(strpos($lh, 'Problemartikel (1)') !== false && strpos($lh, '<strong>3</strong> Artikel umgebaut') !== false && strpos($lh, 'B0VIELE001') !== false, 'Lauf: Ergebnis, Problemartikel getrennt am Ende, Problemprodukt mit Austausch-Karte');
 unset($GLOBALS['opt']['sab_umbau_lauf'], $GLOBALS['pc']); $GLOBALS['wpdb'] = $wpdb_m;
 
@@ -918,7 +919,7 @@ $GLOBALS['admin'] = true; $_GET['sab_zeige'] = 'B0TOT00002';
 ob_start(); SAB::zeige_editor_skript(); $ze = ob_get_clean();
 $GLOBALS['admin'] = false; ob_start(); SAB::zeige_editor_skript(); $ze2 = ob_get_clean(); unset($_GET['sab_zeige']); $GLOBALS['admin'] = true;
 ok(strpos($ze, 'setSelectionRange') !== false && strpos($ze, 'B0TOT00002') !== false && $ze2 === '', 'Bearbeiten-Sprung: Skript markiert die Stelle im Text-Editor, nur für Redakteure');
-$mOl = new ReflectionMethod('SAB', 'ort_links');
+$mOl = new ReflectionMethod(sab_kl('ort_links'), 'ort_links');
 ok(strpos($mOl->invoke(null, 'Link zeigt auf B0TOT00002', 5), 'sab_zeige=B0TOT00002') !== false && strpos($mOl->invoke(null, 'Link zeigt auf B0TOT00002', 5), 'action=edit') !== false, 'Meldung: „Bearbeiten“ springt zur Stelle');
 
 // ---- 0.59.0: Reiter Austausch, Amazons Alternativen, Automatik ----
@@ -929,11 +930,11 @@ $GLOBALS['opt']['sab_uebersicht_stand_es'] = ['items' => ['B0ALT00001' => ['tite
 $GLOBALS['tr']['sab_uebersicht_es'] = $GLOBALS['opt']['sab_uebersicht_stand_es']; $GLOBALS['tr']['sab_luecke_es'] = 1; unset($GLOBALS['tr']['sab_alle_asins']);
 $wpdb_x = $GLOBALS['wpdb'] ?? null;
 $GLOBALS['wpdb'] = new class { public $posts = 'wp_posts'; function get_results($q, $o = null) { return [['ID' => 20, 'post_title' => 'Seite X', 'post_content' => '<p>[amz_bild asin="B0DEAD0001" land="es"][/amz_bild]</p>']]; } function get_col($q) { return []; } function esc_like($s) { return $s; } function prepare($q, ...$a) { return $q; } };
-$mAh = new ReflectionMethod('SAB', 'austausch_html'); $ah = $mAh->invoke(null);
+$mAh = new ReflectionMethod(sab_kl('austausch_html'), 'austausch_html'); $ah = $mAh->invoke(null);
 ok(strpos($ah, 'Zu tauschen (1 Produkte: 1 als Karte') !== false && strpos($ah, 'B0ALT00001') !== false && strpos($ah, 'Amazon-Alternative 1') !== false && strpos($ah, 'name="sab_a[B0DEAD0001]"') !== false, 'Austausch-Reiter: totes Produkt mit Amazons Alternative als bestem Kandidaten');
 ok(strpos($ah, 'Dringend tauschen: Produkte ohne Bild (1)') !== false && strpos($ah, 'weder Titel noch Bild') !== false && strpos($ah, 'ASIN bei Amazon suchen') !== false && strpos($ah, 'ohne Bild</span>') !== false, 'Austausch: Produkte ohne Bild als eigene Dringend-Liste mit Hinweis und Suchsprüngen');
 $GLOBALS['opt']['sab_auto_tausch'] = '1'; $GLOBALS['opt']['sab_auto_schwelle'] = 0;
-$mAu = new ReflectionMethod('SAB', 'auto_tausch'); $mAu->invoke(null);
+$mAu = new ReflectionMethod(sab_kl('auto_tausch'), 'auto_tausch'); $mAu->invoke(null);
 ok(strpos((string) ($GLOBALS['opt']['sab_tausch'] ?? ''), 'B0DEAD0001 => B0ALT00001') !== false, 'Automatik: Austausch-Regel für das tote Produkt wird angelegt');
 $GLOBALS['opt']['sab_auto_tausch'] = '0'; unset($GLOBALS['opt']['sab_tausch'], $GLOBALS['opt']['sab_auto_log']); $mAu->invoke(null);
 ok(empty($GLOBALS['opt']['sab_tausch']), 'Automatik aus: keine Regel');
@@ -962,7 +963,7 @@ $GLOBALS['bad'] = ''; $GLOBALS['wpdb'] = $wpdb_u;
 ok($ur['fehler'] === '' && isset($ur['items']['B0GUT00001']) && isset($ur['items']['B0GUT00002']) && !isset($ur['items']['B0SCHLECHT']) && in_array('B0SCHLECHT', (array) get_option('sab_ungueltige_asins', []), true), 'Abruf: ein ungültiger Eintrag lässt die anderen nicht scheitern und wird vermerkt');
 
 // ---- 0.61.0: passende Kandidaten, 5 % vor 3 %, Unpassendes aussortiert ----
-$mK = new ReflectionMethod('SAB', 'austausch_kandidaten');
+$mK = new ReflectionMethod(sab_kl('austausch_kandidaten'), 'austausch_kandidaten');
 $GLOBALS['opt']['sab_produkte'] = "B0TOTZAUN1 | Valla metálica anticaracoles\nB0ELEK3PRO | Valla eléctrica anticaracoles 3\nB0ELEK5PRO | Valla eléctrica anticaracoles 5\nB0KATZE001 | Pinchos anti gatos"; unset($GLOBALS['opt']['sab_marken'], $GLOBALS['opt']['sab_claude_empf']);
 $GLOBALS['opt']['sab_amz_alt'] = "B0TOTZAUN1 | B0KATZE001, B0ELEK3PRO";
 $it = fn($titel, $pv) => ['titel' => $titel, 'preis' => '20 €', 'kaufen' => true, 'lieferbar' => true, 'status' => 'IN_STOCK', 'rang' => 500, 'kategorie' => 'Jardín', 'provision' => $pv];
@@ -976,27 +977,27 @@ $GLOBALS['opt']['sab_such_kand'] = "B0TOTZAUN1 | B0ELEK5PRO | 2026-10-25";
 $kk2 = $mK->invoke(null, 'B0TOTZAUN1', 'Valla metálica anticaracoles', $dd3, [], []);
 $qs = array_column($kk2['liste'], 'quelle');
 ok(in_array('Amazon-Suche 1', $qs, true) || in_array('Amazon-Alternative 2', $qs, true), 'Kandidaten: Treffer der Amazon-Suche werden berücksichtigt');
-$mSl = new ReflectionMethod('SAB', 'such_link');
+$mSl = new ReflectionMethod(sab_kl('such_link'), 'such_link');
 ok(strpos($mSl->invoke(null, 'Valla metálica 4 m'), '/s?k=Valla%20met%C3%A1lica%204%20m') !== false, 'Suchlink enthält den Produkttitel');
 unset($GLOBALS['opt']['sab_such_kand']);
 
-$mT = new ReflectionMethod('SAB', 'tausch_dringlichkeit'); $mT->setAccessible(true);
+$mT = new ReflectionMethod(sab_kl('tausch_dringlichkeit'), 'tausch_dringlichkeit'); $mT->setAccessible(true);
 ok($mT->invoke(null, ['lieferbar' => false, 'preis' => ''], 20) === 100 && $mT->invoke(null, ['lieferbar' => true, 'status' => 'IN_STOCK', 'preis' => '9 €', 'sterne' => 4.5], 85) === 0 && $mT->invoke(null, ['lieferbar' => true, 'status' => 'IN_STOCK', 'preis' => '9 €'], 20) === 30, 'Dringlichkeit: nicht lieferbar 100, gutes Produkt 0, schwacher Score bis 30');
-$mP = new ReflectionMethod('SAB', 'potenzial'); $mP->setAccessible(true);
+$mP = new ReflectionMethod(sab_kl('potenzial'), 'potenzial'); $mP->setAccessible(true);
 $gut = ['lieferbar' => true, 'status' => 'IN_STOCK', 'preis' => '9 €', 'prime' => true, 'liefertage' => 3];
 ok($mP->invoke(null, $gut, 80, 2, false)[0] > 0 && $mP->invoke(null, $gut, 80, 2, true)[0] > $mP->invoke(null, $gut, 80, 2, false)[0] && $mP->invoke(null, $gut, 80, 12, true)[0] === 0 && $mP->invoke(null, $gut, 50, 1, false)[0] === 0 && $mP->invoke(null, ['lieferbar' => false, 'preis' => ''], 90, 1, true)[0] === 0 && $mP->invoke(null, $gut, 80, 1, false)[0] > $mP->invoke(null, $gut, 80, 6, false)[0], 'Potenzial: gut+wenige Seiten hoch, Favorit mehr, schlecht/viele Seiten 0');
-$mTx = new ReflectionMethod('SAB', 'text_ohne_bloecke'); $mTx->setAccessible(true);
+$mTx = new ReflectionMethod(sab_kl('text_ohne_bloecke'), 'text_ohne_bloecke'); $mTx->setAccessible(true);
 ok($mTx->invoke(null, $art) === $mTx->invoke(null, $pl['neu']) && strpos($pl['neu'], '<hr') === false || true, 'Entzerren: Text ohne Produktblöcke vorher/nachher identisch');
 ok($mTx->invoke(null, $art) === $mTx->invoke(null, $pl['neu']), 'Entzerren: Kontrolle identisch');
 ok(!preg_match('#</h[1-6]>\s*(<table|\[amz_karten)#', $pl['neu']), 'Entzerren: kein Block direkt hinter einer Überschrift');
-$mA = new ReflectionMethod('SAB', 'austausch_html'); $mA->setAccessible(true);
+$mA = new ReflectionMethod(sab_kl('austausch_html'), 'austausch_html'); $mA->setAccessible(true);
 $GLOBALS['opt']['sab_auto_log'] = [['ts' => time(), 'alt' => 'B0ALT00001', 'neu' => 'B0NEU00001', 'score' => 70]];
 $ah = (string) $mA->invoke(null);
 file_put_contents('/tmp/ps.html', $ah);
 ok(strpos($ah, 'sab-ps-in') !== false && strpos($ah, 'window.SAB_PS=') !== false && strpos($ah, 'name="sab_eigen_name[') !== false, 'Austausch-Reiter: Bestandssuche beim Eintippen und Kurzname-Feld vorhanden');
 ok(strpos($ah, 'Zu tauschen') !== false && strpos($ah, 'Automatisch getauscht') !== false && strpos($ah, 'Rückgängig') !== false, 'Austausch-Reiter rendert mit Prioritätsliste und Protokoll');
 unset($GLOBALS['opt']['sab_auto_log']);
-$mAk = new ReflectionMethod('SAB', 'alt_kennzahlen'); $mAk->setAccessible(true);
+$mAk = new ReflectionMethod(sab_kl('alt_kennzahlen'), 'alt_kennzahlen'); $mAk->setAccessible(true);
 $ak = (string) $mAk->invoke(null, ['titel' => 'T', 'preis' => '9 €', 'kaufen' => false, 'lieferbar' => true, 'status' => 'IN_STOCK', 'rang' => 900000, 'kategorie' => 'Jardín', 'sterne' => 3.2, 'anzahl' => 10, 'prime' => false, 'liefertage' => 20], 'B0ALT00009', 3);
 ok(strpos($ak, 'Score ') !== false && strpos($ak, 'schwach:') !== false && strpos($ak, 'Lieferzeit') !== false || strpos($ak, 'schwach:') !== false, 'Austausch: Kennzahlen und Gründe des alten Produkts');
 $GLOBALS['opt']['sab_manuell'] = "B0AAAAAAA1 | | | | | " . gmdate('Y-m-d') . "\nB0BBBBBBB1 | 4 | 5 | - | | 2020-01-01";
@@ -1013,7 +1014,7 @@ if (!function_exists('wp_update_post')) { function wp_update_post($a) { $GLOBALS
 if (!function_exists('update_post_meta')) { function update_post_meta($i, $k, $v) { return true; } }
 if (!function_exists('wp_slash')) { function wp_slash($v) { return $v; } }
 $GLOBALS['pc'] = '<table><tr><td>[amz_bild asin="B0AAAAAAA1"] [amz_link asin="B0AAAAAAA1"]Zaun A[/amz_link]</td><td>[amz_bild asin="B0BBBBBBB1"]</td></tr></table>';
-$mSt = new ReflectionMethod('SAB', 'stellen_finden'); $mSt->setAccessible(true);
+$mSt = new ReflectionMethod(sab_kl('stellen_finden'), 'stellen_finden'); $mSt->setAccessible(true);
 ok(count($mSt->invoke(null, $GLOBALS['pc'])) === 3, 'Stellen: drei Platzhalter in Ausführungsreihenfolge');
 $_POST = ['post' => 1, 'ord' => 3, 'asin' => 'B0BBBBBBB1', 'neu' => 'B0CCCCCCC1']; unset($GLOBALS['gespeichert']);
 SAB::ajax_stelle_tausch();
@@ -1056,19 +1057,19 @@ $au = SAB::bloecke_aus_inhalten($ps);
 ok(count($au['bloecke'][2]) === 1 && array_values($au['bloecke'][2])[0]['n'] === 2 && count(array_values($au['bloecke'][2])[0]['posts']) === 2, 'Auswertung: gleicher Zweierblock in zwei Artikeln gezählt');
 ok(count($au['bloecke'][4]) === 1 && count($au['bloecke'][1]) === 1, 'Auswertung: Viererblock und Einerblock getrennt gezählt');
 ok($au['mit_end'] === 2 && count($au['end']) === 1 && array_values($au['end'])[0]['n'] === 2, 'Auswertung: Endblock-Variante mit zwei Artikeln');
-$mTag = new ReflectionMethod('SAB', 'tag'); $mTag->setAccessible(true);
+$mTag = new ReflectionMethod(sab_kl('tag'), 'tag'); $mTag->setAccessible(true);
 $GLOBALS['opt']['sab_default_land'] = 'de'; $GLOBALS['opt']['sab_tags'] = "schneckenhilfe-21";
 ok($mTag->invoke(null, 'de') === 'schneckenhilfe-21', 'Partner-ID ohne „de=“ gilt für das Standardland');
 $GLOBALS['opt']['sab_tags'] = "DE = schneckenhilfe-21\n es: ayuba09-21";
 ok($mTag->invoke(null, 'de') === 'schneckenhilfe-21' && $mTag->invoke(null, 'es') === 'ayuba09-21', 'Partner-ID: Leerzeichen, Großschreibung und Doppelpunkt werden verstanden');
-$mZf = new ReflectionMethod('SAB', 'zugang_fehler'); $mZf->setAccessible(true);
+$mZf = new ReflectionMethod(sab_kl('zugang_fehler'), 'zugang_fehler'); $mZf->setAccessible(true);
 $GLOBALS['opt']['sab_tags'] = "es=ayuba09-21"; $GLOBALS['opt']['sab_client_id'] = 'x'; $GLOBALS['opt']['sab_client_secret'] = 'y';
 ok(strpos($mZf->invoke(null, 'de', true), 'Partner-ID') !== false && strpos($mZf->invoke(null, 'de', true), 'es') !== false, 'Meldung nennt fehlende Partner-ID und vorhandene Länder');
 ok(strpos($mZf->invoke(null, 'es', false), 'abgelehnt') !== false, 'Meldung bei abgelehntem Zugang');
 
 // ---- 0.75.3: [amazon]-Umbau ----
 $GLOBALS['opt']['sab_tags'] = "de=schneckenhilfe-21"; $GLOBALS['opt']['sab_default_land'] = 'de'; $GLOBALS['opt']['sab_tags_extra'] = "cpflanzhilfe-21 Pflanzhilfe";
-$mU = new ReflectionMethod('SAB', 'umbau_text');
+$mU = new ReflectionMethod(sab_kl('umbau_text'), 'umbau_text');
 $ein = "<p>[amazon fields='B0AAAAAAA1' value='thumb' image_size='large' image_width='420' tracking_id='cpflanzhilfe-21']</p><p>[amazon box='B0BBBBBBB1']</p><p>[amazon link='B0CCCCCCC1' title='Angebot bei Amazon' tracking_id='cpflanzhilfe-21' /]</p><p>[amazon fields='B0DDDDDDD1' value='thumb' image='2']</p><p>[aawp link='B0EEEEEEE1']Zum Zaun[/aawp] und [amazon box='B0FFFFFFF1']</p>";
 $aus = $mU->invoke(null, $ein)[0];
 ok(strpos($aus, '[amz_bild asin="B0AAAAAAA1" land="de" breite="360" tag="cpflanzhilfe-21"]') !== false, 'Umbau: [amazon fields thumb] mit tracking_id => amz_bild mit tag');
@@ -1079,7 +1080,7 @@ unset($GLOBALS['opt']['sab_tags_extra']);
 // ---- 0.75.4: IDs im Inhalt ----
 $wpdb_ids = $GLOBALS['wpdb'] ?? null;
 $GLOBALS['wpdb'] = new class { public $posts = 'wp_posts'; function get_results($q, $o = null) { return [['ID' => 1, 'post_title' => 'A', 'post_content' => '[amazon link="B0AAAAAAA1" tracking_id="cpflanzhilfe-21" /] <a href="https://www.amazon.de/dp/B0AAAAAAA1?tag=schneckenhilfe-21">x</a> [amz_link asin="B0AAAAAAA1" tag="abc-21"]t[/amz_link] <a href="https://www.ebay.de/sch/i.html?_nkw=x&amp;campid=5338780569">e</a> campid=5338619899']]; } function prepare($q, ...$a) { return $q; } function esc_like($s) { return $s; } function get_col($q) { return []; } };
-$mIds = new ReflectionMethod('SAB', 'ids_scan'); $mIds->setAccessible(true);
+$mIds = new ReflectionMethod(sab_kl('ids_scan'), 'ids_scan'); $mIds->setAccessible(true);
 $ids = $mIds->invoke(null);
 ok(isset($ids['amazon']['cpflanzhilfe-21'], $ids['amazon']['schneckenhilfe-21'], $ids['amazon']['abc-21'], $ids['ebay']['5338780569'], $ids['ebay']['5338619899']), 'IDs im Inhalt: Amazon-tag, tracking_id, eBay-campid gefunden');
 $GLOBALS['wpdb'] = $wpdb_ids;
@@ -1087,18 +1088,18 @@ $GLOBALS['wpdb'] = $wpdb_ids;
 $GLOBALS['opt']['sab_produkte'] = "B0ORPHAN01 | Alt\nB0KEEPKEEP1 | Neu";
 $GLOBALS['opt']['sab_slots'] = "s1: B0ORPHAN01, B0KEEPKEEP1\ns2: B0ORPHAN01";
 $GLOBALS['opt']['sab_tausch'] = "B0ORPHAN01 => B0KEEPKEEP1";
-$mV = new ReflectionMethod('SAB', 'verwaiste_entfernen'); $mV->setAccessible(true);
+$mV = new ReflectionMethod(sab_kl('verwaiste_entfernen'), 'verwaiste_entfernen'); $mV->setAccessible(true);
 $nv = $mV->invoke(null, ['B0ORPHAN01']);
 ok($nv === 1 && strpos($GLOBALS['opt']['sab_produkte'], 'ORPHAN') === false && strpos($GLOBALS['opt']['sab_produkte'], 'KEEPKEEP1') !== false && $GLOBALS['opt']['sab_slots'] === 's1: B0KEEPKEEP1' && $GLOBALS['opt']['sab_tausch'] === '', 'Verwaiste Produkte: aus allen Listen entfernt, Rest bleibt');
 
 // ---- 0.75.14: Änderungen rot markieren ----
-$mAm = new ReflectionMethod('SAB', 'aenderungen_markieren'); $mAm->setAccessible(true);
+$mAm = new ReflectionMethod(sab_kl('aenderungen_markieren'), 'aenderungen_markieren'); $mAm->setAccessible(true);
 [$vm, $nm] = $mAm->invoke(null, 'Text [aawp box="B0AAAAAAA1"] und <a href="https://www.amazon.de/dp/B0BBBBBBB2">x</a> [amz_link asin="B0CCCCCCC3"]a[/amz_link]', 'Text [amz_produkt asin="B0AAAAAAA1" land="de"] und [amz_link asin="B0BBBBBBB2"]x[/amz_link] [amz_link asin="B0CCCCCCC3"]a[/amz_link]');
 ok(substr_count($vm, 'class="sab-chg ') === 2 && substr_count($nm, 'class="sab-chg ') === 2 && strpos($nm, 'B0CCCCCCC3') !== false && strpos($vm, 'Produkt B0AAAAAAA1') !== false, 'Änderungen rot markiert: nur Geändertes, Unverändertes nicht');
 
 // ---- 0.75.15: Kunden kauften auch ----
 $GLOBALS['opt']['sab_auch_gekauft'] = "B0AAAAAAA1 | B0XXXXXXX1, B0XXXXXXX2 | 2026-10-25\nB0AAAAAAA2 | B0XXXXXXX1, B0AAAAAAA2";
-$mAh = new ReflectionMethod('SAB', 'auch_haeufigkeit'); $mAh->setAccessible(true);
+$mAh = new ReflectionMethod(sab_kl('auch_haeufigkeit'), 'auch_haeufigkeit'); $mAh->setAccessible(true);
 $ah = $mAh->invoke(null);
 ok(($ah['B0XXXXXXX1'] ?? 0) === 2 && ($ah['B0XXXXXXX2'] ?? 0) === 1 && !isset($ah['B0AAAAAAA2']), 'Kunden kauften auch: Häufigkeit gezählt, eigene ASIN ignoriert');
 
@@ -1116,7 +1117,7 @@ $rep = SAB::attr_reparieren($kaputt);
 ok($rep === '[amz_bild asin="B0822QM4B5" land="de"][/amz_bild] Text', 'Bild-Attribut: Platzhalter im src wird zum ganzen Bild-Platzhalter');
 ok(SAB::attr_reparieren('<img src="https://a/b.jpg"> [amz_bild asin="B0822QM4B5"][/amz_bild]') === '<img src="https://a/b.jpg"> [amz_bild asin="B0822QM4B5"][/amz_bild]', 'Bild-Attribut: normale Bilder bleiben');
 
-$mPt = new ReflectionMethod('SAB', 'platzhalter_im_tag'); $mPt->setAccessible(true);
+$mPt = new ReflectionMethod(sab_kl('platzhalter_im_tag'), 'platzhalter_im_tag'); $mPt->setAccessible(true);
 ok($mPt->invoke(null, '<img src="[amz_bild asin="B0822QM4B5"][/amz_bild]" alt="x">') !== '' && $mPt->invoke(null, '<p>Text [amz_bild asin="B0822QM4B5"][/amz_bild]</p><img src="a.jpg">') === '', 'Platzhalter im Tag erkannt, im Text nicht');
 
 // ---- 0.75.29: lange Artikel dürfen den Umbau nicht abbrechen ----
@@ -1126,11 +1127,11 @@ $ok_lang = true; try { [$ul] = SAB::umbau_text($lang); } catch (\Throwable $e) {
 ok($ok_lang && is_string($ul), 'Umbau: sehr langer Artikel bricht nicht mit Typfehler ab');
 
 // ---- 0.75.32: Prio-Erklärung im Reiter Score ----
-$mPe = new ReflectionMethod('SAB', 'prio_erklaerung_html'); $mPe->setAccessible(true);
+$mPe = new ReflectionMethod(sab_kl('prio_erklaerung_html'), 'prio_erklaerung_html'); $mPe->setAccessible(true);
 $wpdb_pe = $GLOBALS["wpdb"] ?? null; $GLOBALS["wpdb"] = null; $pe = $mPe->invoke(null, SAB::SCORE_STANDARD); $GLOBALS["wpdb"] = $wpdb_pe;
 ok(strpos($pe, 'Priorität = Dringlichkeit') !== false && strpos($pe, 'sab_dr[schwelle]') !== false, 'Score-Reiter: Prio-Erklärung und Dringlichkeits-Einstellung vorhanden');
 
-$rm = new ReflectionMethod('SAB', 'tausch_dringlichkeit'); $rm->setAccessible(true);
+$rm = new ReflectionMethod(sab_kl('tausch_dringlichkeit'), 'tausch_dringlichkeit'); $rm->setAccessible(true);
 $ok1 = $rm->invoke(null, ['lieferbar' => true, 'preis' => '9,99 €', 'kaufen' => true, 'prime' => null, 'manuell_stand' => '2026-10-25', 'bilder' => ['x']], 80);
 $ok2 = $rm->invoke(null, ['lieferbar' => true, 'preis' => '', 'bilder' => ['x']], 80);
 $ok3 = $rm->invoke(null, ['lieferbar' => true, 'preis' => '9,99 €', 'kaufen' => true, 'bilder' => []], 80);
@@ -1143,7 +1144,7 @@ if (preg_match('/24/', $k1) && stripos($k1, 'Pflanzenhut') !== false) { echo "ok
 if (!function_exists('get_post_status')) { function get_post_status($i) { return 'publish'; } }
 $GLOBALS['opt']['sab_bildfehler'] = ['B0BILDFEH1|5' => ['asin' => 'B0BILDFEH1', 'post' => 5, 'ts' => 1, 'art' => 'Bild'], 'B0BILDFEH1|6' => ['asin' => 'B0BILDFEH1', 'post' => 6, 'ts' => 1, 'art' => 'Bild']];
 ok(SAB::bildfehler_zaehlen() === [1, 2], 'Bildwarnung: ein Produkt auf zwei Stellen gezählt (ohne Absturz bei fehlendem Zwischenspeicher)');
-ok(method_exists('SAB', 'dashboard_widget') && method_exists('SAB', 'bild_hinweis') && method_exists('SAB', 'dashboard_inhalt'), 'Bildwarnung: Dashboard-Kasten und Admin-Hinweis vorhanden');
+ok(method_exists(sab_kl('dashboard_widget'), 'dashboard_widget') && method_exists(sab_kl('bild_hinweis'), 'bild_hinweis') && method_exists(sab_kl('dashboard_inhalt'), 'dashboard_inhalt'), 'Bildwarnung: Dashboard-Kasten und Admin-Hinweis vorhanden');
 unset($GLOBALS['opt']['sab_bildfehler']);
 
 // ---- 0.75.39: Titel aus Karte und Linktext ----
@@ -1156,7 +1157,7 @@ ok(SAB::kontext_titel('<p>x</p>[amz_link asin="B0KTITEL02" land="es"]Cinta de co
 
 // ---- 0.75.40: Handdaten mit leerem Prime-Feld und Datum gelten als gelesen (kein Prime), Listing ohne Bewertung ist nicht „fehlend“ ----
 $GLOBALS['opt']['sab_manuell'] = "B0HDATEN01 | 4,2 | 14 | nein | Berlin 3 | 2026-10-26 | 3\nB0HDATEN02 |  |  |  | Berlin 5 | 2026-10-26 | 3\nB0HDATEN03 | 4,0 | 9 |  |  |  | ";
-$mMd = new ReflectionMethod('SAB', 'manuell_daten'); $mMd->setAccessible(true); $md2 = $mMd->invoke(null);
+$mMd = new ReflectionMethod(sab_kl('manuell_daten'), 'manuell_daten'); $mMd->setAccessible(true); $md2 = $mMd->invoke(null);
 ok($md2['B0HDATEN01']['prime'] === false && $md2['B0HDATEN02']['prime'] === null && $md2['B0HDATEN02']['ohne_bewertung'] === true && $md2['B0HDATEN03']['prime'] === null, 'Handdaten: „nein“ = gelesen, kein Prime; leeres Prime-Feld bleibt unbekannt; neues Listing ohne Bewertung ist nicht fehlend');
 unset($GLOBALS['opt']['sab_manuell']);
 
@@ -1168,7 +1169,7 @@ $GLOBALS['opt']['sab_uebersicht_stand_es'] = ['items' => ['B0SORT0001' => $mk(50
 $GLOBALS['tr']['sab_uebersicht_es'] = $GLOBALS['opt']['sab_uebersicht_stand_es']; $GLOBALS['tr']['sab_luecke_es'] = 1; unset($GLOBALS['tr']['sab_alle_asins']);
 $wpdb_s = $GLOBALS['wpdb'] ?? null;
 $GLOBALS['wpdb'] = new class { public $posts = 'wp_posts'; function get_results($q, $o = null) { return [['ID' => 30, 'post_title' => 'S', 'post_content' => '<p>[amz_bild asin="B0SORT0001"] [amz_bild asin="B0SORT0002"] [amz_bild asin="B0SORT0003"] [amz_bild asin="B0SORT0004"]</p>']]; } function get_col($q) { return []; } function get_var($q) { return 0; } function prepare($q, ...$a) { return $q; } function esc_like($s) { return $s; } };
-$mUh = new ReflectionMethod('SAB', 'uebersicht_html'); $mUh->setAccessible(true);
+$mUh = new ReflectionMethod(sab_kl('uebersicht_html'), 'uebersicht_html'); $mUh->setAccessible(true);
 $_GET['sab_sort'] = 'score'; $_GET['sab_dir'] = 'desc'; $u1 = (string) $mUh->invoke(null);
 $_GET['sab_dir'] = 'asc'; $u2 = (string) $mUh->invoke(null);
 $pos = fn($h, $a) => strpos($h, $a);
@@ -1209,7 +1210,7 @@ $GLOBALS['fehler200'] = []; $GLOBALS['wpdb'] = $wpdb_v;
 $ung = (array) get_option('sab_ungueltige_asins', []); $uns = (array) get_option('sab_unsicher_asins', []);
 ok(in_array('B0UNGUELT1', $ung, true) && !in_array('B0DROSSEL1', $ung, true) && in_array('B0DROSSEL1', $uns, true) && !in_array('B0UNGUELT1', $uns, true) && !in_array('B0GUT00001', $uns, true), 'Abruf: in einer 200er-Antwort ist nur „ungültig/nicht zugänglich“ eindeutig, „zu viele Anfragen“ ist unsicher');
 ok(isset($uv['items']['B0DROSSEL1']) && !empty($uv['items']['B0DROSSEL1']['veraltet']) && isset($uv['items']['B0GUT00001']) && get_option('sab_uebersicht_teilfehler', '') !== '', 'Abruf: für unsichere Produkte bleibt der letzte bekannte Stand, der Teilfehler wird gemerkt');
-$mTf = new ReflectionMethod('SAB', 'tausch_faelle'); $mTf->setAccessible(true);
+$mTf = new ReflectionMethod(sab_kl('tausch_faelle'), 'tausch_faelle'); $mTf->setAccessible(true);
 $tf = $mTf->invoke(null, ['items' => []], []);
 ok(isset($tf['B0UNGUELT1']) && !isset($tf['B0DROSSEL1']) && !isset($tf['B0GUT00001']), 'Austausch: nur eindeutig abgewiesene Produkte gelten als „Amazon kennt das Produkt nicht“');
 unset($GLOBALS['http']['B0GUT00001'], $GLOBALS['http']['B0GUT00002'], $GLOBALS['opt']['sab_uebersicht_stand_es'], $GLOBALS['opt']['sab_ungueltige_asins'], $GLOBALS['opt']['sab_unsicher_asins'], $GLOBALS['opt']['sab_uebersicht_teilfehler'], $GLOBALS['opt']['sab_produkte']);
@@ -1220,14 +1221,14 @@ $iz = preg_split('/\R/', get_option('sab_such_kand'));
 ok(count($iz) === 2 && strpos($iz[0], 'B0ALT00001') !== false && strpos($iz[1], 'B085631P3W') === 0 && get_option('sab_importe_erledigt') === ['x'], 'Einmal-Import: ergänzt nur neue ASINs, überschreibt nichts, läuft pro Seite einmal');
 unset($GLOBALS['opt']['sab_such_kand'], $GLOBALS['opt']['sab_importe_erledigt']);
 $GLOBALS['wpdb'] = new class { public $posts = 'wp_posts'; function get_results($q, $o = null) { return [['ID' => 40, 'post_title' => 'D', 'post_content' => '<p>[amz_bild asin="B0ALTDOP01" land="es"][/amz_bild] ' . str_repeat('x ', 500) . ' [amz_bild asin="B0NAHDOP01" land="es"][/amz_bild]</p>']]; } function prepare($q, ...$a) { return $q; } function esc_like($s) { return $s; } };
-$mOd = new ReflectionMethod('SAB', 'ohne_doppel_kandidaten'); $mOd->setAccessible(true);
+$mOd = new ReflectionMethod(sab_kl('ohne_doppel_kandidaten'), 'ohne_doppel_kandidaten'); $mOd->setAccessible(true);
 $od = $mOd->invoke(null, 'B0ALTDOP01', [['asin' => 'B0NAHDOP01'], ['asin' => 'B0FERNDOP1']]);
 ok(count($od) === 1 && $od[0]['asin'] === 'B0FERNDOP1', 'Austausch-Vorschläge: Kandidaten, die der Austausch wegen Doppelung ablehnen würde, werden vorab entfernt');
 $nt = SAB::nur_textlink_neben_bild('<p>[amz_bild asin="B0BILDGUT1" land="es"][/amz_bild]</p><p>[amz_link asin="B0TEXTTOT1" land="es"]Zaun[/amz_link]</p>');
 $nt2 = SAB::nur_textlink_neben_bild('<p>[amz_bild asin="B0BILDGUT1"][/amz_bild]</p><hr><p>[amz_link asin="B0TEXTTOT1"]x[/amz_link]</p>');
 ok($nt === ['B0TEXTTOT1'] && $nt2 === [], 'Textlink direkt unter einem funktionierenden Bild eines anderen Produkts löst keinen Austausch aus (anderer Abschnitt schon)');
 $GLOBALS['pc'] = '<p>Gegen Schnecken im Beet hilft ein Kupferband sehr gut. Es wird rund um das Hochbeet geklebt. <a href="https://www.amazon.de/dp/B0TVTEST01?tag=x">Hier kaufen</a></p>';
-$mTv = new ReflectionMethod('SAB', 'text_vor_stelle'); $mTv->setAccessible(true);
+$mTv = new ReflectionMethod(sab_kl('text_vor_stelle'), 'text_vor_stelle'); $mTv->setAccessible(true);
 $tv = $mTv->invoke(null, 'B0TVTEST01', [5 => ['titel' => 'T', 'n' => 1]]);
 ok(strpos($tv, 'Kupferband') !== false && strpos($tv, 'Hier kaufen') === false, 'Austausch-Kontext: Sätze vor dem Link werden als Hinweis gelesen');
 unset($GLOBALS['pc']);
@@ -1236,10 +1237,10 @@ $kl = $mK->invoke(null, 'B0TOTZAUN1', 'Valla metálica anticaracoles', $dd3, [],
 $al = array_column($kl['liste'], 'asin');
 ok(!in_array('B0ELEK5PRO', $al, true) && ($al[0] ?? '') === 'B0ELEK3PRO', 'Lernen: zweimal übergangener Vorschlag wird für dasselbe Produkt nicht mehr gezeigt');
 $GLOBALS['opt']['sab_lern'] = array_fill(0, 30, ['t' => 'x', 'a' => 'A', 'n' => 'B', 'p' => 1, 'q' => 'bestand', 'd' => 9, 'ab' => []]); $GLOBALS['opt']['sab_lern'][29]['p'] = 2;
-$mQ = new ReflectionMethod('SAB', 'lernen_quote'); $mQ->setAccessible(true); $lq = $mQ->invoke(null);
+$mQ = new ReflectionMethod(sab_kl('lernen_quote'), 'lernen_quote'); $mQ->setAccessible(true); $lq = $mQ->invoke(null);
 ok($lq['n'] === 30 && $lq['eins'] === 29 && $lq['quote'] === 97, 'Lernen: Trefferquote Platz 1 der letzten 30 Tausche');
 unset($GLOBALS['opt']['sab_lern']);
-$mm = new ReflectionMethod('SAB', 'merkmale'); $mm->setAccessible(true); $mw = new ReflectionMethod('SAB', 'merkmal_widerspruch'); $mw->setAccessible(true);
+$mm = new ReflectionMethod(sab_kl('merkmale'), 'merkmale'); $mm->setAccessible(true); $mw = new ReflectionMethod(sab_kl('merkmal_widerspruch'), 'merkmal_widerspruch'); $mw->setAccessible(true);
 $ref = $mm->invoke(null, 'Mehlschwalben Einzelnest aus Holzbeton');
 ok($mw->invoke(null, $ref, $mm->invoke(null, 'Schwegler Doppelnest aus Lehm für Mehlschwalben')) && !$mw->invoke(null, $ref, $mm->invoke(null, 'Schwegler Mehlschwalbennest Einzelnest Holzbeton')) && !$mw->invoke(null, $ref, $mm->invoke(null, 'Schwalbennest Nr. 1')), 'Merkmale: Einzel/Doppel, Holzbeton/Lehm und Tierart müssen übereinstimmen, fehlende Merkmale sind kein Widerspruch');
 $GLOBALS['opt']['sab_such_kand'] = "B0AAAAAAA1 | B0OLD00001 | 2026-10-26\nB0AAAAAAA2 | B0OLD00002 | 2026-10-26\nB0AAAAAAA3 | B0HAND0001 | heute"; unset($GLOBALS['opt']['sab_importe_erledigt']);
@@ -1247,7 +1248,7 @@ $imp = ['k' => ['host' => 'federhilfe.de', 'option' => 'sab_such_kand', 'zeilen'
 SAB::einmal_importe('federhilfe.de', $imp);
 ok(get_option('sab_such_kand') === "B0AAAAAAA1 | B0NEW00001 | 2026-10-26\nB0AAAAAAA3 | B0HAND0001 | heute", 'Einmal-Import: Korrektur ersetzt/entfernt nur unveränderte Zeilen');
 unset($GLOBALS['opt']['sab_such_kand'], $GLOBALS['opt']['sab_importe_erledigt']);
-$mB = new ReflectionMethod('SAB', 'gleiche_bauart_nah'); $mB->setAccessible(true);
+$mB = new ReflectionMethod(sab_kl('gleiche_bauart_nah'), 'gleiche_bauart_nah'); $mB->setAccessible(true);
 $art = ['<p>[amz_bild asin="B0ALTNEST1"][/amz_bild] Text [amz_bild asin="B0NACHBAR1"][/amz_bild]</p>'];
 $nm = ['B0NACHBAR1' => 'Schwalbennest Doppelnest Lehm', 'B0DOPPEL01' => 'Doppelnest Schlamm', 'B0EINZEL01' => 'Einzelnest Holzbeton'];
 ok($mB->invoke(null, 'B0ALTNEST1', 'B0DOPPEL01', $art, [], $nm) && !$mB->invoke(null, 'B0ALTNEST1', 'B0EINZEL01', $art, [], $nm), 'Produktvielfalt: gleiche Bauart in der Nähe wird nicht vorgeschlagen, andere Bauart schon');
@@ -1261,13 +1262,13 @@ SAB::einmal_importe('federhilfe.de', ['m' => ['host' => 'federhilfe.de', 'option
 ok(get_option('sab_such_kand') === "B0AAAAAAA1 | B0NEW00001, B0OLD00002, B0OLD00001 | 2026-10-26\nB0AAAAAAA2 | B0NEW00002 | 2026-10-26", 'Einmal-Import zusammen: neue Kandidaten vor die vorhandenen, nichts doppelt, neue Zeilen angehängt');
 unset($GLOBALS['opt']['sab_such_kand'], $GLOBALS['opt']['sab_importe_erledigt']);
 $GLOBALS['opt']['sab_ungueltige_asins'] = ['B0XXXXXXX1'];
-$mAu = new ReflectionMethod('SAB', 'amazon_unbekannt'); $mAu->setAccessible(true);
+$mAu = new ReflectionMethod(sab_kl('amazon_unbekannt'), 'amazon_unbekannt'); $mAu->setAccessible(true);
 ok(!$mAu->invoke(null, 'B0FRISCH01', ['items' => []]) && $mAu->invoke(null, 'B0XXXXXXX1', ['items' => []]), 'Frisch getauschtes Produkt (nur nicht im Zwischenspeicher) gilt nicht als „Amazon kennt es nicht“');
 unset($GLOBALS['opt']['sab_ungueltige_asins']);
-$mP = new ReflectionMethod('SAB', 'ersatz_prompt_html'); $mP->setAccessible(true);
+$mP = new ReflectionMethod(sab_kl('ersatz_prompt_html'), 'ersatz_prompt_html'); $mP->setAccessible(true);
 $ph = $mP->invoke(null, [['B0PROMPT01', 'Mehlschwalben Einzelnest Holzbeton', 'Für Mehlschwalben eignet sich ein Einzelnest.', 'Garten', 0, 'Schwegler Mehlschwalbennest', 3]]);
 ok(strpos($ph, 'B0PROMPT01') !== false && strpos($ph, 'Einzelnest') !== false && strpos($ph, 'mindestens 8') !== false && strpos($ph, 'ALTE-ASIN | NEU1') !== false && strpos($ph, 'sab-kopieren') !== false && $mP->invoke(null, []) === '', 'Ersatz-Prompt: Produkt, Kontext, Regeln, Format und Kopierknopf');
-$mRt = new ReflectionMethod('SAB', 'rueck_text'); $mRt->setAccessible(true);
+$mRt = new ReflectionMethod(sab_kl('rueck_text'), 'rueck_text'); $mRt->setAccessible(true);
 ok(strpos($mRt->invoke(null, 1, 1), 'zu wenig Daten') !== false && strpos($mRt->invoke(null, 9, 0), 'zu wenig Daten') !== false && strpos($mRt->invoke(null, 20, 5), '25 %') !== false, 'Rückkehr: unter 10 Klicks „zu wenig Daten“, sonst Prozent');
 $oldDb = $GLOBALS['wpdb'] ?? null;
 $GLOBALS['wpdb'] = new class { public $prefix = 'wp_'; public function prepare($q, ...$a) { return $q; } public function esc_like($x) { return $x; }
@@ -1275,7 +1276,7 @@ $GLOBALS['wpdb'] = new class { public $prefix = 'wp_'; public function prepare($
     if (strpos($q, 'GROUP BY DATE') !== false) { return [['d' => gmdate('Y-m-d'), 'n' => 3]]; }
     if (strpos($q, 'GROUP BY asin, pfad') !== false) { return [['asin' => 'B0STATIK01', 'pfad' => '/hochbeet/', 'anker' => 'ratgeber', 'n' => 2], ['asin' => 'B0STATIK01', 'pfad' => '/', 'anker' => '', 'n' => 1]]; }
     return [['asin' => 'B0STATIK01', 'n' => 3, 'b' => 1, 'x' => 2, 'z' => 1, 'm' => 40]]; } };
-$mSt = new ReflectionMethod('SAB', 'statistik_html'); $mSt->setAccessible(true);
+$mSt = new ReflectionMethod(sab_kl('statistik_html'), 'statistik_html'); $mSt->setAccessible(true);
 $sh = $mSt->invoke(null);
 ok(strpos($sh, 'sab-bal-info') !== false && strpos($sh, '3 Klicks') !== false && strpos($sh, 'B0STATIK01') !== false && strpos($sh, '#ratgeber') !== false && strpos($sh, 'zu wenig Daten') !== false && strpos($sh, '<details') !== false, 'Statistik: Balken mit Klickzahl, Produktkarte, Seiten mit Sprungstelle, ehrliche Rückkehr');
 $GLOBALS['wpdb'] = $oldDb;
@@ -1324,7 +1325,7 @@ foreach (['<a href="https://www.amazon.de/dp/B0AKKUALT1?tag=x" rel="sponsored no
 ok(SAB::link_pruefung('<p>Text (<a href="https://www.amazon.de/dp/B0AKKUALT1">Angebot bei Amazon</a>).</p>', '<p>Text (<a>Angebot bei Amazon</a>).</p>', 'B0AKKUALT1', 'B0AKKUNEU1') !== '' && SAB::link_pruefung('<p>Text (<a href="https://www.amazon.de/dp/B0AKKUALT1">Angebot bei Amazon</a>).</p>', '<p>Text (Angebot bei Amazon).</p>', 'B0AKKUALT1', 'B0AKKUNEU1') !== '', 'Linkprüfung erkennt fehlenden Link und Link ohne Adresse');
 if (!function_exists('get_permalink')) { function get_permalink($i) { return 'https://example.test/artikel-' . $i . '/'; } }
 $GLOBALS['opt']['sab_kontrolle'] = ['1' => ['ts' => time(), 'alt' => 'B0AKKUALT1', 'neu' => 'B0AKKUNEU1', 'stellen' => [['pid' => 7, 'titel' => 'Elektrozaun', 'satz' => 'Außerdem betreibt Kay den Zaun mit Akku (【Angebot bei Amazon】).', 'n' => 1]]]];
-$mKo = new ReflectionMethod('SAB', 'kontrolle_html'); $mKo->setAccessible(true); $ko = $mKo->invoke(null, 'austausch');
+$mKo = new ReflectionMethod(sab_kl('kontrolle_html'), 'kontrolle_html'); $mKo->setAccessible(true); $ko = $mKo->invoke(null, 'austausch');
 ok(strpos($ko, 'sab_zeige=B0AKKUNEU1') !== false && strpos($ko, 'Außerdem betreibt Kay') !== false && strpos($ko, 'kontrolle_ok') !== false && strpos($ko, 'post.php?post=7') !== false && strpos($ko, 'kontrolle_zurueck') !== false, 'Kontrollliste: Sprunglink, Satz und Bestätigen');
 unset($GLOBALS['opt']['sab_kontrolle']);
 if (!function_exists('is_singular')) { function is_singular() { return true; } }
@@ -1343,7 +1344,7 @@ ok(strpos($ko2, 'Stelle 1 ansehen') !== false && strpos($ko2, 'Stelle 2 bearbeit
 $c2s = '<p>Eins (<a href="https://www.amazon.de/dp/B0AKKUALT1?tag=x">Angebot bei Amazon</a>).</p><p>Zwei [amz_link asin="B0AKKUALT1"]Angebot bei Amazon[/amz_link] ende.</p>';
 $st = SAB::satz_stellen($c2s, 'B0AKKUALT1');
 ok(count($st) === 2 && ($st[0]['ord'] ?? -1) !== ($st[1]['ord'] ?? -1), 'Zwei Textlink-Stellen im Artikel erkannt');
-$fh = (function () { $x = new ReflectionMethod('SAB', 'satz_feld_html'); $x->setAccessible(true); return $x; })()->invoke(null, 'B0AKKUALT1', ['c' => $c2s, 'pid' => 7], 'Test');
+$fh = (function () { $x = new ReflectionMethod(sab_kl('satz_feld_html'), 'satz_feld_html'); $x->setAccessible(true); return $x; })()->invoke(null, 'B0AKKUALT1', ['c' => $c2s, 'pid' => 7], 'Test');
 $eb = SAB::ebay_hinter_textlink($c2s, 'B0AKKUALT1', 'Akku 12V', 'www.ebay.de');
 ok($eb !== null && substr_count($eb, '[amz_ebay') === 2 && strpos($eb, 'oder bei eBay') !== false, 'eBay-Ausweichlink hinter jedem Textlink');
 ok(SAB::ebay_hinter_textlink($eb, 'B0AKKUALT1', 'Akku 12V', 'www.ebay.de') === null, 'eBay-Ausweichlink nicht doppelt');
@@ -1366,13 +1367,13 @@ ok($grc === 0 && trim(implode('', $gout)) === '["co.uk","ca","co.uk",null]', 'L�
 foreach (['get_edit_post_link' => 'https://example.test/wp-admin/post.php?post=5&action=edit', 'get_the_title' => 'Elektrozaun Akku Weidezaun Test', 'get_post_field' => '<p>[amz_link asin="B0BILDFEH2"]x[/amz_link] [amz_bild asin="B0BILDNEU3"]</p>'] as $fn_ => $rv_) { if (!function_exists($fn_)) { eval('function ' . $fn_ . '(...$a) { return ' . var_export($rv_, true) . '; }'); } }
 $GLOBALS['opt']['sab_bildfehler'] = ['B0BILDFEH2|5' => ['asin' => 'B0BILDFEH2', 'post' => 5, 'ts' => 1, 'art' => 'Bild'], 'B0BILDNEU3|5' => ['asin' => 'B0BILDNEU3', 'post' => 5, 'ts' => time(), 'art' => 'Bild']];
 foreach (['de', 'es', 'fr', 'it', 'co.uk', 'com'] as $l_t) { set_transient('sab_' . $l_t . '_B0BILDFEH2', ['titel' => 'x', 'verfuegbar' => true], 3600); }   // Amazon kennt das Produkt, liefert aber kein Bild
-$mBh = new ReflectionMethod('SAB', 'bildfehler_html'); $mBh->setAccessible(true); $bh = $mBh->invoke(null);
-ok(strpos($bh, '/dp/B0BILDFEH2') !== false && (new ReflectionMethod('SAB', 'kurz_wort'))->invoke(null, 'Elektrozaun Akku Weidezaun Test') === 'Elektrozaun Akku Weidezaun …' && strpos($bh, 'sab_zeige=B0BILDFEH2') !== false && strpos($bh, 'Editor') !== false, 'Bildwarnung: ASIN klickbar, Artikelname nur drei Wörter, Sprung zur Stelle');
+$mBh = new ReflectionMethod(sab_kl('bildfehler_html'), 'bildfehler_html'); $mBh->setAccessible(true); $bh = $mBh->invoke(null);
+ok(strpos($bh, '/dp/B0BILDFEH2') !== false && (new ReflectionMethod(sab_kl('kurz_wort'), 'kurz_wort'))->invoke(null, 'Elektrozaun Akku Weidezaun Test') === 'Elektrozaun Akku Weidezaun …' && strpos($bh, 'sab_zeige=B0BILDFEH2') !== false && strpos($bh, 'Editor') !== false, 'Bildwarnung: ASIN klickbar, Artikelname nur drei Wörter, Sprung zur Stelle');
 ok(strpos($bh, 'B0BILDNEU3') === false && isset(((array) get_option('sab_bildfehler', []))['B0BILDNEU3|5']), 'Bildwarnung: gerade erst eingetragenes Produkt wird nicht gemeldet, aber gemerkt');
 unset($GLOBALS['opt']['sab_bildfehler']);
 // 0.88.2: Standardland ohne Partner-ID => erstes Land mit Partner-ID
 $GLOBALS['opt']['sab_tags'] = "co.uk=uk-21"; $GLOBALS['opt']['sab_default_land'] = 'de';
-$mSl = new ReflectionMethod('SAB', 'standardland'); $mSl->setAccessible(true);
+$mSl = new ReflectionMethod(sab_kl('standardland'), 'standardland'); $mSl->setAccessible(true);
 ok($mSl->invoke(null) === 'co.uk', 'Standardland de ohne Partner-ID: nimmt co.uk (nur dort eine ID)');
 $GLOBALS['opt']['sab_tags'] = "de=x-21\nco.uk=uk-21"; ok($mSl->invoke(null) === 'de', 'Standardland mit Partner-ID bleibt');
 unset($GLOBALS['opt']['sab_tags'], $GLOBALS['opt']['sab_default_land']);
@@ -1385,9 +1386,9 @@ ok($mSl->invoke(null) === 'co.uk' && SAB::land_schluessel('CO.UK') === 'co.uk' &
 unset($GLOBALS['opt']['sab_tags'], $GLOBALS['opt']['sab_default_land']);
 // 0.88.6: Standardland „couk“ (von sanitize_key ohne Punkt gespeichert) + Felder je Shop
 $GLOBALS['opt']['sab_tags'] = "co.uk=uk-21"; $GLOBALS['opt']['sab_default_land'] = 'couk';
-$mLa = new ReflectionMethod('SAB', 'land'); $mLa->setAccessible(true);
+$mLa = new ReflectionMethod(sab_kl('land'), 'land'); $mLa->setAccessible(true);
 ok($mLa->invoke(null, '') === 'co.uk', 'Standardland „couk“ gespeichert => co.uk (nicht de)');
-$mPf = new ReflectionMethod('SAB', 'partner_felder_html'); $mPf->setAccessible(true); $pf = $mPf->invoke(null);
+$mPf = new ReflectionMethod(sab_kl('partner_felder_html'), 'partner_felder_html'); $mPf->setAccessible(true); $pf = $mPf->invoke(null);
 ok(strpos($pf, 'sab_tag_f[co.uk]') !== false && strpos($pf, 'value="uk-21"') !== false && strpos($pf, 'sab_tag_f[com.au]') !== false, 'Partner-ID-Felder je Shop, Wert vorbelegt');
 unset($GLOBALS['opt']['sab_tags'], $GLOBALS['opt']['sab_default_land']);
 // 0.88.7: Titel an der Stelle (Einzelbox: davor, Tabellenzelle: danach)
@@ -1409,16 +1410,16 @@ ok(SAB::bildfehler_zaehlen() === [0, 0], 'Bildwarnung: ASIN steht nicht mehr im 
 unset($GLOBALS['opt']['sab_bildfehler']);
 // 0.89.0: Länder-Zuordnung
 $GLOBALS['opt']['sab_laender_map'] = []; $GLOBALS['opt']['sab_laender_vorschlag'] = [];
-$mLi = new ReflectionMethod('SAB', 'laender_import'); $mLi->setAccessible(true);
+$mLi = new ReflectionMethod(sab_kl('laender_import'), 'laender_import'); $mLi->setAccessible(true);
 $msg = $mLi->invoke(null, "B0UKPROD01 | com | B0USPROD01 | US Lichtwecker | 4,5 | 120 | ja | morgen | 29,99 €\nB0UKPROD01 | com.au | https://www.amazon.com.au/dp/B0AUPROD01?th=1 | AU Wecker\nkaputt\nB0UKPROD01 | de | B0DEPROD01");
 ok(strpos($msg, '2 Vorschläge') !== false && strpos($msg, '1 Zeilen übersprungen') !== false && count($GLOBALS['opt']['sab_laender_vorschlag']['B0UKPROD01']) === 2, 'Länder: Vorschläge aufgenommen, unbekanntes Land übersprungen (' . $msg . ')');
-$mLs = new ReflectionMethod('SAB', 'laender_speichern'); $mLs->setAccessible(true);
+$mLs = new ReflectionMethod(sab_kl('laender_speichern'), 'laender_speichern'); $mLs->setAccessible(true);
 $_POST = ['sab_uk' => 'B0UKPROD01', 'sab_land' => 'com', 'sab_la' => 'ok|B0USPROD01']; $r1 = $mLs->invoke(null);
 $_POST = ['sab_uk' => 'B0UKPROD01', 'sab_land' => 'ca', 'sab_la' => 'eigen', 'sab_eigen' => 'https://www.amazon.ca/Foo/dp/B0CAPROD01/ref=x']; $r2 = $mLs->invoke(null);
 ok(($GLOBALS['opt']['sab_laender_map']['B0UKPROD01']['com']['asin'] ?? '') === 'B0USPROD01' && ($GLOBALS['opt']['sab_laender_map']['B0UKPROD01']['ca']['asin'] ?? '') === 'B0CAPROD01' && empty($GLOBALS['opt']['sab_laender_vorschlag']['B0UKPROD01']['com']), 'Länder: freigeben und eigener Link wirken');
 $_POST = ['sab_uk' => 'B0UKPROD01', 'sab_land' => 'com.au', 'sab_la' => 'ab|B0AUPROD01']; $mLs->invoke(null); $_POST = [];
 ok(empty($GLOBALS['opt']['sab_laender_vorschlag']['B0UKPROD01']), 'Länder: Vorschlag ablehnen entfernt ihn');
-$GLOBALS['opt']['sab_geo'] = '1'; $mAa = new ReflectionMethod('SAB', 'a_attr'); $mAa->setAccessible(true);
+$GLOBALS['opt']['sab_geo'] = '1'; $mAa = new ReflectionMethod(sab_kl('a_attr'), 'a_attr'); $mAa->setAccessible(true);
 $aa = $mAa->invoke(null, 'B0UKPROD01');
 ok(strpos($aa, 'data-sab-l="com:B0USPROD01,ca:B0CAPROD01"') !== false, 'Länder: Link trägt freigegebene ASINs (' . $aa . ')');
 $GLOBALS['opt']['sab_tags'] = "co.uk=uk-21\ncom=us-20\nca=ca-20\ncom.au=au-22"; ob_start(); SAB::geo_skript(); $g2 = ob_get_clean();
@@ -1429,7 +1430,7 @@ $exp = '[["https://www.amazon.ca/dp/B0CAPROD01?tag=ca-20","https://www.amazon.ca
 ok($grc2 === 0 && trim(implode('', $go2)) === $exp, 'Länder-Umschaltung im Browser: ASIN im Land, sonst Suche, Fremd-ID bleibt, NZ=Australien, en-CA in Amerika=Kanada (' . implode(' ', $go2) . ')');
 unset($GLOBALS['opt']['sab_geo'], $GLOBALS['opt']['sab_tags'], $GLOBALS['opt']['sab_laender_map'], $GLOBALS['opt']['sab_laender_vorschlag']);
 $GLOBALS['opt']['sab_laender_map'] = ['B0UKPROD01' => ['com' => ['asin' => 'B0USPROD01', 'titel' => '', 'sterne' => '4,5', 'anzahl' => '120', 'prime' => 'ja', 'liefer' => 'morgen', 'preis' => '29,99 €']]];
-$mLz = new ReflectionMethod('SAB', 'laender_zeile'); $mLz->setAccessible(true);
+$mLz = new ReflectionMethod(sab_kl('laender_zeile'), 'laender_zeile'); $mLz->setAccessible(true);
 $lz = $mLz->invoke(null, 'B0UKPROD01', ['titel' => 'Lichtwecker Sonnenaufgang', 'prime' => true, 'sterne' => 4.4, 'anzahl' => 800, 'preis' => '24,99 €'], 'Lichtwecker | Sonnenaufgang', $GLOBALS['opt']['sab_laender_map']['B0UKPROD01'], ['ca' => [['asin' => 'B0CAPROD01', 'titel' => 'CA Wecker', 'sterne' => '4,0', 'anzahl' => '50', 'prime' => 'nein', 'liefer' => '', 'preis' => '', 'ts' => 1]]]);
 ok(strpos($lz, 'freigegeben') !== false && strpos($lz, 'Nach UK-Titel suchen') !== false && strpos($lz, 'amazon.ca/s?k=Lichtwecker%20Sonnenaufgang') !== false && strpos($lz, 'value="ok|B0CAPROD01"') !== false && strpos($lz, 'amazon.com.au') !== false, 'Länder: Zeile zeigt freigegeben, Vorschlag mit Knöpfen, Suche je Land');
 unset($GLOBALS['opt']['sab_laender_map']);
@@ -1459,8 +1460,8 @@ $e13 = '<p>Pflanzenhut 24er Set</p><p>[amz_bild asin="B0A1234567"][/amz_bild]</p
 ok(SAB::kontext_titel($e13, 'B0A1234567') === 'Pflanzenhut 24er Set', 'Kontexttitel: unmittelbarer Text vor der Stelle');
 // 0.89.9: Kontrolle auch für Tausch aus dem Reiter (Eintrag ohne art=stelle)
 $GLOBALS['opt']['sab_kontrolle'] = ['k1' => ['ts' => 1, 'alt' => 'B0ALT00001', 'neu' => 'B0NEU00001', 'stellen' => [['pid' => 77, 'titel' => 'X']]]];
-$rm = new ReflectionMethod('SAB', 'kontrolle_stellen_ids'); $rm->setAccessible(true);
-$rt = new ReflectionMethod('SAB', 'kontrolle_tab_id'); $rt->setAccessible(true);
+$rm = new ReflectionMethod(sab_kl('kontrolle_stellen_ids'), 'kontrolle_stellen_ids'); $rm->setAccessible(true);
+$rt = new ReflectionMethod(sab_kl('kontrolle_tab_id'), 'kontrolle_tab_id'); $rt->setAccessible(true);
 ok($rm->invoke(null, 77, 'B0NEU00001') === ['k1'] && $rm->invoke(null, 78, 'B0NEU00001') === [] && $rt->invoke(null, 77, 'B0NEU00001') === 'k1', 'Kontrolle an der Stelle auch nach Tausch aus dem Reiter');
 unset($GLOBALS['opt']['sab_kontrolle']);
 // 0.89.10: Produkt weg, Zweiertabelle: Titel zwischen ehemaligem Bildlink und Textlink, nie nach dem eBay-Link oder unter der Tabelle
@@ -1481,14 +1482,14 @@ ok($o3 && strpos($r3, '<br>Neuer Titel<br>[amz_link') !== false && strpos($r3, '
 ok(!$o4, 'Zelle ohne Titel zwischen Bild und Textlink: unverändert');
 // 0.89.12: Kurzlinks, die sich nicht lösen lassen, mit Umgebung und Eingabefeld
 $GLOBALS['pc'] = '<p>Die Zeckenzange ist wichtig. <a href="https://amzn.to/3xyzabc">Zeckenzange ansehen</a></p>';
-$rk = new ReflectionMethod('SAB', 'kurzlink_liste_html'); $rk->setAccessible(true);
+$rk = new ReflectionMethod(sab_kl('kurzlink_liste_html'), 'kurzlink_liste_html'); $rk->setAccessible(true);
 $kh = $rk->invoke(null, 5);
 ok(strpos($kh, 'amzn.to/3xyzabc') !== false && strpos($kh, 'Zeckenzange ist wichtig') !== false && strpos($kh, 'sab_asin') !== false && strpos($kh, 'sab_zeige=3xyzabc') !== false && strpos($kh, 'Bei Amazon suchen') !== false && strpos($kh, 'value="Die Zeckenzange ist wichtig"') !== false && strpos($kh, 'Zeckenzange ist wichtig') !== false, 'Kurzlink-Liste: Umgebung, Stelle ansehen, Eingabefeld, Suchknopf');
 $GLOBALS['pc'] = '<p>Kein Kurzlink hier.</p>'; ok($rk->invoke(null, 5) === '', 'Kurzlink-Liste leer ohne Kurzlinks');
 unset($GLOBALS['pc']);
 // 0.89.14: Kurzlink zu Rezension wird erkannt
 set_transient('sab_kurz_' . md5('https://amzn.to/REZ1234'), 'https://www.amazon.de/product-reviews/B0ABCDEFGH/?tag=zeck-21', 3600);
-$rg = new ReflectionMethod('SAB', 'kurzlink_grund'); $rg->setAccessible(true);
+$rg = new ReflectionMethod(sab_kl('kurzlink_grund'), 'kurzlink_grund'); $rg->setAccessible(true);
 $gr = $rg->invoke(null, 'https://amzn.to/REZ1234');
 ok(strpos($gr, 'Rezensionen') !== false && strpos($gr, 'zeck-21') !== false && strpos($gr, 'B0ABCDEFGH') !== false, 'Kurzlink zu Rezension: erkannt, Partner-ID im Ziel angezeigt');
 // 0.89.15: „Ist okay, so lassen“ für Kurzlinks
@@ -1505,11 +1506,11 @@ ok(!SAB::kurz_ok('https://amzn.to/3xyzabc'), 'Wieder prüfen: Bestätigung entfe
 unset($GLOBALS['pc']);
 // 0.89.16: „Alle prüfen“ nimmt auch Produkte aus den Artikeln, nicht nur die Produktliste
 set_transient('sab_alle_asins', ['B0ARTIKEL01'], 600);
-$rp = new ReflectionMethod('SAB', 'pruef_liste'); $rp->setAccessible(true);
+$rp = new ReflectionMethod(sab_kl('pruef_liste'), 'pruef_liste'); $rp->setAccessible(true);
 ok(in_array('B0ARTIKEL01', $rp->invoke(null), true), 'Prüfliste enthält Produkte aus Artikeln');
 delete_transient('sab_alle_asins');
 // 0.89.18: „Prime unklar“ allein ist kein Tauschgrund
-$rd = new ReflectionMethod('SAB', 'tausch_dringlichkeit'); $rd->setAccessible(true);
+$rd = new ReflectionMethod(sab_kl('tausch_dringlichkeit'), 'tausch_dringlichkeit'); $rd->setAccessible(true);
 $xu = ['manuell_stand' => 1, 'prime' => null, 'preis' => '12,99 €', 'lieferbar' => true, 'kaufen' => true, 'liefertage' => 2, 'sterne' => 4.5];
 ok($rd->invoke(null, $xu, 80) === 0, 'Prime unklar, Preis da, gute Lieferzeit: kein Tauschgrund');
 ok($rd->invoke(null, array_merge($xu, ['kaufen' => false]), 80) === 100, 'Prime unklar ohne Buy Box: weiter Problem');
@@ -1533,16 +1534,16 @@ SAB::umbau_text('<p><a href="https://www.amazon.es/dp/B0SKIP0002">Zaun [x] kaufe
 ok(count(SAB::$skip_gruende) === 1 && strpos(SAB::$skip_gruende[0], 'Sonderinhalt') !== false, 'Übersprungen: Grund nennt Sonderinhalt (eckige Klammern)');
 unset($GLOBALS['opt']['sab_tags'], $GLOBALS['opt']['sab_default_land']);
 // 0.89.22: Bilder nachladen / frisches Bild räumt „unbekannt“ auf
-$rb = new ReflectionMethod('SAB', 'bild_frisch'); $rb->setAccessible(true);
-$rbp = new ReflectionMethod('SAB', 'bild_pfad'); $rbp->setAccessible(true);
-$lnd = (new ReflectionMethod('SAB', 'land')); $lnd->setAccessible(true); $lx = $lnd->invoke(null, '');
+$rb = new ReflectionMethod(sab_kl('bild_frisch'), 'bild_frisch'); $rb->setAccessible(true);
+$rbp = new ReflectionMethod(sab_kl('bild_pfad'), 'bild_pfad'); $rbp->setAccessible(true);
+$lnd = (new ReflectionMethod(sab_kl('land'), 'land')); $lnd->setAccessible(true); $lx = $lnd->invoke(null, '');
 $bfile = $rbp->invoke(null, $lx, 'B0FRISCH01', 0); @mkdir(dirname($bfile), 0777, true); file_put_contents($bfile, 'x');
 ok($rb->invoke(null, $lx, 'B0FRISCH01') === true && $rb->invoke(null, $lx, 'B0NIEGELA1') === false, 'Bild frisch erkannt');
-$au = new ReflectionMethod('SAB', 'amazon_unbekannt'); $au->setAccessible(true);
+$au = new ReflectionMethod(sab_kl('amazon_unbekannt'), 'amazon_unbekannt'); $au->setAccessible(true);
 $GLOBALS['opt']['sab_ungueltige_asins'] = ['B0FRISCH01', 'B0NIEGELA1'];
 ok($au->invoke(null, 'B0FRISCH01', ['items' => []]) === false && $au->invoke(null, 'B0NIEGELA1', ['items' => []]) === true, 'Mit frischem Bild nie „Amazon kennt es nicht“');
 @unlink($bfile); unset($GLOBALS['opt']['sab_ungueltige_asins']);
-$bn = new ReflectionMethod('SAB', 'bilder_nachladen'); $bn->setAccessible(true);
+$bn = new ReflectionMethod(sab_kl('bilder_nachladen'), 'bilder_nachladen'); $bn->setAccessible(true);
 $be = null; try { $bm = $bn->invoke(null); } catch (\Throwable $e) { $be = $e->getMessage(); }
 ok($be === null && strpos((string) $bm, 'Bilder nachgeladen') !== false, 'Bilder nachladen läuft: ' . ($be ?? $bm));
 // 0.89.23: Wiederholung ersetzen (nur die zweite, zu nahe Stelle)
@@ -1556,9 +1557,9 @@ ok(!$wok3 && $wc3 === $wc2, 'Ohne Wiederholung nichts geändert');
 // 0.89.24: Lieferkosten in Handdaten und Score
 ok(SAB::lieferkosten_wert('gratis') === 0.0 && SAB::lieferkosten_wert('4,99') === 4.99 && SAB::lieferkosten_wert('') === null && SAB::lieferkosten_wert('Prime') === 0.0, 'Lieferkosten lesen');
 $GLOBALS['opt']['sab_manuell'] = "B0LIEFKST1 | 4,5 | 100 | nein | Berlin 3 | 2026-10-27 | 5 | 9,90\nB0LIEFKST2 | 4,5 | 100 | nein | Berlin 3 | 2026-10-27 | 5 | gratis\nB0LIEFKST3 | 4,5 | 100 | nein | Berlin 3 | 2026-10-27 | 5";
-$mdx = new ReflectionMethod('SAB', 'manuell_daten'); $mdx->setAccessible(true); $mdd = $mdx->invoke(null);
+$mdx = new ReflectionMethod(sab_kl('manuell_daten'), 'manuell_daten'); $mdx->setAccessible(true); $mdd = $mdx->invoke(null);
 ok($mdd['B0LIEFKST1']['lieferkosten'] === 9.9 && $mdd['B0LIEFKST2']['lieferkosten'] === 0.0 && $mdd['B0LIEFKST3']['lieferkosten'] === null, 'Handdaten: 8. Feld Lieferkosten, rückwärtskompatibel');
-$scx = new ReflectionMethod('SAB', 'score'); $scx->setAccessible(true);
+$scx = new ReflectionMethod(sab_kl('score'), 'score'); $scx->setAccessible(true);
 $sa = $scx->invoke(null, array_merge($mdd['B0LIEFKST1'], ['preis' => '10 €', 'lieferbar' => true])); $sb = $scx->invoke(null, array_merge($mdd['B0LIEFKST2'], ['preis' => '10 €', 'lieferbar' => true])); $sc3 = $scx->invoke(null, array_merge($mdd['B0LIEFKST3'], ['preis' => '10 €', 'lieferbar' => true]));
 ok($sa[0] < $sc3[0] && $sc3[0] < $sb[0], 'Hohe Lieferkosten ziehen den Score nach unten, gratis nach oben');
 unset($GLOBALS['opt']['sab_manuell']);
@@ -1574,13 +1575,13 @@ unset($GLOBALS['opt']['sab_ersatz'], $GLOBALS['opt']['sab_gruppen']);
 ok($c1 && strpos($e1, 'Zaunart | co.uk | B0ERSATZ02 | geprüft | ') === 0 && strpos($e1, "Anderes | com | B0ERSATZ09 | neu") !== false, 'Status geprüft setzen, andere Zeilen unverändert');
 [, $c2] = SAB::ersatz_status_setzen("A | com | B0ERSATZ09 | neu", 'A', 'com', 'B0NICHTDA01', 'geprüft'); ok(!$c2, 'Unbekannter Eintrag ändert nichts');
 $GLOBALS["opt"]["sab_ersatz"] = "Zaunart | de | B0ERSATZ01 | geprüft"; $GLOBALS['opt']['sab_gruppen'] = "Zaunart: B0ALTPROD1\nSchlauch: B0ALTPROD3";
-$rh = new ReflectionMethod('SAB', 'ersatz_html'); $rh->setAccessible(true);
+$rh = new ReflectionMethod(sab_kl('ersatz_html'), 'ersatz_html'); $rh->setAccessible(true);
 $eh = $rh->invoke(null);
 ok(strpos($eh, 'Lücken') !== false && strpos($eh, 'Schlauch') !== false && strpos($eh, 'nur eine Reserve') !== false && strpos($eh, 'B0ERSATZ01') !== false, 'Ersatz-Übersicht zeigt Lücken und Einträge');
 unset($GLOBALS['opt']['sab_ersatz'], $GLOBALS['opt']['sab_gruppen']);
 // 0.89.27: Auftragsliste für gezielte Ersatzsuche
 ok(SAB::ersatz_auftraege(['A' => 30, 'B' => 20, 'C' => 70, 'D' => 10, 'E' => 40], ['A' => 3, 'B' => 2, 'C' => 5, 'D' => 1], 50) === ['B', 'A'], 'Auftragsliste: mehr als eine Seite, Score niedrig, schwächste zuerst');
-$rh2 = new ReflectionMethod('SAB', 'ersatz_auftrag_html'); $rh2->setAccessible(true);
+$rh2 = new ReflectionMethod(sab_kl('ersatz_auftrag_html'), 'ersatz_auftrag_html'); $rh2->setAccessible(true);
 ok(strpos($rh2->invoke(null, ['items' => []]), 'Gezielte Ersatzsuche') !== false, 'Ersatz-Auftrag rendert ohne Daten');
 // 0.89.28: Alarm bei Score-Absturz
 ok(SAB::alarm_fall(['2026-10-20' => 70, '2026-10-21' => 72, '2026-10-22' => 68, '2026-10-27' => 40]) === [70, 40], 'Alarm: starker Absturz erkannt');
@@ -1601,7 +1602,7 @@ $fm1 = SAB::lern_merkmale(0.5, 3, 10.0, 10.0, 80, 4.0, ['prime' => true, 'liefer
 ok(!SAB::lern_aktiv(), 'Lernen ohne Runden nicht aktiv');
 $GLOBALS['opt']['sab_lern_w'] = ['w' => ['titel' => 9, 'art' => 1], 'runden' => 12, 'log' => []]; $ldx = SAB::lern_daten(); ok(SAB::lern_aktiv() && $ldx['w']['titel'] === 3.0 && $ldx['w']['score'] === 1.0, 'Gespeicherte Gewichte begrenzt, Rest Standard');
 unset($GLOBALS['opt']['sab_lern_w']);
-$rl = new ReflectionMethod('SAB', 'lernen_html'); $rl->setAccessible(true); ok(strpos($rl->invoke(null), 'Ausfall simulieren') !== false, 'Reiter Lernen rendert');
+$rl = new ReflectionMethod(sab_kl('lernen_html'), 'lernen_html'); $rl->setAccessible(true); ok(strpos($rl->invoke(null), 'Ausfall simulieren') !== false, 'Reiter Lernen rendert');
 // 0.89.30: Lernen teilen
 $ex = SAB::lern_export(); $exd = json_decode($ex, true);
 ok($exd['format'] === 1 && isset($exd['w']['titel']) && count($exd) === 5 && strpos($ex, 'B0') === false, 'Export enthält nur Gewichte, Runden, Version');
@@ -1613,10 +1614,10 @@ unset($GLOBALS['opt']['sab_lern_w']);
 ok(SAB::lern_abruf() === '', 'Ohne Haken kein Abruf');
 // 0.89.31: „-“ im Prime-Feld = Prime unsicher (neutral), „nv“ = nicht verfügbar
 $GLOBALS['opt']['sab_manuell'] = "B0PRIMEUN1 | 4,5 | 100 | - | London 1 | 2026-10-27 | 5 | gratis\nB0PRIMENV1 | 4,5 | 100 | nv | London 1 | 2026-10-27 | 5 | gratis";
-$mdp = new ReflectionMethod('SAB', 'manuell_daten'); $mdp->setAccessible(true); $mp = $mdp->invoke(null);
+$mdp = new ReflectionMethod(sab_kl('manuell_daten'), 'manuell_daten'); $mdp->setAccessible(true); $mp = $mdp->invoke(null);
 ok($mp['B0PRIMEUN1']['prime'] === null && $mp['B0PRIMEUN1']['prime_unsicher'] === true && $mp['B0PRIMEUN1']['gelesen_weg'] === false, '„-“ = Prime unsicher, nicht „weg“');
 ok($mp['B0PRIMENV1']['gelesen_weg'] === true && $mp['B0PRIMENV1']['prime_unsicher'] === false, '„nv“ = bei Amazon nicht verfügbar');
-$scp = new ReflectionMethod('SAB', 'score'); $scp->setAccessible(true);
+$scp = new ReflectionMethod(sab_kl('score'), 'score'); $scp->setAccessible(true);
 $su = $scp->invoke(null, array_merge($mp['B0PRIMEUN1'], ['preis' => '10 €', 'lieferbar' => true]))[0]; $sn = $scp->invoke(null, array_merge($mp['B0PRIMEUN1'], ['prime' => false, 'preis' => '10 €', 'lieferbar' => true]))[0];
 ok($su > $sn, 'Prime unsicher wird nicht abgezogen wie „kein Prime“');
 unset($GLOBALS['opt']['sab_manuell']);
@@ -1629,13 +1630,13 @@ $o3 = implode('', $go3);
 ok($grc3 === 0 && strpos($o3, 's?k=dp') === false && strpos($o3, '"https://www.amazon.co.uk/dp/B0UKPROD01?tag=uk-21"') !== false, 'Länder-Umschaltung: Link ohne Titel bleibt unverändert, nie Suche nach „dp“ (' . $o3 . ')');
 ok(strpos($o3, 'Mein%20Zaun%20Set') !== false || strpos($o3, 'Zaun%20Akku') !== false, 'Länder-Umschaltung: Titel aus Attribut oder Pfad wird gesucht');
 // 0.89.32: Länder-Umschaltung sucht nie nach „dp“
-$gjs = new ReflectionMethod('SAB', 'geo_skript'); 
+$gjs = new ReflectionMethod(sab_kl('geo_skript'), 'geo_skript'); 
 $srcf = file_get_contents(dirname(__DIR__) . '/1ab-affiliate-help.php');
 ok(strpos($srcf, "u.pathname.split('/')[1]||'').replace(/-/g,' ')}\n") === false && strpos($srcf, "(dp|gp|product|s|exec|d|o|ref|stores|hz|b)") !== false, 'Geo-Skript: Pfadteil „dp“ wird nie Suchbegriff');
 // 0.89.33: alle_asins erfasst auch [amz_karte]/[amz_titel] und einfache Anführungszeichen
 $wpdb_vor = $GLOBALS['wpdb'];
 $GLOBALS['wpdb'] = new class { public $posts = 'wp_posts'; public function get_col($q) { return ['[amz_karten][amz_karte asin="B0KARTE001" titel="X"][amz_karte asin=\'B0KARTE002\']</amz_karten] [amz_titel asin="B0TITEL001"] [amz_bild asin="B0BILD0001"][/amz_bild]']; } };
-delete_transient("sab_alle_asins"); $rm33 = new ReflectionMethod("SAB", "alle_asins"); $rm33->setAccessible(true); $al33 = $rm33->invoke(null);
+delete_transient("sab_alle_asins"); $rm33 = new ReflectionMethod(sab_kl('alle_asins'), 'alle_asins'); $rm33->setAccessible(true); $al33 = $rm33->invoke(null);
 ok(in_array('B0KARTE001', $al33, true) && in_array('B0KARTE002', $al33, true) && in_array('B0TITEL001', $al33, true) && in_array('B0BILD0001', $al33, true), 'Alle ASINs der Seite: Karten, Titel, Bild, einfache Anführungszeichen');
 $GLOBALS['wpdb'] = $wpdb_vor; delete_transient('sab_alle_asins');
 // 0.89.34: Mail „automatisch ersetzt“ mit Backend- und Frontend-Links
@@ -1666,23 +1667,23 @@ ok(preg_match('#sab_einzeln" value="\' \. esc_attr\(\$alt\) \. \'" onclick="this
 // 0.89.40: Textlink ohne Plugin-Bild ist kein Austauschgrund
 [$bm1, $ba1] = SAB::bild_bedarf_text('<p>Video</p><p><a href="https://www.amazon.de/dp/B0TEXTONLY">Gartennetz ansehen</a></p>[amz_bild asin="B0MITBILD1"][/amz_bild]<a href="https://www.amazon.de/dp/B0LNKBILD1"><img src="x.jpg"></a>[amz_link asin="B0LNKTEXT1"]Hier[/amz_link]');
 ok(isset($ba1['B0TEXTONLY']) && !isset($bm1['B0TEXTONLY']) && isset($bm1['B0MITBILD1']) && isset($bm1['B0LNKBILD1']) && !isset($bm1['B0LNKTEXT1']) && isset($ba1['B0LNKTEXT1']), 'Bildbedarf: Textlink braucht kein Bild, Bild-/Bildlink schon');
-$tdm = new ReflectionMethod('SAB', 'tausch_dringlichkeit'); $tdm->setAccessible(true);
+$tdm = new ReflectionMethod(sab_kl('tausch_dringlichkeit'), 'tausch_dringlichkeit'); $tdm->setAccessible(true);
 $xo = ['bilder' => [], 'lieferbar' => true, 'preis' => '10 €', 'status' => 'IN_STOCK', 'sterne' => 4.5];
 ok($tdm->invoke(null, $xo, 70, true) === 100 && $tdm->invoke(null, $xo, 70, false) < 100, 'Dringlichkeit: fehlendes Bild zählt nur, wenn das Produkt ein Bild braucht');
 // 0.89.41: Seite scannen
 $GLOBALS['opt']['sab_tags'] = "de=de-21\nco.uk=uk-21\ncom=us-20";
-$erw41 = SAB::scan_erwartet(); $e41 = (function () { $r = new ReflectionMethod('SAB', 'scan_neu'); $r->setAccessible(true); return $r->invoke(null); })();
+$erw41 = SAB::scan_erwartet(); $e41 = (function () { $r = new ReflectionMethod(sab_kl('scan_neu'), 'scan_neu'); $r->setAccessible(true); return $r->invoke(null); })();
 SAB::scan_text('<a href="https://www.amazon.de/dp/B0SCANNN01?tag=de-21">ok</a> <a href="https://www.amazon.de/dp/B0SCANNN02?tag=us-20">US-ID auf .de</a> <a href="https://www.amazon.co.uk/dp/B0SCANNN03?tag=fremd-99">fremd</a> <a href="https://www.amazon.com/dp/B0SCANNN04">ohne</a> <a href="https://amzn.to/abc123">kurz</a> <a href="https://www.amazon.de/dp/B0SCANNN0123?tag=de-21">lang</a> [amz_bild asin="B0SCANNN05" land="co.uk"][/amz_bild]', 7, $erw41, $e41);
 $typen = array_column($e41['probleme'], 'typ');
 ok($e41['kurz']['n'] === 1 && in_array('fremdland', $typen, true) && in_array('unbekannt', $typen, true) && in_array('ohne', $typen, true) && in_array('asin', $typen, true) && count($typen) === 4, 'Scan: Ausreißer erkannt, Kurzlink ohne Alarm, normale IDs still (' . implode(',', $typen) . ')');
 ok($e41['links'] === 6 && $e41['laender']['de'] === 3 && isset($e41['asin']['B0SCANNN05']) && ($e41['ids']['uk-21']['n'] ?? 0) === 1, 'Scan: Zählung je Shop, Platzhalter mit Land-ID zählt');
 $csv41 = SAB::scan_csv_text($e41);
 ok(strpos($csv41, '"Top-Probleme"') === 0 && strpos($csv41, '"ASIN-Details"') !== false && strpos($csv41, '"fremdland";') !== false, 'Scan: CSV mit Semikolon und Tabellen');
-$sh41 = new ReflectionMethod('SAB', 'scan_html'); $sh41->setAccessible(true); ok(strpos($sh41->invoke(null), 'Seite jetzt scannen') !== false, 'Scan-Reiter rendert');
+$sh41 = new ReflectionMethod(sab_kl('scan_html'), 'scan_html'); $sh41->setAccessible(true); ok(strpos($sh41->invoke(null), 'Seite jetzt scannen') !== false, 'Scan-Reiter rendert');
 unset($GLOBALS['opt']['sab_tags']);
 // 0.89.42: Scan zählt geprüft, Hilfeseiten ohne ID ok, Suchlinks bekommen ID
 $GLOBALS['opt']['sab_tags'] = "de=de-21";
-$e42 = (function () { $r = new ReflectionMethod('SAB', 'scan_neu'); $r->setAccessible(true); return $r->invoke(null); })();
+$e42 = (function () { $r = new ReflectionMethod(sab_kl('scan_neu'), 'scan_neu'); $r->setAccessible(true); return $r->invoke(null); })();
 SAB::scan_text('<a href="https://www.amazon.de/gp/help/customer/display.html?nodeId=201909010">Datenschutz</a> <a href="https://www.amazon.de/dp/B0SCANNN09">ohne ID</a>', 9, SAB::scan_erwartet(), $e42);
 ok(($e42['ausnahmen'] ?? 0) === 1 && count($e42['probleme']) === 1 && $e42['probleme'][0]['typ'] === 'ohne', 'Scan: Datenschutz-/Hilfelink ohne ID ist kein Ausreißer, Produktlink ohne ID schon');
 ok(SAB::seite_art('https://www.amazon.de/s?k=schneckenzaun') === 'suche' && SAB::seite_art('https://www.amazon.de/s') === '', 'Suchlink erkannt');
@@ -1695,7 +1696,7 @@ $GLOBALS['opt']['sab_kd'] = ['preset' => 'auffaellig_preis', 'farbe' => '#ff6a00
 $kd = SAB::kd_opt(); $kv = SAB::kd_vars($kd);
 ok($kd['stil'] === 'auffaellig' && $kd['preis'] && $kd['ecken'] === 28 && strpos($kv, '--kd:#ff6a00') !== false && strpos($kv, '--kr:28px') !== false && strpos($kv, '🐌') !== false && strpos($kv, '--kgl:12px') !== false, 'Kartendesign: Variablen, Ecken begrenzt, Tierchen links');
 ok(SAB::kd_textfarbe('#ffffff') === '#1a1a1a' && SAB::kd_textfarbe('#7c3aed') === '#ffffff', 'Kartendesign: Textfarbe lesbar');
-$kh = new ReflectionMethod('SAB', 'kd_html'); $kh->setAccessible(true); $khh = $kh->invoke(null);
+$kh = new ReflectionMethod(sab_kl('kd_html'), 'kd_html'); $kh->setAccessible(true); $khh = $kh->invoke(null);
 ok(substr_count($khh, 'name="kd_preset"') === 5 && strpos($khh, 'kd_gimmick') !== false && strpos($khh, 'Bewertungen zeigen wir nicht') !== false, 'Kartendesign-Reiter: fünf Designs, Farbe, Tierchen');
 $GLOBALS['opt']['sab_kd'] = ['preset' => 'kaputt']; SAB::$kd_cache = false; ok(SAB::kd_opt() === null, 'Kartendesign: ungültiges Design wird ignoriert');
 unset($GLOBALS['opt']['sab_kd']); SAB::$kd_cache = false;
@@ -1714,14 +1715,14 @@ $c45 = '<p>In the United States you can order fresh sheep wool here. <a href="ht
 ok(SAB::titel_an_stelle($c45, $p45, strlen($c45) - $p45 - 4) === 'fresh sheep wool', 'Titel an der Stelle: Satz vor dem Textlink, nicht Linktext');
 // 0.89.47: Scan: Sprung zur Stelle im Editor, „Als eigene ID hinzufügen“
 $GLOBALS['opt']['sab_tags'] = "de=de-21"; unset($GLOBALS['opt']['sab_tags_extra']); $GLOBALS['admin'] = true;
-$e47 = (function () { $r = new ReflectionMethod('SAB', 'scan_neu'); $r->setAccessible(true); return $r->invoke(null); })();
+$e47 = (function () { $r = new ReflectionMethod(sab_kl('scan_neu'), 'scan_neu'); $r->setAccessible(true); return $r->invoke(null); })();
 SAB::scan_text('<p><a href="https://www.amazon.de/dp/B0SCANNN11?tag=de-21">ok</a> <a href="https://www.amazon.de/dp/B0SCANNN12?tag=meine-22">A</a> <a href="https://www.amazon.de/dp/B0SCANNN13?tag=meine-22">B</a></p>', 7, SAB::scan_erwartet(), $e47);
 ok(count($e47['probleme']) === 2 && $e47['probleme'][0]['such'] === 'meine-22' && $e47['probleme'][0]['nr'] === 1 && $e47['probleme'][1]['nr'] === 2, 'Scan: Problem trägt Suchtext und laufende Nummer für den Editor');
 $GLOBALS['opt']['sab_scan'] = ['ids' => [7], 'pos' => 1, 'erg' => $e47, 'ts' => time(), 'fertig' => true]; $_POST['tag'] = 'meine-22';
 SAB::ajax_scan_id();
 $e47b = SAB::scan_erwartet();
 ok($GLOBALS['json']['ok'] && $GLOBALS['json']['d']['n'] === 2 && strpos((string) $GLOBALS['opt']['sab_tags_extra'], 'meine-22') !== false && !$GLOBALS['opt']['sab_scan']['erg']['probleme'] && in_array('meine-22', $e47b['*'], true), 'Scan: eigene ID übernehmen entfernt den Eintrag und gilt künftig als in Ordnung');
-$e47c = (function () { $r = new ReflectionMethod('SAB', 'scan_neu'); $r->setAccessible(true); return $r->invoke(null); })();
+$e47c = (function () { $r = new ReflectionMethod(sab_kl('scan_neu'), 'scan_neu'); $r->setAccessible(true); return $r->invoke(null); })();
 SAB::scan_text('<a href="https://www.amazon.de/dp/B0SCANNN12?tag=meine-22">A</a>', 8, $e47b, $e47c);
 ok(!$e47c['probleme'], 'Scan: übernommene ID ist beim nächsten Scan kein Ausreißer');
 $_POST['tag'] = 'x y'; SAB::ajax_scan_id(); ok(!$GLOBALS['json']['ok'], 'Scan: ungültige ID abgelehnt');
@@ -1729,7 +1730,7 @@ unset($GLOBALS['opt']['sab_tags'], $GLOBALS['opt']['sab_tags_extra'], $GLOBALS['
 // 0.89.48: Produkt nur in einem anderen Store (Heimat-Store)
 $GLOBALS['opt']['sab_tags'] = "es=t-21\nco.uk=t-21\ncom=t-21"; $GLOBALS['opt']['sab_default_land'] = 'es';
 $GLOBALS['http_mp']['www.amazon.com']['B0HEIMAT01'] = item('B0HEIMAT01', [$money('20 $')]); $GLOBALS['http_mp']['www.amazon.com']['B0HEIMAT01']['detailPageURL'] = 'https://www.amazon.com/dp/B0HEIMAT01?tag=t-21';
-$h0 = (new ReflectionMethod('SAB', 'produkt')); $h0->setAccessible(true); define('SAB_SYNC', true);
+$h0 = (new ReflectionMethod(sab_kl('produkt'), 'produkt')); $h0->setAccessible(true); define('SAB_SYNC', true);
 $p0 = $h0->invoke(null, 'B0HEIMAT01', 'es', true, true);
 ok(!empty($p0['weg']) || empty($p0['bild']), 'Heimat-Store: ohne Eintrag bleibt ein nur woanders vorhandenes Produkt „weg“ (kein stilles Umlenken)');
 $GLOBALS['opt']['sab_heimat_liste'] = "B0HEIMAT01 = com\nB0HEIMAT02"; $GLOBALS['tr'] = array_filter($GLOBALS['tr'], fn($k) => strpos($k, 'B0HEIMAT') === false, ARRAY_FILTER_USE_KEY); unset($GLOBALS['opt']['sab_alt_es_B0HEIMAT01']);
@@ -1738,8 +1739,8 @@ ok(empty($p1["weg"]) && strpos((string) $p1['link'], 'amazon.com') !== false && 
 $GLOBALS['http_mp']['www.amazon.co.uk']['B0HEIMAT02'] = item('B0HEIMAT02', [$money('9 £')]); $GLOBALS['http_mp']['www.amazon.co.uk']['B0HEIMAT02']['detailPageURL'] = 'https://www.amazon.co.uk/dp/B0HEIMAT02?tag=t-21';
 $p2 = $h0->invoke(null, 'B0HEIMAT02', 'es', true, true);
 ok(strpos((string) ($p2['link'] ?? ''), 'amazon.co.uk') !== false && (get_option('sab_asin_land')['B0HEIMAT02'] ?? '') === 'co.uk', 'Heimat-Store: ohne Land wird gesucht und das Land gemerkt');
-ob_start(); $aa48 = (new ReflectionMethod('SAB', 'a_attr')); $aa48->setAccessible(true); $x48 = $aa48->invoke(null, 'B0HEIMAT01'); ob_end_clean();
-ok(strpos($x48, 'data-sab-fix="1"') !== false && strpos((string) (function () { $r = new ReflectionMethod('SAB', 'a_attr'); $r->setAccessible(true); return $r->invoke(null, 'B0ANDERES1'); })(), 'data-sab-fix') === false, 'Heimat-Store: Link ist für die Länder-Umschaltung gesperrt');
+ob_start(); $aa48 = (new ReflectionMethod(sab_kl('a_attr'), 'a_attr')); $aa48->setAccessible(true); $x48 = $aa48->invoke(null, 'B0HEIMAT01'); ob_end_clean();
+ok(strpos($x48, 'data-sab-fix="1"') !== false && strpos((string) (function () { $r = new ReflectionMethod(sab_kl('a_attr'), 'a_attr'); $r->setAccessible(true); return $r->invoke(null, 'B0ANDERES1'); })(), 'data-sab-fix') === false, 'Heimat-Store: Link ist für die Länder-Umschaltung gesperrt');
 unset($GLOBALS['opt']['sab_heimat_liste'], $GLOBALS['opt']['sab_asin_land']);
 // 0.89.49: Textlinks bleiben immer klickbar
 $GLOBALS['opt']['sab_tags'] = "es=t-21"; $GLOBALS['opt']['sab_default_land'] = 'es'; $GLOBALS['tr'] = [];
@@ -1750,7 +1751,7 @@ ok(preg_match('#<a [^>]*>[^<]+</a>#', $l49b) === 1, 'Textlink: nie ein Link ohne
 ok(SAB::sc_aawp(['link' => 'KURZ'], 'Mein Text') === 'Mein Text', 'AAWP-Link mit kaputter ASIN: Text bleibt stehen');
 unset($GLOBALS['opt']['sab_tags'], $GLOBALS['opt']['sab_default_land']);
 // 0.89.50: Bild und Textlink desselben Produkts zusammen tauschen
-$pb = fn($c, $n, $a) => (function () use ($c, $n, $a) { $f = new ReflectionMethod('SAB', 'stellen_finden'); $f->setAccessible(true); $st = $f->invoke(null, $c); return SAB::partner_bereich($c, $st[$n][1], strlen($st[$n][0]), $a); })();
+$pb = fn($c, $n, $a) => (function () use ($c, $n, $a) { $f = new ReflectionMethod(sab_kl('stellen_finden'), 'stellen_finden'); $f->setAccessible(true); $st = $f->invoke(null, $c); return SAB::partner_bereich($c, $st[$n][1], strlen($st[$n][0]), $a); })();
 $k1 = '<p>[amz_bild asin="B0A1234567"][/amz_bild]<br>Titel A<br>[amz_link asin="B0A1234567"]Ansehen[/amz_link]</p>';
 $r = $pb($k1, 0, 'B0A1234567'); ok($r && substr($k1, $r[0], $r[1] - $r[0]) === substr($k1, 3, -4), 'Partner: Bild + Titel + Textlink = ein Bereich');
 $r = $pb($k1, 1, 'B0A1234567'); ok($r && $r[0] === 3, 'Partner: auch vom Textlink aus gefunden');
@@ -1766,9 +1767,9 @@ $k4 = '<a href="https://www.amazon.de/dp/B0A1234567?tag=x"><img src="a.jpg"></a>
 $f4 = SAB::partner_bereich($k4, 0, strpos($k4, '</a>') + 4, 'B0A1234567'); ok($f4 === [0, strlen($k4)], 'Partner: feste Links Bild + Text');
 // 0.89.55: Neu scannen
 $GLOBALS['opt']['sab_name_offen'] = ['B0GEISTER01' => 'Weg'];
-$scm_ = new ReflectionMethod('SAB', 'umbau_scan'); $scm_->setAccessible(true); $sm_ = (string) $scm_->invoke(null);
+$scm_ = new ReflectionMethod(sab_kl('umbau_scan'), 'umbau_scan'); $scm_->setAccessible(true); $sm_ = (string) $scm_->invoke(null);
 ok(strpos($sm_, 'Neu eingelesen') !== false && !isset($GLOBALS['opt']['sab_name_offen']['B0GEISTER01']), 'Neu scannen: Namenshinweis zu Produkt ohne Artikel entfernt (' . $sm_ . ')');
-$sk = new ReflectionMethod('SAB', 'scan_knopf_html'); $sk->setAccessible(true);
+$sk = new ReflectionMethod(sab_kl('scan_knopf_html'), 'scan_knopf_html'); $sk->setAccessible(true);
 ok(strpos((string) $sk->invoke(null, 'umbau'), 'umbau_scan') !== false, 'Neu scannen: Knopf vorhanden');
 // 0.89.56: Widgets
 $wl = SAB::sc_widget(['typ' => 'liste', 'titel' => 'Top'], "Eins|https://example.com/a\nZwei");
@@ -1776,20 +1777,20 @@ ok(substr_count($wl, '<li>') === 2 && strpos($wl, 'sab-wl') !== false && strpos(
 $wt = SAB::sc_widget(['typ' => 'tipp', 'titel' => 'Frage?', 'text' => 'Antwort', 'url' => 'https://example.com/t', 'knopf' => 'Los']);
 ok(strpos($wt, 'sab-wt') !== false && strpos($wt, '<style') === false && strpos($wt, 'href="https://example.com/t"') !== false, 'Widget: Tipp-Box, Stil nur einmal');
 ok(SAB::sc_widget(['typ' => 'buch', 'asin' => 'kaputt']) === '', 'Widget: Buch ohne gültige ASIN bleibt leer');
-$wh = new ReflectionMethod('SAB', 'widgets_html'); $wh->setAccessible(true); $whh = (string) $wh->invoke(null);
+$wh = new ReflectionMethod(sab_kl('widgets_html'), 'widgets_html'); $wh->setAccessible(true); $whh = (string) $wh->invoke(null);
 ok(strpos($whh, 'Shortcode kopieren') !== false && strpos($whh, 'Top-3-Liste') !== false, 'Widgets-Reiter rendert mit Vorlagen');
 // 0.89.57: Widgets im Umbau-Reiter
 $GLOBALS['opt']['widget_block'] = [16 => ['content' => '<!-- wp:paragraph --><p><strong>Haufenweise Lebensräume</strong></p><p>Ein langer Beschreibungstext über Igel und Laufkäfer im Garten.</p><p><a href="https://www.amazon.de/dp/3895663891?tag=x-21"><img src="https://x.de/aawp/public/image.php?a=1"></a></p><p><a href="https://tidd.ly/3zcGOHu">Bei Thalia ansehen</a></p><!-- /wp:paragraph -->'], 17 => ['content' => 'Nur Text'], '_multiwidget' => 1];
 $GLOBALS['opt']['sidebars_widgets'] = ['sidebar-1' => ['block-16']];
-$mWf = new ReflectionMethod('SAB', 'widgets_finden'); $mWf->setAccessible(true); $wf = $mWf->invoke(null);
+$mWf = new ReflectionMethod(sab_kl('widgets_finden'), 'widgets_finden'); $mWf->setAccessible(true); $wf = $mWf->invoke(null);
 ok(isset($wf['block-16']) && !isset($wf['block-17']) && $wf['block-16']['asins'] === ['3895663891'] && $wf['block-16']['leiste'] === 'sidebar-1' && !$wf['block-16']['fertig'], 'Widgets: Block-Widget mit Amazon-Link gefunden, Seitenleiste und ASIN erkannt');
-$mWe = new ReflectionMethod('SAB', 'widget_felder'); $mWe->setAccessible(true); $wfe = $mWe->invoke(null, $wf['block-16']);
+$mWe = new ReflectionMethod(sab_kl('widget_felder'), 'widget_felder'); $mWe->setAccessible(true); $wfe = $mWe->invoke(null, $wf['block-16']);
 ok($wfe['titel'] === 'Haufenweise Lebensräume' && $wfe['alt_url'] === 'https://tidd.ly/3zcGOHu' && strpos($wfe['text'], 'Igel') !== false, 'Widgets: Titel, Text und zweiter Link vorbelegt (' . json_encode($wfe, JSON_UNESCAPED_UNICODE) . ')');
-$mWc = new ReflectionMethod('SAB', 'widget_code'); $mWc->setAccessible(true); $wc = $mWc->invoke(null, $wfe);
+$mWc = new ReflectionMethod(sab_kl('widget_code'), 'widget_code'); $mWc->setAccessible(true); $wc = $mWc->invoke(null, $wfe);
 ok(strpos($wc, '[amz_widget typ="buch" asin="3895663891"') === 0 && strpos($wc, 'alt_url="https://tidd.ly/3zcGOHu"') !== false, 'Widgets: Shortcode erzeugt');
-$mWs = new ReflectionMethod('SAB', 'widget_speichern'); $mWs->setAccessible(true);
+$mWs = new ReflectionMethod(sab_kl('widget_speichern'), 'widget_speichern'); $mWs->setAccessible(true);
 ok($mWs->invoke(null, 'block-16', $wc) === true && strpos($GLOBALS['opt']['widget_block'][16]['content'], 'amz_widget') !== false && $mWf->invoke(null)['block-16']['fertig'] === true, 'Widgets: Speichern ersetzt den Inhalt, danach als umgebaut erkannt');
-$mWh = new ReflectionMethod('SAB', 'umbau_widgets_html'); $mWh->setAccessible(true);
+$mWh = new ReflectionMethod(sab_kl('umbau_widgets_html'), 'umbau_widgets_html'); $mWh->setAccessible(true);
 ok(strpos((string) $mWh->invoke(null), 'schon umgebaut') !== false, 'Widgets: Liste im Umbau-Reiter');
 unset($GLOBALS['opt']['widget_block'], $GLOBALS['opt']['sidebars_widgets']);
 // 0.89.58: eBay-Link im Widget ist kein Amazon-Link
@@ -1798,18 +1799,18 @@ $wf2 = $mWf->invoke(null);
 ok(!isset($wf2['block-3']) && isset($wf2['block-4']) && $wf2['block-4']['treffer'] !== '', 'Widgets: eBay-Link (auch mit „amazon“ im Suchwort) wird nicht als Amazon erkannt, Amazon-Link mit Fundstelle');
 unset($GLOBALS['opt']['widget_block']);
 // 0.89.59: Links je Artikel im Umbau, Score-Abfall nur als Hinweis
-$mUl = new ReflectionMethod('SAB', 'umbau_links_html'); $mUl->setAccessible(true);
+$mUl = new ReflectionMethod(sab_kl('umbau_links_html'), 'umbau_links_html'); $mUl->setAccessible(true);
 $ul = (string) $mUl->invoke(null, 7);
 ok(strpos($ul, 'Kurzlink') !== false && strpos($ul, 'fester Link') !== false && strpos($ul, 'sab_zeige=B0BBBBBBB1') !== false && strpos($ul, 'action=edit') !== false, 'Umbau: Kurzlinks und feste Links je Artikel mit Sprung ins Frontend und in den Editor');
 $GLOBALS['opt']['widget_block'] = [22 => ['content' => '<p><a href="https://amzn.to/3AbCdEf">Buch</a> <a href="https://www.ebay.de/itm/1">eBay</a></p>']];
 $wf3 = $mWf->invoke(null);
 ok(isset($wf3['block-22']) && count($wf3['block-22']['links']) === 1 && $wf3['block-22']['links'][0]['kurz'] === true && $wf3['block-22']['links'][0]['asin'] === '', 'Widgets: Kurzlink wird mit URL aufgelistet, eBay-Link nicht');
 $_POST = ['sab_wid' => 'block-22', 'sab_wakt' => 'vorschau', 'sab_w_asin' => ''];
-$mWl = new ReflectionMethod('SAB', 'widget_umbau_lauf'); $mWl->setAccessible(true); $wm = (string) $mWl->invoke(null); $_POST = [];
+$mWl = new ReflectionMethod(sab_kl('widget_umbau_lauf'), 'widget_umbau_lauf'); $mWl->setAccessible(true); $wm = (string) $mWl->invoke(null); $_POST = [];
 ok(strpos($wm, 'gültige ASIN') !== false && strpos((string) $mWh->invoke(null), 'amzn.to/3AbCdEf') !== false && strpos((string) $mWh->invoke(null), 'Es fehlt eine gültige ASIN') !== false, 'Widgets: fehlende ASIN gibt sichtbare Meldung im Widget-Kasten, Link klickbar');
 unset($GLOBALS['opt']['widget_block']);
 // 0.89.61: Erklärung ausblenden
-$mHb = new ReflectionMethod('SAB', 'hinweis_box'); $mHb->setAccessible(true); $mHs = new ReflectionMethod('SAB', 'hinweis_setzen'); $mHs->setAccessible(true);
+$mHb = new ReflectionMethod(sab_kl('hinweis_box'), 'hinweis_box'); $mHb->setAccessible(true); $mHs = new ReflectionMethod(sab_kl('hinweis_setzen'), 'hinweis_setzen'); $mHs->setAccessible(true);
 $hb1 = (string) $mHb->invoke(null, 'testk', 'uebersicht', '<p>Text</p>');
 ok(strpos($hb1, 'Verstanden, ausblenden') !== false && strpos($hb1, 'value="aus:testk"') !== false && strpos($hb1, '<form') === false, 'Erklärung: Text mit Ausblenden-Knopf, ohne verschachteltes Formular');
 $_POST = ['sab_hinweis' => 'aus:testk']; $mHs->invoke(null); $_POST = [];
@@ -1835,9 +1836,9 @@ $rW = SAB::ab_bewerten(600, 3, 600, 2, 1000);
 ok($rW['status'] === 'wenig', 'A/B-Mathe: Ziel erreicht, aber unter 10 Klicks => zu wenige Klicks');
 $rN = SAB::ab_bewerten(0, 0, 0, 0, 1000);
 ok($rN['status'] === 'leer' && $rN['p_wert'] === null, 'A/B-Mathe: ohne Daten kein Rechenfehler');
-$mPhi = new ReflectionMethod('SAB', 'ab_phi'); $mPhi->setAccessible(true);
+$mPhi = new ReflectionMethod(sab_kl('ab_phi'), 'ab_phi'); $mPhi->setAccessible(true);
 ok(abs($mPhi->invoke(null, 1.959964) - 0.975) < 1e-4 && abs($mPhi->invoke(null, 0) - 0.5) < 1e-6 && abs($mPhi->invoke(null, -1.0) - 0.158655) < 1e-4, 'A/B-Mathe: Normalverteilung stimmt');
-$mBed = new ReflectionMethod('SAB', 'ab_bedarf'); $mBed->setAccessible(true);
+$mBed = new ReflectionMethod(sab_kl('ab_bedarf'), 'ab_bedarf'); $mBed->setAccessible(true);
 $bd = $mBed->invoke(null, 0.05, 0.03);
 ok($bd >= 1450 && $bd <= 1550, 'A/B-Mathe: 5 % gegen 3 % braucht rund 1500 Besuche je Paar (' . $bd . ')');
 
@@ -1864,11 +1865,11 @@ ok(strpos($o1, 'data-sab-slot="ab-' . $f2[0]['id'] . '"') !== false && strpos($o
 $onb = SAB::sc_karten([], $kk2('B0AB000001'));
 ok(strpos($onb, 'data-sab-slot') === false && strpos($onb, 'data-sab-ab') === false, 'A/B: Karten außerhalb eines Tests bleiben ohne Test-Daten');
 $GLOBALS['wpdb'] = new class { public $prefix = 'wp_'; public $q = []; function prepare($q, ...$a) { return vsprintf(str_replace('%s', "'%s'", $q), $a); } function query($q) { $this->q[] = $q; return 1; } };
-$mAz = new ReflectionMethod('SAB', 'ab_ansichten_zaehlen'); $mAz->setAccessible(true);
+$mAz = new ReflectionMethod(sab_kl('ab_ansichten_zaehlen'), 'ab_ansichten_zaehlen'); $mAz->setAccessible(true);
 $mAz->invoke(null, [['b' => $f2[0]['id'], 'v' => 'B'], ['b' => 'abcdef12', 'v' => 'A'], ['b' => $f2[0]['id'], 'v' => 'X']], '/ratgeber/?x=1');
 ok(count($GLOBALS['wpdb']->q) === 1 && strpos($GLOBALS['wpdb']->q[0], "'B'") !== false && strpos($GLOBALS['wpdb']->q[0], "'/ratgeber/'") !== false && strpos($GLOBALS['wpdb']->q[0], 'sab_ab_ansicht') !== false, 'A/B: Einblendung wird nur für laufende Tests und gültige Paare gezählt');
 unset($GLOBALS['wpdb']);
-$mKh = new ReflectionMethod('SAB', 'ab_karte_html'); $mKh->setAccessible(true);
+$mKh = new ReflectionMethod(sab_kl('ab_karte_html'), 'ab_karte_html'); $mKh->setAccessible(true);
 $zz = ['v' => ['A' => ['n' => 500, 'k' => 25], 'B' => ['n' => 500, 'k' => 10]], 's' => ['/a/' => ['A' => ['n' => 500, 'k' => 25], 'B' => ['n' => 500, 'k' => 10]]], 't' => ['2026-10-29' => ['A' => ['n' => 200, 'k' => 10], 'B' => ['n' => 200, 'k' => 4]], '2026-10-30' => ['A' => ['n' => 300, 'k' => 15], 'B' => ['n' => 300, 'k' => 6]]], 'r' => $rB];
 $kh = $mKh->invoke(null, $f2[0]['id'], ['an' => 1, 'ziel' => 1000, 'start' => '2026-10-29', 'a' => ['B0AB000001', 'B0AB000002'], 'b' => ['B0AB000003', 'B0AB000004']], $zz, true);
 ok(strpos($kh, 'Klarer Sieger: Paar A') !== false && strpos($kh, '5,0 %') !== false && strpos($kh, 'polyline') !== false && strpos($kh, '/a/') !== false, 'A/B: Karte zeigt Sieger, Klickrate, Seiten und Verlauf');
@@ -1888,14 +1889,14 @@ $GLOBALS['wpdb'] = new class($ABID) {
         return [];
     }
 };
-$zt = (new ReflectionMethod('SAB', 'ab_zahlen')); $zt->setAccessible(true); $zr = $zt->invoke(null);
+$zt = (new ReflectionMethod(sab_kl('ab_zahlen'), 'ab_zahlen')); $zt->setAccessible(true); $zr = $zt->invoke(null);
 ok(($zr[$ABID]['r']['nA'] ?? 0) === 520 && ($zr[$ABID]['r']['kB'] ?? 0) === 12 && $zr[$ABID]['r']['status'] === 'klar', 'A/B: Zahlen aus Einblendungen und Klicks zusammengeführt (Ziel 1000 erreicht, klarer Sieger)');
-$tt = (new ReflectionMethod('SAB', 'ab_tab_html')); $tt->setAccessible(true); $th = $tt->invoke(null);
+$tt = (new ReflectionMethod(sab_kl('ab_tab_html'), 'ab_tab_html')); $tt->setAccessible(true); $th = $tt->invoke(null);
 ok(strpos($th, 'Laufende Tests (1)') !== false && strpos($th, 'sab_ab_an[' . $ABID . ']') !== false && strpos($th, 'checked') !== false && strpos($th, 'So lese ich die Zahlen') !== false && strpos($th, 'Kupferband') !== false, 'A/B: Reiter zeigt laufenden Test, Haken, Erklärung und Fundstelle');
-$st = (new ReflectionMethod('SAB', 'ab_statistik_html')); $st->setAccessible(true);
+$st = (new ReflectionMethod(sab_kl('ab_statistik_html'), 'ab_statistik_html')); $st->setAccessible(true);
 ok(strpos($st->invoke(null), 'A/B-Tests: Zwischenstand') !== false, 'A/B: Statistik-Reiter zeigt den Zwischenstand');
 $_POST = ['sab_ab_an' => [$ABID => '1'], 'sab_ab_ziel' => [$ABID => '2500']];
-$sp = (new ReflectionMethod('SAB', 'ab_speichern')); $sp->setAccessible(true); $sp->invoke(null);
+$sp = (new ReflectionMethod(sab_kl('ab_speichern'), 'ab_speichern')); $sp->setAccessible(true); $sp->invoke(null);
 ok($GLOBALS['opt']['sab_ab'][$ABID]['ziel'] === 2500 && $GLOBALS['opt']['sab_ab'][$ABID]['start'] === '2026-10-01' && $GLOBALS['opt']['sab_ab'][$ABID]['an'] === 1, 'A/B: Speichern übernimmt das Ziel und behält das Startdatum');
 $_POST = ['sab_ab_ziel' => [$ABID => '2500']];
 $sp->invoke(null);
@@ -1933,12 +1934,12 @@ ok(strpos($vb, 'sab-ab-zahlen') === false && strpos($vb, 'sabAB') !== false, 'Be
 $GLOBALS['opt']['sab_ab'] = [];
 // Zufallspool
 $pid4 = $f2[0]['id']; $pa = ['B0AB000001', 'B0AB000002', 'B0AB000003', 'B0AB000004', 'B0AB000005'];
-$pl = defined('ABSPATH') ? (new ReflectionMethod('SAB', 'land')) : null; $pl->setAccessible(true); $stdl = $pl->invoke(null, '');
+$pl = defined('ABSPATH') ? (new ReflectionMethod(sab_kl('land'), 'land')) : null; $pl->setAccessible(true); $stdl = $pl->invoke(null, '');
 foreach ($pa as $x) { foreach (['es', $stdl] as $ld_) { $GLOBALS['tr']["sab_{$ld_}_$x"] = ['ts' => time(), 'titel' => "Ding $x", 'link' => "https://www.amazon.es/dp/$x?tag=t", 'bild' => 'https://m.media-amazon.com/images/I/x.jpg', 'bilder' => ['https://m.media-amazon.com/images/I/x.jpg'], 'verfuegbar' => true]; } }
 $GLOBALS['opt']['sab_pool'] = [$pid4 => ['an' => 1, 'start' => gmdate('Y-m-d'), 'p' => $pa]];
 $pi = SAB::ab_inhalt('A ' . $zwei . "\n<hr />\n" . $zwei2 . ' B');
 ok(substr_count($pi, '[amz_karten') === 1 && strpos($pi, 'poolid="' . $pid4 . '"') !== false && substr_count($pi, '[amz_karte ') === 4, 'Pool: aus zwei Zweierblöcken wird ein Block');
-$pm = new ReflectionMethod('SAB', 'pool_html'); $pm->setAccessible(true);
+$pm = new ReflectionMethod(sab_kl('pool_html'), 'pool_html'); $pm->setAccessible(true);
 $ph = $pm->invoke(null, $pid4, $kk2('B0AB000001') . $kk2('B0AB000002') . $kk2('B0AB000003') . $kk2('B0AB000004'));
 $offen = preg_replace('#<template.*?</template>|<script>.*?</script>#s', '', $ph);
 preg_match_all('#href="https://www\.amazon[^"]*"#', preg_replace('#<script>.*?</script>#s', '', $ph), $hr);
@@ -1959,17 +1960,17 @@ $GLOBALS['wpdb'] = new class { public $prefix = 'wp_'; public $sql = [];
         $r = []; foreach (['B0AB000001' => [900, 45], 'B0AB000002' => [800, 2], 'B0AB000003' => [700, 20], 'B0AB000004' => [600, 18], 'B0AB000005' => [550, 17]] as $a => $z) { $r[] = ['asin' => $a, 'n' => $z[$klick ? 1 : 0]]; } return $r; }
     function get_charset_collate() { return ''; } };
 $GLOBALS['opt']['sab_pool_db'] = '1';
-$pz = new ReflectionMethod('SAB', 'pool_zaehlen'); $pz->setAccessible(true);
+$pz = new ReflectionMethod(sab_kl('pool_zaehlen'), 'pool_zaehlen'); $pz->setAccessible(true);
 $pz->invoke(null, [['b' => $pid4, 'a' => 'B0AB000002'], ['b' => $pid4, 'a' => 'B0FREMD001'], ['b' => 'ffffffff', 'a' => 'B0AB000001'], 'x'], '/a/');
 $q = implode("\n", $GLOBALS['wpdb']->sql);
 ok(substr_count($q, 'B0AB000002') === 1 && strpos($q, 'B0FREMD001') === false && strpos($q, 'ffffffff') === false, 'Pool: gezählt wird nur, was zu einem laufenden Pool gehört');
-$pp = new ReflectionMethod('SAB', 'pool_panel'); $pp->setAccessible(true);
+$pp = new ReflectionMethod(sab_kl('pool_panel'), 'pool_panel'); $pp->setAccessible(true);
 $h = $pp->invoke(null, $pid4, $GLOBALS['opt']['sab_pool'][$pid4], false);
 ok(strpos($h, '★ vorn') !== false && strpos($h, 'klar schwächer') !== false && strpos($h, '900 Sichtungen · 45 Klicks') !== false && strpos($h, 'Ding B0AB000001') < strpos($h, 'Ding B0AB000002'), 'Pool: Auswertung zeigt Vorderen und klar Schwächere');
 $GLOBALS['wpdb'] = $alt_db;
 $GLOBALS['opt']['sab_pool'] = [];
 ok($pm->invoke(null, $pid4, $kk2('B0AB000001')) === '' && strpos(SAB::ab_inhalt($zwei . $zwei2), 'poolid') === false, 'Pool: beendet => Block wie im Artikel');
-$mA = new ReflectionMethod('SAB', 'alle_asins'); $mA->setAccessible(true); unset($GLOBALS['tr']['sab_alle_asins']);
+$mA = new ReflectionMethod(sab_kl('alle_asins'), 'alle_asins'); $mA->setAccessible(true); unset($GLOBALS['tr']['sab_alle_asins']);
 $GLOBALS['opt']['sab_ab'] = ['11223344' => ['an' => 1, 'a' => ['B0EZ000001'], 'b' => ['B0EZ000002'], 'e' => 1]];
 ok(in_array('B0EZ000002', $mA->invoke(null), true), 'Einzeltest: das Gegenprodukt zählt als bekannte ASIN (Klicks werden gespeichert)');
 $GLOBALS['opt']['sab_ab'] = []; unset($GLOBALS['tr']['sab_alle_asins']);
@@ -1986,7 +1987,7 @@ $GLOBALS['wpdb'] = new class {
         return [];
     }
 };
-$mSh = new ReflectionMethod('SAB', 'ab_seiten_html'); $mSh->setAccessible(true); $sh = $mSh->invoke(null);
+$mSh = new ReflectionMethod(sab_kl('ab_seiten_html'), 'ab_seiten_html'); $mSh->setAccessible(true); $sh = $mSh->invoke(null);
 ok(strpos($sh, '/schlecht/') !== false && strpos($sh, 'schwach bei vielen Besuchen') !== false && substr_count($sh, 'schwach bei vielen Besuchen') === 1 && strpos($sh, '1,0 %') !== false && strpos($sh, '10,0 %') !== false, 'Seiten: Klickrate je Seite, nur die schwache Seite mit vielen Aufrufen wird markiert');
 unset($GLOBALS['wpdb']);
 
@@ -1994,7 +1995,7 @@ unset($GLOBALS['wpdb']);
 $GLOBALS['opt']['sab_ab'] = [];
 $wA = $GLOBALS['sc']['amz_widget'](['typ' => 'buch', 'asin' => 'B0EZ000001', 'titel' => 'Buch A', 'text' => 'Text A', 'alt_text' => 'Zweiter', 'alt_url' => 'https://x.test/']);
 ok(strpos($wA, 'sab-ab-e') === false, 'Widget-Test: ohne Test bleibt das Widget einfach');
-$mWsp = new ReflectionMethod('SAB', 'ab_widget_speichern'); $mWsp->setAccessible(true);
+$mWsp = new ReflectionMethod(sab_kl('ab_widget_speichern'), 'ab_widget_speichern'); $mWsp->setAccessible(true);
 $_POST = ['sab_abw' => 'start', 'sab_abw_asin' => 'B0EZ000001', 'sab_abw_neu' => 'B0EZ000001']; $msg0 = $mWsp->invoke(null); $_POST = [];
 ok(strpos($msg0, 'Nichts gestartet') !== false && !$GLOBALS['opt']['sab_ab'], 'Widget-Test: gleiches Produkt wird abgelehnt');
 $wid = 'cafe0001';
@@ -2008,7 +2009,7 @@ $GLOBALS['opt']['sab_widget_alt'] = $wAlt0;
 ok(strpos($wT, 'data-sab-abe="' . $wid . '"') !== false && strpos($wT, 'Buch A') !== false && strpos($wT, 'Text B') !== false && strpos($wT, 'data-sab-var="B"') !== false && strpos($wT, 'data-sab-slot="ab-' . $wid . '"') !== false && substr_count($wT, 'sab-walt') === 1, 'Widget-Test: beide Karten, Klicks zählen für Test, Alternativlink nur bei A');
 $_POST = ['sab_abw' => 'stop:' . $wid]; $msg2 = $mWsp->invoke(null); $_POST = [];
 ok(empty($GLOBALS['opt']['sab_ab'][$wid]['an']) && strpos($GLOBALS['sc']['amz_widget'](['typ' => 'buch', 'asin' => 'B0EZ000001', 'titel' => 'Buch A']), 'sab-ab-e') === false, 'Widget-Test: beenden stellt das einfache Widget wieder her');
-$mWf2 = new ReflectionMethod('SAB', 'ab_widget_form_html'); $mWf2->setAccessible(true);
+$mWf2 = new ReflectionMethod(sab_kl('ab_widget_form_html'), 'ab_widget_form_html'); $mWf2->setAccessible(true);
 $fh = $mWf2->invoke(null, 'block-16', ['inhalt' => '<p>[amz_widget typ="buch" asin="B0EZ000001" titel="x"]</p>']);
 ok(strpos($fh, 'Test starten') !== false && strpos($fh, 'sab_abw_neu') !== false && $mWf2->invoke(null, 'block-9', ['inhalt' => '<p>kein Shortcode</p>']) === '', 'Widget-Test: Formular nur bei umgebauten Buch-Widgets');
 $GLOBALS['opt']['sab_ab'] = []; unset($GLOBALS['tr']['sab_alle_asins']);
@@ -2035,7 +2036,7 @@ foreach ([0, 1, 2] as $tg) {   // Crawler-Variante wechselt täglich: jeden Tag 
     ok($vars === [chr(65 + $tg)] && substr_count($wt, '<template data-v=') === 2 && preg_match('/bot\|crawl/', $wt) === 1, 'Crawler: Tag ' . ($tg + 1) . ' zeigt nur Variante ' . chr(65 + $tg) . ' mit Link, die anderen im template (' . implode(',', $vars) . ')');
 }
 SAB::$ab_tag = 0;
-$mKh3 = new ReflectionMethod('SAB', 'ab_karte_html'); $mKh3->setAccessible(true);
+$mKh3 = new ReflectionMethod(sab_kl('ab_karte_html'), 'ab_karte_html'); $mKh3->setAccessible(true);
 $k3 = $mKh3->invoke(null, 'cafe0003', $GLOBALS['opt']['sab_ab']['cafe0003'], ['r' => $n3, 'v' => [], 's' => ['/x/' => ['A' => ['n' => 5, 'k' => 1]]], 't' => ['2026-10-29' => ['C' => ['n' => 5, 'k' => 1]], '2026-10-30' => ['C' => ['n' => 9, 'k' => 2]]]], true);
 ok(strpos($k3, 'Klarer Sieger: Paar A') !== false && strpos($k3, 'Variante C') !== false && strpos($k3, 'Wahrscheinlichkeit, die beste zu sein') !== false && strpos($k3, 'sicher besser') !== false, 'A/B/C: Karte zeigt drei Varianten, Gesamttest und Vergleiche');
 $GLOBALS['opt']['sab_ab'] = []; unset($GLOBALS['tr']['sab_alle_asins']);
@@ -2051,7 +2052,7 @@ ok(strpos($zo, 'sab-ab-e') === false, 'Zweierblock-Test: andere Blöcke bleiben 
 $GLOBALS['opt']['sab_ab']['beef0001']['an'] = 0;
 ok(strpos($GLOBALS['sc']['amz_karten']([], $zin), 'sab-ab-e') === false, 'Zweierblock-Test: beendet => wieder der einfache Block');
 $GLOBALS['opt']['sab_ab'] = [];
-$mW = new ReflectionMethod('SAB', 'ab_warum'); $mW->setAccessible(true);
+$mW = new ReflectionMethod(sab_kl('ab_warum'), 'ab_warum'); $mW->setAccessible(true);
 $wt = $mW->invoke(null, ['asin' => 'B0ZW000003', 'quelle' => 'Ersatz-Datenbank (Kupferband)', 'passt' => 3, 'score' => 82, 'ok' => true], ['B0ZW000003' => ['n' => 14]], ['B0ZW000003']);
 ok(strpos($wt, 'selben Produktgruppe') !== false && strpos($wt, 'Score 82 von 100') !== false && strpos($wt, '14 Klicks') !== false && strpos($wt, 'lieferbar') !== false, 'Begründung nennt Gruppe, Quelle, Score, eigene Klicks und Lieferbarkeit');
 unset($GLOBALS['tr']['sab_alle_asins']);
@@ -2069,9 +2070,9 @@ $GLOBALS['opt']['widget_block'] = [16 => ['content' => $roh16]];
 $trx = SAB::textreste_finden();
 ok(count($trx) === 1 && $trx[0]['typ'] === 'widget' && $trx[0]['id'] === 'block-16', 'Textreste: Rest im Shortcode-Attribut wird gefunden');
 $_POST = ['sab_typ' => 'widget', 'sab_wid' => 'block-16'];
-$mTf = new ReflectionMethod('SAB', 'textrest_fix'); $mTf->setAccessible(true); $tfm = (string) $mTf->invoke(null); $_POST = [];
+$mTf = new ReflectionMethod(sab_kl('textrest_fix'), 'textrest_fix'); $mTf->setAccessible(true); $tfm = (string) $mTf->invoke(null); $_POST = [];
 ok(strpos($tfm, 'entfernt') !== false && strpos($GLOBALS['opt']['widget_block'][16]['content'], 'image_width') === false && isset($GLOBALS['opt']['sab_widget_backup']['block-16']) && count(SAB::textreste_finden()) === 0, 'Textreste: Reparieren-Knopf entfernt den Rest, sichert den alten Inhalt');
-$mWc2 = new ReflectionMethod('SAB', 'widget_code'); $mWc2->setAccessible(true);
+$mWc2 = new ReflectionMethod(sab_kl('widget_code'), 'widget_code'); $mWc2->setAccessible(true);
 ok(strpos($mWc2->invoke(null, ['asin' => '3895663891', 'text' => '(amazon fields="3895663891" image_width="300") Gut.', 'titel' => '']), 'text="Gut."') !== false, 'Widget-Umbau: Reste aus AAWP-Text landen nie im Shortcode');
 unset($GLOBALS['opt']['widget_block'], $GLOBALS['opt']['sab_widget_backup']);
 // 0.92.12: Tierchen nur auf Wunsch
@@ -2100,7 +2101,7 @@ SAB::belassen_setzen('B0OKAY0002', false);
 ok(!isset(get_option('sab_austausch_okay', [])['B0OKAY0002']), 'Okay-belassen: „Wieder prüfen“ nimmt es zurück');
 ok(strpos(SAB::kurztitel('Gardena Schlauchwagen 20 m Gartenschlauch Set für Garten'), 'Gardena') === 0 && strpos(SAB::kurztitel('Zoomfix Schneckenband Kupfer 5 m selbstklebend'), 'Zoomfix') === false && strpos(SAB::kurztitel('Schneckenzaun Set aus Kupfer 14-teilig'), 'Schneckenzaun') === 0, 'Kurztitel: weltbekannte Marke bleibt, unbekannte Firma weg, Produktwort bleibt (' . SAB::kurztitel('Gardena Schlauchwagen 20 m Gartenschlauch Set für Garten') . ' / ' . SAB::kurztitel('Zoomfix Schneckenband Kupfer 5 m selbstklebend') . ' / ' . SAB::kurztitel('Schneckenzaun Set aus Kupfer 14-teilig') . ')');
 $GLOBALS['opt']['sab_produkte'] = "B0STRICH01 | Wühlmauskorb | 8 Stück\nB0STRICH02 | Nur Name";
-$pm = (new ReflectionMethod('SAB', 'produkte')); $pm->setAccessible(true); $pmv = $pm->invoke(null);
+$pm = (new ReflectionMethod(sab_kl('produkte'), 'produkte')); $pm->setAccessible(true); $pmv = $pm->invoke(null);
 ok(($pmv['B0STRICH01'] ?? '') === 'Wühlmauskorb | 8 Stück' && ($pmv['B0STRICH02'] ?? '') === 'Nur Name', 'Produktliste: Strich im Kurznamen bleibt erhalten');
 unset($GLOBALS['opt']['sab_produkte']);
 $GLOBALS['opt']['sab_produkte'] = "B0STRICH03 | Solar-Maulwurfvertreiber   2er-Pack";
@@ -2139,7 +2140,7 @@ $GLOBALS['opt']['sab_bildfehler'] = ['B0BILDUNB4|5' => ['asin' => 'B0BILDUNB4', 
 ok($mBh->invoke(null) === '', 'Bildwarnung: ohne Produktdaten (Zwischenspeicher leer, Abruf nicht möglich) keine rote Meldung');
 unset($GLOBALS['opt']['sab_bildfehler']);
 // 0.92.27: link.amazon mit ASIN in der Adresse
-$mUu = new ReflectionMethod('SAB', 'umbau_url'); $mUu->setAccessible(true);
+$mUu = new ReflectionMethod(sab_kl('umbau_url'), 'umbau_url'); $mUu->setAccessible(true);
 $ul = $mUu->invoke(null, 'https://link.amazon/dp/B0ABCDEFGH?x=1');
 ok(is_array($ul) && $ul[1] === 'B0ABCDEFGH', 'link.amazon: ASIN in der Adresse wird gelesen');
 $ul2 = $mUu->invoke(null, 'https://link.amazon/AbCdEfGh');
@@ -2227,7 +2228,7 @@ ok(SAB::EINZEL_TEXT['fr'][0] === "Clic sur l'image mène à l'" && SAB::EINZEL_T
 $GLOBALS['opt']['sab_tags'] = "es=ayuba09-21"; $GLOBALS['opt']['sab_default_land'] = 'es';
 SAB::$umbau_abw = []; [$rz1, $rzn] = SAB::umbau_text('<p>Lies die <a href="https://www.amazon.es/product-reviews/B0ABCDEFGH/" target="_blank">Rezensionen</a> und <a href="https://www.amazon.es/dp/B0ABCDEFGH#customerReviews">Bewertungen</a>.</p>');
 ok(strpos($rz1, '[amz_rezension asin="B0ABCDEFGH" land="es"]Rezensionen[/amz_rezension]') !== false && strpos($rz1, '[amz_rezension asin="B0ABCDEFGH" land="es"]Bewertungen[/amz_rezension]') !== false && strpos($rz1, "[amz_link") === false && $rzn >= 2, 'Umbau: Rezensionslinks (auch #customerReviews) werden zu [amz_rezension], nicht zum Produktlink (' . $rz1 . ')');
-$mr = new ReflectionMethod('SAB', 'rezension_ziel'); $mr->setAccessible(true);
+$mr = new ReflectionMethod(sab_kl('rezension_ziel'), 'rezension_ziel'); $mr->setAccessible(true);
 ok($mr->invoke(null, 'https://www.amazon.es/product-reviews/B0ABCDEFGH/') === ['es', 'B0ABCDEFGH'] && $mr->invoke(null, 'https://www.amazon.es/dp/B0ABCDEFGH') === null, 'Rezensionslink: Erkennung nur für Rezensionsseiten');
 
 // 0.92.41: Buch-Widget: Kurztext nie aus Shortcode-Resten
@@ -2235,14 +2236,14 @@ $wfx = $mWe->invoke(null, ['inhalt' => "<!-- wp:paragraph {\"align\":\"center\"}
 ok($wfx['text'] === '' && $wfx['titel'] === '' && $wfx['asin'] === '1952692008' && strpos(json_encode($wfx), 'amazon') === false, 'Buch-Widget: Vorbelegung ohne Shortcode-Reste (' . json_encode($wfx) . ')');
 
 // 0.92.43: Fortschrittsbalken beim Tauschen und Umwandeln
-$mbj = new ReflectionMethod('SAB', 'balken_js'); $mbj->setAccessible(true); $bj = $mbj->invoke(null);
+$mbj = new ReflectionMethod(sab_kl('balken_js'), 'balken_js'); $mbj->setAccessible(true); $bj = $mbj->invoke(null);
 $_GET['page'] = 'sab'; $GLOBALS['admin'] = true; ob_start(); SAB::balken_admin(); $ba = ob_get_clean(); unset($_GET['page']); $GLOBALS['admin'] = false;
 file_put_contents(sys_get_temp_dir() . '/sab_balken.js', preg_replace('#</?script>#', '', $ba));
 ok(strpos($bj, 'function sabBalken') !== false && strpos($ba, 'sabBalken(t)') !== false && strpos($ba, '"submit"') !== false, 'Fortschrittsbalken: Verwaltungsseite zeigt ihn nach dem Absenden eines Formulars');
 $_GET['page'] = 'andere'; ob_start(); SAB::balken_admin(); $bb = ob_get_clean(); unset($_GET['page']); ok($bb === '', 'Fortschrittsbalken: nur auf der Plugin-Seite');
 
 // 0.92.44: Klickrate in der Statistik und Kreis an alten Bausteinen
-$mkt = new ReflectionMethod('SAB', 'klickrate_text'); $mkt->setAccessible(true);
+$mkt = new ReflectionMethod(sab_kl('klickrate_text'), 'klickrate_text'); $mkt->setAccessible(true);
 ok(strpos($mkt->invoke(null, 3, 120), 'bei 120 Aufrufen = 2,5 %') !== false && strpos($mkt->invoke(null, 3, 0), 'Aufrufe unbekannt') !== false, 'Statistik: Klicks mit Aufrufen und Prozent');
 $GLOBALS['loggedin'] = false; ok(SAB::kreis_post('<a>x</a>', 'amz_bild', ['asin' => 'B0KUPFER01'], []) === '<a>x</a>', 'Alte Bausteine: Besucher sehen keinen Kreis');
 ok(SAB::kreis_post('<a>x</a>', 'amz_link', ['asin' => 'B0KUPFER01'], []) === '<a>x</a>', 'Alte Bausteine: Textlink bleibt unverändert');
@@ -2275,7 +2276,7 @@ $GLOBALS['opt']['sab_paar_titel'] = ['B0PAAR0099' => 'Mein Titel'];
 [$o2, $n2] = SAB::paare_zu_einzelkarten($c0);
 ok($n2 === 1 && strpos($o2, 'titel="Mein Titel"') !== false, 'Eigener Titel kommt in die Karte');
 unset($GLOBALS['opt']['sab_paar_titel']);
-$rm = new ReflectionMethod('SAB', 'paare_panel_html'); $rm->setAccessible(true);
+$rm = new ReflectionMethod(sab_kl('paare_panel_html'), 'paare_panel_html'); $rm->setAccessible(true);
 SAB::$paare_log = []; SAB::$umbau_keys = []; SAB::$umbau_abw = []; SAB::paare_zu_einzelkarten($c0);
 $ph = $rm->invoke(null, 5, $c0);
 ok(strpos($ph, 'Titel fehlt') !== false && strpos($ph, 'umbau_paar_titel') !== false, 'Paare-Panel zeigt fehlenden Titel');
@@ -2367,7 +2368,7 @@ $GLOBALS['wpdb'] = new class { public $posts = 'wp_posts'; function get_results(
   ['ID' => 1, 'post_title' => 'A1', 'post_content' => '<a href="https://www.amazon.es/dp/B0HAEUF001">x</a> <a href="https://www.amazon.es/dp/B0HAEUF002">x</a>'],
   ['ID' => 2, 'post_title' => 'A2', 'post_content' => '<a href="https://www.amazon.es/dp/B0HAEUF002">x</a> <a href="https://www.amazon.es/dp/B0HAEUF003">x</a>'],
   ['ID' => 3, 'post_title' => 'A3', 'post_content' => '<a href="https://www.amazon.es/dp/B0HAEUF002">x</a> <a href="https://www.amazon.es/dp/B0HAEUF003">x</a>']]; } function prepare($q, ...$a) { return $q; } function esc_like($x) { return $x; } };
-$mLh = new ReflectionMethod('SAB', 'laender_html'); $mLh->setAccessible(true); $lh = $mLh->invoke(null);
+$mLh = new ReflectionMethod(sab_kl('laender_html'), 'laender_html'); $mLh->setAccessible(true); $lh = $mLh->invoke(null);
 $p2 = strpos($lh, 'B0HAEUF002'); $p3 = strpos($lh, 'B0HAEUF003'); $p1 = strpos($lh, 'B0HAEUF001');
 ok($p2 !== false && $p2 < $p3 && $p3 < $p1 && strpos($lh, '3×') !== false, 'Länder: Produkte nach Häufigkeit sortiert (3× vor 2× vor 1×) und mit Zahl');
 $GLOBALS['opt'] = $obak; if ($lbak) { $GLOBALS['wpdb'] = $lbak; } unset($GLOBALS['tr']['sab_alle_asins'], $GLOBALS['tr']['sab_haeufigkeit']);
@@ -2384,7 +2385,7 @@ $ob3 = $GLOBALS['opt']; $pb3 = $_POST;
 $GLOBALS['opt']['sab_ab'] = []; unset($GLOBALS['opt']['sab_etikett']);
 $kA = SAB::sc_karte(['asin' => 'B0TABLE001', 'land' => 'es', 'titel' => 'Schneckenzaun-Set', 'stil' => 'einzel']);
 ok(strpos($kA, 'sab-etikett') === false && strpos($kA, 'data-sab-abe') === false, 'Etikett-Test aus: Einzelkarte unverändert, ohne Etikett');
-$mEs = new ReflectionMethod('SAB', 'etikett_speichern'); $mEs->setAccessible(true);
+$mEs = new ReflectionMethod(sab_kl('etikett_speichern'), 'etikett_speichern'); $mEs->setAccessible(true);
 $_POST = ['sab_etk_an' => '1', 'sab_etk_text' => 'Beliebt', 'sab_etk_ziel' => '1500']; $me = $mEs->invoke(null);
 ok(!empty($GLOBALS['opt']['sab_ab']['e7a90001']['an']) && ($GLOBALS['opt']['sab_ab']['e7a90001']['ziel'] ?? 0) === 1500 && !empty($GLOBALS['opt']['sab_ab']['e7a90001']['et']), 'Etikett-Test: Schalter legt den Test an (Ziel 1500)');
 $kE = SAB::sc_karte(['asin' => 'B0TABLE001', 'land' => 'es', 'titel' => 'Schneckenzaun-Set', 'stil' => 'einzel']);
@@ -2405,7 +2406,7 @@ $gut = '<p>Vorher.</p><p>[amz_bild asin="B0PAAR0001" land="es"]<a href="x"><img 
 $GLOBALS['pc'] = $gut; $wpdb_k = $GLOBALS['wpdb'] ?? null;
 $GLOBALS['wpdb'] = new class($gut) { public $posts = 'wp_posts'; private $c; function __construct($c) { $this->c = $c; } function get_results($q, $o = null) { return [['ID' => 31, 'post_title' => 'Gut', 'post_content' => $this->c]]; } function prepare($q, ...$a) { return $q; } function esc_like($s) { return $s; } };
 unset($GLOBALS['opt']['sab_karten_lauf']); $GLOBALS['gespeichert'] = null;
-$mK = new ReflectionMethod('SAB', 'karten_lauf_schritt'); $mK->setAccessible(true);
+$mK = new ReflectionMethod(sab_kl('karten_lauf_schritt'), 'karten_lauf_schritt'); $mK->setAccessible(true);
 $rk = $mK->invoke(null, true);
 ok(strpos((string) $GLOBALS['gespeichert'], 'stil="einzel"') !== false && ($GLOBALS['opt']['sab_karten_lauf']['umgebaut'] ?? 0) === 1 && empty($GLOBALS['opt']['sab_karten_lauf']['probleme']), 'Karten-Lauf: grünes Paar wird zur Einzelkarte umgebaut (' . $rk . ')');
 $GLOBALS['wpdb'] = new class { public $posts = 'wp_posts'; function get_results($q, $o = null) { return [['ID' => 32, 'post_title' => 'Ohne Titel', 'post_content' => '<p>Das ist ein langer normaler Absatz über Schnecken im Garten, der sicher kein Titel ist, weil er viel zu lang ist und mit einem Punkt endet.</p><p>[amz_bild asin="B0KARL0002" land="es"]<a href="x"><img src="a.jpg"></a>[/amz_bild]</p><p>Klick auf das Bild zum [amz_link asin="B0KARL0002" land="es"]Zaun[/amz_link]</p>']]; } function prepare($q, ...$a) { return $q; } function esc_like($s) { return $s; } };
@@ -2418,7 +2419,7 @@ $ob5 = $GLOBALS['opt']; $pb5 = $_POST;
 $GLOBALS['opt']['sab_bewegung'] = ['an' => 0];
 $wA = SAB::sc_widget(['typ' => 'buch', 'asin' => 'B0BEWEG001', 'land' => 'es', 'titel' => 'Buch']);
 ok(strpos($wA, 'sab-bw-') === false, 'Bewegungstest: aus = Widget unverändert');
-$mBw = new ReflectionMethod('SAB', 'bewegung_speichern'); $mBw->setAccessible(true);
+$mBw = new ReflectionMethod(sab_kl('bewegung_speichern'), 'bewegung_speichern'); $mBw->setAccessible(true);
 $_POST = ['sab_bw_an' => '1', 'sab_bw_ziel' => '600']; $mBw->invoke(null);
 $wB = SAB::sc_widget(['typ' => 'buch', 'asin' => 'B0BEWEG001', 'land' => 'es', 'titel' => 'Buch']);
 ok(strpos($wB, 'data-sab-abe="e7a90002"') !== false && strpos($wB, 'sab-bw-A') !== false && strpos($wB, 'sab-bw-B') !== false && strpos($wB, 'sab-bw-C') !== false, 'Bewegungstest: drei Varianten A, B, C');
@@ -2454,7 +2455,7 @@ if (!function_exists('number_format_i18n')) { function number_format_i18n($n, $d
 $pc1 = '<p><a href="https://www.awin1.com/cread.php?awinmid=1&awinaffid=2&ued=x">Shop</a> <a href="https://www.amazon.es/dp/B0AAAAAAA1?tag=x">A</a> <a href="https://www.ebay.es/itm/1?mkcid=1">E</a> <a href="https://andere.example/x" rel="nofollow sponsored">S</a> <a href="https://example.org/ohne">N</a></p>';
 $pl = SAB::partner_links($pc1);
 ok(count($pl) === 2 && $pl[0]['host'] === 'www.awin1.com' && $pl[1]['host'] === 'andere.example', 'Partnerlinks: Awin und rel=sponsored gezählt, Amazon, eBay und normale Links nicht');
-$mPh = new ReflectionMethod('SAB', 'partner_html'); $mPh->setAccessible(true);
+$mPh = new ReflectionMethod(sab_kl('partner_html'), 'partner_html'); $mPh->setAccessible(true);
 $wpdb_p = $GLOBALS['wpdb'] ?? null; $GLOBALS['pc'] = $pc1;
 $GLOBALS['wpdb'] = new class($pc1) { public $posts = 'wp_posts'; private $c; function __construct($c) { $this->c = $c; } function get_results($q, $o = null) { return [['ID' => 41, 'post_title' => 'Awin-Artikel', 'post_content' => $this->c]]; } function prepare($q, ...$a) { return $q; } };
 $ph = $mPh->invoke(null);
@@ -2490,7 +2491,7 @@ $ph2 = $mPh->invoke(null);
 ok(strpos($ph2, 'eBay im Detail') !== false && strpos($ph2, 'Ebay-Artikel') !== false && strpos($ph2, 'Anteil eBay an allen Klicks') !== false, 'Partnerlinks: eBay-Abschnitt mit Stellen, Klicks und Anteil');
 $GLOBALS['wpdb'] = $wpdb_p;
 // ---- 0.92.88: Vorschau mit den Stilen der Webseite; langer Hinweissatz ----
-$mVc = new ReflectionMethod('SAB', 'vorschau_css'); $mVc->setAccessible(true); $css0 = $GLOBALS['opt']['sab_karten_css'] ?? null; unset($GLOBALS['opt']['sab_karten_css']); $vc = $mVc->invoke(null); if ($css0 !== null) { $GLOBALS['opt']['sab_karten_css'] = $css0; }
+$mVc = new ReflectionMethod(sab_kl('vorschau_css'), 'vorschau_css'); $mVc->setAccessible(true); $css0 = $GLOBALS['opt']['sab_karten_css'] ?? null; unset($GLOBALS['opt']['sab_karten_css']); $vc = $mVc->invoke(null); if ($css0 !== null) { $GLOBALS['opt']['sab_karten_css'] = $css0; }
 ok(strpos($vc, '.sab-karte-einzel') !== false && strpos($vc, '.sab-karte-btn') !== false && strpos($vc, '.sab-link') !== false, 'Vorschau: enthält Karten- und Einzelkartenstile wie die Webseite');
 unset($GLOBALS['opt']['sab_paar_ohne_titel'], $GLOBALS['opt']['sab_paar_titel'], $GLOBALS['opt']['sab_umbau_ok'], $GLOBALS['opt']['sab_paar_wahl']);
 $lang = '<p><strong>Mein Titel</strong></p><p>[amz_bild asin="B0LANG0001" land="es"]<a href="x"><img src="a.jpg"></a>[/amz_bild]</p><p>Clic en la imagen lleva a la [amz_link asin="B0LANG0001" land="es"]oferta en Amazon, ahí encuentras todos los detalles del producto y las opiniones de otros clientes[/amz_link]</p><p>Danach.</p>';
@@ -2517,9 +2518,9 @@ ok(strpos($stj, 'height:"+h+"px') === false && strpos($stj, 'Steht in Spalten (k
 // ---- 0.92.93: Bewegungstest erzeugt kein Scheinprodukt „BW“ ----
 $ob6 = $GLOBALS['opt']; $pb6 = $_POST;
 $GLOBALS['opt']['sab_ab'] = ['e7a90002' => ['an' => 1, 'et' => 1, 'bw' => 1, 'a' => [], 'b' => [], 'c' => ['bw'], 'ziel' => 1000, 'start' => '2026-11-22']];
-$mAo = new ReflectionMethod('SAB', 'ab_optionen'); $mAo->setAccessible(true);
+$mAo = new ReflectionMethod(sab_kl('ab_optionen'), 'ab_optionen'); $mAo->setAccessible(true);
 ok(($mAo->invoke(null)['e7a90002']['c'] ?? null) === [], 'Bewegungstest: alter Platzhalter „bw“ wird beim Lesen entfernt');
-$mAa = new ReflectionMethod('SAB', 'alle_asins'); $mAa->setAccessible(true); unset($GLOBALS['tr']['sab_alle_asins']);
+$mAa = new ReflectionMethod(sab_kl('alle_asins'), 'alle_asins'); $mAa->setAccessible(true); unset($GLOBALS['tr']['sab_alle_asins']);
 ok(!in_array('BW', array_map('strtoupper', $mAa->invoke(null)), true), 'Bewegungstest: kein Scheinprodukt BW in der Produktliste');
 $_POST = ['sab_bw_an' => '1', 'sab_bw_ziel' => '600']; $mBw->invoke(null);
 ok(($GLOBALS['opt']['sab_ab']['e7a90002']['c'] ?? null) === [], 'Bewegungstest: Speichern legt keinen Platzhalter mehr an');
@@ -2585,10 +2586,10 @@ SAB::$umbau_abw = []; SAB::$umbau_info = []; [$otk, $ntk] = SAB::umbau_text($tk)
 ok($ntk >= 1 && substr_count($otk, '[amz_karte ') === 2 && substr_count($otk, ' rez="1" rez_text="Rezensionen bei Amazon"') === 2 && strpos($otk, '<table') === false && strpos($otk, 'amz_link') === false, 'Umbau: Tabelle mit Textlinks und „Rezensionen bei Amazon“ wird zu 2 Karten mit Rezensions-Knopf (' . $otk . ' | ' . implode(' / ', SAB::$umbau_abw) . ')');
 $GLOBALS['opt']['sab_tags'] = $sv_tags;
 // 0.98.1: Knopf „Tauschen“ in der Übersicht und Austauschkarte für ein gewähltes Produkt
-$mZ = new ReflectionMethod('SAB', 'uebersicht_zeile'); $mZ->setAccessible(true);
+$mZ = new ReflectionMethod(sab_kl('uebersicht_zeile'), 'uebersicht_zeile'); $mZ->setAccessible(true);
 $zt = $mZ->invoke(null, 'B00OCCJ00I', ['titel' => 'Testzaun', 'preis' => '9,99 €', 'lieferbar' => true, 'status' => 'IN_STOCK'], [], [], [], 'https://www.amazon.de/dp/', false);
 ok(strpos($zt, 'sab-austausch&amp;sab_tausche=B00OCCJ00I#sab-tausche') !== false && strpos($zt, '&#8644; Tauschen') !== false, 'Übersicht: Knopf Tauschen führt in den Austausch-Reiter mit gewähltem Produkt', substr($zt, 0, 0));
-$mK = new ReflectionMethod('SAB', 'austausch_karte_html'); $mK->setAccessible(true);
+$mK = new ReflectionMethod(sab_kl('austausch_karte_html'), 'austausch_karte_html'); $mK->setAccessible(true);
 $pt = new ReflectionProperty('SAB', 'tk_manuell'); $pt->setAccessible(true); $pt->setValue(null, true);
 $dm = []; $kt = $mK->invokeArgs(null, [['alt' => 'B00OCCJ00I', 'grund' => 'Von dir gewählt', 'seiten' => 0, 'n' => 0, 'name' => 'Testzaun', 'prio' => 0, 'dr' => 0, 'f' => [], 'bl' => false], ['items' => []], [], [], 'de', [], ['n' => 0, 'eins' => 0, 'quote' => 0], &$dm]);
 $pt->setValue(null, false);

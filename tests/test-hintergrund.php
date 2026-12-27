@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/_klasse.php';
 // Offline-Test ohne WordPress: php test-offline.php  (Stubs für die benötigten WP-Funktionen)
 define('ABSPATH', dirname(__DIR__) . '/');
 const MB_IN_BYTES = 1048576; const DAY_IN_SECONDS = 86400; const HOUR_IN_SECONDS = 3600; const MINUTE_IN_SECONDS = 60;
@@ -44,7 +45,7 @@ function item($asin) { return ['asin' => $asin, 'detailPageURL' => "https://www.
 $GLOBALS['opt'] += ['sab_client_id' => 'i', 'sab_client_secret' => 's', 'sab_tags' => "es=t-21", 'sab_default_land' => 'es'];
 $GLOBALS['http']['B000000001'] = item('B000000001');
 $r = new ReflectionClass('SAB');
-$m = fn($n) => (function () use ($r, $n) { $x = $r->getMethod($n); $x->setAccessible(true); return $x; })();
+$m = fn($n) => (function () use ($r, $n) { $x = new ReflectionMethod(sab_kl($n), $n); $x->setAccessible(true); return $x; })();
 $GLOBALS['http']['B000000002'] = item('B000000002');
 $p2 = $m('produkt')->invoke(null, 'B000000002', 'es');
 ok(is_array($p2) && ($p2['titel'] ?? '') === 'TB000000002' && !$GLOBALS['sched'], 'leerer Speicher: erste Produkte werden sofort geholt, kein Bild fehlt');
