@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.28
+ * Version: 0.99.29
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.28';
+    const VERSION = '0.99.29';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -2492,7 +2492,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         }
         if (get_option('sab_karten_css') !== '0' && self::flach_an()) { echo '<style id="sab-flach">' . self::FLACH_CSS . '</style>'; }
         if (get_option('sab_karten_css') !== '0' && self::kompakt_an()) { echo '<style id="sab-kompakt">' . str_replace('.sab-abc ', '', self::ABC_CSS) . '.sab-karte-einzel{margin:.8em auto;max-width:560px}</style>'; }   // ab 0.99.1: kleine Einzelkarten überall (ohne den ABC-Rahmen)
-        if (self::$schmal_genutzt && get_option('sab_karten_css') !== '0') { echo '<style id="sab-schmal">' . self::SCHMAL_CSS . '</style>'; }
+        if (self::$schmal_genutzt && get_option('sab_karten_css') !== '0') { echo '<style id="sab-schmal">' . self::SCHMAL_CSS . ((string) get_option('sab_schmal_stil') === 'rand' || (!empty($_GET['sab_schmal_stil']) && $_GET['sab_schmal_stil'] === 'rand' && current_user_can('manage_options')) ? '' : self::SCHMAL_LINIENLOS_CSS) . self::SCHMAL_OHNE_TRENNER_CSS . '</style>'; }
         $n = self::$links;
         if ($n >= self::LINK_WARNUNG && function_exists('get_queried_object_id')) {
             $id = (int) get_queried_object_id();
@@ -2699,21 +2699,26 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
     const KK_ID = 'c4d8f003';
 
     /** Schmale Querkarte: Bild links (klein), Text rechts, über die volle Breite; auf jeder Bildschirmbreite. Nur für Karten mit Klasse sab-karte-schmal. */
-    const SCHMAL_CSS = 'html body .sab-karte.sab-karte-einzel.sab-karte-schmal{display:grid;grid-template-columns:140px minmax(0,1fr);grid-template-rows:1fr auto auto auto auto auto 1fr;column-gap:26px;row-gap:0;align-items:center;justify-items:start;max-width:none;width:100%;box-sizing:border-box;margin:1.3em 0;padding:22px 26px;border:1px solid #dde7da;border-radius:18px;background:linear-gradient(135deg,#fff 0%,#f5faf3 100%);box-shadow:0 2px 14px rgba(30,70,30,.08);text-align:left;transition:box-shadow .2s ease,transform .2s ease,border-color .2s ease}'
+    const SCHMAL_CSS = 'html body .sab-karte.sab-karte-einzel.sab-karte-schmal{display:grid;grid-template-columns:120px minmax(0,1fr);grid-template-rows:1fr auto auto auto auto auto 1fr;column-gap:22px;row-gap:0;align-items:center;justify-items:start;max-width:none;width:100%;box-sizing:border-box;margin:0;padding:12px 20px;border:1px solid #dde7da;border-radius:18px;background:linear-gradient(135deg,#fff 0%,#f5faf3 100%);box-shadow:0 2px 14px rgba(30,70,30,.08);text-align:left;transition:box-shadow .2s ease,transform .2s ease,border-color .2s ease}'
         . 'html body .sab-karte-schmal a.sab-bild{display:contents}'
         . 'html body .sab-karte-schmal a.sab-bild>img,html body .sab-karte-schmal a.sab-bild>picture{grid-column:1;grid-row:1/-1;justify-self:center;align-self:center}'
         . 'html body .sab-karte-schmal a.sab-bild>picture>img{grid-column:1;grid-row:1/-1;justify-self:center;align-self:center}'
-        . 'html body .sab-karte.sab-karte-schmal a.sab-bild img{width:140px!important;height:140px!important;max-width:140px;max-height:140px!important;object-fit:contain;box-sizing:border-box;padding:12px;margin:0;background:#fff;border:1px solid #e8eee5;border-radius:16px;mix-blend-mode:normal;transition:transform .25s ease}'
-        . 'html body .sab-karte-schmal a.sab-bild>.sab-karte-titel{grid-column:2;grid-row:2;text-align:left;padding-inline:0;margin:0 0 12px;min-height:0;font-size:1.15em;font-weight:700;line-height:1.3;overflow-wrap:anywhere;display:block;-webkit-line-clamp:unset}'
+        . 'html body .sab-karte.sab-karte-schmal a.sab-bild img{width:120px!important;height:120px!important;max-width:120px;max-height:120px!important;object-fit:contain;box-sizing:border-box;padding:8px;margin:0;background:#fff;border:1px solid #e8eee5;border-radius:16px;mix-blend-mode:normal;transition:transform .25s ease}'
+        . 'html body .sab-karte-schmal a.sab-bild>.sab-karte-titel{grid-column:2;grid-row:2;text-align:left;padding-inline:0;margin:0 0 8px;min-height:0;font-size:1.12em;font-weight:700;line-height:1.3;overflow-wrap:anywhere;display:block;-webkit-line-clamp:unset}'
         . 'html body .sab-karte-schmal a.sab-bild>.sab-karte-preis{grid-column:2;grid-row:3;text-align:left;margin-bottom:6px}'
-        . 'html body .sab-karte-schmal a.sab-bild>.sab-karte-daten{grid-column:2;grid-row:4;text-align:left;margin-bottom:10px}'
+        . 'html body .sab-karte-schmal a.sab-bild>.sab-karte-daten{grid-column:2;grid-row:4;text-align:left;margin-bottom:6px}'
         . 'html body .sab-karte-schmal a.sab-bild>.sab-karte-cta{grid-column:2;grid-row:5;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;text-align:left;gap:10px 16px;margin:0;width:100%;font-size:.84em;opacity:.85}'
         . 'html body .sab-karte-schmal .sab-karte-cta-l{white-space:normal;text-align:center;line-height:1.25;max-width:100%;padding:.6em 1.35em;min-height:40px;border-radius:999px;font-size:1.12em;opacity:1;box-shadow:0 2px 6px rgba(15,61,46,.22);transition:background .2s ease,box-shadow .2s ease}'
         . 'html body .sab-karte-schmal>.sab-etikett{position:static;grid-column:2;grid-row:1;align-self:end;margin:0 0 8px}'
-        . 'html body .sab-karte-schmal>a.sab-karte-ebay{grid-column:2;grid-row:6;align-self:start;margin:12px 0 0;font-size:.82em;line-height:1.3;opacity:.8}'
+        . 'html body .sab-karte-schmal>a.sab-karte-ebay{grid-column:2;grid-row:6;align-self:start;margin:6px 0 0;font-size:.82em;line-height:1.3;opacity:.8}'
         . '@media(hover:hover){html body .sab-karte.sab-karte-einzel.sab-karte-schmal:hover{box-shadow:0 8px 26px rgba(30,70,30,.16);transform:translateY(-2px);border-color:#bcd3b8}html body .sab-karte-schmal:hover a.sab-bild img{transform:scale(1.04)}html body .sab-karte-schmal:hover .sab-karte-cta-l{background:#17533f;box-shadow:0 4px 12px rgba(15,61,46,.32)}}'
-        . '@media(max-width:480px){html body .sab-karte.sab-karte-einzel.sab-karte-schmal{grid-template-columns:96px minmax(0,1fr);column-gap:16px;padding:16px 14px;margin:1.1em 0;border-radius:16px}html body .sab-karte.sab-karte-schmal a.sab-bild img{width:96px!important;height:96px!important;max-width:96px;max-height:96px!important;padding:8px;border-radius:12px}html body .sab-karte-schmal a.sab-bild>.sab-karte-titel{font-size:1.02em;margin-bottom:10px}html body .sab-karte-schmal a.sab-bild>.sab-karte-cta{flex-direction:column;align-items:flex-start;gap:8px}html body .sab-karte-schmal .sab-karte-cta-l{font-size:1.05em;padding:.55em 1.1em}html body .sab-karte-schmal>a.sab-karte-ebay{margin-top:10px}}'
+        . '@media(max-width:480px){html body .sab-karte.sab-karte-einzel.sab-karte-schmal{grid-template-columns:88px minmax(0,1fr);column-gap:14px;padding:10px 12px;margin:0;border-radius:14px}html body .sab-karte.sab-karte-schmal a.sab-bild img{width:88px!important;height:88px!important;max-width:88px;max-height:88px!important;padding:6px;border-radius:12px}html body .sab-karte-schmal a.sab-bild>.sab-karte-titel{font-size:1.02em;margin-bottom:8px}html body .sab-karte-schmal a.sab-bild>.sab-karte-cta{flex-direction:column;align-items:flex-start;gap:8px}html body .sab-karte-schmal .sab-karte-cta-l{font-size:1.05em;padding:.55em 1.1em}html body .sab-karte-schmal>a.sab-karte-ebay{margin-top:6px}}'
         . '@media(prefers-color-scheme:dark){html body .sab-karte.sab-karte-einzel.sab-karte-schmal{box-shadow:0 2px 14px rgba(0,0,0,.35)!important;background-image:none!important}html body .sab-karte-schmal a.sab-bild img{border-color:#3a4642}}';
+    /** Keine Trennlinien (hr, Gutenberg-Trenner) direkt vor oder nach einer flachen Karte, auch nicht zwischen zwei flachen Karten. */
+    const SCHMAL_OHNE_TRENNER_CSS = '.sab-karten:has(>.sab-karte-schmal){margin:.9em 0}hr:has(+.sab-karten>.sab-karte-schmal),.wp-block-separator:has(+.sab-karten>.sab-karte-schmal),.sab-karten:has(>.sab-karte-schmal)+hr,.sab-karten:has(>.sab-karte-schmal)+.wp-block-separator{display:none!important}';
+
+    /** Standard seit 0.99.28: ohne Rahmenlinien, weiche Fläche statt Rand und Schatten. Mit Option sab_schmal_stil = rand kommt der feine Rand zurück. */
+    const SCHMAL_LINIENLOS_CSS = 'html body .sab-karte.sab-karte-einzel.sab-karte-schmal{border:0!important;box-shadow:none!important;background:#f3f8f1}html body .sab-karte-schmal a.sab-bild img{border:0}@media(hover:hover){html body .sab-karte.sab-karte-einzel.sab-karte-schmal:hover{box-shadow:none!important;transform:none;background:#ecf4e9}}@media(prefers-color-scheme:dark){html body .sab-karte.sab-karte-einzel.sab-karte-schmal{border:0!important;background:#222627!important}}';
 
     /** Länge des sichtbaren Textes: Skripte, Styles und <template>-Inhalte (A/B-Hüllen) zählen nicht mit, auch nicht ein am Ende offener Block. */
     private static function schmal_textlaenge(string $h): int {
