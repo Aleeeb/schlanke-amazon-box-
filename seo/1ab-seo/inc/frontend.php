@@ -58,9 +58,10 @@ add_action(
  * @return string
  */
 function ab_seo_karte_kurztext( $id ) {
+	// post_excerpt direkt lesen: get_the_excerpt() würde ohne Auszug den Inhalt durch the_content schicken und damit Karten im Ziel-Artikel neu bauen (Endlosschleife bei gegenseitigen Karten).
 	$quellen = array(
 		(string) get_post_meta( $id, '_ab_seo_beschr', true ),
-		(string) get_the_excerpt( $id ),
+		(string) get_post_field( 'post_excerpt', $id ),
 	);
 	$inhalt = get_post_field( 'post_content', $id );
 	if ( $inhalt && preg_match( '~<p[^>]*>(.*?)</p>~s', (string) $inhalt, $m ) ) {
@@ -104,14 +105,23 @@ function ab_seo_karten_auffrischen( $inhalt ) {
 	if ( ! is_singular() || ! in_the_loop() || ! is_main_query() || false === strpos( $inhalt, 'ab-karte' ) ) {
 		return $inhalt;
 	}
-	return preg_replace_callback(
-		'~<a class="ab-karte"[^>]*href="([^"]+)"[^>]*>.*?</a>~s',
-		function ( $m ) {
-			$id = url_to_postid( 0 === strpos( $m[1], 'http' ) ? $m[1] : home_url( $m[1] ) );
-			return $id ? ab_seo_karte( $id ) : $m[0];
-		},
-		$inhalt
-	);
+	static $tief = false;   // Rekursionssperre: Karten nur im Hauptartikel neu bauen, nie während ein anderer Inhalt gefiltert wird.
+	if ( $tief ) {
+		return $inhalt;
+	}
+	$tief = true;
+	try {
+		return preg_replace_callback(
+			'~<a class="ab-karte"[^>]*href="([^"]+)"[^>]*>.*?</a>~s',
+			function ( $m ) {
+				$id = url_to_postid( 0 === strpos( $m[1], 'http' ) ? $m[1] : home_url( $m[1] ) );
+				return $id ? ab_seo_karte( $id ) : $m[0];
+			},
+			$inhalt
+		);
+	} finally {
+		$tief = false;
+	}
 }
 add_filter( 'the_content', 'ab_seo_karten_auffrischen', 19 );
 
