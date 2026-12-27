@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: 1AB Anbindung
- * Description: Verbindet diese Website sicher mit Claude (MCP mit OAuth-Anmeldung). Claude darf Inhalte lesen und eigene Entwürfe anlegen, aber nichts veröffentlichen oder löschen. Nach dem Aktivieren ausgeschaltet. Lädt für Besucher nichts.
- * Version: 0.4.1
+ * Description: Verbindet diese Website sicher mit Claude und ChatGPT (MCP mit OAuth-Anmeldung). Sie dürfen Inhalte lesen und eigene Entwürfe anlegen, aber nichts veröffentlichen oder löschen. Nach dem Aktivieren ausgeschaltet. Lädt für Besucher nichts.
+ * Version: 0.4.2
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Alexander Böckmann
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AB_ANB_VERSION', '0.4.1' );
+define( 'AB_ANB_VERSION', '0.4.2' );
 define( 'AB_ANB_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AB_ANB_ROLLE', 'ab_claude' );
 
@@ -60,13 +60,33 @@ $ab_anb_uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'
 if ( is_admin() || false !== strpos( $ab_anb_uri, '1ab-anbindung/' ) || false !== strpos( $ab_anb_uri, '1ab-anbindung%2F' ) || 0 === strpos( $ab_anb_uri, '/.well-known/oauth-' ) ) {
 	require_once AB_ANB_DIR . 'inc/kern.php';
 	require_once AB_ANB_DIR . 'inc/oauth.php';
+	require_once AB_ANB_DIR . 'inc/bilder.php';
 	require_once AB_ANB_DIR . 'inc/werkzeuge.php';
 	require_once AB_ANB_DIR . 'inc/mcp.php';
+	// Nach einem Update die Tabellen anpassen, bevor etwas sie benutzt. Verbindungen bleiben erhalten.
+	add_action( 'init', 'ab_anb_schema_pruefen', -10 );
 	if ( is_admin() ) {
 		require_once AB_ANB_DIR . 'inc/admin.php';
 	}
 }
 unset( $ab_anb_uri );
+
+// Veröffentlicht ein Mensch einen Text mit wartenden Bildern, werden sie freigegeben. Läuft nur beim Speichern.
+add_action(
+	'transition_post_status',
+	static function ( $neu, $alt, $post ) {
+		// Freigeben kann nur, wer selbst Dateien hochladen darf. „future“: geplante Beiträge, dort ist beim Erscheinen niemand angemeldet.
+		if ( ( 'publish' !== $neu && 'future' !== $neu ) || false === strpos( $post->post_content, 'action=ab_anb_bild' ) || ! current_user_can( 'upload_files' ) ) {
+			return;
+		}
+		require_once AB_ANB_DIR . 'inc/kern.php';
+		require_once AB_ANB_DIR . 'inc/bilder.php';
+		ab_anb_schema_pruefen();
+		ab_anb_bilder_einsetzen( $post );
+	},
+	10,
+	3
+);
 
 // Auto-Update: nur im Backend und im Cron (dort läuft die automatische Aktualisierung), nie bei Besuchern.
 if ( is_admin() || wp_doing_cron() ) {

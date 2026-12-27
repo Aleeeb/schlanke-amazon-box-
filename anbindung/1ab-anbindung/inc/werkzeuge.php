@@ -130,7 +130,7 @@ function ab_anb_werkzeuge() {
 		),
 		'medien_hochladen' => array(
 			'titel'    => 'Bild hochladen',
-			'text'     => 'Lädt ein Bild (JPEG, PNG, GIF, WebP, bis 10 MB) in die Mediathek. Entweder „url“ (https, nur static.inaturalist.org, inaturalist-open-data.s3.amazonaws.com, upload.wikimedia.org oder die eigene Seite) oder „daten“ (Base64, höchstens ca. 650 KB). „alt“ und „quelle“ (Urheber, Lizenz, Adresse) sind Pflicht. Videos werden nicht hochgeladen, sondern als iFrame eingebunden. Das Bild ist sofort öffentlich unter seiner Adresse erreichbar. Löschen kann nur ein Mensch.',
+			'text'     => 'Lädt ein Bild (JPEG, PNG, GIF, WebP, bis 10 MB) hoch. Es ist NICHT öffentlich, bis ein Mensch es freigibt oder den Beitrag damit veröffentlicht; die Antwort enthält das HTML für den Entwurf. Entweder „url“ (https, nur static.inaturalist.org, inaturalist-open-data.s3.amazonaws.com, upload.wikimedia.org oder die eigene Seite) oder „daten“ (Base64, höchstens ca. 650 KB). „alt“ und „quelle“ (Urheber, Lizenz, Adresse) sind Pflicht. Videos werden nicht hochgeladen, sondern als iFrame eingebunden.',
 			'felder'   => array(
 				'url'       => array(
 					'type'      => 'string',
@@ -531,6 +531,7 @@ function ab_anb_w_hochladen( array $a ) {
 	if ( '' === $roh || strlen( $roh ) > AB_ANB_BILD_BYTES ) {
 		return new WP_Error( 'groesse', 'Das Bild ist leer oder größer als 10 MB.' );
 	}
+	require_once ABSPATH . 'wp-admin/includes/file.php'; // wp_tempnam ist bei REST-Aufrufen sonst nicht geladen.
 	$tmp = wp_tempnam( 'abanb' );
 	if ( ! $tmp || false === file_put_contents( $tmp, $roh ) ) { // phpcs:ignore
 		return new WP_Error( 'temp', 'Zwischenspeichern fehlgeschlagen.' );
@@ -547,38 +548,40 @@ function ab_anb_w_hochladen( array $a ) {
 		wp_delete_file( $tmp );
 		return new WP_Error( 'bild', 'Nur JPEG, PNG, GIF oder WebP bis 6000 px und 25 Megapixel.' );
 	}
-	require_once ABSPATH . 'wp-admin/includes/file.php';
-	require_once ABSPATH . 'wp-admin/includes/media.php';
-	require_once ABSPATH . 'wp-admin/includes/image.php';
-	$basis  = isset( $a['dateiname'] ) ? sanitize_file_name( pathinfo( $a['dateiname'], PATHINFO_FILENAME ) ) : '';
-	$basis  = '' !== $basis ? $basis : 'bild';
-	$quelle = wp_strip_all_tags( $a['quelle'] );
-	$id     = media_handle_sideload(
+	$wartend = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . ab_anb_t( 'bild' ) . ' WHERE medium = 0' ); // phpcs:ignore
+	if ( $wartend >= AB_ANB_WARTEND_MAX ) {
+		wp_delete_file( $tmp );
+		return new WP_Error( 'voll', 'Zu viele Bilder warten auf Freigabe. Bitte zuerst in WordPress freigeben oder verwerfen.' );
+	}
+	$basis      = isset( $a['dateiname'] ) ? sanitize_file_name( pathinfo( $a['dateiname'], PATHINFO_FILENAME ) ) : '';
+	$basis      = '' !== $basis ? mb_substr( $basis, 0, 100 ) : 'bild';
+	$quelle     = wp_strip_all_tags( $a['quelle'] );
+	$alt        = wp_strip_all_tags( $a['alt'] );
+	$schluessel = bin2hex( random_bytes( 16 ) );
+	$ok         = $wpdb->insert(
+		ab_anb_t( 'bild' ),
 		array(
-			'name'     => $basis . '.' . $typen[ $gi[2] ],
-			'tmp_name' => $tmp,
-		),
-		0,
-		null,
-		array(
-			'post_title'   => isset( $a['titel'] ) ? wp_strip_all_tags( $a['titel'] ) : $basis,
-			'post_excerpt' => $quelle,
-			'post_content' => $quelle,
+			'schluessel' => $schluessel,
+			'daten'      => base64_encode( (string) file_get_contents( $tmp ) ), // phpcs:ignore
+			'name'       => $basis . '.' . $typen[ $gi[2] ],
+			'titel'      => isset( $a['titel'] ) ? wp_strip_all_tags( $a['titel'] ) : $basis,
+			'alt'        => $alt,
+			'quelle'     => $quelle,
+			'zeit'       => time(),
 		)
 	);
-	if ( is_wp_error( $id ) ) {
-		wp_delete_file( $tmp );
+	wp_delete_file( $tmp );
+	if ( ! $ok ) {
 		return new WP_Error( 'speichern', 'Speichern fehlgeschlagen.' );
 	}
-	$alt = wp_strip_all_tags( $a['alt'] );
-	update_post_meta( $id, '_wp_attachment_image_alt', $alt );
-	$url = wp_get_attachment_url( $id );
+	$url = ab_anb_bild_adresse( $schluessel );
 	return array(
-		'id'      => (int) $id,
-		'adresse' => $url,
-		'breite'  => (int) $gi[0],
-		'hoehe'   => (int) $gi[1],
-		'html'    => '<figure class="wp-block-image"><img src="' . esc_url( $url ) . '" alt="' . esc_attr( $alt ) . '" class="wp-image-' . (int) $id . '"/><figcaption>' . esc_html( $quelle ) . '</figcaption></figure>',
+		'wartet_auf_freigabe' => true,
+		'adresse'             => $url,
+		'breite'              => (int) $gi[0],
+		'hoehe'               => (int) $gi[1],
+		'html'                => '<figure class="wp-block-image"><img src="' . esc_url( $url ) . '" alt="' . esc_attr( $alt ) . '" class="wp-image-wartet-' . $schluessel . '"/><figcaption>' . esc_html( $quelle ) . '</figcaption></figure>',
+		'hinweis'             => 'Noch nicht öffentlich. „html“ unverändert in einen Entwurf setzen. Das Bild wird öffentlich, sobald ein Mensch es freigibt oder den Beitrag veröffentlicht.',
 	);
 }
 
@@ -626,7 +629,10 @@ function ab_anb_inhalt_pruefen( $html, $streng = true ) {
 	$sauber            = preg_replace_callback(
 		'~<iframe\b[^>]*>(?:\s*</iframe>)?~i',
 		static function ( $m ) use ( &$fehler ) {
-			if ( 1 === preg_match( '~\ssrc="([^"]*)"~i', $m[0], $s ) && ab_anb_iframe_ok( html_entity_decode( $s[1], ENT_QUOTES ) ) ) {
+			// Wie der Browser lesen, nicht per Suchmuster: „src“ kann auch in einem anderen Attribut stehen.
+			$tag = new WP_HTML_Tag_Processor( $m[0] );
+			$src = $tag->next_tag( 'iframe' ) ? $tag->get_attribute( 'src' ) : null;
+			if ( is_string( $src ) && ab_anb_iframe_ok( $src ) ) {
 				return $m[0];
 			}
 			$fehler = true;

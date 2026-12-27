@@ -15,7 +15,23 @@ function ab_anb_t( $n ) {
 	return $wpdb->prefix . 'ab_anb_' . $n;
 }
 
-/** Tabellen anlegen. */
+/**
+ * Stand des Tabellenaufbaus. Bei JEDER Änderung an den Spalten in ab_anb_tabellen() um 1 erhöhen,
+ * sonst fehlen nach einem Update Spalten und bestehende Verbindungen gehen verloren.
+ */
+const AB_ANB_SCHEMA = '3';
+
+/**
+ * Nach einem Update: Tabellen ergänzen. Ein Update löst die Aktivierung nicht aus, deshalb diese Prüfung.
+ * dbDelta ergänzt nur, vorhandene Zeilen (Verbindungen, Protokoll) bleiben.
+ */
+function ab_anb_schema_pruefen() {
+	if ( AB_ANB_SCHEMA !== (string) get_option( 'ab_anb_schema', '' ) ) {
+		ab_anb_tabellen();
+	}
+}
+
+/** Tabellen anlegen oder ergänzen. */
 function ab_anb_tabellen() {
 	global $wpdb;
 	require_once ABSPATH . 'wp-admin/includes/upgrade.php';
@@ -53,6 +69,28 @@ function ab_anb_tabellen() {
   KEY zeit (zeit)
 ) $c;"
 	);
+	dbDelta(
+		'CREATE TABLE ' . ab_anb_t( 'bild' ) . " (
+  schluessel char(32) NOT NULL,
+  daten longtext NOT NULL,
+  name varchar(120) NOT NULL,
+  titel varchar(300) NOT NULL DEFAULT '',
+  alt varchar(255) NOT NULL DEFAULT '',
+  quelle varchar(600) NOT NULL DEFAULT '',
+  medium bigint(20) unsigned NOT NULL DEFAULT 0,
+  zeit bigint(20) unsigned NOT NULL,
+  PRIMARY KEY  (schluessel)
+) $c;"
+	);
+
+	// Nur als erledigt merken, wenn die neuen Spalten wirklich da sind; sonst beim nächsten Aufruf erneut.
+	$vorher = $wpdb->suppress_errors( true );
+	$da     = false !== $wpdb->query( 'SELECT name, ruecksprung FROM ' . ab_anb_t( 'zugang' ) . ' LIMIT 0' ) // phpcs:ignore
+		&& false !== $wpdb->query( 'SELECT medium FROM ' . ab_anb_t( 'bild' ) . ' LIMIT 0' ); // phpcs:ignore
+	$wpdb->suppress_errors( $vorher );
+	if ( $da ) {
+		update_option( 'ab_anb_schema', AB_ANB_SCHEMA, false );
+	}
 }
 
 /** Ist die Anbindung eingeschaltet? */

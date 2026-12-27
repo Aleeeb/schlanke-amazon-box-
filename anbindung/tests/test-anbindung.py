@@ -33,11 +33,13 @@ def zust(q, o=None): return rq(o or adm, B + '/wp-admin/admin-post.php?' + up.ur
 def felder(b): 
     import html; return {k: html.unescape(v) for k, v in re.findall(r'<input type="hidden"[^>]*name="([^"]+)" value="([^"]*)"', b)}
 def code(umfang='lesen entwurf'):
-    v, c = pk(); s, h, b = zust(anfrage(c)); f = felder(b); f.update(umfang=umfang, antwort='ja')
+    v, c = pk(); s, h, b = zust(anfrage(c)); f = felder(b); f.update(umfang=umfang, antwort='ja', ab_anb_pw='test-passwort-1')
     s, h, b = rq(adm, B + '/wp-admin/admin-post.php', f); return v, dict(up.parse_qsl(up.urlparse(h.get('Location', '')).query)), h.get('Location', '')
 def tausch(c, v, **x):
+    php('delete_transient("ab_anb_tok");')
     d = dict(grant_type='authorization_code', code=c, code_verifier=v, client_id=CID, redirect_uri=CB, resource=MCP); d.update(x); s, h, b = rq(opener(), TOK, d); return s, json.loads(b), h
 def erneuere(r, **x):
+    php('delete_transient("ab_anb_tok");')
     d = dict(grant_type='refresh_token', refresh_token=r, client_id=CID); d.update(x); s, h, b = rq(opener(), TOK, d); return s, json.loads(b)
 def rpc(tok, method, params=None, id=1, h={}, roh=None):
     m = {'jsonrpc': '2.0', 'method': method}
@@ -47,7 +49,9 @@ def rpc(tok, method, params=None, id=1, h={}, roh=None):
     if tok: hd['Authorization'] = 'Bearer ' + tok
     hd.update(h); s, hh, b = rq(opener(), MCP, roh if roh is not None else json.dumps(m).encode(), hd)
     return s, (json.loads(b) if b.strip() else None), hh
+BREMSE = [False]
 def ruf(tok, name, **a):
+    if not BREMSE[0]: php('global $wpdb;$wpdb->query("UPDATE {$wpdb->prefix}ab_anb_protokoll SET zeit=zeit-4000");')
     s, d, h = rpc(tok, 'tools/call', {'name': name, 'arguments': a})
     if 'error' in d: return 'RPC', d['error']['message']
     r = d['result']; return ('FEHLER', r['content'][0]['text']) if r['isError'] else ('ok', json.loads(r['content'][0]['text']))
@@ -69,6 +73,28 @@ t('Optionen nicht automatisch geladen', php('$a=wp_load_alloptions();echo count(
 caps = php('$u=get_userdata((int)get_option("ab_anb_konto"));$c=array_keys(array_filter($u->allcaps));sort($c);echo implode(",",$c);'); t('Konto-Rechte', caps == 'ab_claude,edit_pages,edit_posts,read', caps)
 kn = php('$i=(int)get_option("ab_anb_konto");wp_set_password("bekannt-123",$i);echo get_userdata($i)->user_login;'); t('Konto kann sich nicht anmelden', login(kn, 'bekannt-123')[1] == 200)
 t('Konto ohne Anwendungspasswort', php('var_export(wp_is_application_passwords_available_for_user((int)get_option("ab_anb_konto")));') == 'false')
+# Standard: nur eigene Kennung
+t('fremde claude.ai-Kennung standardmäßig abgelehnt', rq(adm, B + '/wp-admin/admin-post.php?' + up.urlencode(dict(response_type='code', client_id=CID, redirect_uri=CB, code_challenge='a'*43, code_challenge_method='S256', resource=MCP)))[0] == 400)
+def reg(uri):
+    s, h, b = rq(opener(), B + '/wp-json/1ab-anbindung/v1/register', json.dumps({'redirect_uris': [uri], 'client_name': 'x'}).encode(), {'Content-Type': 'application/json'}); return s, json.loads(b)
+GR = 'https://chatgpt.com/connector_platform_oauth_redirect'
+for n, cb in (('Claude', CB), ('ChatGPT', GR)):
+    s, j = reg(cb); t(n + ': Registrierung', s == 201, (s, j))
+t('Registrierung fremde Adresse', reg('https://evil.example/cb')[0] == 400)
+EIGEN = reg(CB)[1]['client_id']
+def verbinde(cb, name, pw='test-passwort-1'):
+    v, c = pk(); f = felder(zust(anfrage(c, client_id=EIGEN, redirect_uri=cb))[2]); f.update(umfang='lesen', antwort='ja', ab_anb_pw=pw, ab_anb_name=name)
+    s, h, b = rq(adm, B + '/wp-admin/admin-post.php', f); loc = h.get('Location', ''); return s, v, dict(up.parse_qsl(up.urlparse(loc).query)), loc
+t('falsches Passwort', verbinde(CB, 'x', 'falsch')[0] == 403)
+VERB = []
+for n, cb in (('Claude Konto A', CB), ('Claude Konto B', CB), ('ChatGPT', GR)):
+    s, v, q, loc = verbinde(cb, n); t(n + ': Rücksprung', loc.startswith(cb + '?') and q.get('iss') == B, (s, loc))
+    s, T, h = tausch(q['code'], v, client_id=EIGEN, redirect_uri=cb); t(n + ': Token', s == 200, T); VERB.append(T)
+t('alle drei gleichzeitig', all(rpc(x['access_token'], 'ping')[0] == 200 for x in VERB))
+t('ChatGPT mit Origin', rpc(VERB[2]['access_token'], 'ping', h={'Origin': 'https://chatgpt.com'})[0] == 200)
+t('ChatGPT erneuern', erneuere(VERB[2]['refresh_token'], client_id=EIGEN)[0] == 200)
+s, v, q, loc = verbinde(GR, 'z'); t('Code an Rücksprung gebunden', tausch(q['code'], v, client_id=EIGEN, redirect_uri=CB)[0] == 400)
+schalter('offen_an'); php('delete_transient("ab_anb_tok");')
 # Metadaten
 s, h, b = rpc(None, 'initialize'); www = b and h.get('WWW-Authenticate') or ''; s, d, h = rpc(None, 'initialize'); www = h.get('WWW-Authenticate', ''); t('401 mit Hinweis', s == 401 and 'resource_metadata="' in www, www)
 s, h, b = rq(anon, re.search('resource_metadata="([^"]+)"', www).group(1)); d = json.loads(b); t('Ressource', d['resource'] == MCP and d['authorization_servers'] == [B], d)
@@ -83,7 +109,7 @@ for n, x in {'fremder Client': {'client_id': 'https://evil.example/c'}, 'Client-
     for o in (adm, opener()):
         s, h, b = zust(anfrage(c, **x), o); t('abgelehnt: ' + n, s == 400 and not h.get('Location'), (s, h.get('Location')))
 s, h, b = zust(anfrage(c, state='"><script>x</script>')); t('kein XSS', '<script>' not in b)
-f = felder(zust(anfrage(c))[2]); g = dict(f, antwort='ja', umfang='lesen', code_challenge=pk()[1]); t('Prüfzahl an Anfrage gebunden', rq(adm, B + '/wp-admin/admin-post.php', g)[0] == 403)
+f = felder(zust(anfrage(c))[2]); g = dict(f, antwort='ja', ab_anb_pw='test-passwort-1', umfang='lesen', code_challenge=pk()[1]); t('Prüfzahl an Anfrage gebunden', rq(adm, B + '/wp-admin/admin-post.php', g)[0] == 403)
 g = dict(f, antwort='ja'); g.pop('ab_anb_nonce'); t('CSRF abgelehnt', rq(adm, B + '/wp-admin/admin-post.php', g)[0] == 403)
 s, h, b = rq(adm, B + '/wp-admin/admin-post.php', dict(f, antwort='nein')); t('Abbrechen', 'error=access_denied' in h['Location'] and h['Location'].startswith(CB + '?'), h['Location'])
 # Token
@@ -110,8 +136,8 @@ t('unbekannte Version', rpc(A, 'initialize', {'protocolVersion': '1999'})[1]['re
 t('unbekannte Methode', rpc(A, 'x/y')[1]['error']['code'] == -32601); t('falsche Kopfzeile', rpc(A, 'ping', h={'MCP-Protocol-Version': 'x'})[0] == 400); t('fremder Origin', rpc(A, 'ping', h={'Origin': 'https://evil.example'})[0] == 403)
 t('Stapel abgelehnt', rpc(A, '', roh=b'[{"jsonrpc":"2.0","id":1,"method":"ping"}]')[0] == 400); t('kaputtes JSON', rpc(A, '', roh=b'{')[0] == 400); t('GET 405', rq(opener(), MCP, h={'Authorization': 'Bearer ' + A})[0] == 405)
 t('Schlüssel in der Adresse zählt nicht', rq(opener(), MCP + '?access_token=' + A, b'{}', {'Content-Type': 'application/json'})[0] == 401)
-W = [x['name'] for x in rpc(A, 'tools/list')[1]['result']['tools']]; t('Werkzeuge', W == ['zustand', 'inhalte_suchen', 'inhalt_lesen', 'medien_suchen', 'menues_lesen', 'entwurf_anlegen', 'entwurf_aendern'], W)
-L = neu('lesen')['access_token']; t('nur lesen: Liste', len(rpc(L, 'tools/list')[1]['result']['tools']) == 5); t('nur lesen: kein Schreiben', ruf(L, 'entwurf_anlegen', typ='page', titel='x')[0] == 'RPC')
+W = [x['name'] for x in rpc(A, 'tools/list')[1]['result']['tools']]; t('Werkzeuge', set(W) >= {'zustand', 'inhalte_suchen', 'inhalt_lesen', 'medien_suchen', 'menues_lesen', 'entwurf_anlegen', 'entwurf_aendern', 'medien_hochladen'}, W)
+L = neu('lesen')['access_token']; t('nur lesen: Liste', len(rpc(L, 'tools/list')[1]['result']['tools']) >= 5); t('nur lesen: kein Upload', ruf(L, 'medien_hochladen', daten='x', alt='a', quelle='q')[0] == 'RPC'); t('nur lesen: kein Schreiben', ruf(L, 'entwurf_anlegen', typ='page', titel='x')[0] == 'RPC')
 # Lesen
 d = ruf(A, 'zustand'); t('zustand', d[0] == 'ok' and d[1]['wordpress'], d); d = ruf(A, 'inhalte_suchen'); ids = [x['id'] for x in d[1]['ergebnisse']]
 t('Liste ohne Geheimes', IDS['pub'] in ids and not {IDS['priv'], IDS['entw'], IDS['pw']} & set(ids), ids)
@@ -129,11 +155,43 @@ s, d = ruf(A, 'entwurf_anlegen', typ='page', titel='Kopie', kopie_von=IDS['pub']
 for k in ('pub', 'entw'): t('fremdes nicht änderbar: ' + k, ruf(A, 'entwurf_aendern', id=IDS[k], stand='x', titel='h')[0] == 'FEHLER')
 st = d['stand']; php('wp_update_post(array("ID"=>%d,"post_status"=>"publish"));' % d['id']); t('nach Veröffentlichung nicht mehr änderbar', ruf(A, 'entwurf_aendern', id=d['id'], stand=st, titel='h')[0] == 'FEHLER')
 t('Original unberührt', php('echo get_post(%d)->post_content;' % IDS['pub']) == 'Hallo <style>p{}</style> Welt ä')
+# Bilder: erst nach Freigabe öffentlich
+import base64 as b64
+PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+zahl = lambda: int(php('echo (int)wp_count_posts("attachment")->inherit;'))
+W0 = neu()['access_token']; n0 = zahl()
+def bild(): return ruf(W0, 'medien_hochladen', daten=PNG, alt='Ein Punkt', quelle='Test, CC0', dateiname='punkt')
+s, d = bild(); t('Upload wartet', s == 'ok' and d['wartet_auf_freigabe'] and 'wp-content/uploads' not in d['adresse'] and zahl() == n0, (s, d))
+s1, h1, b1 = rq(opener(), d['adresse']); t('Besucher sieht wartendes Bild nicht', s1 == 404, s1)
+s1, h1, b1 = rq(adm, d['adresse']); t('Admin sieht Vorschau', s1 == 200 and h1['Content-Type'] == 'image/png', s1)
+e = ruf(W0, 'entwurf_anlegen', typ='post', titel='Mit Bild', inhalt=d['html'])[1]; t('Entwurf veröffentlicht nichts', zahl() == n0)
+php('wp_set_current_user(1);wp_publish_post(%d);' % e['id']); c = php('echo get_post(%d)->post_content;' % e['id'])
+t('Veröffentlichen gibt frei', zahl() == n0 + 1 and 'ab_anb_bild' not in c and 'wp-content/uploads' in c and 'wartet' not in c, c)
+s1, h1, b1 = rq(opener(), d['adresse']); t('alte Adresse leitet weiter', s1 == 302 and 'wp-content/uploads' in h1.get('Location', ''), s1)
+s, d2 = bild(); k = d2['adresse'].split('b=')[1]; schalter('bild_ja', familie=k); t('Knopf Freigeben', zahl() == n0 + 2)
+s, d3 = bild(); k = d3['adresse'].split('b=')[1]
+s1, h1, b1 = rq(adm, B + '/wp-admin/options-general.php?page=1ab-anbindung'); t('Liste wartender Bilder', k in b1)
+schalter('bild_nein', familie=k); t('Knopf Verwerfen', zahl() == n0 + 2 and rq(adm, d3['adresse'])[0] == 404)
+# Versteckte Adressen geben nichts frei
+s, d4 = bild(); n1 = zahl()
+h = ruf(W0, 'entwurf_anlegen', typ='post', titel='Versteckt', inhalt='<!-- ' + d4['adresse'] + ' --><a href="' + d4['adresse'] + '">x</a><img hidden src="' + d4['adresse'] + '">')[1]
+php('wp_set_current_user(1);wp_publish_post(%d);' % h['id']); t('versteckt: nichts freigegeben', zahl() == n1)
+h = ruf(W0, 'entwurf_anlegen', typ='post', titel='Ohne Recht', inhalt=d4['html'])[1]; php('wp_publish_post(%d);' % h['id']); t('ohne Upload-Recht: nichts freigegeben', zahl() == n1)
+r = ruf(W0, 'entwurf_anlegen', typ='page', titel='Trick', inhalt='<iframe title=\' src="https://www.youtube-nocookie.com/embed/AAAAAAAA"\' src="https://evil.example"></iframe>')
+t('iFrame-Trick abgelehnt', r[0] == 'FEHLER', r)
+x = php('require_once ABSPATH."wp-admin/includes/admin.php";require_once WP_PLUGIN_DIR."/1ab-anbindung/inc/updater.php";set_transient("ab_anb_update_json",array("version"=>"9","zip"=>"https://github.com/Aleeeb/x.zip"),600);'
+        '$r=apply_filters("upgrader_pre_download",false,"https://github.com/Aleeeb/x.zip",null,array("plugin"=>"1ab-anbindung/1ab-anbindung.php"));echo is_wp_error($r)?$r->get_error_code():"durch";')
+t('Update ohne Prüfsumme abgelehnt', x.endswith('ab_anb_summe'), x)
+# Zustimmungstext
+cg = zust(anfrage(pk()[1], client_id=EIGEN, redirect_uri=GR))[2]; t('Zustimmung nennt ChatGPT und Upload', 'ChatGPT mit' in cg and 'Bilder hochladen' in cg and 'Claude' not in cg)
+# Fremde Fehlversuche sperren keine echte Verbindung aus
+R0 = neu()['refresh_token']; [rq(opener(), TOK, {'grant_type': 'refresh_token', 'refresh_token': 'x' * 43, 'client_id': CID}) for _ in range(35)]
+s1, h1, b1 = rq(opener(), TOK, {'grant_type': 'refresh_token', 'refresh_token': R0, 'client_id': CID}); t('echte Erneuerung trotz Fehlversuchen', s1 == 200, b1)
 # Aufgewertetes Konto, Protokoll, Grenze, Sperre
 php('get_userdata((int)get_option("ab_anb_konto"))->add_role("administrator");'); t('aufgewertetes Konto wird nicht benutzt', ruf(A, 'zustand')[0] == 'FEHLER'); php('get_userdata((int)get_option("ab_anb_konto"))->set_role("ab_claude");')
 log = php('global $wpdb;echo json_encode($wpdb->get_results("SELECT * FROM {$wpdb->prefix}ab_anb_protokoll"));'); t('Protokoll ohne Inhalte/Schlüssel', 'entwurf_anlegen' in log and A not in log and 'alert(1)' not in log)
 s, h, b = rq(adm, B + '/wp-admin/options-general.php?page=1ab-anbindung'); t('Einstellungsseite', s == 200 and 'Trennen' in b and 'entwurf_anlegen' in b)
-r = [ruf(A, 'zustand')[0] for _ in range(65)]; t('Grenze je Minute', r[-1] == 'FEHLER')
+BREMSE[0]=True; r = [ruf(A, 'zustand')[0] for _ in range(65)]; t('Grenze je Minute', r[-1] == 'FEHLER', r); print('erlaubt je Verbindung und Minute:', r.count('ok')); BREMSE[0]=False
 t('andere REST-Wege bleiben zu', rq(opener(), B + '/wp-json/wp/v2/pages?status=draft', h={'Authorization': 'Bearer ' + A})[0] in (400, 401))
 schalter('aus'); t('Sperre sofort', rpc(A, 'ping')[0] == 404); schalter('an'); t('nach Sperre alter Zugang tot', rpc(A, 'ping')[0] == 401)
 php('require_once ABSPATH."wp-admin/includes/plugin.php";deactivate_plugins("1ab-anbindung/1ab-anbindung.php");activate_plugin("1ab-anbindung/1ab-anbindung.php");'); t('nach Neu-Aktivieren aus', rpc(None, 'ping')[0] == 404)

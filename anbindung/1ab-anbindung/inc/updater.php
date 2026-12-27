@@ -63,9 +63,14 @@ add_filter(
 
 add_filter(
 	'upgrader_pre_download',
-	function ( $r, $paket ) {
-		$j = ab_anb_update_json();
+	function ( $r, $paket, $upgrader = null, $extra = array() ) {
+		$j       = ab_anb_update_json();
+		$unseres = ! empty( $extra['plugin'] ) && plugin_basename( AB_ANB_DIR . '1ab-anbindung.php' ) === $extra['plugin'];
 		if ( ! $j || empty( $j['sha256'] ) || (string) $paket !== (string) $j['zip'] ) {
+			// Ohne Prüfsumme wird nichts aus dem Netz installiert. Ein selbst hochgeladenes ZIP bleibt möglich.
+			if ( $unseres && preg_match( '~^https?://~i', (string) $paket ) ) {
+				return new WP_Error( 'ab_anb_summe', 'Keine Prüfsumme zu diesem Update. Es wurde nichts installiert.' );
+			}
 			return $r;
 		}
 		$datei = download_url( $paket );
@@ -79,7 +84,7 @@ add_filter(
 		return $datei;
 	},
 	5,
-	2
+	4
 );
 
 add_filter(
