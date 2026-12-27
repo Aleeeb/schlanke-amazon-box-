@@ -6,7 +6,7 @@
 #ab1p .ab1p-h{color:var(--th-text)}
 #ab1p .ab1p-k, #ab1p .ab1p-liste a{color:var(--th-leit)}
 #ab1p :is(.ab1p-x, .ab1p-liste a, .ab1p-n){min-width:var(--th-tipp);min-height:var(--th-tipp)}
-#ab1p .ab1p-n{display:flex;align-items:center;justify-content:center}
+#ab1p .ab1p-n{display:flex;align-items:center;justify-content:center;color:#565b57}
 
 
 /* Karten im Weiterlesen-Kasten: mehr Luft und immer volle Zeilen (beta.87).

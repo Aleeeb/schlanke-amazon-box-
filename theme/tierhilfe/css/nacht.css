@@ -103,4 +103,15 @@ html body .hh-card.hh-card a.hh-btn:not(#x):not(#y):not(#z){-webkit-text-fill-co
 html body .hk-card a.hk-btn{border-color:#d98a84!important;color:#f3b4ae!important}
 html body .hk-card a.hk-btn:hover{color:#fff!important}
 html body img[src*="sea-shepherd-logo"]{filter:invert(1) brightness(1.2)!important}
+/* beta.166: Pop-up und Danke-Karte nachts lesbar */
+html body #ab1p .ab1p-liste a,html body #ab1p .ab1p-liste .ab1p-lt{color:var(--th-text)!important}
+html body #ab1p .ab1p-liste li+li{border-top-color:rgb(255 255 255 / .16)}
+html body #ab1p .ab1p-n{color:#c9cdc6!important}
+html body #ab1p .ab1p-karte{border-color:rgb(255 255 255 / .16)}
+html .dk-danke.dk-danke .dk-teil{--i:#5fd48b}
+html .dk-danke.dk-danke .dk-teil.fb{--i:#8ab8ff}
+html .dk-danke.dk-danke .dk-teil.pi{--i:#ff8a9b}
+html .dk-danke.dk-danke .dk-teil.ml{--i:#ffb27a}
+html .dk-danke .dk-eins:nth-child(2) .dk-ico{background:rgb(138 184 255 / .16);color:#8ab8ff}
+html .dk-danke .dk-eins:nth-child(3) .dk-ico{background:rgb(255 178 122 / .16);color:#ffb27a}
 }

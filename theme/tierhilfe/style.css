@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.165
+Version: 1.0.0-beta.166
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -637,3 +637,14 @@ html body .th-seitenleiste .uh-motto{border-left:0!important;border-top:2px soli
 html body .th-karte span.th-karte__knopf.th-karte__knopf{background:var(--th-leit)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
 html[data-th-modus="dunkel"] body .th-karte span.th-karte__knopf.th-karte__knopf{background:#e7efe4!important;color:#14231a!important;-webkit-text-fill-color:#14231a!important}
 @media (prefers-color-scheme:dark){html[data-th-modus="auto"] body .th-karte span.th-karte__knopf.th-karte__knopf{background:#e7efe4!important;color:#14231a!important;-webkit-text-fill-color:#14231a!important}}
+
+/* beta.166: Danke-Karte (dk-danke) auf allen Seiten mit kleinen Farbakzenten: Teilen-Knöpfe zart in ihrer Farbe, drei Kästchen mit eigener Symbolfarbe. */
+html .dk-danke.dk-danke .dk-teil{--m:#1fa855;--i:#14803e}
+html .dk-danke.dk-danke .dk-teil.fb{--m:#1877f2;--i:#1264d1}
+html .dk-danke.dk-danke .dk-teil.pi{--m:#e60023;--i:#c4001e}
+html .dk-danke.dk-danke .dk-teil.ml{--m:#e8833a;--i:#a8530f}
+html body .th-haupt .dk-danke.dk-danke a.dk-teil.dk-teil{background:color-mix(in srgb,var(--m) 14%,var(--th-flaeche))!important;border-color:color-mix(in srgb,var(--m) 55%,transparent)!important;color:var(--th-text)!important}
+html body .th-haupt .dk-danke.dk-danke a.dk-teil.dk-teil span{color:inherit!important}
+html body .th-haupt .dk-danke.dk-danke a.dk-teil.dk-teil svg{color:var(--i)!important}
+.dk-danke .dk-eins:nth-child(2) .dk-ico{background:color-mix(in srgb,#2b66a8 14%,transparent);color:#2b66a8}
+.dk-danke .dk-eins:nth-child(3) .dk-ico{background:color-mix(in srgb,#e8833a 18%,transparent);color:#a8530f}
