@@ -114,6 +114,17 @@ window.kartenHandy = (() => {
 							if (/btn|cta/.test(n) && b.scrollWidth > b.clientWidth + 1 && b.clientWidth) F.add(art + n + ' Text abgeschnitten');
 						}
 					}
+					if (w >= 600) for (const l of d.querySelectorAll('.sab-karte>a.sab-bild')) { // flache Karten: niedrig, Bild klein, Knopf bündig neben dem Bild
+						const k = l.parentElement, art = f.contentWindow.getComputedStyle(l).display, im = l.querySelector('img'), t = l.querySelector('.sab-karte-titel'), b = l.querySelector('.sab-karte-btn,.sab-karte-cta-l');
+						if (!k.offsetWidth || !im || !t || !(art === 'grid' || art === 'contents')) continue;
+						S.flach = (S.flach || 0) + 1;
+						const ir = im.getBoundingClientRect(), tr = t.getBoundingClientRect(), kh = k.offsetHeight;
+						if (kh > 240) F.add('flach: Karte zu hoch');
+						if (ir.height > 160 || Math.abs(ir.height - ir.width) > 60) F.add('flach: Bild verzerrt oder zu groß');
+						if (tr.left < ir.right - 1) F.add('flach: Titel nicht neben dem Bild');
+						if (tr.top > ir.bottom) F.add('flach: Titel unter dem Bild');
+						if (b && b.classList.contains('sab-karte-btn') && Math.abs(b.getBoundingClientRect().left - tr.left) > 12) F.add('flach: Knopf nicht bündig');
+					}
 					if (d.documentElement.scrollWidth - d.documentElement.clientWidth > 1) F.add('Seite breiter als Bildschirm');
 					for (const x of F) { const q = w + ' ' + x; (S.agg[q] = S.agg[q] || []).push(u); }
 				}
