@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.67.18
+ * Version: 0.67.19
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -19,7 +19,7 @@ require_once __DIR__ . '/module/replay.php';       // 0.64: Sitzungs-Wiedergabe 
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.67.18';
+    const VERSION = '0.67.19';
     const DB_VERSION = '23'; // 23: Spalte ipc (Land aus Server-Kopf, nur bei Aufrufen ohne Bewegungssignal); 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
     // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
@@ -56,6 +56,7 @@ class Mini_Statistik {
         add_action('rest_api_init', [__CLASS__, 'routes']);
         add_action('rest_api_init', ['Mini_Statistik_Tests', 'routen']);
         add_action('wp_footer', [__CLASS__, 'print_script'], 99);
+        add_action('admin_footer', [__CLASS__, 'eigenes_geraet']); // 0.67.19: auch im Backend das Gerät markieren (angemeldete Benutzer zählen nie)
         add_action('admin_menu', [__CLASS__, 'menu']);
         add_action('mini_statistik_cleanup', [__CLASS__, 'cleanup']);
         add_action('ms_status_mail', [__CLASS__, 'status_mail']);
@@ -301,11 +302,15 @@ class Mini_Statistik {
     }
 
     // ---------- Zählskript (alle Seiten) ----------
+    /** 0.67.19: angemeldete Benutzer markieren ihr Gerät; Besuche von diesem Gerät zählen auch aus dem Cache nicht */
+    static function eigenes_geraet() {
+        if (is_user_logged_in()) echo '<script>try{localStorage.setItem("ms_off","1")}catch(e){}</script>';
+    }
     static function print_script() {
         $o = self::opts();
         $why = $o['mode'] === 'off' ? 'aus' : (is_admin() ? 'admin' : (is_user_logged_in() ? 'angemeldet' : ((is_preview() || is_customize_preview()) ? 'vorschau' : (($o['mode'] === 'client' && !$o['hub_url']) ? 'keine-zentrale' : 'ok'))));
         echo "\n<!-- mini-statistik " . self::VERSION . " {$o['mode']}" . (self::stores($o) && $o['mode'] === 'client' ? '+lokal' : '') . " {$why} -->\n";
-        if ($why === 'angemeldet' && current_user_can('edit_posts')) echo '<script>try{localStorage.setItem("ms_off","1")}catch(e){}</script>' . "\n"; // eigenes Gerät markieren: Besuche ohne Anmeldung zählen dann auch nicht
+        if ($why === 'angemeldet') echo '<script>try{localStorage.setItem("ms_off","1")}catch(e){}</script>' . "\n"; // eigenes Gerät markieren: Besuche ohne Anmeldung zählen dann auch nicht
         if ($why !== 'ok') return;
         // ?rest_route= funktioniert unabhängig von den Permalink-Einstellungen
         if ($o['mode'] === 'hub') $endpoint = home_url('/?rest_route=/mini-statistik/v1/hit');
@@ -580,6 +585,7 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
         $none = new WP_REST_Response(null, 204);
         $o = self::opts();
         if (!self::stores($o)) return $none;
+        if (!empty($_COOKIE) && function_exists('wp_validate_auth_cookie') && wp_validate_auth_cookie('', 'logged_in')) return $none; // 0.67.19: angemeldete Benutzer nie zählen (gleiche Domain)
         $d = json_decode($req->get_body(), true);
         if (!is_array($d)) return $none;
         $site = preg_replace('/^www\./', '', strtolower((string)($d['s'] ?? '')));
