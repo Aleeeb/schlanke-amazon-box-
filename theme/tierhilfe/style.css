@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.191
+Version: 1.0.0-beta.192
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -681,3 +681,21 @@ html body .sab-karten:not(.sab-karten-einzel) .sab-karte:not(.sab-karte-schmal):
 html body .sab-karten:not(.sab-karten-einzel) .sab-karte:not(.sab-karte-schmal):not(.sab-karte-einzel) .sab-karte-btn.sab-karte-btn.sab-karte-btn{min-height:36px!important;padding-top:.3em!important;padding-bottom:.3em!important}
 html body .sab-karten .sab-karte.sab-karte:not(.sab-karte-schmal):not(.sab-karte-einzel)>a.sab-karte-ebay.sab-karte-ebay.sab-karte-ebay{bottom:10px}
 }
+
+/* beta.192: Kopf-Knöpfe etwas kleiner (38 px) mit Luft zwischen Suche und Hell/Dunkel; Untermenü-Pfeile liegen nicht mehr im Wort. */
+@media (min-width:1100px){
+html body .th-kopf .th-menue>li>.th-unter-knopf{width:.9rem!important;margin-left:0!important}
+html body .th-kopf .th-menue>li>.th-unter-knopf .th-symbol{width:.8rem;height:.8rem}
+html body .th-kopf .th-menue>li.menu-item-has-children>a{padding-right:.15rem!important}
+html body .th-kopf .th-kopf__suche{width:38px;height:38px}
+html body .th-kopf .th-kopf__suche .th-suche{width:38px;height:38px}
+html body .th-kopf .th-kopf__suche .th-suche:hover,html body .th-kopf .th-kopf__suche .th-suche:focus-within{width:14rem}
+html body .th-kopf .th-kopf__suche .th-suche:not(:hover):not(:focus-within){background:transparent!important;border-color:transparent!important;border-width:0;box-shadow:none!important}
+html body .th-kopf .th-kopf__suche .th-suche:not(:hover):not(:focus-within) .th-suche__feld{flex:0 0 0;width:0;padding:0}
+html body .th-kopf .th-kopf__suche .th-suche__feld{min-height:0!important;height:auto}
+html body .th-kopf .th-kopf__suche .th-suche__knopf{width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;border-radius:999px}
+html body .th-kopf .th-kopf__innen>.th-modus-knopf{margin:0 0 0 .25rem}
+html body .th-kopf.th-schmal .th-kopf__suche{transform:scale(.84)}
+html body .th-kopf.th-schmal.th-gross .th-kopf__suche{transform:none}
+}
+html body .th-kopf:not(.th-schmal) .th-modus-knopf,html body .th-kopf.th-schmal.th-gross .th-modus-knopf{width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important}
