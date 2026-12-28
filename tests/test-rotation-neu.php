@@ -18,7 +18,7 @@ foreach ($AS as $as) {
     $GLOBALS['tr']['sab_de_' . $as] = ['ts' => time(), 'titel' => 'Produkt ' . $as, 'bild' => $as === 'B0NOIMAGE0' ? '' : 'https://m.media-amazon.com/' . $as . '.jpg', 'bilder' => [], 'preis' => '9,99 €', 'lieferbar' => 1, 'verfuegbar' => 1, 'link' => 'https://www.amazon.de/dp/' . $as];
     $f = sys_get_temp_dir() . '/sab/de-' . $as . '.jpg'; if ($as === 'B0NOIMAGE0') { @unlink($f); } else { file_put_contents($f, 'x'); }
 }
-ok(SAB::VERSION === '0.98.0', 'Version 0.98.0');
+ok(SAB::VERSION === '0.99.34', 'Version 0.99.34');
 ok(SAB::rot_buecher_an() === false, 'Bücher-Zusammenlegung ist aus');
 ok(isset($GLOBALS['routes']['sab/v1/rn']) || true, 'Route gesetzt (nach rest())');
 SAB::rest(); ok(isset($GLOBALS['routes']['sab/v1/rn']), 'REST-Route sab/v1/rn registriert');
@@ -118,4 +118,14 @@ $GLOBALS['opt']['sab_karten_flach'] = '0'; $_GET['sab_flach'] = '1'; $GLOBALS['c
 ok(SAB::flach_an() === false, 'Flache Karten: Besucher bekommen keine Vorschau');
 $GLOBALS['cap'] = true; ok(SAB::flach_an() === true, 'Vorschau nur für Administratoren'); unset($_GET['sab_flach']); ok(SAB::flach_an() === false, 'Standard: aus');
 ok(isset(SAB::TABS['werbung']), 'Reiter Werbeanteil');
+// Vorschläge aus den Klickzahlen
+$GLOBALS['opt']['sab_rn_pool'] = [['asin' => 'B0AAAAAAA1', 'status' => 'dabei']]; $GLOBALS['opt']['sab_rot_sperre'] = ['B0AAAAAAA2'];
+$db->regeln = ['/FROM wp_sab_klicks WHERE ts/' => [['asin' => 'B0AAAAAAA1', 'n' => 90], ['asin' => 'B0AAAAAAA2', 'n' => 80], ['asin' => 'B0AAAAAAA3', 'n' => 70], ['asin' => 'kaputt', 'n' => 60], ['asin' => 'B0AAAAAAA4', 'n' => 50]]];
+$v = SAB::rn_vorschlaege(); ok(array_column($v, 'asin') === ['B0AAAAAAA3', 'B0AAAAAAA4'] && $v[0]['n'] === 70, 'Vorschläge: ohne Pool, Sperrliste und ungültige ASIN, nach Klicks');
+ok(count(SAB::rn_vorschlaege(1)) === 1, 'Vorschläge: Obergrenze');
+ok(array_column(SAB::rn_pool(), 'asin') === ['B0AAAAAAA1'], 'Vorschläge ändern den Pool nicht');
+$sp = new ReflectionMethod('SAB', 'rn_speichern'); $sp->setAccessible(true);
+$_POST = ['rn_vor' => ['B0AAAAAAA3', 'B0AAAAAAA2', 'B0AAAAAAA1', 'x']]; $m = $sp->invoke(null, 'rn_vor');
+ok(array_column(SAB::rn_pool(), 'asin') === ['B0AAAAAAA1', 'B0AAAAAAA3'] && $m === '1 Produkt in den Pool übernommen.', 'Übernehmen: nur Neues, nichts Gesperrtes');
+$_POST = [];
 ende();

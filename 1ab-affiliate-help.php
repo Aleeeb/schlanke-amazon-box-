@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.33
+ * Version: 0.99.34
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.33';
+    const VERSION = '0.99.34';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -11120,6 +11120,22 @@ JS;
         return $c . self::sc_rotation(['ort' => 'e']);
     }
 
+    /** Vorschläge für den Pool: die meistgeklickten Produkte der letzten 90 Tage, ohne die im Pool und auf der Sperrliste. Nur Anzeige, übernommen wird erst per Knopf. @return array<int,array{asin:string,n:int}> */
+    public static function rn_vorschlaege(int $max = 12): array {
+        global $wpdb;
+        if (!isset($wpdb)) { return []; }
+        $weg = array_flip(self::rn_pool_asins());
+        foreach ((array) get_option('sab_rot_sperre', []) as $x) { $weg[strtoupper((string) $x)] = 1; }
+        $t = self::klicktabelle(); $out = [];
+        foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT asin, COUNT(*) n FROM $t WHERE ts >= %s AND asin <> 'STARTSEITE' GROUP BY asin ORDER BY n DESC", gmdate('Y-m-d H:i:s', time() - 90 * DAY_IN_SECONDS)), ARRAY_A) as $r) {
+            $a = self::asin((string) ($r['asin'] ?? ''));
+            if (strlen($a) !== 10 || isset($weg[$a])) { continue; }
+            $out[] = ['asin' => $a, 'n' => (int) ($r['n'] ?? 0)];
+            if (count($out) >= $max) { break; }
+        }
+        return $out;
+    }
+
     // ---- Reiter „Rotation“ ----
 
     private static function rn_html(): string {
@@ -11140,6 +11156,20 @@ JS;
             . '<tr><th>Gewicht einer Sichtung</th><td>Seitenleiste 1 · Artikel <input type="number" name="rn_wa" min="1" max="20" value="' . (int) $set['a'] . '" style="width:60px"> · Artikelende <input type="number" name="rn_we" min="1" max="20" value="' . (int) $set['e'] . '" style="width:60px"> <span class="description">Eine Sichtung im Artikel zählt so oft wie eine in der Seitenleiste; die Seitenleiste wird kaum geklickt.</span></td></tr>'
             . '<tr><th>Artikelende</th><td><label><input type="checkbox" name="rn_ende" value="1"' . ($set['ende'] ? ' checked' : '') . '> Am Ende jedes Artikels automatisch eine Rotation (einmal je Artikel; pro Artikel abschaltbar mit dem Feld <code>_sab_rn_aus</code>)</label></td></tr>'
             . '</tbody></table><p><button class="button button-primary">Speichern</button></p></form>';
+        $vor = self::rn_vorschlaege(); $frei = max(0, 20 - count($pool));
+        $h .= $f('rn_vor') . '<h3>Vorschläge: deine meistgeklickten Produkte (90 Tage)</h3>';
+        if ($vor && $frei) {
+            $h .= '<p class="description" style="max-width:900px">Noch nicht im Pool und nicht gesperrt. Prüfe die Produkte über den Amazon-Link, nimm falsche Haken weg und übernimm den Rest. Ohne deinen Klick wird nichts übernommen.</p><table class="widefat striped" style="max-width:900px"><thead><tr><th style="width:40px"></th><th>Produkt</th><th style="width:90px">Klicks</th><th style="width:130px">Prüfen</th></tr></thead><tbody>';
+            foreach ($vor as $i => $v) {
+                $a = $v['asin'];
+                $h .= '<tr><td><input type="checkbox" name="rn_vor[]" value="' . esc_attr($a) . '" id="rn-vor-' . esc_attr($a) . '"' . ($i < $frei ? ' checked' : '') . '></td>'
+                    . '<td><label for="rn-vor-' . esc_attr($a) . '"><strong>' . esc_html(self::rot_name($a, $items)) . '</strong></label><br><small><code>' . esc_html($a) . '</code></small></td>'
+                    . '<td>' . (int) $v['n'] . '</td><td><a href="' . esc_url('https://' . $host . '/dp/' . $a) . '" target="_blank" rel="noopener">bei Amazon ↗</a></td></tr>';
+            }
+            $h .= '</tbody></table><p><button class="button button-primary">Angehakte in den Pool übernehmen</button></p></form>';
+        } else {
+            $h .= '<p class="description">' . ($frei ? 'Keine weiteren Vorschläge: In den letzten 90 Tagen gibt es keine Klicks auf Produkte, die noch nicht im Pool sind.' : 'Der Pool ist voll (20). Nimm erst Produkte heraus.') . '</p></form>';
+        }
         $h .= $f('rn_pool') . '<h3>Pool (' . count($pool) . ' von 20)</h3><table class="widefat striped" style="max-width:1250px"><thead><tr><th style="width:60px">Platz</th><th>Produkt</th><th>Status</th><th>Sichtungen S / A / E</th><th>Einheiten</th><th>Klicks</th><th>Klickrate</th><th>Etikett, Titel, Text, Knopf (leer = automatisch)</th><th style="width:60px">Weg</th></tr></thead><tbody>';
         foreach ($pool as $i => $p) {
             $a = $p['asin']; $n = (array) ($w[$a]['n'] ?? []); $k = (int) array_sum((array) ($w[$a]['k'] ?? [])); $e = self::rn_expo($n, $set);
@@ -11184,6 +11214,17 @@ JS;
             $fehler = trim((string) wp_unslash($_POST['rn_tag'] ?? '')) !== '' && $o['tag'] === '' ? ' Die Kennung war ungültig und wurde leer gelassen.' : '';
             update_option('sab_rn_set', $o, false); delete_transient('sab_rn_werte'); delete_transient('sab_alle_asins');
             return 'Einstellungen gespeichert.' . $fehler;
+        }
+        if ($form === 'rn_vor') {
+            $pool = self::rn_pool(); $da = array_column($pool, 'asin'); $n = 0;
+            foreach ((array) ($_POST['rn_vor'] ?? []) as $x) {
+                $a = self::asin((string) wp_unslash((string) $x));
+                if (strlen($a) !== 10 || in_array($a, $da, true) || in_array($a, $sperre, true) || count($pool) >= 20) { continue; }
+                $pool[] = ['asin' => $a, 'status' => 'dabei', 'marke' => '', 'titel' => '', 'text' => '', 'knopf' => '']; $da[] = $a; $n++;
+            }
+            if (!$n) { return 'Nichts übernommen.'; }
+            update_option('sab_rn_pool', $pool, false); delete_transient('sab_rn_werte'); delete_transient('sab_alle_asins');
+            return $n . ($n === 1 ? ' Produkt' : ' Produkte') . ' in den Pool übernommen.';
         }
         if ($form !== 'rn_pool') { return ''; }
         $pool = self::rn_pool(); $weg = array_map('strtoupper', array_map('strval', (array) ($_POST['rn_weg'] ?? []))); $zur = array_map('strtoupper', array_map('strval', (array) ($_POST['rn_zurueck'] ?? [])));
