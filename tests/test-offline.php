@@ -299,13 +299,15 @@ ok(empty(SAB::update_pruefen(clone $t0)->response), 'Update: leere Antwort ist h
 // ---- 0.15.0: Wochenmail ----
 $GLOBALS['opt']['sab_mail_an'] = 'a@b.test'; unset($GLOBALS['opt']['sab_mail_zuletzt']);
 $GLOBALS['opt']['sab_ausfall'] = ['B0AUS00001' => ['name' => 'Kaputtes Ding']]; $GLOBALS['opt']['sab_produkte'] = 'B0AUS00001 | Kaputtes Ding';
+// An dieselbe Adresse gehen auch Sofortmeldungen; hier zählen nur die Wochenberichte.
+$wm = fn(): array => array_values(array_filter($GLOBALS['mail'], fn($m) => strpos($m[1], 'Wochenbericht') !== false));
 $GLOBALS['mail'] = []; SAB::pruefen();
-ok(count($GLOBALS['mail']) === 1 && $GLOBALS['mail'][0][0] === 'a@b.test', 'Wochenmail wird gesendet');
-ok(strpos($GLOBALS['mail'][0][2] ?? '', 'Kaputtes Ding') === false, 'Wochenmail: Ausfall ohne Fundstelle im Artikel (Testprodukt) wird nicht gemeldet');
+ok(count($wm()) === 1 && $wm()[0][0] === 'a@b.test', 'Wochenmail wird gesendet');
+ok(strpos($wm()[0][2] ?? '', 'Kaputtes Ding') === false, 'Wochenmail: Ausfall ohne Fundstelle im Artikel (Testprodukt) wird nicht gemeldet');
 SAB::pruefen();
-ok(count($GLOBALS['mail']) === 1, 'Wochenmail nur einmal pro Woche');
+ok(count($wm()) === 1, 'Wochenmail nur einmal pro Woche');
 $GLOBALS['opt']['sab_mail_an'] = ''; unset($GLOBALS['opt']['sab_mail_zuletzt']); SAB::pruefen();
-ok(count($GLOBALS['mail']) === 1, 'ohne Adresse keine Mail');
+ok(count($wm()) === 1, 'ohne Adresse keine Mail');
 
 // ---- 0.17.0: Button-Test ----
 $GLOBALS['opt']['sab_btn_a'] = 'Ver oferta en Amazon'; $GLOBALS['opt']['sab_btn_b'] = 'Ver precio en Amazon'; $GLOBALS['tr'] = [];
