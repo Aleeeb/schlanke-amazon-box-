@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.35
+ * Version: 0.99.36
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.35';
+    const VERSION = '0.99.36';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -95,6 +95,8 @@ final class SAB {
         add_filter('the_content', [__CLASS__, 'kartenbilder_schnell'], 40);
         // ab 0.99.27: Kennzeichnung rel="sponsored" für Amazon- und eBay-Links in Texten, Kommentaren (0.99.28), Widgets und Menüs (früher ein Code-Snippet je Website)
         foreach (['the_content' => 98, 'widget_text' => 98, 'widget_block_content' => 98, 'widget_custom_html_content' => 98, 'walker_nav_menu_start_el' => 98, 'comment_text' => 98] as $wo => $prio) { add_filter($wo, [__CLASS__, 'sponsored_ergaenzen'], $prio); }
+        // ab 0.99.36: eBay-Links immer mit den Partner-Kennungen des Marktplatzes (mkrid) und klarem Linktext
+        foreach (['the_content' => 99, 'widget_text' => 99, 'widget_block_content' => 99, 'widget_custom_html_content' => 99, 'walker_nav_menu_start_el' => 99, 'comment_text' => 99] as $wo => $prio) { add_filter($wo, [__CLASS__, 'ebay_verguetet'], $prio); }
         add_filter('the_content', [__CLASS__, 'karten_schmal'], 45);   // ab 0.99.21: große Einzelkarte am Artikelanfang als schmale Querkarte
         add_filter('the_content', [__CLASS__, 'zweier_klein'], 46);   // ab 0.99.30: Zweierblock in den ersten 20 % des Artikels kleiner
         add_action('wp_head', [__CLASS__, 'kartenbilder_css'], 99);
@@ -146,6 +148,7 @@ final class SAB {
         add_action('wp_footer',            [__CLASS__, 'stellen_skript'], 97);
         add_action('wp_footer',            [__CLASS__, 'widget_zeige_skript'], 100);
         add_action('wp_footer',            [__CLASS__, 'geo_skript'], 98);
+        add_action('wp_footer',            [__CLASS__, 'ebay_land_skript'], 98);
         add_action('admin_bar_menu', [__CLASS__, 'leisten_symbol'], 90);
         add_action('wp_footer', [__CLASS__, 'heat_overlay'], 101);
         add_action('admin_head', [__CLASS__, 'leisten_css']); add_action('wp_head', [__CLASS__, 'leisten_css']);
@@ -2767,7 +2770,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
     /** Text des eBay-Links in flachen Karten (nur wenn er sonst nur „eBay“ heißt), je Sprache der Seite. */
     private static function schmal_ebay_text(): string {
         $l = strtolower(substr((string) (function_exists('get_locale') ? get_locale() : 'de_DE'), 0, 2));
-        return ['de' => 'Preise bei eBay vergleichen', 'es' => 'Comparar precios en eBay', 'fr' => 'Comparer les prix sur eBay', 'en' => 'Compare prices on eBay', 'it' => 'Confronta i prezzi su eBay'][$l] ?? 'eBay';
+        return ['de' => 'Preise bei eBay vergleichen', 'es' => 'Comparar precios en eBay', 'fr' => 'Comparer les prix sur eBay', 'en' => 'Compare on eBay', 'it' => 'Confronta i prezzi su eBay'][$l] ?? 'eBay';
     }
 
     /**
@@ -3189,6 +3192,108 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         return $t;
     }
 
+    /** Rotations-ID (mkrid) je eBay-Marktplatz, Stand der eBay-Doku „Creating an EPN Tracking Link“. Ohne passende mkrid ordnet eBay den Klick nicht sicher zu. */
+    const EBAY_MKRID = [
+        'com' => '711-53200-19255-0', 'co.uk' => '710-53481-19255-0', 'com.au' => '705-53470-19255-0', 'ca' => '706-53473-19255-0', 'ie' => '5282-53468-19255-0',
+        'de' => '707-53477-19255-0', 'at' => '5221-53469-19255-0', 'ch' => '5222-53480-19255-0', 'fr' => '709-53476-19255-0', 'es' => '1185-53479-19255-0',
+        'it' => '724-53478-19255-0', 'nl' => '1346-53482-19255-0', 'be' => '1553-53471-19255-0', 'pl' => '4908-226936-19255-0',
+    ];
+
+    /** Fehlende Partner-Kennungen an eine eBay-Adresse hängen. Eine vorhandene campid bleibt; ohne jede campid bleibt die Adresse, wie sie ist. */
+    public static function ebay_url_verguetet(string $url): string {
+        if (!preg_match('~^https?://(?:www\.)?ebay\.([a-z.]+)(?=[/?#]|$)([^#]*)(#.*)?$~i', $url, $m)) { return $url; }
+        $rid = self::EBAY_MKRID[strtolower($m[1])] ?? '';
+        if ($rid === '') { return $url; }
+        $anker = $m[3] ?? ''; $basis = $anker === '' ? $url : substr($url, 0, -strlen($anker));
+        $da = static function (string $k) use ($basis): bool { return (bool) preg_match('~[?&]' . $k . '=[^&]~', $basis); };
+        $neu = [];
+        if (!$da('campid')) {
+            $camp = preg_replace('/\D/', '', (string) (preg_split('/[\s|=,]+/', trim((string) get_option('sab_ebay_ids', '')))[0] ?? ''));
+            if ($camp === '') { return $url; }
+            $neu['campid'] = $camp;
+        }
+        if (!$da('mkevt')) { $neu['mkevt'] = '1'; }
+        if (!$da('mkcid')) { $neu['mkcid'] = '1'; }
+        if (!$da('toolid')) { $neu['toolid'] = '10001'; }
+        if ($da('mkrid')) { $basis = preg_replace('~([?&]mkrid=)[^&]*~', '${1}' . $rid, $basis); }
+        else { $neu['mkrid'] = $rid; }
+        if ($neu) { $basis .= (strpos($basis, '?') === false ? (preg_match('~^https?://[^/]+$~', $basis) ? '/?' : '?') : '&') . http_build_query($neu); }
+        return $basis . $anker;
+    }
+
+    /** Klarer Linktext: „or on eBay“ wird „or compare on eBay“, an Produktkarten „Compare on eBay“. Andere Texte bleiben. */
+    public static function ebay_linktext(string $text, bool $karte): string {
+        $t = trim(preg_replace('/(?:\s|&nbsp;|\x{00a0})+/u', ' ', $text) ?? $text);
+        $formen = [
+            '~^or (?:on |at )?ebay$~i' => ['or compare on eBay', 'Compare on eBay'],
+            '~^oder (?:bei |auf )ebay$~i' => ['oder bei eBay vergleichen', 'Preise bei eBay vergleichen'],
+            '~^o en ebay$~i' => ['o compara en eBay', 'Comparar precios en eBay'],
+            '~^ou sur ebay$~i' => ['ou comparez sur eBay', 'Comparer les prix sur eBay'],
+            '~^o su ebay$~i' => ['o confronta su eBay', 'Confronta i prezzi su eBay'],
+        ];
+        foreach ($formen as $re => $neu) { if (preg_match($re, $t)) { return $neu[$karte ? 1 : 0]; } }
+        if ($karte && strcasecmp($t, 'ebay') === 0) { $k = self::schmal_ebay_text(); return $k; }
+        return $text;
+    }
+
+    /** Beim Anzeigen: jeden eBay-Link vergütbar machen und den Linktext klären. Gespeichert wird nichts. */
+    public static function ebay_verguetet($c) {
+        if (!is_string($c) || stripos($c, 'ebay.') === false || (function_exists('is_feed') && is_feed())) { return $c; }
+        $c2 = preg_replace_callback('~(<a\s[^>]*?(?<![\w-])href=(["\']))(https?://(?:www\.)?ebay\.[a-z.]+[^"\']*)(\2[^>]*>)(?:([^<]*)(</a>))?~i', static function ($m) {
+            $u = html_entity_decode($m[3], ENT_QUOTES, 'UTF-8');
+            $neu = self::ebay_url_verguetet($u);
+            $href = $neu === $u ? $m[3] : esc_url($neu);
+            $rest = isset($m[6]) ? self::ebay_linktext($m[5], strpos($m[1] . $m[4], 'sab-karte-ebay') !== false && strpos($m[1] . $m[4], 'sab-karte-rez') === false) . $m[6] : '';
+            return $m[1] . $href . $m[4] . $rest;
+        }, $c);
+        return is_string($c2) ? $c2 : $c;
+    }
+
+    /**
+     * eBay-Land nach Besucher: im Browser (Zeitzone, ersatzweise Sprache), ohne Cookie und IP, verträgt den Seiten-Cache.
+     * Gewechselt wird nur zwischen Marktplätzen derselben Sprache wie die Website, damit der Suchbegriff passt. Abschalten: Option sab_ebay_land = 0.
+     */
+    public static function ebay_land_skript(): void {
+        if (get_option('sab_ebay_land') === '0' || (function_exists('is_admin') && is_admin()) || (function_exists('is_feed') && is_feed())) { return; }
+        if (get_option('sab_geo_angem', '0') !== '1' && function_exists('is_user_logged_in') && is_user_logged_in()) { return; }
+        $sprache = strtolower(substr((string) (function_exists('get_locale') ? get_locale() : 'de_DE'), 0, 2));
+        $gruppe = ['en' => ['com', 'co.uk', 'com.au', 'ca', 'ie'], 'de' => ['de', 'at', 'ch']][$sprache] ?? [];
+        if (!$gruppe) { return; }
+        $ids = [];
+        foreach ($gruppe as $l) { $ids[$l] = self::EBAY_MKRID[$l]; }
+        $js = <<<'JS'
+(function(){try{
+var R=__R__;
+function pick(tz,lang){var r=(String(lang||'').split('-')[1]||'').toUpperCase();
+if(!tz)return {US:'com',CA:'ca',AU:'com.au',NZ:'com.au',GB:'co.uk',IE:'ie',DE:'de',AT:'at',CH:'ch'}[r]||null;
+if(/^(Australia\/|Pacific\/Auckland|Pacific\/Chatham)/.test(tz))return 'com.au';
+if(/^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax|St_Johns|Regina|Montreal|Moncton|Glace_Bay|Iqaluit|Whitehorse|Yellowknife|Cambridge_Bay|Rankin_Inlet|Resolute|Swift_Current|Goose_Bay|Atikokan|Blanc-Sablon|Inuvik|Dawson|Dawson_Creek|Fort_Nelson|Creston)$/.test(tz))return 'ca';
+if(/^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise|Juneau|Sitka|Nome|Adak|Menominee|Yakutat|Metlakatla|Indiana\/.*|Kentucky\/.*|North_Dakota\/.*)|Pacific\/Honolulu)$/.test(tz))return 'com';
+if(/^Europe\/(London|Belfast|Jersey|Guernsey|Isle_of_Man)$/.test(tz))return 'co.uk';
+if(tz==='Europe/Dublin')return 'ie';
+if(tz==='Europe/Vienna')return 'at';
+if(tz==='Europe/Zurich')return 'ch';
+if(/^Europe\/(Berlin|Busingen)$/.test(tz))return 'de';
+return null}
+var tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
+var w=pick(tz,(navigator.languages&&navigator.languages[0])||navigator.language||'');
+if(!w||!R[w])return;
+function um(a){var u;try{u=new URL(a.href)}catch(e){return}
+var h=u.hostname.match(/^(?:www\.)?ebay\.([a-z.]+)$/);
+if(!h||h[1]===w||!R[h[1]]||!u.searchParams.get('campid')||a.hasAttribute('data-sab-fix'))return;
+if(u.pathname!=='/'&&u.pathname.indexOf('/sch/')!==0)return;
+if((u.searchParams.get('_sacat')||'0')!=='0')return;
+if(/\b(UK|US|USA)\b/.test(a.textContent))return;
+u.hostname='www.ebay.'+w;u.searchParams.set('mkrid',R[w]);u.searchParams.delete('siteid');a.href=u.toString()}
+function alle(){var s=document.querySelectorAll('a[href*="ebay."]'),i;for(i=0;i<s.length;i++)um(s[i])}
+function klick(e){var a=e.target.closest&&e.target.closest('a[href*="ebay."]');if(a)um(a)}
+['pointerdown','click','auxclick','contextmenu'].forEach(function(t){document.addEventListener(t,klick,true)});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',alle);else alle();
+}catch(e){}})();
+JS;
+        echo '<script id="sab-ebay-land">' . str_replace('__R__', wp_json_encode($ids), $js) . '</script>';
+    }
+
     /** [amz_ebay asin="…" host="www.ebay.es" campid="…" suche="…"]Text[/amz_ebay]: eBay-Suchlink; nach einem Austausch sucht er mit dem Namen des neuen Produkts. */
     public static function sc_ebay($a, $inhalt = ''): string {
         $a = shortcode_atts(['asin' => '', 'land' => '', 'host' => '', 'campid' => '', 'suche' => '', 'customid' => ''], $a);
@@ -3203,6 +3308,8 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         $standard = ['de' => 'www.ebay.de', 'es' => 'www.ebay.es', 'fr' => 'www.ebay.fr', 'it' => 'www.ebay.it', 'co.uk' => 'www.ebay.co.uk', 'com' => 'www.ebay.com', 'ca' => 'www.ebay.ca', 'com.au' => 'www.ebay.com.au'][self::land($a['land'])] ?? 'www.ebay.es';   // ohne Angabe: eBay-Seite des Landes dieser Webseite
         $host = preg_match('/^(?:www\.)?ebay\.[a-z.]+$/i', (string) $a['host']) ? $a['host'] : $standard;
         $q = ['_nkw' => $suche, 'mkcid' => 1, 'mkevt' => 1, 'toolid' => 10001];
+        $rid = self::EBAY_MKRID[strtolower(preg_replace('/^(?:www\.)?ebay\./i', '', $host))] ?? '';
+        if ($rid !== '') { $q['mkrid'] = $rid; }
         $camp = $a['campid'] !== '' ? $a['campid'] : (preg_split('/[\s|=,]+/', trim((string) get_option('sab_ebay_ids', '')))[0] ?? '');
         if (preg_replace('/\D/', '', (string) $camp) !== '') { $q['campid'] = preg_replace('/\D/', '', (string) $camp); }
         if ($a['customid'] !== '') { $q['customid'] = preg_replace('/[^A-Za-z0-9_-]/', '', $a['customid']); }
