@@ -1,0 +1,45 @@
+<?php
+// eBay-Karte: Abruf, Zwischenspeicher, Ersatz bei Amazon-Ausfall, REST. php tests/test-ebay-karte.php
+define('ABSPATH', dirname(__DIR__) . '/'); const HOUR_IN_SECONDS = 3600; const MINUTE_IN_SECONDS = 60; const DAY_IN_SECONDS = 86400;
+$GLOBALS['opt'] = ['sab_ebay_ids' => '5338246548', 'sab_ebay_karte' => '1', 'sab_ebay_app_id' => 'app', 'sab_ebay_cert_id' => 'geheim']; $GLOBALS['tr'] = []; $GLOBALS['abrufe'] = [];
+function shortcode_atts($d, $a) { return array_merge($d, array_intersect_key((array) $a, $d)); } function plugin_basename($f) { return 'x.php'; } function wp_next_scheduled($x) { return true; } function add_shortcode(...$a) {} function add_action(...$a) {} function add_filter(...$a) {}
+function get_option($k, $d = false) { return $GLOBALS['opt'][$k] ?? $d; }
+function update_option($k, $v, $a = null) { $GLOBALS['opt'][$k] = $v; return true; }
+function get_transient($k) { return $GLOBALS['tr'][$k] ?? false; } function set_transient($k, $v, $t) { $GLOBALS['tr'][$k] = $v; } function delete_transient($k) { unset($GLOBALS['tr'][$k]); }
+function esc_url($u) { return htmlspecialchars($u); } function esc_html($t) { return htmlspecialchars($t); } function esc_attr($t) { return htmlspecialchars($t); }
+function wp_json_encode($d) { return json_encode($d); } function wp_date($f, $t) { return date($f, $t); } function get_locale() { return 'de_DE'; }
+function nocache_headers() {} function rest_url($p) { return 'https://x.test/wp-json/' . $p; } function is_wp_error($x) { return false; }
+function wp_remote_retrieve_response_code($r) { return $r['code']; } function wp_remote_retrieve_body($r) { return $r['body']; }
+function wp_remote_post($u, $a) { $GLOBALS['abrufe'][] = [$u, $a]; return ['code' => 200, 'body' => json_encode(['access_token' => 't', 'expires_in' => 7200])]; }
+function wp_remote_get($u, $a) { $GLOBALS['abrufe'][] = [$u, $a]; return ['code' => $GLOBALS['code'] ?? 200, 'body' => json_encode(['itemSummaries' => [['title' => 'Schneckenzaun <b>Metall</b>', 'image' => ['imageUrl' => 'https://i.ebayimg.com/x.jpg'], 'itemAffiliateWebUrl' => 'https://www.ebay.de/itm/1?campid=5338246548&mkevt=1', 'price' => ['value' => '24.90', 'currency' => 'EUR'], 'shippingOptions' => [['shippingCost' => ['value' => '0.00', 'currency' => 'EUR']]], 'seller' => ['username' => 'jemand']]]])]; }
+require dirname(__DIR__) . '/1ab-affiliate-help.php';
+$fehler = 0; function t($n, $ok) { global $fehler; echo ($ok ? 'OK   ' : 'FEHL ') . $n . "\n"; if (!$ok) { $fehler++; } }
+class Req { function __construct(public string $k) {} function get_param($x) { return $this->k; } }
+
+$h = SAB::sc_ebay_karte(['suche' => 'Schneckenzaun']);
+t('Platzhalter ohne Abruf beim Seitenaufbau', strpos($h, 'data-sab-ebay=') !== false && !$GLOBALS['abrufe']);
+preg_match('/data-sab-ebay="(\w+)"/', $h, $m);
+$r = SAB::ebay_rest(new Req($m[1] . ',unbekannt'));
+t('nur gemerkte Kennungen', array_keys($r) === [$m[1]]);
+$k = $r[$m[1]];
+t('Preis, Versand, Bild', strpos($k, '24,90 €') !== false && strpos($k, 'Kostenloser Versand') !== false && strpos($k, 'i.ebayimg.com') !== false);
+t('Titel maskiert', strpos($k, '<b>') === false);
+t('Partner-Link', strpos($k, 'campid=5338246548') !== false);
+[$u, $a] = $GLOBALS['abrufe'][1];
+t('nur Sofortkauf, neu, deutscher Markt', strpos($u, 'FIXED_PRICE') !== false && strpos($u, 'sort=') === false && $a['headers']['X-EBAY-C-MARKETPLACE-ID'] === 'EBAY_DE');
+t('Kampagne im Kopf', $a['headers']['X-EBAY-C-ENDUSERCTX'] === 'affiliateCampaignId=5338246548');
+t('Verkäufer nicht gespeichert', strpos(json_encode($GLOBALS['tr']), 'jemand') === false);
+$n = count($GLOBALS['abrufe']); SAB::ebay_rest(new Req($m[1]));
+t('zweiter Aufruf aus Zwischenspeicher', count($GLOBALS['abrufe']) === $n);
+foreach ($GLOBALS['tr'] as $key => $v) { if (is_array($v)) { $GLOBALS['tr'][$key]['ts'] = time() - 5 * 3600 - 1; } }
+SAB::ebay_rest(new Req($m[1]));
+t('nach 5 Stunden neu geholt', count($GLOBALS['abrufe']) === $n + 1);
+$GLOBALS['tr'] = []; $GLOBALS['code'] = 403;
+t('Ablehnung: keine Karte', SAB::ebay_rest(new Req($m[1])) === []);
+$n = count($GLOBALS['abrufe']); SAB::ebay_rest(new Req($m[1]));
+t('Fehler wird gemerkt', count($GLOBALS['abrufe']) === $n);
+ob_start(); SAB::ebay_skript(); $js = ob_get_clean();
+t('Skript im Fuß', strpos($js, 'sab-ebk-js') !== false && strpos($js, 'geheim') === false);
+$GLOBALS['opt']['sab_ebay_karte'] = '0';
+t('ausgeschaltet: nichts', SAB::sc_ebay_karte(['suche' => 'x']) === '' && SAB::ebay_rest(new Req($m[1])) === []);
+echo $fehler ? "$fehler Fehler\n" : "Alles bestanden\n"; exit($fehler ? 1 : 0);

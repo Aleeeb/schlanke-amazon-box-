@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.36
+ * Version: 0.99.37
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.36';
+    const VERSION = '0.99.37';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -88,6 +88,8 @@ final class SAB {
         add_shortcode('amz_rezension', [__CLASS__, 'sc_rezension']);
         add_shortcode('amz_karte',   [__CLASS__, 'sc_karte']);
         add_shortcode('amz_hinweis', [__CLASS__, 'sc_hinweis']);
+        add_shortcode('amz_ebay_karte', [__CLASS__, 'sc_ebay_karte']);
+        add_action('wp_footer',      [__CLASS__, 'ebay_skript'], 25);
         add_shortcode('amz_widget',  [__CLASS__, 'sc_widget']);
         add_shortcode('amz_rotation', [__CLASS__, 'sc_rotation']);
         add_shortcode('amz_abc', [__CLASS__, 'sc_abc']);   // ab 0.99.0: kleine Karte, 2 bis 3 Produkte als A/B/C-Test
@@ -2861,8 +2863,189 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         return $blk;
     }
 
-    /** [amz_karte asin="…" land="es" titel="" ebay_host/campid/suche/customid="…" text="Ver en Amazon" ebay_text="o en eBay"] */
+    // ---------- eBay-Karte (ab 0.99.37): eigene Karte mit Angebot aus der eBay Browse API ----------
+    // Bedingungen (eBay API-Lizenz 8.1): eBay-Inhalte getrennt von anderen zeigen, Angebote höchstens 6 Stunden alt, nichts Fremdes mischen.
+    // Deshalb: eigene Karte, Zwischenspeicher 5 Stunden, Ausgabe erst im Browser (ein Seiten-Cache hält so nie alte Angebote fest), kein Verkäufername gespeichert.
+
+    const EBAY_MARKT = ['de' => 'EBAY_DE', 'es' => 'EBAY_ES', 'fr' => 'EBAY_FR', 'it' => 'EBAY_IT', 'co.uk' => 'EBAY_GB', 'com' => 'EBAY_US', 'ca' => 'EBAY_CA', 'com.au' => 'EBAY_AU'];
+    const EBAY_LIEFERLAND = ['de' => 'DE', 'es' => 'ES', 'fr' => 'FR', 'it' => 'IT', 'co.uk' => 'GB', 'com' => 'US', 'ca' => 'CA', 'com.au' => 'AU'];
+    private static $ebay_slots = false;
+    private static $ebay_fehler = '';
+
+    private static function ebay_zugang(): array {
+        return [
+            defined('SAB_EBAY_APP_ID')  ? SAB_EBAY_APP_ID  : trim((string) get_option('sab_ebay_app_id', '')),
+            defined('SAB_EBAY_CERT_ID') ? SAB_EBAY_CERT_ID : trim((string) get_option('sab_ebay_cert_id', '')),
+        ];
+    }
+
+    private static function ebay_campid(): string {
+        return preg_replace('/\D/', '', (string) (preg_split('/[\s|=,]+/', trim((string) get_option('sab_ebay_ids', '')))[0] ?? ''));
+    }
+
+    public static function ebay_karte_an(): bool {
+        [$id, $cert] = self::ebay_zugang();
+        return get_option('sab_ebay_karte') === '1' && $id !== '' && $cert !== '' && self::ebay_campid() !== '';
+    }
+
+    private static function ebay_token(): string {
+        $t = get_transient('sab_ebay_token');
+        if ($t) { return (string) $t; }
+        [$id, $cert] = self::ebay_zugang();
+        if ($id === '' || $cert === '') { self::$ebay_fehler = 'App ID oder Cert ID fehlt.'; return ''; }
+        $r = wp_remote_post('https://api.ebay.com/identity/v1/oauth2/token', [
+            'timeout' => 6,
+            'headers' => ['Authorization' => 'Basic ' . base64_encode($id . ':' . $cert), 'Content-Type' => 'application/x-www-form-urlencoded'],
+            'body'    => 'grant_type=client_credentials&scope=' . rawurlencode('https://api.ebay.com/oauth/api_scope'),
+        ]);
+        if (is_wp_error($r)) { self::$ebay_fehler = 'eBay ist nicht erreichbar.'; return ''; }
+        $j = json_decode((string) wp_remote_retrieve_body($r), true);
+        if (wp_remote_retrieve_response_code($r) !== 200 || empty($j['access_token'])) {
+            self::$ebay_fehler = 'Anmeldung abgelehnt (' . (int) wp_remote_retrieve_response_code($r) . '): ' . (string) ($j['error_description'] ?? $j['error'] ?? 'ohne Angabe'); return '';
+        }
+        set_transient('sab_ebay_token', (string) $j['access_token'], max(60, (int) ($j['expires_in'] ?? 7200) - 300));
+        return (string) $j['access_token'];
+    }
+
+    /** Erstes Sofortkauf-Angebot (Neuware) zur Suche in der Reihenfolge von eBay. null = Abruf gescheitert, [] = nichts gefunden. */
+    private static function ebay_suchen(string $q, string $land): ?array {
+        $token = self::ebay_token();
+        if ($token === '') { return null; }
+        $land = isset(self::EBAY_MARKT[$land]) ? $land : 'de';
+        $url = 'https://api.ebay.com/buy/browse/v1/item_summary/search?' . http_build_query([
+            'q' => mb_substr($q, 0, 100), 'limit' => 1,
+            'filter' => 'buyingOptions:{FIXED_PRICE},conditions:{NEW},deliveryCountry:' . self::EBAY_LIEFERLAND[$land],
+        ]);
+        $r = wp_remote_get($url, ['timeout' => 6, 'headers' => [
+            'Authorization' => 'Bearer ' . $token,
+            'X-EBAY-C-MARKETPLACE-ID' => self::EBAY_MARKT[$land],
+            'X-EBAY-C-ENDUSERCTX' => 'affiliateCampaignId=' . self::ebay_campid(),
+        ]]);
+        if (is_wp_error($r)) { self::$ebay_fehler = 'eBay ist nicht erreichbar.'; return null; }
+        $j = json_decode((string) wp_remote_retrieve_body($r), true);
+        if (wp_remote_retrieve_response_code($r) !== 200) {
+            if (wp_remote_retrieve_response_code($r) === 401) { delete_transient('sab_ebay_token'); }
+            self::$ebay_fehler = 'Suche abgelehnt (' . (int) wp_remote_retrieve_response_code($r) . '): ' . (string) ($j['errors'][0]['message'] ?? 'ohne Angabe'); return null;
+        }
+        $it = $j['itemSummaries'][0] ?? null;
+        if (!$it) { return []; }
+        $bild = (string) ($it['image']['imageUrl'] ?? $it['thumbnailImages'][0]['imageUrl'] ?? '');
+        $link = (string) ($it['itemAffiliateWebUrl'] ?? '');   // ohne Partner-Link keine Karte: sonst gäbe es keine Vergütung
+        if ($bild === '' || $link === '' || empty($it['title']) || !isset($it['price']['value'])) { return []; }
+        $versand = $it['shippingOptions'][0]['shippingCost'] ?? null;
+        return [
+            'titel' => (string) $it['title'], 'bild' => $bild, 'link' => $link,
+            'preis' => (float) $it['price']['value'], 'waehrung' => (string) ($it['price']['currency'] ?? ''),
+            'versand' => isset($versand['value']) ? (float) $versand['value'] : null, 'ts' => time(),
+        ];
+    }
+
+    /** Angebot aus dem Zwischenspeicher oder frisch von eBay. Fehler werden 30 Minuten gemerkt, damit eBay nicht bei jedem Aufruf gefragt wird. */
+    private static function ebay_angebot(string $q, string $land): array {
+        $k = 'sab_ebay_' . md5($land . '|' . $q . '|' . self::ebay_campid());
+        $c = get_transient($k);
+        if (is_array($c) && (!$c || time() - (int) ($c['ts'] ?? 0) < 5 * HOUR_IN_SECONDS)) { return $c; }
+        $a = self::ebay_suchen($q, $land);
+        set_transient($k, (array) $a, $a ? 5 * HOUR_IN_SECONDS : 30 * MINUTE_IN_SECONDS);
+        return (array) $a;
+    }
+
+    public static function ebay_karte_html(array $a, string $land): string {
+        $l = ['de' => 'de', 'es' => 'es', 'fr' => 'fr', 'it' => 'it'][$land] ?? 'en';
+        [$kopf, $knopf, $mit, $ohne, $frei, $stand] = [
+            'de' => ['Angebot bei eBay', 'Bei eBay ansehen', 'zzgl. %s Versand', 'Versand siehe eBay', 'Kostenloser Versand', 'Stand %s Uhr, Preis kann sich ändern'],
+            'en' => ['Offer on eBay', 'View on eBay', 'plus %s postage', 'Postage: see eBay', 'Free postage', 'As of %s, price may change'],
+            'es' => ['Oferta en eBay', 'Ver en eBay', 'más %s de envío', 'Envío: ver en eBay', 'Envío gratis', 'A las %s, el precio puede cambiar'],
+            'fr' => ['Offre sur eBay', 'Voir sur eBay', 'plus %s de livraison', 'Livraison : voir eBay', 'Livraison gratuite', 'Relevé à %s, le prix peut changer'],
+            'it' => ['Offerta su eBay', 'Vedi su eBay', 'più %s di spedizione', 'Spedizione: vedi eBay', 'Spedizione gratuita', 'Alle %s, il prezzo può cambiare'],
+        ][$l];
+        $geld = function (float $v) use ($a, $l): string {
+            $z = $l === 'en' ? number_format($v, 2, '.', ',') : number_format($v, 2, ',', '.');
+            $s = ['EUR' => '€', 'GBP' => '£', 'USD' => '$'][$a['waehrung']] ?? $a['waehrung'];
+            return $l === 'en' ? $s . $z : $z . ' ' . $s;
+        };
+        $vs = $a['versand'] === null ? $ohne : ($a['versand'] > 0 ? sprintf($mit, $geld((float) $a['versand'])) : $frei);
+        return '<div class="sab-ebk"><div class="sab-ebk-kopf">' . esc_html($kopf) . '</div>'
+            . '<a class="sab-ebk-link" href="' . esc_url((string) $a['link']) . '" target="_blank" rel="nofollow sponsored noopener">'
+            . '<img src="' . esc_url((string) $a['bild']) . '" alt="' . esc_attr((string) $a['titel']) . '" loading="lazy" decoding="async">'
+            . '<span class="sab-ebk-titel">' . esc_html((string) $a['titel']) . '</span>'
+            . '<span class="sab-ebk-preis">' . esc_html($geld((float) $a['preis'])) . '</span>'
+            . '<span class="sab-ebk-klein">' . esc_html($vs) . '</span>'
+            . '<span class="sab-ebk-knopf">' . esc_html($knopf) . '</span></a>'
+            . '<div class="sab-ebk-klein">' . esc_html(sprintf($stand, wp_date('H:i', (int) $a['ts']))) . '</div></div>';
+    }
+
+    /** Platzhalter auf der Seite. Die Suche wird hier gemerkt; der Browser darf nur nach gemerkten Kennungen fragen. $inhalt bleibt stehen, wenn es kein Angebot gibt. */
+    private static function ebay_slot(string $q, string $land, string $inhalt = ''): string {
+        $q = trim($q);
+        if ($q === '') { return $inhalt; }
+        $k = substr(md5($land . '|' . $q), 0, 12);
+        $l = (array) get_option('sab_ebay_suchen', []);
+        if (!isset($l[$k])) { $l[$k] = [$q, $land]; if (count($l) > 1000) { $l = array_slice($l, -1000, null, true); } update_option('sab_ebay_suchen', $l, false); }
+        self::$ebay_slots = true;
+        return '<div class="sab-ebay-slot" data-sab-ebay="' . esc_attr($k) . '">' . $inhalt . '</div>';
+    }
+
+    private static function ebay_suchwort(string $asin, string $land, ?array $p): string {
+        $q = trim((string) (self::produkte()[$asin] ?? ''));
+        return $q !== '' ? $q : trim(mb_substr((string) ($p['titel'] ?? ''), 0, 60));
+    }
+
+    /** [amz_karte]: Kann Amazon das Produkt nicht liefern, tritt die eBay-Karte an ihre Stelle (sonst bleibt alles wie bisher). */
     public static function sc_karte($a, $inhalt = ''): string {
+        $html = self::sc_karte_amazon($a, $inhalt);
+        if ($html === '' || self::$ab_in || self::$ab_ctx || !self::ebay_karte_an()) { return $html; }
+        $land = self::land((string) ($a['land'] ?? '')); $asin = self::getauscht(self::asin((string) ($a['asin'] ?? '')));
+        $p = self::produkt($asin, $land);
+        if (!$p || (empty($p['weg']) && !empty($p['verfuegbar']))) { return $html; }
+        $q = $asin === self::asin((string) ($a['asin'] ?? '')) && trim((string) ($a['suche'] ?? '')) !== '' ? (string) $a['suche'] : self::ebay_suchwort($asin, $land, $p);
+        return self::ebay_slot($q, $land, $html);
+    }
+
+    /** [amz_ebay_karte asin="…" suche="…" land="…"]: eigene eBay-Karte, auch neben einem lieferbaren Amazon-Produkt. */
+    public static function sc_ebay_karte($a): string {
+        $a = shortcode_atts(['asin' => '', 'suche' => '', 'land' => ''], $a);
+        if (!self::ebay_karte_an()) { return ''; }
+        $land = self::land($a['land']); $q = trim((string) $a['suche']);
+        if ($q === '' && $a['asin'] !== '') { $asin = self::getauscht(self::asin($a['asin'])); $q = self::ebay_suchwort($asin, $land, self::produkt($asin, $land)); }
+        return self::ebay_slot($q, $land);
+    }
+
+    public static function ebay_rest($req) {
+        $aus = [];
+        if (self::ebay_karte_an()) {
+            $l = (array) get_option('sab_ebay_suchen', []);
+            foreach (array_slice(array_unique(explode(',', (string) $req->get_param('k'))), 0, 12) as $k) {
+                if (!isset($l[$k])) { continue; }
+                $a = self::ebay_angebot((string) $l[$k][0], (string) $l[$k][1]);
+                if ($a) { $aus[$k] = self::ebay_karte_html($a, (string) $l[$k][1]); }
+            }
+        }
+        nocache_headers();
+        return $aus;
+    }
+
+    const EBAY_CSS = '.sab-ebay-slot{display:flex;flex-direction:column;min-width:0}.sab-ebay-slot>*{flex:1 1 auto}.sab-ebk{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 14px 14px;border:2px solid #3665f3;border-radius:14px;background:#fff;color:#1a1a1a;text-align:center;max-width:320px;width:100%;margin:0 auto;box-sizing:border-box}.sab-ebk-kopf{font-size:.78em;font-weight:700;color:#3665f3}.sab-ebk a.sab-ebk-link{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;text-decoration:none!important;color:inherit!important}.sab-ebk img{width:100%;height:200px;object-fit:contain;background:#fff;border-radius:8px}.sab-ebk-titel{font-size:.9em;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.sab-ebk-preis{font-size:1.15em;font-weight:700}.sab-ebk-klein{font-size:.72em;opacity:.75;line-height:1.3}.sab-ebk-knopf{display:block;width:100%;box-sizing:border-box;padding:.55em .5em;border-radius:999px;background:#3665f3;color:#fff!important;font-weight:600;font-size:.92em}@media(max-width:599px){.sab-ebk{padding:10px 8px 12px}.sab-ebk img{height:150px}}@media(prefers-color-scheme:dark){html body .sab-ebk{background:#222627;color:#e8e6e3}}';
+
+    public static function ebay_skript(): void {
+        if (!self::$ebay_slots) { return; }
+        echo '<style id="sab-ebk-css">' . self::EBAY_CSS . '</style><script id="sab-ebk-js">(function(U){var s=document.querySelectorAll("[data-sab-ebay]"),k=[],i;for(i=0;i<s.length;i++){k.push(s[i].getAttribute("data-sab-ebay"))}if(!k.length||!window.fetch){return}'
+            . 'fetch(U+(U.indexOf("?")<0?"?":"&")+"k="+k.join(","),{credentials:"omit"}).then(function(r){return r.ok?r.json():{}}).then(function(j){for(i=0;i<s.length;i++){var h=j[s[i].getAttribute("data-sab-ebay")];if(h){s[i].innerHTML=h}}}).catch(function(){})})('
+            . wp_json_encode(rest_url('sab/v1/ebay')) . ');</script>';
+    }
+
+    /** Knopf „eBay-Verbindung testen“: eine echte Suche, Ergebnis im Klartext. */
+    private static function ebay_test(): string {
+        delete_transient('sab_ebay_token'); self::$ebay_fehler = '';
+        if (self::ebay_campid() === '') { return 'eBay-Test: Es fehlt die eBay-Kampagnen-ID.'; }
+        $land = self::land('');
+        $a = self::ebay_suchen(['de' => 'Schneckenzaun', 'es' => 'barrera caracoles', 'fr' => 'barrière limaces', 'it' => 'barriera lumache'][$land] ?? 'slug barrier', $land);
+        if ($a === null) { return 'eBay-Test fehlgeschlagen. ' . self::$ebay_fehler . ' Bei „Zugriff verweigert“ (403) fehlt noch die Freigabe für die Such-Schnittstelle (Buy API).'; }
+        return $a ? 'eBay-Test bestanden: Angebot gefunden („' . mb_substr((string) $a['titel'], 0, 60) . '“).' : 'eBay-Test: Verbindung steht, aber zur Testsuche kam kein passendes Angebot.';
+    }
+
+    /** [amz_karte asin="…" land="es" titel="" ebay_host/campid/suche/customid="…" text="Ver en Amazon" ebay_text="o en eBay"] */
+    public static function sc_karte_amazon($a, $inhalt = ''): string {
         $a = shortcode_atts(['asin' => '', 'land' => '', 'titel' => '', 'text' => '', 'ebay' => '', 'host' => '', 'campid' => '', 'suche' => '', 'customid' => '', 'ebay_text' => '', 'tag' => '', 'stil' => '', 'eigenbild' => '', 'etikett' => '', 'rez' => '', 'rez_text' => ''], $a);
         $orig = self::asin($a['asin']); $asin = self::getauscht($orig); $land = self::land($a['land']);
         if (strlen($asin) !== 10) { return ''; }
@@ -5604,6 +5787,9 @@ JS;
     }
 
     public static function rest(): void {
+        register_rest_route('sab/v1', '/ebay', [
+            'methods' => 'GET', 'permission_callback' => '__return_true', 'callback' => [__CLASS__, 'ebay_rest'],
+        ]);
         register_rest_route('sab/v1', '/m', [
             'methods' => 'POST', 'permission_callback' => '__return_true', 'callback' => [__CLASS__, 'messen'],
         ]);
@@ -12167,6 +12353,10 @@ JS;
                 } else { update_option('sab_tags', sanitize_textarea_field(wp_unslash($_POST['sab_tags'] ?? '')), false); }
                 update_option('sab_tags_extra', sanitize_textarea_field(wp_unslash($_POST['sab_tags_extra'] ?? '')), false);
                 update_option('sab_ebay_ids', sanitize_textarea_field(wp_unslash($_POST['sab_ebay_ids'] ?? '')), false);
+                update_option('sab_ebay_app_id', sanitize_text_field(wp_unslash($_POST['sab_ebay_app_id'] ?? '')), false);
+                $ec_ = sanitize_text_field(wp_unslash($_POST['sab_ebay_cert_id'] ?? ''));
+                if ($ec_ !== '') { update_option('sab_ebay_cert_id', $ec_, false); } // leer = unverändert
+                update_option('sab_ebay_karte', !empty($_POST['sab_ebay_karte']) ? '1' : '0', false);
                 update_option('sab_karten_ebay_auto', !empty($_POST['sab_karten_ebay_auto']) ? '1' : '0', false); update_option('sab_trenner_karten', !empty($_POST['sab_trenner_karten']) ? '1' : '0', false);
                 $dl_ = self::land_schluessel(sanitize_text_field(wp_unslash($_POST['sab_default_land'] ?? 'de'))); update_option('sab_default_land', isset(self::LAENDER[$dl_]) ? $dl_ : 'de', false);
                 update_option('sab_geo', !empty($_POST['sab_geo']) ? '1' : '0', false);
@@ -12187,7 +12377,8 @@ JS;
                 update_option('sab_hinweis_text', sanitize_text_field(wp_unslash($_POST['sab_hinweis_text'] ?? '')), false);
                 delete_transient('sab_token_' . md5(self::LAENDER['de'][1]));
                 delete_transient('sab_token_' . md5(self::LAENDER['com'][1]));
-                $meldung = 'Gespeichert.';
+                delete_transient('sab_ebay_token');
+                $meldung = !empty($_POST['sab_ebay_test']) ? self::ebay_test() : 'Gespeichert.';
             } elseif ($form === 'tausch_neu') {
                 $regeln = self::tausch_regeln(); $neu = []; $fehler = [];
                 $eingabe = (array) ($_POST['sab_neu_asin'] ?? []);
@@ -12698,6 +12889,9 @@ JS;
                . '</textarea><p class="description">Eine ID pro Zeile, zum Beispiel <code>cpflanzhilfe-21</code> (optional mit Notiz dahinter). Nur diese IDs darf ein Platzhalter mit <code>tag="…"</code> oder <code>tracking_id="…"</code> statt der Standard-ID benutzen. Der Umbau übernimmt sie so.</p></td></tr>'
                . '<tr><th>eBay-Kampagnen-IDs</th><td><textarea name="sab_ebay_ids" rows="3" class="regular-text code">' . esc_textarea((string) get_option('sab_ebay_ids', ''))
                . '</textarea><p class="description">Eine Kampagnen-ID (campid) pro Zeile, die erste ist der Standard. Beispiel: <code>5338619899 Standard</code>. Sie gilt, wenn bei einem eBay-Link keine eigene <code>campid</code> steht.</p></td></tr>'
+               . '<tr><th>eBay App ID</th><td><input type="text" name="sab_ebay_app_id" class="regular-text code" autocomplete="off" value="' . esc_attr((string) get_option('sab_ebay_app_id', '')) . '"><p class="description">developer.ebay.com → Application Keys → Production → „App ID (Client ID)“.</p></td></tr>'
+               . '<tr><th>eBay Cert ID</th><td><input type="password" name="sab_ebay_cert_id" class="regular-text" autocomplete="new-password" value="" placeholder="' . (get_option('sab_ebay_cert_id') ? 'gespeichert, leer lassen = unverändert' : '') . '"><p class="description">Ebenda „Cert ID (Client Secret)“. Wird nur auf diesem Server benutzt und nie wieder angezeigt.</p></td></tr>'
+               . '<tr><th>eBay-Karte</th><td><label><input type="checkbox" name="sab_ebay_karte" value="1"' . (get_option('sab_ebay_karte') === '1' ? ' checked' : '') . '> Eigene Karte mit eBay-Bild und Preis anzeigen, wenn Amazon ein Produkt nicht liefern kann</label><p class="description">Einzeln setzen: <code>[amz_ebay_karte suche="…"]</code>. Die Bilder lädt der Browser des Besuchers von eBay (in die Datenschutzerklärung aufnehmen).</p><p><button class="button" name="sab_ebay_test" value="1">Speichern und eBay-Verbindung testen</button></p></td></tr>'
                . '<tr><th>eBay-Link an Karten</th><td><label><input type="checkbox" name="sab_karten_ebay_auto" value="1"' . (get_option('sab_karten_ebay_auto') === '1' ? ' checked' : '') . '> Jede Produktkarte bekommt automatisch einen kleinen eBay-Link („Preise bei eBay vergleichen“), wenn oben eine Kampagnen-ID steht und die Karte keinen eigenen hat. Die Karte wird dadurch nicht höher als nötig.</label></td></tr>'
                . '<tr><th>Trennlinien an Karten</th><td><label><input type="checkbox" name="sab_trenner_karten" value="1"' . (get_option('sab_trenner_karten') === '1' ? ' checked' : '') . '> Waagrechte Linien (hr) direkt vor und nach einem Kartenblock ausblenden; die Karte hat selbst genug Abstand. Flache Karten blenden sie immer aus.</label></td></tr>'
                . '<tr><th>Pflichthinweis</th><td><label><input type="checkbox" name="sab_hinweis_auto" value="1"' . (get_option('sab_hinweis_auto') === '1' ? ' checked' : '')
