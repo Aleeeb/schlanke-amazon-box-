@@ -11,6 +11,8 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 define( 'ABWARM_STEP', 2 );     // Adressen pro Schritt (Knopf)
 define( 'ABWARM_MAX', 5000 );   // Obergrenze
+define( 'ABWARM_CHECK', 5 );    // Seiten je Kontrolle (Automatik)
+define( 'ABWARM_EVERY', 900 );  // spätestens nach so vielen Sekunden wieder kontrollieren
 
 /** Alle Adressen: Startseite, Kategorie- und Schlagwortseiten, veröffentlichte öffentliche Inhalte (ohne Anhänge).
     Archivseiten: nur die erste Seite und nur Begriffe mit Beiträgen. */
@@ -179,7 +181,7 @@ function abwarm_next_wake( $st, $urls, $cfg, $now, $backlog = false ) {
 	}
 	if ( $urgent ) { return $now + 60; }
 	$t = $min === null ? $now + 86400 : max( $now + ( $backlog ? 300 : 60 ), (int) $min );
-	$t = min( $t, $now + 86400 ); // spätestens nach 24 Std. wieder nachsehen (Stichprobe, neue Seiten)
+	$t = min( $t, $now + ABWARM_EVERY ); // spätestens nach 15 Min. wieder kontrollieren (Cache geleert? neue Seiten?)
 	return abwarm_next_window( $cfg, $t );
 }
 function abwarm_schedule( $ts ) {
@@ -213,27 +215,30 @@ function abwarm_run( $opt = array() ) {
 
 	$todo = array();
 	if ( ! $busy ) {
-		/* 1. Stichprobe: Wurde der Cache komplett geleert? (nur im Zeitfenster; höchstens 3 Seiten, die laut Zustand noch frisch sein müssten) */
+		/* 1. Kontrolle (alle 15 Min., im Zeitfenster): die Seiten ansehen, deren letzter Abruf am längsten her ist. Ist eine davon
+		   nicht mehr im Cache, obwohl noch nichts fällig war, werden alle neu aufgewärmt. Der Abruf füllt die Seite selbst wieder. */
 		if ( $in ) {
-			$fresh = array();
+			$cand = array();
 			foreach ( $urls as $u ) {
-				$e = isset( $st[ $u ] ) ? $st[ $u ] : array();
-				if ( ! empty( $e['f'] ) && empty( $e['u'] ) && ( $e['s'] ?? '' ) !== 'none' && (int) $e['f'] < $now - 600 && (int) $e['f'] + $cfg['ttl_h'] * 3600 > $now + 3600 ) { $fresh[] = $u; }
+				$e = isset( $st[ $u ] ) && is_array( $st[ $u ] ) ? $st[ $u ] : array();
+				if ( empty( $e['w'] ) || empty( $e['f'] ) || ! empty( $e['u'] ) || ( $e['s'] ?? '' ) === 'none' ) { continue; }
+				if ( (int) $e['w'] > $now - 600 || abwarm_due_at( $e, $cfg ) <= $now ) { continue; }
+				$cand[ $u ] = (int) $e['w'];
 			}
-			if ( $fresh ) {
-				shuffle( $fresh );
-				foreach ( array_slice( $fresh, 0, 3 ) as $u ) {
-					$prev = (int) $st[ $u ]['f'];
-					$p = call_user_func( $fetch, $u );
-					abwarm_apply( $st, $u, $p, $now );
-					if ( $p['ok'] && $p['state'] === 'miss' ) {
-						foreach ( $st as $k => $e ) { if ( is_array( $e ) && ( $e['s'] ?? '' ) !== 'none' ) { $st[ $k ]['f'] = 0; } }
-						$res['purged'] = 1; $res['note'] = 'Cache war geleert oder kürzer gültig als eingestellt (erwartet bis ' . gmdate( 'd.m. H:i', $prev + $cfg['ttl_h'] * 3600 ) . ' UTC): alle Seiten werden neu aufgewärmt';
-						break;
-					}
-					call_user_func( $sleep, $cfg['pause'] * 1000000 );
+			asort( $cand );
+			$checked = 0;
+			foreach ( array_slice( array_keys( $cand ), 0, ABWARM_CHECK ) as $u ) {
+				if ( $checked ) { call_user_func( $sleep, $cfg['pause'] * 1000000 ); }
+				$p = call_user_func( $fetch, $u );
+				abwarm_apply( $st, $u, $p, $now );
+				$checked++;
+				if ( $p['ok'] && $p['state'] === 'miss' ) {
+					foreach ( $st as $k => $e ) { if ( $k !== $u && is_array( $e ) && ( $e['s'] ?? '' ) !== 'none' ) { $st[ $k ]['f'] = 0; } }
+					$res['purged'] = 1; $res['note'] = 'Kontrolle: eine Seite war nicht mehr im Cache, alle Seiten werden neu aufgewärmt';
+					break;
 				}
 			}
+			if ( $checked && ! isset( $opt['state'] ) ) { update_option( 'abwarm_check', array( 't' => $now, 'n' => $checked, 'leer' => $res['purged'] ), false ); }
 		}
 		/* 2. Fällige Seiten: dringende (nach dem Veröffentlichen) immer, die übrigen nur im Zeitfenster */
 		foreach ( $urls as $u ) {
@@ -385,6 +390,8 @@ function abwarm_auto_box() {
 	echo '<tr><th>Nie aufwärmen</th><td><textarea name="abw_skip" rows="3" cols="50" placeholder="Teil der Adresse, eine pro Zeile oder mit Komma">' . esc_textarea( $cfg['skip'] ) . '</textarea></td></tr>';
 	echo '</tbody></table>';
 	echo '<p><button class="button button-primary" name="abwarm_save" value="1">Speichern</button> <button class="button" name="abwarm_now" value="1" title="Ein Lauf sofort, ohne Zeitfenster und Lastgrenze, höchstens die eingestellte Zahl Seiten">Jetzt einen Lauf starten</button> <button class="button" name="abwarm_reset" value="1" onclick="return confirm(\'Gemerkten Zustand aller Seiten löschen?\')">Zustand zurücksetzen</button></p></form>';
+	$ck = get_option( 'abwarm_check', array() );
+	if ( is_array( $ck ) && ! empty( $ck['t'] ) ) { echo '<p>Letzte Kontrolle: <strong>' . esc_html( wp_date( 'd.m.Y H:i', (int) $ck['t'] ) ) . '</strong>, ' . (int) $ck['n'] . ' Seiten angesehen, ' . ( empty( $ck['leer'] ) ? 'alle im Cache' : 'eine war nicht mehr im Cache' ) . '.</p>'; }
 	echo '<p>Nächster Lauf: <strong>' . ( $nx ? esc_html( wp_date( 'd.m.Y H:i', $nx ) ) : '–' ) . '</strong> · Gemerkte Seiten: ' . count( $st ) . ' (im Cache ' . (int) $cnt['hit'] . ', neu gefüllt ' . (int) $cnt['miss'] . ', ohne Cache ' . (int) $cnt['none'] . ', unbekannt ' . (int) $cnt['unknown'] . ')</p>';
 	$lg = get_option( 'abwarm_log', array() );
 	if ( is_array( $lg ) && $lg ) {

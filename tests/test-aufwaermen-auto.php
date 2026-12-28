@@ -73,6 +73,17 @@ $seen=array(); $o['abwarm_state']=array(); foreach($urls as $u){$o['abwarm_state
 $r=abwarm_run(array('now'=>$N,'fetch'=>$fetch,'sleep'=>$sl,'urls'=>$urls,'load'=>0.1));
 t('purge erkannt',$r['purged']===1&&$r['done']>=1);
 
+/* Kontrolle bei 4-Std.-Einstellung: alte Treffer (f weit zurück) werden trotzdem kontrolliert */
+$o['abwarm_cfg']=array('on'=>1,'ttl_h'=>4,'lead_h'=>0,'from'=>0,'to'=>0,'pause'=>0,'max_run'=>25,'load'=>0);
+$o['abwarm_state']=array(); foreach($urls as $i=>$u){$o['abwarm_state'][$u]=array('f'=>$N-500000,'u'=>0,'s'=>'hit','w'=>$N-1000-$i,'c'=>200,'ms'=>1,'a'=>500000);}
+$seen=array(); $r=abwarm_run(array('now'=>$N,'fetch'=>$hitf,'sleep'=>$sl,'urls'=>$urls,'load'=>0.1));
+t('kontrolle sieht höchstens 5 an',count($seen)===5&&$r['purged']===0&&$r['done']===0);
+t('nächste Kontrolle in höchstens 15 Min.',$sched['abwarm_cron']<=$N+900);
+t('kontrolle vermerkt',$o['abwarm_check']['n']===5&&$o['abwarm_check']['leer']===0);
+foreach($o['abwarm_state'] as $k=>$e){$o['abwarm_state'][$k]['w']=$N-1000;}
+$seen=array(); $r=abwarm_run(array('now'=>$N,'fetch'=>$fetch,'sleep'=>$sl,'urls'=>$urls,'load'=>0.1));
+t('leere Seite: alle übrigen neu',$r['purged']===1&&$r['done']===4&&count($seen)===5&&count(array_unique($seen))===5);
+
 /* Lastgrenze */
 $o['abwarm_cfg']['load']=1.0; $o['abwarm_state']=array(); $seen=array();
 $r=abwarm_run(array('now'=>$N,'fetch'=>$fetch,'sleep'=>$sl,'urls'=>$urls,'load'=>5.0));
