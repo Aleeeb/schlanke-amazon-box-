@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.193
+Version: 1.0.0-beta.194
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -699,3 +699,30 @@ html body .th-kopf.th-schmal .th-kopf__suche{transform:scale(.84)}
 html body .th-kopf.th-schmal.th-gross .th-kopf__suche{transform:none}
 }
 html body .th-kopf:not(.th-schmal) .th-modus-knopf,html body .th-kopf.th-schmal.th-gross .th-modus-knopf{width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important}
+
+/* Dritter Kopf-Knopf (ABC-Test, inc/dritter-knopf.php). */
+.th-drei-knopf{display:inline-flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;min-width:38px;min-height:38px!important;padding:0;border:2px solid var(--th-linie);border-radius:999px;background:var(--th-hintergrund);color:var(--th-text);cursor:pointer}
+.th-drei-knopf[hidden]{display:none}
+.th-drei-knopf:hover{background:var(--th-leit-hell)}
+.th-drei-knopf:focus-visible{outline:3px solid var(--th-leit);outline-offset:2px}
+.th-drei-knopf *{pointer-events:none}
+.th-drei-knopf .th-symbol{width:22px;height:22px}
+.th-drei-knopf[data-variante="a"] .th-symbol{color:var(--th-leit)}
+.th-drei-knopf[data-stufe="1"],.th-drei-knopf[data-stufe="2"]{background:var(--th-leit-hell);border-color:var(--th-leit)}
+@media (max-width:1099px){.th-kopf__innen.th-kopf__innen>.th-drei-knopf{flex:none}}
+@media (min-width:1100px){
+html body .th-kopf .th-kopf__innen>.th-drei-knopf{order:6;margin:0 0 0 -.35rem}
+html body .th-kopf.th-schmal:not(.th-gross) .th-drei-knopf{width:32px;height:32px;min-width:32px;min-height:32px!important}
+}
+.th-drei-fenster{position:fixed;z-index:100000;box-sizing:border-box;width:min(20rem,calc(100% - 16px));max-height:75vh;overflow:auto;padding:14px 16px;border:1px solid var(--th-linie);border-radius:14px;background:var(--th-hintergrund);color:var(--th-text);box-shadow:0 12px 34px rgb(0 0 0/.22);font-size:.95rem;line-height:1.45}
+.th-drei-fenster p{margin:0 0 .6rem}
+.th-drei-fenster .th-drei-titel{margin-right:2rem;font-weight:700;font-size:1.05rem;line-height:1.3}
+.th-drei-fenster .th-drei-klein{margin:.6rem 0 0;font-size:.78rem;line-height:1.4;opacity:.8}
+html body .th-drei-fenster .th-drei-wahl{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;min-height:42px;margin:.45rem 0 0;padding:.4rem .8rem;border:2px solid var(--th-leit);border-radius:999px;background:transparent;color:var(--th-text);font-family:inherit;font-size:.95rem;font-weight:600;line-height:1.3;text-align:center;text-decoration:none;cursor:pointer}
+html body .th-drei-fenster .th-drei-wahl:hover{background:var(--th-leit-hell)}
+html body .th-drei-fenster .th-drei-zu{position:absolute;top:6px;right:8px;width:34px;height:34px;min-height:34px;padding:0;border:0;border-radius:999px;background:transparent;color:inherit;font-size:1.4rem;line-height:1;cursor:pointer}
+/* Schmale Handys: Menü-Knopf nur mit Symbol (Beschriftung bleibt für Vorleser), damit das Logo seine Größe behält. */
+@media (max-width:389px){
+html body .th-kopf__innen:has(>.th-drei-knopf:not([hidden]))>.th-menue-knopf{width:38px;min-width:38px;height:38px;min-height:38px!important;padding:0!important;justify-content:center;gap:0}
+html body .th-kopf__innen:has(>.th-drei-knopf:not([hidden]))>.th-menue-knopf>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
