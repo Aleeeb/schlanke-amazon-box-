@@ -24,7 +24,7 @@ window.thSeiten = async (max) => {
 window.thMessen = (d) => {
 	const w = d.defaultView, vw = d.documentElement.clientWidth;
 	const name = e => e.tagName.toLowerCase() + '.' + String(e.className.baseVal ?? e.className).trim().split(/\s+/).slice(0, 2).join('.');
-	const fest = [...d.querySelectorAll('img,video,iframe,[class*="sab-karte"],[class*="sab-wb"],.ab-karte,.rh-karte,a[class*="btn"],button,.wp-block-button__link,[class*="cta"],[class*="knopf"]')].map(e => { const r = e.getBoundingClientRect(); return [e, r.width, r.height]; });
+	const fest = [...d.body.querySelectorAll('img,video,iframe,[class*="sab-karte"],[class*="sab-wb"],.ab-karte,.rh-karte,a[class*="btn"],button,.wp-block-button__link,[class*="cta"],[class*="knopf"]')].map(e => { const r = e.getBoundingClientRect(); return [e, r.width, r.height]; });
 	const raus = new Set(), eng = new Set();
 	d.querySelectorAll('.th-inhalt *,.th-seitenleiste *').forEach(e => {
 		if (!e.offsetWidth) return;
@@ -50,7 +50,14 @@ window.thPruefe = async (max = 12, breiten = [360, 390, 768, 1024, 1280], faktor
 		document.body.appendChild(f);
 		await new Promise(r => { f.onload = r; setTimeout(r, 15000); });
 		await new Promise(r => setTimeout(r, 1200));
-		const d = f.contentDocument, pfad = u.replace(location.origin, '');
+		const pfad = u.replace(location.origin, '');
+		if (!f.contentDocument || !f.contentDocument.querySelector('.th-kopf')) { // Seite verbietet das Einbetten: Quelltext direkt einsetzen
+			const h = (await (await fetch(u)).text()).replace(/<head[^>]*>/i, m => m + '<base href="' + u + '">');
+			f.removeAttribute('src'); f.srcdoc = h;
+			await new Promise(r => { f.onload = r; setTimeout(r, 15000); });
+			await new Promise(r => setTimeout(r, 1500));
+		}
+		const d = f.contentDocument;
 		if (!d || !d.querySelector('.th-kopf')) { melde('nicht-geladen', '', pfad); f.remove(); continue; }
 		d.querySelectorAll('img[loading="lazy"]').forEach(i => i.loading = 'eager');
 		await new Promise(r => setTimeout(r, 800));
