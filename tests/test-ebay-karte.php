@@ -1,6 +1,6 @@
 <?php
 // eBay-Karte: Abruf, Zwischenspeicher, Ersatz bei Amazon-Ausfall, REST. php tests/test-ebay-karte.php
-define('ABSPATH', dirname(__DIR__) . '/'); const HOUR_IN_SECONDS = 3600; const MINUTE_IN_SECONDS = 60; const DAY_IN_SECONDS = 86400;
+define('ABSPATH', dirname(__DIR__) . '/'); const MB_IN_BYTES = 1048576; const HOUR_IN_SECONDS = 3600; const MINUTE_IN_SECONDS = 60; const DAY_IN_SECONDS = 86400;
 $GLOBALS['opt'] = ['sab_ebay_ids' => '5338246548', 'sab_ebay_karte' => '1', 'sab_ebay_app_id' => 'app', 'sab_ebay_cert_id' => 'geheim']; $GLOBALS['tr'] = []; $GLOBALS['abrufe'] = [];
 function shortcode_atts($d, $a) { return array_merge($d, array_intersect_key((array) $a, $d)); } function plugin_basename($f) { return 'x.php'; } function wp_next_scheduled($x) { return true; } function add_shortcode(...$a) {} function add_action(...$a) {} function add_filter(...$a) {}
 function get_option($k, $d = false) { return $GLOBALS['opt'][$k] ?? $d; }
@@ -12,6 +12,9 @@ function nocache_headers() {} function rest_url($p) { return 'https://x.test/wp-
 function wp_remote_retrieve_response_code($r) { return $r['code']; } function wp_remote_retrieve_body($r) { return $r['body']; }
 function wp_remote_post($u, $a) { $GLOBALS['abrufe'][] = [$u, $a]; return ['code' => 200, 'body' => json_encode(['access_token' => 't', 'expires_in' => 7200])]; }
 function wp_remote_get($u, $a) { $GLOBALS['abrufe'][] = [$u, $a]; return ['code' => $GLOBALS['code'] ?? 200, 'body' => json_encode(['itemSummaries' => [['title' => 'Schneckenzaun <b>Metall</b>', 'image' => ['imageUrl' => 'https://i.ebayimg.com/x.jpg'], 'itemAffiliateWebUrl' => 'https://www.ebay.de/itm/1?campid=5338246548&mkevt=1', 'price' => ['value' => '24.90', 'currency' => 'EUR'], 'shippingOptions' => [['shippingCost' => ['value' => '0.00', 'currency' => 'EUR']]], 'seller' => ['username' => 'jemand']]]])]; }
+function wp_upload_dir() { $d = sys_get_temp_dir() . '/sab-ebay-test'; return ['basedir' => $d, 'baseurl' => 'https://x.test/up']; }
+function wp_mkdir_p($d) { @mkdir($d, 0777, true); } function current_user_can($c) { return false; } function get_the_ID() { return 0; } function get_queried_object_id() { return 0; }
+function wp_schedule_single_event(...$a) { return true; } function wp_upload_bits() {} function wp_remote_retrieve_header($r, $h) { return 'image/jpeg'; }
 require dirname(__DIR__) . '/1ab-affiliate-help.php';
 $fehler = 0; function t($n, $ok) { global $fehler; echo ($ok ? 'OK   ' : 'FEHL ') . $n . "\n"; if (!$ok) { $fehler++; } }
 class Req { function __construct(public string $k) {} function get_param($x) { return $this->k; } }
@@ -22,7 +25,7 @@ preg_match('/data-sab-ebay="(\w+)"/', $h, $m);
 $r = SAB::ebay_rest(new Req($m[1] . ',unbekannt'));
 t('nur gemerkte Kennungen', array_keys($r) === [$m[1]]);
 $k = $r[$m[1]];
-t('Preis, Versand, Bild', strpos($k, '24,90 €') !== false && strpos($k, 'Kostenloser Versand') !== false && strpos($k, 'i.ebayimg.com') !== false);
+t('Bild, aber kein Preis und kein Versand', strpos($k, 'i.ebayimg.com') !== false && strpos($k, '24,90') === false && strpos($k, '€') === false && stripos($k, 'Versand') === false);
 t('Titel maskiert', strpos($k, '<b>') === false);
 t('Partner-Link', strpos($k, 'campid=5338246548') !== false);
 [$u, $a] = $GLOBALS['abrufe'][1];
@@ -56,4 +59,14 @@ $x = ['titel' => 'T', 'bild' => 'https://i.ebayimg.com/x.jpg', 'link' => 'https:
 t('ohne Angaben keine Sterne', strpos(SAB::ebay_karte_html($x, 'de'), '★') === false);
 $y = SAB::ebay_karte_html($x + ['von' => strtotime('2027-01-04'), 'bis' => strtotime('2027-01-06'), 'sterne' => 4.5, 'stimmen' => 12], 'de');
 t('Lieferfenster und Bewertung', strpos($y, '04.01. – 06.01.') !== false && strpos($y, '4,5 (12 Bewertungen bei eBay)') !== false);
+// Zurück zu Amazon
+$GLOBALS['code'] = 200; $GLOBALS['tr'] = []; unset($GLOBALS['opt']['sab_ebay_treffer']);
+$GLOBALS['tr']['sab_de_B0TEST0009'] = ['ts' => time(), 'titel' => 'Kragen', 'bild' => '', 'link' => '', 'weg' => true, 'verfuegbar' => false];
+$h = SAB::sc_karte(['asin' => 'B0TEST0009', 'land' => 'de', 'titel' => 'Kragen']);
+t('Amazon weg: eBay-Platz', preg_match('/data-sab-ebay="(\w+)"/', $h, $m3) === 1);
+$x = SAB::ebay_rest(new Req($m3[1]));
+t('Amazon weg: eBay-Karte', strpos($x[$m3[1]] ?? '', 'sab-ebk') !== false);
+$GLOBALS['tr']['sab_de_B0TEST0009'] = ['ts' => time(), 'titel' => 'Kragen', 'bild' => 'https://m.media-amazon.com/a.jpg', 'link' => 'https://www.amazon.de/dp/B0TEST0009', 'weg' => false, 'verfuegbar' => true];
+$x = SAB::ebay_rest(new Req($m3[1]));
+t('Amazon wieder da: Amazon-Karte statt eBay', strpos($x[$m3[1]] ?? '', 'sab-karte') !== false && strpos($x[$m3[1]], 'sab-ebk') === false);
 echo $fehler ? "$fehler Fehler\n" : "Alles bestanden\n"; exit($fehler ? 1 : 0);

@@ -2988,19 +2988,10 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
 
     public static function ebay_karte_html(array $a, string $land): string {
         $l = ['de' => 'de', 'es' => 'es', 'fr' => 'fr', 'it' => 'it'][$land] ?? 'en';
-        [$kopf, $knopf, $mit, $ohne, $frei, $stand] = [
-            'de' => ['Angebot bei eBay', 'Bei eBay ansehen', 'zzgl. %s Versand', 'Versand siehe eBay', 'Kostenloser Versand', 'Stand %s Uhr, Preis kann sich ändern'],
-            'en' => ['Offer on eBay', 'View on eBay', 'plus %s postage', 'Postage: see eBay', 'Free postage', 'As of %s, price may change'],
-            'es' => ['Oferta en eBay', 'Ver en eBay', 'más %s de envío', 'Envío: ver en eBay', 'Envío gratis', 'A las %s, el precio puede cambiar'],
-            'fr' => ['Offre sur eBay', 'Voir sur eBay', 'plus %s de livraison', 'Livraison : voir eBay', 'Livraison gratuite', 'Relevé à %s, le prix peut changer'],
-            'it' => ['Offerta su eBay', 'Vedi su eBay', 'più %s di spedizione', 'Spedizione: vedi eBay', 'Spedizione gratuita', 'Alle %s, il prezzo può cambiare'],
+        [$kopf, $knopf] = [
+            'de' => ['Angebot bei eBay', 'Bei eBay ansehen'], 'en' => ['Offer on eBay', 'View on eBay'], 'es' => ['Oferta en eBay', 'Ver en eBay'],
+            'fr' => ['Offre sur eBay', 'Voir sur eBay'], 'it' => ['Offerta su eBay', 'Vedi su eBay'],
         ][$l];
-        $geld = function (float $v) use ($a, $l): string {
-            $z = $l === 'en' ? number_format($v, 2, '.', ',') : number_format($v, 2, ',', '.');
-            $s = ['EUR' => '€', 'GBP' => '£', 'USD' => '$'][$a['waehrung']] ?? $a['waehrung'];
-            return $l === 'en' ? $s . $z : $z . ' ' . $s;
-        };
-        $vs = $a['versand'] === null ? $ohne : ($a['versand'] > 0 ? sprintf($mit, $geld((float) $a['versand'])) : $frei);
         $mehr = '';
         if (!empty($a['von']) && !empty($a['bis'])) {
             $f = $l === 'en' ? 'j M' : 'd.m.'; $tag = wp_date($f, (int) $a['von']); if (wp_date($f, (int) $a['bis']) !== $tag) { $tag .= ' – ' . wp_date($f, (int) $a['bis']); }
@@ -3013,19 +3004,18 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
             . '<a class="sab-ebk-link" href="' . esc_url((string) $a['link']) . '" target="_blank" rel="nofollow sponsored noopener">'
             . '<img src="' . esc_url((string) $a['bild']) . '" alt="' . esc_attr((string) $a['titel']) . '" loading="lazy" decoding="async">'
             . '<span class="sab-ebk-titel">' . esc_html((string) $a['titel']) . '</span>'
-            . '<span class="sab-ebk-preis">' . esc_html($geld((float) $a['preis'])) . '</span>'
-            . '<span class="sab-ebk-klein">' . esc_html($vs) . '</span>' . $mehr
+            . $mehr
             . '<span class="sab-ebk-knopf">' . esc_html($knopf) . '</span></a>'
-            . '<div class="sab-ebk-klein">' . esc_html(sprintf($stand, wp_date('H:i', (int) $a['ts']))) . '</div></div>';
+            . '</div>';
     }
 
     /** Platzhalter auf der Seite. Die Suche wird hier gemerkt; der Browser darf nur nach gemerkten Kennungen fragen. $inhalt bleibt stehen, wenn es kein Angebot gibt. */
-    private static function ebay_slot(string $q, string $land, string $inhalt = ''): string {
+    private static function ebay_slot(string $q, string $land, string $inhalt = '', array $karte = []): string {
         $q = trim($q);
         if ($q === '') { return $inhalt; }
-        $k = substr(md5($land . '|' . $q), 0, 12);
+        $k = substr(md5($land . '|' . $q . ($karte ? '|' . serialize($karte) : '')), 0, 12);
         $l = (array) get_option('sab_ebay_suchen', []);
-        if (!isset($l[$k])) { $l[$k] = [$q, $land]; if (count($l) > 1000) { $l = array_slice($l, -1000, null, true); } update_option('sab_ebay_suchen', $l, false); }
+        if (!isset($l[$k])) { $l[$k] = $karte ? [$q, $land, $karte] : [$q, $land]; if (count($l) > 1000) { $l = array_slice($l, -1000, null, true); } update_option('sab_ebay_suchen', $l, false); }
         self::$ebay_slots = true;
         return '<div class="sab-ebay-slot" data-sab-ebay="' . esc_attr($k) . '">' . $inhalt . '</div>';
     }
@@ -3044,8 +3034,8 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         if (!$p || (empty($p['weg']) && !empty($p['verfuegbar']))) { return $html; }
         $q = $asin === self::asin((string) ($a['asin'] ?? '')) && trim((string) ($a['suche'] ?? '')) !== '' ? (string) $a['suche'] : self::ebay_suchwort($asin, $land, $p);
         $t = self::ebay_wahl($asin, $land);
-        if ($t !== null) { return $t === '' ? $html : self::ebay_slot('id:' . $t, $land, $html); }
-        return self::ebay_slot($q, $land, $html);
+        if ($t !== null) { return $t === '' ? $html : self::ebay_slot('id:' . $t, $land, $html, (array) $a); }
+        return self::ebay_slot($q, $land, $html, (array) $a);
     }
 
     /** [amz_ebay_karte asin="…" suche="…" land="…"]: eigene eBay-Karte, auch neben einem lieferbaren Amazon-Produkt. */
@@ -3067,6 +3057,11 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
             $l = (array) get_option('sab_ebay_suchen', []);
             foreach (array_slice(array_unique(explode(',', (string) $req->get_param('k'))), 0, 12) as $k) {
                 if (!isset($l[$k])) { continue; }
+                if (!empty($l[$k][2])) {   // Ersatzkarte: liefert Amazon inzwischen wieder, kommt die Amazon-Karte zurück (auch in Seiten aus dem Cache)
+                    $karte = (array) $l[$k][2]; $land = self::land((string) ($karte['land'] ?? ''));
+                    $p = get_transient("sab_{$land}_" . self::getauscht(self::asin((string) ($karte['asin'] ?? ''))));
+                    if ($p && empty($p['weg']) && !empty($p['verfuegbar'])) { $aus[$k] = self::ebay_verguetet(self::sc_karte_amazon($karte)); continue; }
+                }
                 $a = self::ebay_angebot((string) $l[$k][0], (string) $l[$k][1]);
                 if ($a) { $aus[$k] = self::ebay_karte_html($a, (string) $l[$k][1]); }
             }
@@ -3144,7 +3139,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         }
         usort($zeilen, fn($x, $y) => [$y[0], $y[1], $y[2], $x[4]] <=> [$x[0], $x[1], $x[2], $y[4]]);
         $je = 10; $seiten = max(1, (int) ceil(count($zeilen) / $je)); $blatt = min($blatt, $seiten);
-        $h = '<p>Zuerst die offenen Produkte, die Amazon nicht liefern kann. Mit „Dieses passt“ zeigt die eBay-Karte genau dieses Angebot. Preise kommen frisch von eBay und werden nicht gespeichert.</p>';
+        $h = '<p>Zuerst die offenen Produkte, die Amazon nicht liefern kann. Mit „Dieses passt“ zeigt die eBay-Karte genau dieses Angebot. Preise siehst nur du hier; auf den Seiten werden keine angezeigt.</p>';
         foreach (array_slice($zeilen, ($blatt - 1) * $je, $je) as [$offen, $fehlt, $n, $a, $name, $p, $t]) {
             $form = fn(string $wert, string $text, string $art = 'button') => '<form method="post" style="display:inline">' . wp_nonce_field('sab_ebay_treffer', '_wpnonce', true, false) . '<input type="hidden" name="sab_ebay_asin" value="' . esc_attr($a) . '"><input type="hidden" name="sab_ebay_wahl" value="' . esc_attr($wert) . '"><button class="' . $art . '">' . esc_html($text) . '</button></form>';
             $bild = !empty($p['bild']) ? self::bild_url($p, $a, $land) : '';
