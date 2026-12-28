@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.41
+ * Version: 0.99.42
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.41';
+    const VERSION = '0.99.42';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -2788,6 +2788,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         if ($gesamt < 400 || !preg_match_all('#<div class="sab-karte sab-karte-einzel\b#', $c, $m, PREG_OFFSET_CAPTURE)) { return $c; }
         $anteil = (int) get_option('sab_schmal_anteil', self::SCHMAL_ANTEIL); if ($anteil < 1 || $anteil > 90) { $anteil = self::SCHMAL_ANTEIL; }
         $stellen = [];
+        $ende_von = self::endblock_von($c);
         foreach ($m[0] as $t) {
             $o = $t[1];
             $vor = substr($c, 0, $o);
@@ -2796,7 +2797,9 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
             $wk = substr($c, $w, $o - $w);
             if (strpos($wk, 'repeat(1,') === false || strpos($wk, 'sab-abc') !== false) { continue; }   // nur einzelne Karte im Block
             if (preg_match('#<div class="sab-abc\b#', substr($vor, -400))) { continue; }
-            $stellen[$o] = self::schmal_textlaenge($vor) * 100 < $gesamt * $anteil;
+            // Im Endblock („sm-world“) sind die großen Einzelkarten zu mächtig: dort ebenfalls flach (Abschalten: Option sab_endblock_schmal = 0).
+            $imEnde = $ende_von !== null && $o > $ende_von[0] && $o < $ende_von[1] && get_option('sab_endblock_schmal') !== '0';
+            $stellen[$o] = $imEnde || self::schmal_textlaenge($vor) * 100 < $gesamt * $anteil;
         }
         if (!$stellen) { return $c; }
         krsort($stellen);
