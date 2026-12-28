@@ -245,6 +245,7 @@ class AB1_Weiterlesen {
         add_shortcode('ab1_weiterlesen', array(__CLASS__, 'shortcode'));
         add_action('wp_footer', array(__CLASS__, 'popup_ausgeben'), 50);
         add_action('wp_footer', array(__CLASS__, 'modus_zaehler'), 60);
+        add_action('wp_footer', array(__CLASS__, 'knopf3_zaehler'), 60);
     }
 
     public static function aktivieren() {
@@ -730,6 +731,29 @@ JS;
         return $h . '</tbody></table></div>';
     }
 
+    /** Zählt den dritten Kopf-Knopf des Themes Tierhilfe (ABC-Test: a Unterstützen, b Teilen, c Größere Schrift): i gezeigt, c angeklickt, s im Fenster etwas gewählt bzw. Schrift verstellt. Ohne Cookie, ohne Kennung. Angemeldete Redakteure zählen nicht. */
+    public static function knopf3_zaehler() {
+        if (is_admin() || is_feed() || get_template() !== 'tierhilfe' || current_user_can('edit_posts')) return;
+        $u = esc_url_raw(rest_url(self::REST . '/ereignis'));
+        echo '<script id="ab1-k3">(function(){var u=' . wp_json_encode($u) . ';document.addEventListener("th-drei",function(e){try{var b=new Blob([JSON.stringify({b:"k3",v:e.detail.v,e:e.detail.e})],{type:"text/plain"});if(navigator.sendBeacon)navigator.sendBeacon(u,b)}catch(x){}})})();</script>' . "\n";
+    }
+
+    private static function knopf3_tabelle() {
+        global $wpdb;
+        $t = $wpdb->prefix . 'ab1_wl_zaehler';
+        $rows = $wpdb->get_results("SELECT variante,ereignis,SUM(n) n FROM $t WHERE bereich='k3' AND tag >= (CURDATE() - INTERVAL " . self::tage() . " DAY) GROUP BY variante,ereignis", ARRAY_A);
+        $n = array();
+        foreach ($rows as $r) $n[$r['variante']][$r['ereignis']] = (int) $r['n'];
+        $h = '<div class="ab1-karte"><h3>Dritter Knopf im Kopf (ABC-Test)</h3><p class="d">Jeden Tag ist ein anderer Knopf zu sehen. „Genutzt“ heißt: im Fenster etwas angetippt oder die Schrift verstellt. Gezählt werden nur Zahlen, ohne Cookie und ohne Wiedererkennung.</p>';
+        if (!$n) return $h . '<p class="d">Noch keine Daten.</p></div>';
+        $h .= '<table class="ab1-t"><thead><tr><th>Knopf</th><th>Gezeigt</th><th>Angeklickt</th><th>Klickrate</th><th>Genutzt</th></tr></thead><tbody>';
+        foreach (array('a' => 'Unterstützen', 'b' => 'Teilen', 'c' => 'Größere Schrift') as $k => $l) {
+            $i = $n[$k]['i'] ?? 0; $c = $n[$k]['c'] ?? 0;
+            $h .= '<tr><td>' . esc_html($l) . '</td><td>' . $i . '</td><td>' . $c . '</td><td>' . ($i ? number_format_i18n(100 * $c / $i, 2) . ' %' : '–') . '</td><td>' . ($n[$k]['s'] ?? 0) . '</td></tr>';
+        }
+        return $h . '</tbody></table></div>';
+    }
+
     public static function rest() {
         register_rest_route(self::REST, '/ereignis', array(
             'methods' => 'POST', 'permission_callback' => '__return_true', 'callback' => array(__CLASS__, 'rest_ereignis'),
@@ -765,8 +789,9 @@ JS;
                 if (!isset($ok[$q])) $ok[$q] = get_post_status($q) === 'publish'; if (empty($ok[$q])) continue;
                 $popz[] = $wpdb->prepare('(%s,%s,%s,%s,%s,%d,%d,1)', gmdate('Y-m-d'), $dv, '', 'v', $g, 0, $q); continue;
             }
-            if (!in_array($b, array('wl', 'wk', 'wo', 'wt', 'wf', 'wp', 'tz', 'pu', 'tm'), true) || !preg_match('/^[a-jz]$/', $v) || !in_array($e, array('i', 'c', 's'), true)) continue;
+            if (!in_array($b, array('wl', 'wk', 'wo', 'wt', 'wf', 'wp', 'tz', 'pu', 'tm', 'k3'), true) || !preg_match('/^[a-jz]$/', $v) || !in_array($e, array('i', 'c', 's'), true)) continue;
             if ($b === 'tm') { if ($e !== 'c' || !in_array($v, array('a', 'b', 'c'), true)) continue; $zeilen[] = $wpdb->prepare('(%s,%s,%s,%s,%d,%d,%d,1)', gmdate('Y-m-d'), 'tm', $v, 'c', 0, 0, 0); continue; }
+            if ($b === 'k3') { if (!in_array($v, array('a', 'b', 'c'), true)) continue; $zeilen[] = $wpdb->prepare('(%s,%s,%s,%s,%d,%d,%d,1)', gmdate('Y-m-d'), 'k3', $v, $e, 0, 0, 0); continue; }
             foreach (array($q, $z) as $pid) if ($pid && !isset($ok[$pid])) $ok[$pid] = get_post_status($pid) === 'publish';
             if (!$q || empty($ok[$q]) || ($z && empty($ok[$z]))) continue;
             $zeilen[] = $wpdb->prepare('(%s,%s,%s,%s,%d,%d,%d,1)', gmdate('Y-m-d'), $b, $v, $e, $q, $z, $p);
@@ -1150,6 +1175,7 @@ JS;
             . self::ergebnis_tabelle('wf', 'Weiterlesen-Box: Frage gegen Aussage', 'Gleiche Artikel, nur andere Überschrift.')
             . self::ergebnis_tabelle('wp', 'Position: Teaser oben gegen nur Ende', 'Klicks auf alle Empfehlungen des Artikels.')
             . self::ergebnis_tabelle('tz', 'Teaser weiter oben', 'Nur der Teaser selbst.')
+            . self::knopf3_tabelle()
             . self::modus_tabelle();
         $z = $GLOBALS['wpdb']->prefix . 'ab1_wl_zaehler';
         $top = $GLOBALS['wpdb']->get_results("SELECT ziel, SUM(n) n FROM $z WHERE ereignis='c' AND bereich='wl' AND tag >= (CURDATE() - INTERVAL 30 DAY) GROUP BY ziel ORDER BY n DESC LIMIT 10", ARRAY_A);

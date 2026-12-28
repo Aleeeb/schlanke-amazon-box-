@@ -1,0 +1,195 @@
+/* Tierhilfe: dritter Kopf-Knopf (ABC-Test): a Unterstützen, b Teilen, c Größere Schrift. */
+(function () {
+	var d = document, w = window, knopf = d.querySelector('.th-drei-knopf');
+	if (!knopf) { return; }
+
+	var TEXTE = {
+		de: { a: 'Unterstützen', b: 'Teilen', c: 'Größere Schrift', zu: 'Schließen', herz: 'Deine Unterstützung hält diese Seite am Leben', nichts: 'Wenn Du ohnehin bestellst: Über diese Links unterstützt Du uns, ohne Mehrkosten.', leiter: 'Zu den Partnerlinks', kopieren: 'Link kopieren', kopiert: 'Link kopiert', mail: 'Per E-Mail', stufe: ['normal', 'groß', 'sehr groß'] },
+		es: { a: 'Apoyar', b: 'Compartir', c: 'Letra más grande', zu: 'Cerrar', herz: 'Tu apoyo mantiene viva esta web', nichts: 'Si vas a comprar de todos modos, con estos enlaces nos apoyas sin coste extra.', leiter: 'Ver los enlaces de afiliado', kopieren: 'Copiar enlace', kopiert: 'Enlace copiado', mail: 'Por correo', stufe: ['normal', 'grande', 'muy grande'] },
+		fr: { a: 'Soutenir', b: 'Partager', c: 'Agrandir le texte', zu: 'Fermer', herz: 'Votre soutien fait vivre ce site', nichts: 'Si vous commandez de toute façon, ces liens nous soutiennent sans frais supplémentaires.', leiter: 'Voir les liens partenaires', kopieren: 'Copier le lien', kopiert: 'Lien copié', mail: 'Par e-mail', stufe: ['normal', 'grand', 'très grand'] },
+		en: { a: 'Support us', b: 'Share', c: 'Larger text', zu: 'Close', herz: 'Your support keeps this site going', nichts: 'If you are ordering anyway, these links support us at no extra cost.', leiter: 'See the affiliate links', kopieren: 'Copy link', kopiert: 'Link copied', mail: 'By e-mail', stufe: ['normal', 'large', 'very large'] }
+	};
+	var T = TEXTE[(d.documentElement.lang || 'de').slice(0, 2)] || TEXTE.en;
+	var FAKTOR = [1, 1.15, 1.3], SPEICHER = 'th-schrift';
+	var SYMBOL = {
+		a: '<path d="M12 20s-7-4.4-8.7-8.9C2.2 7.9 4.2 5 7.3 5c2 0 3.7 1.1 4.7 2.8C13 6.1 14.7 5 16.7 5c3.1 0 5.1 2.9 4 6.1C19 15.600 12 20 12 20z"/>',
+		b: '<circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.700l7.4-4.400M8.3 13.300l7.4 4.400"/>',
+		c: '<path d="M2.500 19L8 5.500 13.500 19M4.600 14.500h6.800M14.500 19l3.500-8.500 3.500 8.500M15.800 16h4.400"/>'
+	};
+
+	function lesen() { try { return Math.max(0, Math.min(2, parseInt(localStorage.getItem(SPEICHER), 10) || 0)); } catch (e) { return 0; } }
+	var stufe = lesen();
+	var vorschau = (/[?&]th-drei=([abc])\b/.exec(location.search) || [])[1];
+	// Wer große Schrift eingestellt hat, behält den AA-Knopf und zählt nicht mit.
+	var variante = vorschau || (stufe ? 'c' : 'abc'.charAt(Math.floor(Date.now() / 86400000) % 3));
+	var zaehlt = !vorschau && !stufe, gemeldet = {};
+
+	function melden(ereignis) {
+		if (!zaehlt || gemeldet[ereignis]) { return; }
+		gemeldet[ereignis] = 1;
+		d.dispatchEvent(new CustomEvent('th-drei', { detail: { v: variante, e: ereignis } }));
+	}
+
+	/* ---------- Große Schrift: nur der Lesetext wächst; Karten, Knöpfe, Bilder bleiben. ---------- */
+	var SEL = ['p', 'li', 'blockquote', 'dd', 'dt', 'figcaption', 'td', 'th', 'summary'].map(function (t) { return '.th-inhalt ' + t; }).join(',') + ',.th-seitenleiste p,.th-seitenleiste li';
+	var NICHT = '[class*="sab-"],[class*="karte"],[class*="btn"],[class*="knopf"],.wp-block-button,.wp-block-buttons,.ab-dank,.dk-danke,nav,form,button,.th-toc-reihe,.th-toc,[class*="sh-"],[class*="hero"],article,.about,.cards,.card';
+	var BEIWERK = 'a[class*="btn"],a[class*="button"],a[class*="knopf"],a[style*="999px"],button,[class*="sab-"],[class*="sh-"],img,picture,iframe,video,figure,table';
+	var gross = [];
+	function ausgenommen(e) {
+		for (var x = e; x && !x.matches('.th-inhalt,.th-seitenleiste,body'); x = x.parentElement) { if (x.matches(NICHT)) { return true; } }
+		var tabelle = e.closest('table');
+		return !!e.querySelector(BEIWERK) || !!(tabelle && tabelle.querySelector('img'));
+	}
+	function schrift(f) {
+		gross.forEach(function (g) { g[0].style.fontSize = g[1]; g[0].style.maxWidth = g[2]; });
+		gross = [];
+		if (f === 1) { return; }
+		var liste = Array.prototype.filter.call(d.querySelectorAll(SEL), function (e) { return !ausgenommen(e); }).map(function (e) {
+			var c = getComputedStyle(e);
+			return [e, parseFloat(c.fontSize), c.maxWidth];
+		});
+		liste.forEach(function (l) {
+			var e = l[0];
+			gross.push([e, e.style.fontSize, e.style.maxWidth]);
+			if (l[2] !== 'none' && l[2].indexOf('%') < 0) { e.style.maxWidth = l[2]; }
+			e.style.setProperty('font-size', Math.round(l[1] * f * 10) / 10 + 'px', 'important');
+		});
+	}
+	if (stufe) { schrift(FAKTOR[stufe]); }
+	var breite = w.innerWidth, warte;
+	w.addEventListener('resize', function () {
+		if (!stufe || w.innerWidth === breite) { return; }
+		breite = w.innerWidth;
+		clearTimeout(warte);
+		warte = setTimeout(function () { schrift(FAKTOR[stufe]); }, 200);
+	});
+
+	/* ---------- Fenster unter dem Knopf ---------- */
+	var fenster = null;
+	function el(name, klasse, text) {
+		var e = d.createElement(name);
+		if (klasse) { e.className = klasse; }
+		if (text) { e.textContent = text; }
+		return e;
+	}
+	function schliessen(fokus) {
+		if (!fenster) { return; }
+		fenster.remove();
+		fenster = null;
+		knopf.setAttribute('aria-expanded', 'false');
+		if (fokus) { knopf.focus(); }
+	}
+	function oeffnen(titel) {
+		fenster = el('div', 'th-drei-fenster');
+		fenster.setAttribute('role', 'dialog');
+		fenster.setAttribute('aria-label', titel);
+		var zu = el('button', 'th-drei-zu', '×');
+		zu.type = 'button';
+		zu.setAttribute('aria-label', T.zu);
+		zu.addEventListener('click', function () { schliessen(true); });
+		fenster.appendChild(zu);
+		fenster.appendChild(el('p', 'th-drei-titel', titel));
+		d.body.appendChild(fenster);
+		var r = knopf.getBoundingClientRect();
+		fenster.style.top = Math.round(r.bottom + 8) + 'px';
+		fenster.style.right = Math.max(8, Math.round(d.documentElement.clientWidth - r.right)) + 'px';
+		knopf.setAttribute('aria-expanded', 'true');
+		zu.focus();
+		return fenster;
+	}
+	function reihe(f, text, href, aktion) {
+		var a = el(href ? 'a' : 'button', 'th-drei-wahl', text);
+		if (href) { a.href = href; a.target = '_blank'; a.rel = 'noopener'; } else { a.type = 'button'; }
+		a.addEventListener('click', function () { melden('s'); if (aktion) { aktion(a); } });
+		f.appendChild(a);
+		return a;
+	}
+
+	/* ---------- a: Partnerlinks aus dem Unterstützer-Kasten der Seite ---------- */
+	var KASTEN = '.uh-box,.ab-widget--affiliate';
+	function kastenHolen() {
+		var hier = d.querySelector(KASTEN);
+		if (hier) { return Promise.resolve(hier); }
+		var quellen = [];
+		try { quellen = JSON.parse(knopf.getAttribute('data-quellen')) || []; } catch (e) {}
+		return quellen.reduce(function (kette, url) {
+			return kette.then(function (k) {
+				return k || fetch(url).then(function (r) { return r.text(); }).then(function (h) {
+					return new DOMParser().parseFromString(h, 'text/html').querySelector(KASTEN);
+				}).catch(function () { return null; });
+			});
+		}, Promise.resolve(null));
+	}
+	function herz() {
+		var f = oeffnen(T.herz);
+		f.appendChild(el('p', '', T.nichts));
+		kastenHolen().then(function (k) {
+			if (fenster !== f) { return; }
+			var links = k ? k.querySelectorAll('a.uh-btn,a.ab-btn') : [];
+			Array.prototype.forEach.call(links, function (link) {
+				var a = reihe(f, link.textContent.trim(), link.href);
+				a.rel = link.rel || 'sponsored nofollow noopener';
+				a.setAttribute('data-th-drei-link', '');
+			});
+			// Pflichthinweise wortgleich aus dem Kasten.
+			var hinweis = k && k.querySelector('.uh-note,.ab-hinweis');
+			if (hinweis) { f.appendChild(el('p', 'th-drei-klein', hinweis.textContent.trim())); }
+			var amazon = k && Array.prototype.filter.call(k.querySelectorAll('p'), function (p) { return p !== hinweis && /Amazon[- ]?(Partner|Associate)|Partenaire Amazon|Afiliado de Amazon/i.test(p.textContent); })[0];
+			if (amazon) { f.appendChild(el('p', 'th-drei-klein', amazon.textContent.trim())); }
+			if (!links.length) {
+				var quellen = [];
+				try { quellen = JSON.parse(knopf.getAttribute('data-quellen')) || []; } catch (e) {}
+				if (quellen[0]) { reihe(f, T.leiter, quellen[0]); }
+			}
+		});
+	}
+
+	/* ---------- b: Teilen ---------- */
+	function teilen() {
+		var adresse = location.href.split('#')[0].replace(/([?&])th-drei=[abc]&?/, '$1').replace(/[?&]$/, ''), titel = d.title;
+		if (navigator.share && w.matchMedia('(pointer:coarse)').matches) {
+			navigator.share({ title: titel, url: adresse }).then(function () { melden('s'); }).catch(function () {});
+			return;
+		}
+		var f = oeffnen(T.b);
+		reihe(f, T.kopieren, '', function (a) {
+			if (navigator.clipboard) { navigator.clipboard.writeText(adresse).then(function () { a.textContent = T.kopiert; }); } else { w.prompt(T.kopieren, adresse); }
+		});
+		reihe(f, 'WhatsApp', 'https://wa.me/?text=' + encodeURIComponent(titel + ' ' + adresse));
+		reihe(f, T.mail, 'mailto:?subject=' + encodeURIComponent(titel) + '&body=' + encodeURIComponent(adresse));
+	}
+
+	/* ---------- c: Schrift in drei Stufen ---------- */
+	function beschriften() {
+		var text = T[variante] + (variante === 'c' ? ' (' + T.stufe[stufe] + ')' : '');
+		knopf.setAttribute('aria-label', text);
+		knopf.title = text;
+		knopf.setAttribute('data-stufe', stufe);
+	}
+	function groesser() {
+		stufe = (stufe + 1) % 3;
+		try { if (stufe) { localStorage.setItem(SPEICHER, stufe); } else { localStorage.removeItem(SPEICHER); } } catch (e) {}
+		schrift(FAKTOR[stufe]);
+		beschriften();
+		melden('s');
+	}
+
+	knopf.setAttribute('data-variante', variante);
+	knopf.innerHTML = '<svg class="th-symbol" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + SYMBOL[variante] + '</svg>';
+	if (variante === 'c') { knopf.removeAttribute('aria-haspopup'); knopf.removeAttribute('aria-expanded'); }
+	beschriften();
+	knopf.hidden = false;
+	melden('i');
+
+	knopf.addEventListener('click', function () {
+		melden('c');
+		if (variante === 'c') { groesser(); return; }
+		if (fenster) { schliessen(); return; }
+		if (variante === 'a') { herz(); } else { teilen(); }
+	});
+	d.addEventListener('keydown', function (e) { if (e.key === 'Escape') { schliessen(true); } });
+	d.addEventListener('click', function (e) { if (fenster && !fenster.contains(e.target) && !knopf.contains(e.target)) { schliessen(); } });
+	var rollStart = 0;
+	knopf.addEventListener('click', function () { rollStart = w.scrollY; });
+	w.addEventListener('scroll', function () { if (fenster && Math.abs(w.scrollY - rollStart) > 80) { schliessen(); } }, { passive: true });
+}());

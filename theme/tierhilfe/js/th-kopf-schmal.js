@@ -38,7 +38,7 @@
 	/* beta.171: Vergroessern nur, wenn die Maus auf freier Flaeche ruht. Auf Tag/Nacht-Knopf, Links und Suche bleibt alles still, sonst rutscht das Ziel weg. */
 	k.addEventListener('pointerover', function (e) {
 		if (e.pointerType !== 'mouse') { return; }
-		if (e.target.closest('.th-modus-knopf,.th-kopf__suche')) { clearTimeout(warte); } else if (!k.classList.contains('th-gross')) { gross(true, 350); }
+		if (e.target.closest('.th-modus-knopf,.th-drei-knopf,.th-kopf__suche')) { clearTimeout(warte); } else if (!k.classList.contains('th-gross')) { gross(true, 350); }
 	});
 	k.addEventListener('pointerleave', function () { gross(false, 300); });
 	k.addEventListener('focusin', function (e) { if (e.target.matches(':focus-visible')) { gross(true, 0); } });

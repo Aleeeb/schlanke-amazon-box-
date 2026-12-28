@@ -29,6 +29,7 @@ $tierhilfe_knopf_url  = tierhilfe_wert( 'kopf_knopf_url' );
 	<div class="th-kopf__innen th-breit">
 		<div class="th-marke"><?php tierhilfe_logo(); ?></div>
 		<?php tierhilfe_modus_knopf(); ?>
+		<?php tierhilfe_dritter_knopf(); ?>
 		<button type="button" class="th-menue-knopf" aria-expanded="false" aria-controls="th-navigation">
 			<?php tierhilfe_symbol( 'menue' ); ?>
 			<span><?php esc_html_e( 'Menu', 'tierhilfe' ); ?></span>
