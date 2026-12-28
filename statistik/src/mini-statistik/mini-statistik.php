@@ -2,12 +2,13 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.67.17
+ * Version: 0.67.18
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
 
 require_once __DIR__ . '/weiterlesen-modul.php';
+require_once __DIR__ . '/test-zentrale.php';
 // 0.63: Module (getrennt, damit die Fassung „Pure“ sie einzeln übernehmen kann)
 require_once __DIR__ . '/module/ui.php';
 require_once __DIR__ . '/module/heatmap.php';
@@ -18,7 +19,7 @@ require_once __DIR__ . '/module/replay.php';       // 0.64: Sitzungs-Wiedergabe 
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.67.17';
+    const VERSION = '0.67.18';
     const DB_VERSION = '23'; // 23: Spalte ipc (Land aus Server-Kopf, nur bei Aufrufen ohne Bewegungssignal); 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
     // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
@@ -53,6 +54,7 @@ class Mini_Statistik {
         Mini_Statistik_Heatmap::init(); // Heatmap (übernommen aus 1AB Affiliate Help)
         Mini_Statistik_Heatmap_Plus::init(); Mini_Statistik_Pro::init(); Mini_Statistik_Replay::init(); // 0.64
         add_action('rest_api_init', [__CLASS__, 'routes']);
+        add_action('rest_api_init', ['Mini_Statistik_Tests', 'routen']);
         add_action('wp_footer', [__CLASS__, 'print_script'], 99);
         add_action('admin_menu', [__CLASS__, 'menu']);
         add_action('mini_statistik_cleanup', [__CLASS__, 'cleanup']);
