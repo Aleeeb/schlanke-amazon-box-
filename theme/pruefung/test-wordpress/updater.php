@@ -9,7 +9,7 @@ file_put_contents( $zip, 'PK-Testinhalt-' . wp_generate_password( 20, false ) );
 $summe = hash_file( 'sha256', $zip );
 $abrufe = 0;
 add_filter( 'pre_http_request', function ( $r, $args, $url ) use ( $zip, &$summe, &$abrufe ) {
-	if ( 0 === strpos( $url, 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/theme-tierhilfe/update-tierhilfe.json' ) ) {
+	if ( 0 === strpos( $url, 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-tierhilfe.json' ) ) {
 		$abrufe++;
 		return array( 'response' => array( 'code' => 200, 'message' => 'OK' ), 'body' => wp_json_encode( array( 'version' => '9.9.9', 'zip' => 'https://github.com/Aleeeb/schlanke-amazon-box-/raw/theme-tierhilfe/theme/tierhilfe-9.9.9.zip', 'sha256' => $summe ) ), 'headers' => array(), 'cookies' => array() );
 	}

@@ -19,7 +19,7 @@ function ab_anb_t( $n ) {
  * Stand des Tabellenaufbaus. Bei JEDER Änderung an den Spalten in ab_anb_tabellen() um 1 erhöhen,
  * sonst fehlen nach einem Update Spalten und bestehende Verbindungen gehen verloren.
  */
-const AB_ANB_SCHEMA = '3';
+const AB_ANB_SCHEMA = '4';
 
 /**
  * Nach einem Update: Tabellen ergänzen. Ein Update löst die Aktivierung nicht aus, deshalb diese Prüfung.
@@ -83,10 +83,26 @@ function ab_anb_tabellen() {
 ) $c;"
 	);
 
+	dbDelta(
+		'CREATE TABLE ' . ab_anb_t( 'aenderung' ) . " (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  zeit bigint(20) unsigned NOT NULL,
+  familie char(32) NOT NULL DEFAULT '',
+  art varchar(20) NOT NULL,
+  ziel varchar(191) NOT NULL DEFAULT '',
+  vorher longtext NOT NULL,
+  nachher char(64) NOT NULL DEFAULT '',
+  zurueck tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY  (id),
+  KEY zeit (zeit)
+) $c;"
+	);
+
 	// Nur als erledigt merken, wenn die neuen Spalten wirklich da sind; sonst beim nächsten Aufruf erneut.
 	$vorher = $wpdb->suppress_errors( true );
 	$da     = false !== $wpdb->query( 'SELECT name, ruecksprung FROM ' . ab_anb_t( 'zugang' ) . ' LIMIT 0' ) // phpcs:ignore
-		&& false !== $wpdb->query( 'SELECT medium FROM ' . ab_anb_t( 'bild' ) . ' LIMIT 0' ); // phpcs:ignore
+		&& false !== $wpdb->query( 'SELECT medium FROM ' . ab_anb_t( 'bild' ) . ' LIMIT 0' ) // phpcs:ignore
+		&& false !== $wpdb->query( 'SELECT vorher FROM ' . ab_anb_t( 'aenderung' ) . ' LIMIT 0' ); // phpcs:ignore
 	$wpdb->suppress_errors( $vorher );
 	if ( $da ) {
 		update_option( 'ab_anb_schema', AB_ANB_SCHEMA, false );
@@ -159,6 +175,7 @@ function ab_anb_sperren() {
 	global $wpdb;
 	update_option( 'ab_anb_an', '0', false );
 	$wpdb->query( 'DELETE FROM ' . ab_anb_t( 'zugang' ) ); // phpcs:ignore
+	delete_option( 'ab_anb_verwalten' );
 	$k = (int) get_option( 'ab_anb_konto', 0 );
 	if ( $k && get_userdata( $k ) ) {
 		wp_set_password( wp_generate_password( 64, true, true ), $k );
@@ -189,4 +206,5 @@ function ab_anb_aufraeumen() {
 	$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . ab_anb_t( 'zugang' ) . ' WHERE ende < %d', time() ) ); // phpcs:ignore
 	$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . ab_anb_t( 'zugang' ) . " WHERE art IN ('code','zugriff') AND ablauf < %d", time() - DAY_IN_SECONDS ) ); // phpcs:ignore
 	$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . ab_anb_t( 'protokoll' ) . ' WHERE zeit < %d', time() - 90 * DAY_IN_SECONDS ) ); // phpcs:ignore
+	$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . ab_anb_t( 'aenderung' ) . ' WHERE zeit < %d', time() - 90 * DAY_IN_SECONDS ) ); // phpcs:ignore
 }

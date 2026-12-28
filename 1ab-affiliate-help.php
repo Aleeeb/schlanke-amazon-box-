@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.43
+ * Version: 0.99.46
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.43';
+    const VERSION = '0.99.46';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -2293,7 +2293,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         $gs = function_exists('getimagesize') && file_exists($f) ? @getimagesize($f) : false;
         $img = '<img src="' . esc_url($src) . '" alt="' . esc_attr($alt) . '" loading="lazy" decoding="async"'
              . ($gs ? ' width="' . (int) $gs[0] . '" height="' . (int) $gs[1] . '"' : '')
-             . ($w ? ' style="max-width:' . $w . 'px;height:auto"' : ' style="height:auto"') . '>';
+             . ($w ? ' style="max-width:min(100%,' . $w . 'px);height:auto"' : ' style="height:auto"') . '>';
         return '<a class="sab-bild' . ($cls ? ' ' . esc_attr($cls) : '') . '" href="' . esc_url($p['link']) . '"' . self::a_attr($asin, $slot, $var) . '>' . $img . '</a>';
     }
 
@@ -2345,7 +2345,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         }
         $src = self::bild_url($p, $asin, $land, $bi) ?: ($bi ? self::bild_url($p, $asin, $land) : '');
         $img = $src ? '<img src="' . esc_url($src) . '" alt="' . esc_attr($name) . '" loading="lazy" decoding="async"'
-             . ($a['breite'] ? ' style="max-width:' . (int) $a['breite'] . 'px;height:auto"' : ' style="height:auto"') . '>' : '';
+             . ($a['breite'] ? ' style="max-width:min(100%,' . (int) $a['breite'] . 'px);height:auto"' : ' style="height:auto"') . '>' : '';
         $fav = (((array) get_option('sab_marken', []))[$asin] ?? '') === 'fav';
         return '<div class="sab-produkt"><a class="sab-link" href="' . esc_url($p['link']) . '"' . self::a_attr($asin, $slotattr, $var) . '>'
              . ($fav ? '<span class="sab-fav">' . esc_html(self::FAV_TEXT[$land] ?? self::FAV_TEXT['de']) . '</span>' : '')
@@ -4914,8 +4914,13 @@ JS;
         foreach ($g as $v => [$n, $k]) { $zeilen .= '<div>' . esc_html($nm[$v]) . ': ' . number_format($n, 0, ',', '.') . ' Aufrufe · ' . number_format($k, 0, ',', '.') . ' Klicks · ' . self::ab_pct($n > 0 ? $k / $n : 0.0) . '</div>'; }
         [, $kurz] = self::ab_status_text($r);
         $heute = ['A', 'B', 'C', 'D'][((int) floor(time() / 86400)) % 4];
+        // Kopfzeile: heute und insgesamt (alle Varianten dieser Seite).
+        $zahl = static function ($n) { return number_format($n, 0, ',', '.'); };
+        $hn = 0; $hk = 0; foreach ((array) ($d['t'][gmdate('Y-m-d')] ?? []) as $x) { $hn += (int) ($x['n'] ?? 0); $hk += (int) ($x['k'] ?? 0); }
+        $gn = (int) array_sum(array_column($g, 0)); $gk = (int) array_sum(array_column($g, 1));
+        $summen = '<div style="font-weight:400">heute: ' . $zahl($hn) . ' Aufrufe, ' . $zahl($hk) . ' Klicks<br>gesamt: ' . $zahl($gn) . ' Aufrufe, ' . $zahl($gk) . ' Klicks</div>';
         return '<details class="sab-ab-zahlen" style="position:fixed;left:10px;bottom:10px;z-index:99998;max-width:360px;padding:4px 10px;border:2px dashed #8a5a00;border-radius:12px;background:#fffaf0;color:#3a2a00;font:12px/1.45 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2)">'
-            . '<summary style="cursor:pointer;font-weight:700">⚖ Button-Test · heute: ' . $heute . '</summary><div style="padding:4px 0 6px">' . $zeilen . '<div><strong>' . esc_html($kurz) . '</strong> · ' . number_format((int) $r['gesamt'], 0, ',', '.') . ' von ' . number_format($ziel, 0, ',', '.') . '</div>'
+            . '<summary style="cursor:pointer;font-weight:700">⚖ Button-Test · heute: ' . $heute . $summen . '</summary><div style="padding:4px 0 6px">' . $zeilen . '<div><strong>' . esc_html($kurz) . '</strong> · ' . number_format((int) $r['gesamt'], 0, ',', '.') . ' von ' . number_format($ziel, 0, ',', '.') . '</div>'
             . '<div style="font-size:11px;opacity:.8">Nur für dich sichtbar. Vorschau: ?sab_button=A, B, C oder D · Je Tag eine Variante, nichts wird gespeichert.</div></div></details>';
     }
 

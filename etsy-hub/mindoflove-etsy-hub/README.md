@@ -1,5 +1,8 @@
 # MindOfLove Etsy Hub – Version 0.3.2
 
+## 0.3.3
+- Titel, Beschreibung und Tags eines Angebots lassen sich über 1AB Anbindung lesen und ändern.
+
 ## 0.3.2
 - Sperrt Etsy das Blättern auch mit Verbindung, holen andere Sortierungen weitere Angebote. Die Verwaltung zeigt „x von y“.
 

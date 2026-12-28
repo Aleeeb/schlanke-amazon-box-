@@ -210,7 +210,10 @@ function abspam_pre_approved( $approved, $cd ) {
 	if ( abspam_mode() === 'off' || ! is_array( $cd ) ) { return $approved; }
 	$res = abspam_evaluate( $cd );
 	$GLOBALS['abspam_last'] = $res;
-	if ( abspam_mode() !== 'active' || is_wp_error( $approved ) ) { return $approved; }
+	if ( is_wp_error( $approved ) ) { return $approved; }
+	if ( abspam_mode() !== 'active' ) { // Beobachten: nur eindeutiges Lob-Muster zurückhalten (abschaltbar), nie als Spam
+		return ( abspam_opt( 'lob_hold' ) && $res['lob'] && $res['decision'] !== 'ham' && (string) $approved === '1' ) ? 0 : $approved;
+	}
 	if ( $approved === 'spam' || $approved === 'trash' ) { return $approved; }
 	if ( $res['decision'] === 'spam' ) { return 'spam'; }
 	if ( $res['decision'] === 'hold' && (string) $approved === '1' ) { return 0; }

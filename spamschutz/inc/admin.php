@@ -31,7 +31,7 @@ add_action( 'admin_post_abspam_save', function () {
 		'delete_days'   => $i( 'delete_days', 0, 365 ), 'log_days' => $i( 'log_days', 7, 365 ),
 		'ip_header'     => isset( $p['ip_header'] ) && in_array( $p['ip_header'], array( '', 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP' ), true ) ? $p['ip_header'] : '',
 		'purge'         => empty( $p['purge'] ) ? 0 : 1,
-		'behavior'      => empty( $p['behavior'] ) ? 0 : 1, 'mx_check' => empty( $p['mx_check'] ) ? 0 : 1,
+		'behavior'      => empty( $p['behavior'] ) ? 0 : 1, 'lob_hold' => empty( $p['lob_hold'] ) ? 0 : 1, 'mx_check' => empty( $p['mx_check'] ) ? 0 : 1,
 		'url_mode'      => isset( $p['url_mode'] ) && in_array( $p['url_mode'], array( 'keep', 'werbung', 'alle' ), true ) ? $p['url_mode'] : 'keep',
 	);
 	$o = array_merge( abspam_options(), $o ); // Listen bleiben erhalten
@@ -270,6 +270,7 @@ function abspam_tab_einstellungen() {
 	echo '</td></tr>';
 	echo $num( 't_hold', 'Schwelle „verdächtig“', 'Ab dieser Punktzahl kommt ein Kommentar in die Moderation. Standard 30.' );
 	echo $num( 't_spam', 'Schwelle „Spam“', 'Ab dieser Punktzahl kommt er in den Spamordner. Standard 60. Je höher, desto weniger Falschalarme, aber mehr Durchrutscher.' );
+	echo $chk( 'lob_hold', 'Lob-Spam zurückhalten', 'Allgemeines Lob mit Floskel und leerem, sehr kurzem oder werblichem Namen kommt in die Moderation, auch im Modus „Beobachten“. Nie direkt in den Spamordner.' );
 	echo $chk( 'bayes', 'Lernfilter', 'Bewertet Wörter und Muster nach dem, was er gelernt hat (bis ±70 Punkte).' );
 	echo $chk( 'learn_akismet', 'Von Akismet lernen', 'Solange Akismet läuft, lernt der Filter dessen Urteil „Spam“ mit.' );
 	echo $chk( 'ip_rep', 'Vorgeschichte beachten', 'Besucher/E-Mail-Absender mit früherem Spam werden strenger bewertet; schon einmal freigegebene E-Mail-Absender milder.' );

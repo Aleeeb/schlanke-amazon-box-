@@ -272,5 +272,15 @@ ok( ABSPAM_Text::name_is_ad( 'www.billig-shop.de', 'http://billig-shop.de' ) && 
 ok( ! ABSPAM_Text::name_is_ad( 'Marion', 'https://www.garten-blog.de' ) && ! ABSPAM_Text::name_is_ad( 'Jo', 'https://jo-garten.de' ) && ! ABSPAM_Text::name_is_ad( 'Marion', '' ), 'Normale Namen mit fremder oder ohne Webseite bleiben unberührt' );
 ok( ABSPAM_Text::name_is_address( 'www.example.de' ) && ABSPAM_Text::name_is_address( 'https://x.de' ) && ABSPAM_Text::name_is_address( 'example.de' ) && ! ABSPAM_Text::name_is_address( 'Marion S.' ) && ! ABSPAM_Text::name_is_address( 'Dr. Müller' ), 'Name sieht wie Adresse aus: richtig erkannt' );
 
+/* ---------- Lob-Spam ohne Link ---------- */
+$lob = 'Toller Beitrag! Ich fand die Tipps sehr hilfreich. Ich werde eure Empfehlungen auf jeden Fall ausprobieren, um meine Pflanzen zu schützen. Danke!';
+$r = ABSPAM_Engine::run( human( $lob, array( 'author' => 'Win' ) ), $o, $ctx );
+ok( $r['decision'] === 'hold' && $r['lob'], 'Lob mit Floskel und sehr kurzem Namen kommt in die Moderation, nicht in den Spam' );
+ok( ABSPAM_Signals::lob( '', $lob ) === 2 && ABSPAM_Signals::lob( 'LOSTLIFE APK', $lob ) === 2, 'Leerer und werblicher Name zählen wie ein kurzer' );
+$r = ABSPAM_Engine::run( human( $lob, array( 'author' => 'Marion Berger' ) ), $o, $ctx );
+ok( $r['decision'] === 'ham' && ! $r['lob'], 'Gleicher Text mit normalem Namen bleibt unauffällig' );
+ok( ABSPAM_Signals::lob( 'Leo', 'Vielen Dank, sehr hilfreich! Die Seite gefällt mir ausgesprochen gut und ich komme wieder.' ) === 0, 'Kurzer echter Dank ohne Floskel wird nicht erfasst' );
+ok( ABSPAM_Signals::lob( 'Jo', 'Hallo, bei mir fressen die Schnecken den Salat. Ich werde den Zaun ausprobieren, aber welche Höhe braucht er?' ) === 0, 'Eigene Frage ohne Lob-Einstieg wird nicht erfasst' );
+
 echo $fail ? "$fail FEHLER\n" : "Alles bestanden\n";
 exit( $fail ? 1 : 0 );

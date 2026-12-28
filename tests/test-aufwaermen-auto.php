@@ -35,6 +35,21 @@ t('fällig = füllzeit+ttl-lead',abwarm_due_at($st['u1'],$cfg)===1000000-86400+(
 $p2=array('ok'=>true,'code'=>200,'ms'=>10,'state'=>'miss','age'=>0); abwarm_apply($st,'u2',$p2,1000000); t('miss = jetzt gefüllt',$st['u2']['f']===1000000);
 t('unbekannt = sofort',abwarm_due_at(array(),$cfg)===0);
 
+/* Alle 4 Stunden: ein Treffer, der älter ist als eingestellt, darf nicht sofort wieder fällig sein (sonst Dauerschleife) */
+$c4=array('ttl_h'=>4,'lead_h'=>0);
+$e=array(); abwarm_apply($e,'u',array('ok'=>true,'code'=>200,'ms'=>1,'state'=>'hit','age'=>80000),1000000);
+t('alter Treffer: nächster Versuch in 4 Std.',abwarm_due_at($e['u'],$c4)===1000000+14400);
+t('36/12, Treffer noch nicht fällig: wie bisher',abwarm_due_at($e['u'],array('ttl_h'=>36,'lead_h'=>12))===1000000-80000+86400);
+t('36/12, Treffer überfällig: höchstens 4 Std.',abwarm_due_at(array('f'=>900000,'w'=>1000000,'c'=>200),array('ttl_h'=>36,'lead_h'=>12))===1000000+14400);
+abwarm_apply($e,'u',array('ok'=>true,'code'=>200,'ms'=>1,'state'=>'miss','age'=>0),1000000); t('neu gefüllt: in 4 Std.',abwarm_due_at($e['u'],$c4)===1000000+14400);
+$x=array(); abwarm_apply($x,'v',array('ok'=>false,'code'=>404,'ms'=>1,'state'=>'none','age'=>-1),1000000); t('Fehlerseite: nicht sofort wieder',abwarm_due_at($x['v'],$c4)===1000000+14400);
+t('nach Leerung (f=0) sofort',abwarm_due_at(array('f'=>0,'w'=>1000000,'c'=>200),$c4)===0);
+
+/* Volle Leerung durch das Theme meldet sich, Einzel-Leerung und Fehlschlag nicht */
+$gemeldet=0; function do_action($n){global $gemeldet; if($n==='abwarm_cache_purged')$gemeldet++;}
+abwarm_theme_purge(array('ok'=>true,'menge'=>0)); abwarm_theme_purge(array('ok'=>true,'menge'=>3)); abwarm_theme_purge(array('ok'=>false,'menge'=>0));
+t('nur volle Leerung meldet',$gemeldet===1);
+
 /* Lauf: nur Fälliges, Pause, Zustand */
 $o['abwarm_cfg']=array('on'=>1,'ttl_h'=>720,'lead_h'=>24,'from'=>0,'to'=>0,'pause'=>3,'max_run'=>3,'load'=>0);
 $N=gmdate('U',strtotime('2026-12-12 03:00:00'));
@@ -57,6 +72,17 @@ t('nächster Wake später (~29 Tage −1)',$sched['abwarm_cron']>$N+86400*20||$s
 $seen=array(); $o['abwarm_state']=array(); foreach($urls as $u){$o['abwarm_state'][$u]=array('f'=>$N-3600,'u'=>0,'s'=>'hit','w'=>$N-3600,'c'=>200,'ms'=>1,'a'=>3600);}
 $r=abwarm_run(array('now'=>$N,'fetch'=>$fetch,'sleep'=>$sl,'urls'=>$urls,'load'=>0.1));
 t('purge erkannt',$r['purged']===1&&$r['done']>=1);
+
+/* Kontrolle bei 4-Std.-Einstellung: alte Treffer (f weit zurück) werden trotzdem kontrolliert */
+$o['abwarm_cfg']=array('on'=>1,'ttl_h'=>4,'lead_h'=>0,'from'=>0,'to'=>0,'pause'=>0,'max_run'=>25,'load'=>0);
+$o['abwarm_state']=array(); foreach($urls as $i=>$u){$o['abwarm_state'][$u]=array('f'=>$N-500000,'u'=>0,'s'=>'hit','w'=>$N-1000-$i,'c'=>200,'ms'=>1,'a'=>500000);}
+$seen=array(); $r=abwarm_run(array('now'=>$N,'fetch'=>$hitf,'sleep'=>$sl,'urls'=>$urls,'load'=>0.1));
+t('kontrolle sieht höchstens 5 an',count($seen)===5&&$r['purged']===0&&$r['done']===0);
+t('nächste Kontrolle in höchstens 15 Min.',$sched['abwarm_cron']<=$N+900);
+t('kontrolle vermerkt',$o['abwarm_check']['n']===5&&$o['abwarm_check']['leer']===0);
+foreach($o['abwarm_state'] as $k=>$e){$o['abwarm_state'][$k]['w']=$N-1000;}
+$seen=array(); $r=abwarm_run(array('now'=>$N,'fetch'=>$fetch,'sleep'=>$sl,'urls'=>$urls,'load'=>0.1));
+t('leere Seite: alle übrigen neu',$r['purged']===1&&$r['done']===4&&count($seen)===5&&count(array_unique($seen))===5);
 
 /* Lastgrenze */
 $o['abwarm_cfg']['load']=1.0; $o['abwarm_state']=array(); $seen=array();

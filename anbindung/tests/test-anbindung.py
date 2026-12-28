@@ -50,9 +50,9 @@ def rpc(tok, method, params=None, id=1, h={}, roh=None):
     hd.update(h); s, hh, b = rq(opener(), MCP, roh if roh is not None else json.dumps(m).encode(), hd)
     return s, (json.loads(b) if b.strip() else None), hh
 BREMSE = [False]
-def ruf(tok, name, **a):
+def ruf(tok, werkzeug, **a):
     if not BREMSE[0]: php('global $wpdb;$wpdb->query("UPDATE {$wpdb->prefix}ab_anb_protokoll SET zeit=zeit-4000");')
-    s, d, h = rpc(tok, 'tools/call', {'name': name, 'arguments': a})
+    s, d, h = rpc(tok, 'tools/call', {'name': werkzeug, 'arguments': a})
     if 'error' in d: return 'RPC', d['error']['message']
     r = d['result']; return ('FEHLER', r['content'][0]['text']) if r['isError'] else ('ok', json.loads(r['content'][0]['text']))
 

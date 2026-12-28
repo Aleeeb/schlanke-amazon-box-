@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: 1AB Anbindung
- * Description: Verbindet diese Website sicher mit Claude und ChatGPT (MCP mit OAuth-Anmeldung). Sie dürfen Inhalte lesen und eigene Entwürfe anlegen, aber nichts veröffentlichen oder löschen. Nach dem Aktivieren ausgeschaltet. Lädt für Besucher nichts.
- * Version: 0.4.2
+ * Description: Verbindet diese Website sicher mit Claude und ChatGPT (MCP mit OAuth-Anmeldung). Sie dürfen Inhalte lesen und eigene Entwürfe anlegen; mit „Alles verwalten“ auch veröffentlichen und Einstellungen ändern, mit Änderungsprotokoll und Rückgängig. Nichts wird gelöscht. Nach dem Aktivieren ausgeschaltet. Lädt für Besucher nichts.
+ * Version: 0.5.0
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Alexander Böckmann
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AB_ANB_VERSION', '0.4.2' );
+define( 'AB_ANB_VERSION', '0.5.0' );
 define( 'AB_ANB_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AB_ANB_ROLLE', 'ab_claude' );
 
@@ -62,6 +62,11 @@ if ( is_admin() || false !== strpos( $ab_anb_uri, '1ab-anbindung/' ) || false !=
 	require_once AB_ANB_DIR . 'inc/oauth.php';
 	require_once AB_ANB_DIR . 'inc/bilder.php';
 	require_once AB_ANB_DIR . 'inc/werkzeuge.php';
+	require_once AB_ANB_DIR . 'inc/pruefen.php';
+	require_once AB_ANB_DIR . 'inc/journal.php';
+	require_once AB_ANB_DIR . 'inc/verwalten.php';
+	require_once AB_ANB_DIR . 'inc/einstellungen.php';
+	require_once AB_ANB_DIR . 'inc/pakete.php';
 	require_once AB_ANB_DIR . 'inc/mcp.php';
 	// Nach einem Update die Tabellen anpassen, bevor etwas sie benutzt. Verbindungen bleiben erhalten.
 	add_action( 'init', 'ab_anb_schema_pruefen', -10 );
