@@ -436,35 +436,61 @@ function ab_seo_plugin_aktiv( $teil ) {
 
 /**
  * Datenschutz unter dem Absendeknopf, wie auf den Schwesterseiten:
- * eine Zeile „Datenschutz“ zum Aufklappen (ab 0.9.2); der Link zur Datenschutzerklärung steht nur noch im aufgeklappten Text (ab 0.18.1).
+ * ab 0.22.1 nur noch ein Link „Datenschutz“, der zur Stelle „Kommentare“ der Datenschutzerklärung springt (vorher aufklappbar).
  * Der Text richtet sich nach dem, was auf der Seite wirklich läuft (Prüfung vor Freigabe, Spamschutz, Gravatar).
  */
 add_filter(
 	'comment_form_submit_field',
 	function ( $feld ) {
 		$url  = ab_seo_datenschutz_url();
-		$satz = array();
-		$satz[] = ab_seo_tx( array( 'de' => 'Du kannst deinen Kommentar ohne Name, E-Mail-Adresse und Webseite absenden – diese Angaben sind freiwillig.', 'en' => 'You can send your comment without name, email address and website – these details are optional.', 'es' => 'Puedes enviar tu comentario sin nombre, correo electrónico ni sitio web: estos datos son voluntarios.', 'fr' => 'Vous pouvez envoyer votre commentaire sans nom, adresse e-mail ni site web : ces informations sont facultatives.' ) );
-		$satz[] = ab_seo_tx( array( 'de' => 'Gespeichert werden dein Kommentar, Zeitpunkt und IP-Adresse sowie das, was du freiwillig einträgst.', 'en' => 'We store your comment, the time and your IP address, plus anything you enter voluntarily.', 'es' => 'Se guardan tu comentario, la fecha y hora y tu dirección IP, además de lo que indiques voluntariamente.', 'fr' => 'Sont enregistrés votre commentaire, la date et l’heure, votre adresse IP ainsi que ce que vous indiquez volontairement.' ) );
-		$satz[] = ab_seo_tx( array( 'de' => 'Kommentar, Name und Webseite sind öffentlich sichtbar, die E-Mail-Adresse nie.', 'en' => 'Comment, name and website are public, the email address never.', 'es' => 'El comentario, el nombre y el sitio web son públicos; el correo electrónico, nunca.', 'fr' => 'Le commentaire, le nom et le site web sont publics, l’adresse e-mail jamais.' ) );
-		if ( get_option( 'comment_moderation' ) ) {
-			$satz[] = ab_seo_tx( array( 'de' => 'Kommentare werden vor der Veröffentlichung geprüft.', 'en' => 'Comments are checked before they are published.', 'es' => 'Los comentarios se revisan antes de publicarse.', 'fr' => 'Les commentaires sont vérifiés avant d’être publiés.' ) );
+		if ( ! $url ) {
+			return $feld;
 		}
+		// Ab 0.22.1: kein Aufklapptext mehr. Kurzer Hinweis, danach Link zur Stelle „Kommentare“ der Datenschutzerklärung.
+		$anker = apply_filters( 'ab_seo_datenschutz_kommentar_anker', 'dsg-comments' );
+		if ( $anker ) {
+			$url = preg_replace( '/#.*$/', '', $url ) . '#' . rawurlencode( $anker );
+		}
+		$satz   = array();
+		$satz[] = ab_seo_tx( array( 'de' => 'Deine Daten behandle ich sorgsam. Die Seite ist mit aktueller Technik geschützt, die Verbindung ist verschlüsselt. Deine Angaben werden nicht verkauft und nicht zu Werbezwecken weitergegeben, auch in Zukunft nicht.', 'en' => 'I handle your data with care. The site is protected with up-to-date technology and the connection is encrypted. Your details are not sold and not passed on for advertising, not now and not in the future.', 'es' => 'Trato tus datos con cuidado. El sitio está protegido con tecnología actual y la conexión está cifrada. Tus datos no se venden ni se ceden con fines publicitarios, ni ahora ni en el futuro.', 'fr' => 'Je traite tes données avec soin. Le site est protégé par une technologie actuelle et la connexion est chiffrée. Tes données ne sont ni vendues ni transmises à des fins publicitaires, ni maintenant ni à l’avenir.' ) );
 		if ( ab_seo_plugin_aktiv( 'akismet' ) ) {
-			$satz[] = ab_seo_tx( array( 'de' => 'Zur Spam-Abwehr kann Akismet (Automattic) den Kommentar prüfen.', 'en' => 'Akismet (Automattic) may check the comment for spam.', 'es' => 'Para evitar el spam, Akismet (Automattic) puede revisar el comentario.', 'fr' => 'Pour lutter contre le spam, Akismet (Automattic) peut vérifier le commentaire.' ) );
-		} elseif ( ab_seo_plugin_aktiv( 'spamschutz' ) ) {
-			$satz[] = ab_seo_tx( array( 'de' => 'Der Spamschutz prüft jeden Kommentar auf dem eigenen Server, ohne externe Dienste.', 'en' => 'The spam filter checks every comment on our own server, without outside services.', 'es' => 'El filtro antispam revisa cada comentario en el propio servidor, sin servicios externos.', 'fr' => 'Le filtre anti-spam vérifie chaque commentaire sur notre propre serveur, sans service externe.' ) );
+			$satz[] = ab_seo_tx( array( 'de' => 'Zur Spam-Abwehr prüft Akismet (Automattic, USA) den Kommentar.', 'en' => 'Akismet (Automattic, USA) checks comments for spam.', 'es' => 'Para evitar el spam, Akismet (Automattic, EE. UU.) revisa los comentarios.', 'fr' => 'Pour lutter contre le spam, Akismet (Automattic, États-Unis) vérifie les commentaires.' ) );
 		}
-		$satz[] = get_option( 'show_avatars' )
-			? ab_seo_tx( array( 'de' => 'Wenn du eine E-Mail-Adresse angibst, wird daraus eine verschlüsselte Zeichenfolge an Gravatar geschickt, um ein Profilbild zu zeigen.', 'en' => 'If you enter an email address, a hashed string made from it is sent to Gravatar to show a profile picture.', 'es' => 'Si indicas un correo electrónico, se envía a Gravatar una cadena cifrada generada a partir de él para mostrar una foto de perfil.', 'fr' => 'Si vous indiquez une adresse e-mail, une chaîne chiffrée créée à partir de celle-ci est envoyée à Gravatar pour afficher une photo de profil.' ) )
-			: ab_seo_tx( array( 'de' => 'Es werden keine Profilbilder von Gravatar geladen und keine Cookies gesetzt.', 'en' => 'No Gravatar pictures are loaded and no cookies are set.', 'es' => 'No se cargan fotos de perfil de Gravatar ni se instalan cookies.', 'fr' => 'Aucune photo de profil Gravatar n’est chargée et aucun cookie n’est déposé.' ) );
-		$satz[] = ab_seo_tx( array( 'de' => 'Du kannst jederzeit verlangen, dass dein Kommentar gelöscht wird.', 'en' => 'You can ask for your comment to be deleted at any time.', 'es' => 'Puedes pedir en cualquier momento que se borre tu comentario.', 'fr' => 'Vous pouvez demander à tout moment la suppression de votre commentaire.' ) );
-		$z_a  = ab_seo_tx( array( 'de' => 'Datenschutz', 'en' => 'Privacy', 'es' => 'Privacidad', 'fr' => 'Confidentialité' ) );
-		$z_b  = ab_seo_tx( array( 'de' => 'Datenschutzerklärung', 'en' => 'Privacy policy', 'es' => 'Política de privacidad', 'fr' => 'Politique de confidentialité' ) );
-		$mehr = ab_seo_tx( array( 'de' => 'Mehr dazu in der', 'en' => 'More in the', 'es' => 'Más información en la', 'fr' => 'Plus d’informations dans la' ) );
-		$ende = $url ? ' ' . esc_html( $mehr ) . ' <a href="' . esc_url( $url ) . '">' . esc_html( $z_b ) . '</a>.' : '';
-		return $feld . '<div class="ab-datenschutz"><details><summary><span>' . esc_html( $z_a ) . '</span></summary><p>' . esc_html( implode( ' ', $satz ) ) . $ende . '</p></details></div>';
+		$z_b    = ab_seo_tx( array( 'de' => 'Mehr dazu in der Datenschutzerklärung.', 'en' => 'More in the privacy policy.', 'es' => 'Más información en la política de privacidad.', 'fr' => 'Plus d’informations dans la politique de confidentialité.' ) );
+		return $feld . '<p class="ab-datenschutz">' . esc_html( implode( ' ', $satz ) ) . ' <a href="' . esc_url( $url ) . '">' . esc_html( $z_b ) . '</a></p>';
 	}
+);
+
+/**
+ * Sprungziel „Kommentare“ in der Datenschutzerklärung (ab 0.22.2).
+ * Hat die Erklärung keinen Anker „dsg-comments“, springt ein kleines Skript zur ersten Überschrift mit „Kommentar“ o. ä.
+ */
+add_action(
+	'wp_footer',
+	function () {
+		$url = ab_seo_datenschutz_url();
+		if ( ! $url || ! is_singular() ) {
+			return;
+		}
+		$aktuell = untrailingslashit( (string) wp_parse_url( get_permalink(), PHP_URL_PATH ) );
+		$ziel    = untrailingslashit( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+		if ( '' === $ziel || $aktuell !== $ziel ) {
+			return;
+		}
+		?>
+<script>
+(function(){
+	if(location.hash!=='#dsg-comments'||document.getElementById('dsg-comments')){return;}
+	var re=/kommentar|comment|comentario|commentaire/i;
+	function go(){var hs=document.querySelectorAll('h1,h2,h3,h4');for(var i=0;i<hs.length;i++){if(re.test(hs[i].textContent)){hs[i].scrollIntoView();break;}}}
+	var n=0,stop=false,iv;
+	['wheel','touchstart','keydown','mousedown'].forEach(function(e){window.addEventListener(e,function(){stop=true;},{passive:true,once:true});});
+	go();iv=setInterval(function(){if(stop||++n>16){clearInterval(iv);return;}go();},250);
+})();
+</script>
+		<?php
+	},
+	99
 );
 
 /**

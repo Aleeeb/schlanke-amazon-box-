@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB SEO & Social
  * Description: Schlanker Ersatz für Yoast: SEO-Titel und Beschreibung, Open Graph, Schema.org, Sitemap, hreflang, GEO (llms.txt), Social-Profile, Autorenbox, Schlusskarte, Kommentarfeld, Widgets (Affiliate-Hinweis, Naturschutz-Boxen) und Ersteinrichtung (Logo, Menüs, Seitenleiste, Fußzeile), Weiterleitungen, SEO-Ampel und GEO-Check, Editor-Prüfung mit Keywords und Synonymen, Lesbarkeit, GEO je Artikel, interne Links, Kannibalisierungsschutz, Weiterleitung bei Adressänderung, noindex und IndexNow, Eckpfeiler-Artikel, Anhangsseiten-Weiterleitung und Prüfung der Weiterleitungen auf Ketten und Schleifen, 404-Monitor und Prüfung kaputter interner Links.
- * Version: 0.22.1
+ * Version: 0.22.6
  * Author: Alexander Böckmann
  * License: GPL-2.0-or-later
  * Text Domain: 1ab-seo
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AB_SEO_VERSION', '0.22.1' );
+define( 'AB_SEO_VERSION', '0.22.6' );
 define( 'AB_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AB_SEO_URL', plugin_dir_url( __FILE__ ) );
 
@@ -141,6 +141,7 @@ if ( ab_seo_nur_umzug() && ! ab_seo_vorschau() ) {
 	require_once AB_SEO_DIR . 'inc/widgets.php';
 	require_once AB_SEO_DIR . 'inc/autor.php';
 	require_once AB_SEO_DIR . 'inc/frontend.php';
+	require_once AB_SEO_DIR . 'inc/knopftest.php';
 	require_once AB_SEO_DIR . 'inc/uebernahme.php';
 	require_once AB_SEO_DIR . 'inc/dankkarte.php';
 	require_once AB_SEO_DIR . 'inc/einrichtung.php';

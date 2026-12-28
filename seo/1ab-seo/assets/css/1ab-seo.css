@@ -64,6 +64,7 @@
 .ab-autor__text p{margin:.4em 0}
 
 .ab-freiwillig{font-weight:400;font-size:.85em;color:var(--th-text-leise,#545e58)}
+.ab-datenschutz a{color:inherit;text-decoration:underline;text-underline-offset:3px;font-weight:600}
 .ab-datenschutz{margin:16px 0 0;color:var(--th-text-leise,#5f6f66);font-size:.85rem;line-height:1.5}
 .ab-datenschutz summary{cursor:pointer;list-style:none}
 .ab-datenschutz summary::-webkit-details-marker{display:none}
