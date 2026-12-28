@@ -18,3 +18,7 @@ Eine Aufgabe ist erst fertig, wenn das auf `main` liegt.
 - Das Repository ist öffentlich: keine Passwörter, Tokens, Lizenz- oder Pro-Codes und keine privaten Dateien.
 - Den Branch `theme-tierhilfe` nicht löschen: Die Update-Adresse des Themes zeigt darauf.
 - Auch die Websites prüfen: Die dort installierten Versionen können neuer sein als `main`. Dann den Quelltext suchen und nachtragen, bevor daran weitergebaut wird.
+
+## Theme: Update-Datei = Veröffentlichung
+
+Seit Theme 1.0.0-beta.196 installieren die Websites neue Theme-Versionen selbst. Wer `update-tierhilfe.json` auf `main` hochsetzt, spielt damit innerhalb eines halben Tages auf alle Seiten ein, ohne Rückfrage. Deshalb die neue Version zuerst auf der Testseite (ayuda-babosas.com) einspielen und prüfen, erst dann die Update-Datei hochsetzen.

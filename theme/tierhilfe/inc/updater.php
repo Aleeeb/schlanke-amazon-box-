@@ -30,7 +30,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 const TIERHILFE_UPDATE_REPO = 'https://github.com/Aleeeb/schlanke-amazon-box-/';
 
 /**
- * Adresse der update-tierhilfe.json (Beta: im Branch theme-tierhilfe).
+ * Adresse der update-tierhilfe.json (Standard: main, seit 1.0.0-beta.196).
  *
  * @return string
  */
@@ -38,11 +38,11 @@ function tierhilfe_update_quelle() {
 	if ( defined( 'TIERHILFE_UPDATE_JSON' ) && 0 === strpos( (string) TIERHILFE_UPDATE_JSON, 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/' ) ) {
 		return (string) TIERHILFE_UPDATE_JSON;
 	}
-	return 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/theme-tierhilfe/update-tierhilfe.json';
+	return 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-tierhilfe.json';
 }
 
 /**
- * Daten aus update-tierhilfe.json (gemerkt für 12 Stunden). Fragt GitHub nur im Backend.
+ * Daten aus update-tierhilfe.json (gemerkt für 1 Stunde). Fragt GitHub nur im Backend, im Hintergrundlauf und per WP-CLI.
  *
  * @return array<string,string> version, zip, sha256 – oder leer.
  */
@@ -52,8 +52,9 @@ function tierhilfe_update_daten() {
 	if ( is_array( $daten ) && ! $neu ) {
 		return $daten;
 	}
-	if ( ! is_admin() || wp_doing_ajax() || ! current_user_can( 'update_themes' ) ) {
-		return is_array( $daten ) ? $daten : array(); // Hintergrundlauf und Frontend: nie nach außen fragen.
+	$hintergrund = wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI );
+	if ( ! $hintergrund && ( ! is_admin() || wp_doing_ajax() || ! current_user_can( 'update_themes' ) ) ) {
+		return is_array( $daten ) ? $daten : array(); // Frontend und Besucher: nie nach außen fragen.
 	}
 	$antwort = wp_safe_remote_get( add_query_arg( 't', time(), tierhilfe_update_quelle() ), array( 'timeout' => 8 ) );
 	$roh     = ( ! is_wp_error( $antwort ) && 200 === (int) wp_remote_retrieve_response_code( $antwort ) ) ? json_decode( (string) wp_remote_retrieve_body( $antwort ), true ) : null;
@@ -70,8 +71,7 @@ function tierhilfe_update_daten() {
 			);
 		}
 	}
-	// Bei Fehlern in einer Stunde wieder versuchen, sonst in 12 Stunden.
-	set_site_transient( 'tierhilfe_update', $daten, $daten ? 12 * HOUR_IN_SECONDS : HOUR_IN_SECONDS );
+	set_site_transient( 'tierhilfe_update', $daten, HOUR_IN_SECONDS );
 	return $daten;
 }
 
@@ -93,7 +93,7 @@ function tierhilfe_update_melden( $stand ) {
 	$eintrag     = array(
 		'theme'        => $ordner,
 		'new_version'  => $daten['version'],
-		'url'          => TIERHILFE_UPDATE_REPO . 'tree/theme-tierhilfe/theme',
+		'url'          => TIERHILFE_UPDATE_REPO . 'tree/main/theme',
 		'package'      => $daten['zip'],
 		'requires'     => '6.5',
 		'requires_php' => '7.4',
@@ -123,8 +123,12 @@ add_filter( 'site_transient_update_themes', 'tierhilfe_update_melden' );
  */
 function tierhilfe_update_pruefen( $antwort, $paket ) {
 	$daten = get_site_transient( 'tierhilfe_update' );
-	if ( false !== $antwort || ! is_string( $paket ) || ! is_array( $daten ) || empty( $daten['zip'] ) || $paket !== $daten['zip'] ) {
+	if ( false !== $antwort || ! is_string( $paket ) || 0 !== strpos( $paket, TIERHILFE_UPDATE_REPO ) || false === strpos( $paket, '/theme/tierhilfe-' ) ) {
 		return $antwort; // Nicht unser Paket.
+	}
+	if ( ! is_array( $daten ) || empty( $daten['zip'] ) || $paket !== $daten['zip'] ) {
+		// Ohne passende Prüfsumme nichts installieren; der nächste Lauf versucht es erneut.
+		return new WP_Error( 'tierhilfe_summe', __( 'The checksum of the theme update does not match. Nothing was installed.', 'tierhilfe' ) );
 	}
 	if ( ! function_exists( 'download_url' ) ) {
 		require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -140,3 +144,36 @@ function tierhilfe_update_pruefen( $antwort, $paket ) {
 	return $datei;
 }
 add_filter( 'upgrader_pre_download', 'tierhilfe_update_pruefen', 10, 2 );
+
+/**
+ * Das Theme installiert neue Versionen selbst (WordPress-Hintergrundlauf, zweimal am Tag).
+ * Nur abschalten: define( 'TIERHILFE_AUTO_AUS', true ); in wp-config.php.
+ *
+ * @param mixed  $auto    Bisherige Entscheidung.
+ * @param object $angebot Angebotenes Theme-Update.
+ * @return mixed
+ */
+function tierhilfe_update_selbst( $auto, $angebot ) {
+	if ( defined( 'TIERHILFE_UPDATE_AUS' ) || defined( 'TIERHILFE_AUTO_AUS' ) || ! isset( $angebot->theme ) || get_template() !== $angebot->theme ) {
+		return $auto;
+	}
+	return true;
+}
+add_filter( 'auto_update_theme', 'tierhilfe_update_selbst', 20, 2 );
+
+/**
+ * Keine Mail nach gelungenen automatischen Theme-Updates; Fehlermeldungen bleiben.
+ *
+ * @param bool  $senden     Bisherige Entscheidung.
+ * @param array $ergebnisse Ergebnisse des Laufs.
+ * @return bool
+ */
+function tierhilfe_update_mail( $senden, $ergebnisse = array() ) {
+	foreach ( (array) $ergebnisse as $e ) {
+		if ( ! is_object( $e ) || true !== $e->result ) {
+			return $senden;
+		}
+	}
+	return false;
+}
+add_filter( 'auto_theme_update_send_email', 'tierhilfe_update_mail', 10, 2 );

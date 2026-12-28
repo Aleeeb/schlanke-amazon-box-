@@ -320,14 +320,14 @@ Test ohne WordPress: `php theme/pruefung/test-bausteine-und-altes-css.php`.
 ## 10. Updates über GitHub
 
 `inc/updater.php` (nur im Backend, im WordPress-Hintergrundlauf und mit WP-CLI geladen, nie im Frontend):
-- liest höchstens alle 12 Stunden (oder bei „Erneut prüfen“) `update-tierhilfe.json` aus dem Repo, nur für angemeldete Leute mit dem Recht
-  „Themes aktualisieren“. Der Hintergrundlauf fragt nie selbst, er nutzt das gemerkte Ergebnis.
-- Format: `{"version":"1.0.0-beta.7","zip":"https://github.com/Aleeeb/schlanke-amazon-box-/raw/theme-tierhilfe/theme/tierhilfe-1.0.0-beta.7.zip","sha256":"…"}`.
+- liest höchstens einmal je Stunde (oder bei „Erneut prüfen“) `update-tierhilfe.json` auf `main`: im Backend für Leute mit dem Recht
+  „Themes aktualisieren“, im Hintergrundlauf und per WP-CLI. Nie für Besucher.
+- **installiert neue Versionen selbst** (WordPress-Hintergrundlauf, zweimal am Tag). Wer `update-tierhilfe.json` hochsetzt, veröffentlicht
+  damit auf alle Seiten: vorher auf der Testseite prüfen. Nur abschalten: `define( 'TIERHILFE_AUTO_AUS', true );`.
+- Format: `{"version":"1.0.0-beta.7","zip":"https://github.com/Aleeeb/schlanke-amazon-box-/raw/main/theme/tierhilfe-1.0.0-beta.7.zip","sha256":"…"}`.
   Das ZIP muss aus diesem Repo kommen, die Summe muss da sein (64 Hex-Zeichen), sonst wird nichts gemeldet.
 - prüft das heruntergeladene ZIP mit SHA-256, bevor WordPress es auspackt; stimmt die Summe nicht, wird nichts installiert.
-- Beta: Die JSON-Datei liegt im Branch `theme-tierhilfe`. Nach dem Zusammenführen in `main` in wp-config.php
-  `define( 'TIERHILFE_UPDATE_JSON', 'https://raw.githubusercontent.com/Aleeeb/schlanke-amazon-box-/main/update-tierhilfe.json' );`
-  setzen (oder die Adresse in `inc/updater.php` ändern). Abschalten: `define( 'TIERHILFE_UPDATE_AUS', true );`.
+- Andere Adresse: `TIERHILFE_UPDATE_JSON` in wp-config.php. Updates ganz abschalten: `define( 'TIERHILFE_UPDATE_AUS', true );`.
 - Neue Version veröffentlichen: Version in `style.css` erhöhen, `bash theme/pruefung/zip-bauen.sh` (baut ZIP und schreibt
   `update-tierhilfe.json` mit Summe), beides committen und pushen.
 

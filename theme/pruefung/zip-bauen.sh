@@ -1,11 +1,11 @@
 #!/bin/bash
 # Tierhilfe – baut theme/tierhilfe-<Version>.zip (Ordner tierhilfe/ im ZIP), zeigt die SHA-256-Prüfsumme und schreibt
 # update-tierhilfe.json (Repo-Wurzel) für den Theme-Updater (inc/updater.php).
-# Aufruf im Repo: bash theme/pruefung/zip-bauen.sh [branch]   (Standard-Branch für die ZIP-Adresse: theme-tierhilfe)
+# Aufruf im Repo: bash theme/pruefung/zip-bauen.sh [branch]   (Standard-Branch für die ZIP-Adresse: main)
 # Vorher: php theme/pruefung/pruefe-theme.php muss „Alle Grenzen eingehalten“ melden.
 set -e
 cd "$(dirname "$0")/.."
-BRANCH="${1:-theme-tierhilfe}"
+BRANCH="${1:-main}"
 VER=$(grep -m1 "^Version:" tierhilfe/style.css | sed 's/Version: *//')
 Z="tierhilfe-$VER.zip"
 php pruefung/pruefe-theme.php > /dev/null || { echo "Prüfung fehlgeschlagen, kein ZIP."; exit 1; }
