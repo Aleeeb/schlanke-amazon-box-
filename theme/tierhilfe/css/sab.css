@@ -8,7 +8,21 @@
 .sab-karte-ebay, .sab-karte-rez, .sab-karte-btn, .sab-text{display:inline-flex !important;align-items:center;justify-content:center;min-height:var(--th-tipp)}
 .sab-karte-ebay, .sab-karte-rez{padding:0 8px !important}
 .sab-hinweis{font-size:.85em;color:var(--th-text-leise)}
-@media (max-width:480px){.sab-karten{grid-template-columns:minmax(0, 1fr) !important}}
+/* beta.178: kleine Produktkarten stehen am Handy zu zweit nebeneinander, eine übrige mittig. Einzelkarten und Bildschirme bis 320 px bleiben einspaltig. */
+@media (max-width:480px){.sab-karten-einzel,.sab-karten[style*="repeat(1,"]{grid-template-columns:minmax(0, 1fr) !important}
+html .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"])>.sab-karte>a.sab-bild{display:flex;flex-direction:column}
+}
+@media (max-width:320px){.sab-karten{grid-template-columns:minmax(0, 1fr) !important}}
+@media (min-width:321px) and (max-width:480px){
+html .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"]).sab-karten{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:10px}
+html .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"])>.sab-karte{width:auto !important;margin:0 !important;padding:10px 8px 6px;gap:4px}
+html .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"])>.sab-karte:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 5px) !important}
+html body .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"])>.sab-karte a.sab-bild img{height:112px !important}
+html body .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"]) .sab-karte .sab-karte-titel{align-self:center;font-size:.82rem;line-height:1.3;-webkit-line-clamp:3;min-height:3.9em;overflow-wrap:anywhere;hyphens:auto}
+html[data-sab-btn] body .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"]) .sab-karte .sab-karte-btn.sab-karte-btn.sab-karte-btn.sab-karte-btn,html body .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"]) .sab-karte .sab-karte-btn.sab-karte-btn.sab-karte-btn.sab-karte-btn{min-width:0;width:100% !important;padding:.3em .2em !important;font-size:clamp(.68rem,3.05vw,.8rem) !important;gap:.3em !important;letter-spacing:0;line-height:1.2 !important;white-space:normal !important}
+html .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"]) .sab-karte-ebay{font-size:.74rem;padding:0 2px !important}
+html[lang] .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"]) a.sab-karte-ebay::after{font-size:.76rem;line-height:1.2}
+}
 .sab-karte-einzel a.sab-bild img{width:auto !important;max-width:100% !important;height:300px !important}
 @media (max-width:600px){.sab-karte-einzel a.sab-bild img{height:240px !important}}
 
