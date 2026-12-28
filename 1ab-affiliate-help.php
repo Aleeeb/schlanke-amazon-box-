@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.46
+ * Version: 0.99.47
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.46';
+    const VERSION = '0.99.47';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -3651,10 +3651,13 @@ JS;
         . 'html body .sab-karten .sab-karte.sab-karte:has(>a.sab-karte-ebay:not(.sab-karte-rez)):has(>a.sab-karte-rez)>a.sab-karte-rez{left:50%}'
         . 'html body .sab-karten .sab-karte.sab-karte:not(.sab-karte-schmal):has(>a.sab-karte-ebay)>a.sab-bild{margin-bottom:18px}'
         . 'html body .sab-karten .sab-karte.sab-karte.sab-karte:not(.sab-karte-schmal):has(>a.sab-karte-ebay)>a.sab-bild img{box-sizing:border-box;padding-bottom:18px!important;margin-bottom:-18px!important;clip-path:inset(0 0 18px 0);box-shadow:none!important}'
+        // Antippfläche am Handy (iPhone): der eBay-Link reicht bis zum Kartenrand, das Amazon-Overlay endet darüber. Text und Kartenhöhe bleiben.
+        . '@media(max-width:599px){html body .sab-karten .sab-karte.sab-karte.sab-karte:not(.sab-karte-schmal):not(.sab-karte-einzel)>a.sab-karte-ebay.sab-karte-ebay.sab-karte-ebay{bottom:0!important;height:34px;box-sizing:border-box;padding:6px 0 10px!important}'
+        . 'html body .sab-karten .sab-karte.sab-karte.sab-karte:not(.sab-karte-schmal):not(.sab-karte-einzel):has(>a.sab-karte-ebay)>a.sab-bild::after{bottom:34px}}'
         // flache Karte: Knopf und eBay-Link gleich breit und linksbündig untereinander; am Handy macht der Vorspann „Klick auf das Bild …“ Platz
         . 'html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal:has(>a.sab-karte-ebay) a.sab-bild>.sab-karte-cta.sab-karte-cta{flex-direction:column;align-items:flex-start;gap:4px}'
         . 'html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal:has(>a.sab-karte-ebay) .sab-karte-cta-l.sab-karte-cta-l{width:250px;max-width:100%;box-sizing:border-box;justify-content:center}'
-        . 'html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal>a.sab-karte-ebay.sab-karte-ebay.sab-karte-ebay{position:static;grid-column:2;grid-row:6;justify-self:start;width:250px;max-width:100%;margin:1px 0 0!important}'
+        . 'html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal>a.sab-karte-ebay.sab-karte-ebay.sab-karte-ebay{position:static;grid-column:2;grid-row:6;justify-self:start;width:250px;max-width:100%;box-sizing:border-box;height:26px;padding:0 0 8px!important;margin:1px 0 -8px!important}'
         . '@media(min-width:481px){html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal:has(>a.sab-karte-ebay) .sab-karte-cta-l.sab-karte-cta-l,html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal>a.sab-karte-ebay.sab-karte-ebay.sab-karte-ebay{width:300px}'
         . 'html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal:has(>a.sab-karte-ebay) .sab-karte-cta-l.sab-karte-cta-l{white-space:nowrap}}'
         . '@media(max-width:480px){html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal:has(>a.sab-karte-ebay) a.sab-bild>.sab-karte-cta.sab-karte-cta{font-size:0;gap:0}'
