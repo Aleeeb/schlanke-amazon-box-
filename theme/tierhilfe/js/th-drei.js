@@ -12,9 +12,9 @@
 	var T = TEXTE[(d.documentElement.lang || 'de').slice(0, 2)] || TEXTE.en;
 	var FAKTOR = [1, 1.15, 1.3], SPEICHER = 'th-schrift';
 	var SYMBOL = {
-		a: '<path d="M12 20s-7-4.4-8.7-8.9C2.2 7.9 4.2 5 7.3 5c2 0 3.7 1.1 4.7 2.8C13 6.1 14.7 5 16.7 5c3.1 0 5.1 2.9 4 6.1C19 15.600 12 20 12 20z"/>',
-		b: '<circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.700l7.4-4.400M8.3 13.300l7.4 4.400"/>',
-		c: '<path d="M2.500 19L8 5.500 13.500 19M4.600 14.500h6.800M14.500 19l3.500-8.500 3.500 8.500M15.800 16h4.400"/>'
+		a: '<path d="M12 20s-7-4.4-8.7-8.9C2.2 7.9 4.2 5 7.3 5c2 0 3.7 1.1 4.7 2.8C13 6.1 14.7 5 16.7 5c3.1 0 5.1 2.9 4 6.1C19 15.6 12 20 12 20z"/>',
+		b: '<circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.7l7.4-4.400M8.3 13.300l7.4 4.400"/>',
+		c: '<path d="M2.5 19L8 5.500 13.500 19M4.600 14.500h6.800M14.500 19l3.500-8.500 3.500 8.500M15.800 16h4.400"/>'
 	};
 
 	function lesen() { try { return Math.max(0, Math.min(2, parseInt(localStorage.getItem(SPEICHER), 10) || 0)); } catch (e) { return 0; } }
@@ -92,7 +92,8 @@
 		d.body.appendChild(fenster);
 		var r = knopf.getBoundingClientRect();
 		fenster.style.top = Math.round(r.bottom + 8) + 'px';
-		fenster.style.right = Math.max(8, Math.round(d.documentElement.clientWidth - r.right)) + 'px';
+		var breit = fenster.offsetWidth, platz = d.documentElement.clientWidth;
+		fenster.style.left = Math.round(Math.max(8, Math.min(r.right - breit, platz - breit - 8))) + 'px';
 		knopf.setAttribute('aria-expanded', 'true');
 		zu.focus();
 		return fenster;
