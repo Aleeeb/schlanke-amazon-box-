@@ -30,7 +30,7 @@
 		d.dispatchEvent(new CustomEvent('th-drei', { detail: { v: variante, e: ereignis } }));
 	}
 
-	/* ---------- Große Schrift: Lesetext und seine Überschriften wachsen; Karten, Knöpfe, Bilder bleiben. ---------- */
+	/* ---------- Große Schrift: Lesetext wächst, Überschriften halb so stark; Karten, Knöpfe, Bilder bleiben. ---------- */
 	var SEL = ['p', 'li', 'blockquote', 'dd', 'dt', 'figcaption', 'td', 'th', 'summary', 'h2', 'h3', 'h4', 'h5', 'h6'].map(function (t) { return '.th-inhalt ' + t; }).join(',') + ',.th-seitenleiste p,.th-seitenleiste li,.th-artikel__kopf .th-titel';
 	var NICHT = '[class*="sab-"],[class*="karte"],[class*="btn"],[class*="knopf"],.wp-block-button,.wp-block-buttons,.ab-dank,.dk-danke,nav,form,button,.th-toc-reihe,.th-toc,[class*="sh-"],[class*="hero"],article,.about,.cards,.card';
 	var BEIWERK = 'a[class*="btn"],a[class*="button"],a[class*="knopf"],a[style*="999px"],button,[class*="sab-"],[class*="sh-"],img,picture,iframe,video,figure,table';
@@ -48,12 +48,14 @@
 			var c = getComputedStyle(e);
 			return [e, parseFloat(c.fontSize), c.maxWidth];
 		});
+		// Überschriften wachsen nur halb so stark (weniger Umbrüche), aber nie bleiben sie kleiner als der Lesetext.
+		var absatz = liste.filter(function (l) { return l[0].tagName === 'P'; })[0], text = (absatz ? absatz[1] : 19) * f;
 		liste.forEach(function (l) {
-			var e = l[0];
+			var e = l[0], neu = /^H[1-6]$/.test(e.tagName) ? Math.max(l[1] * (1 + (f - 1) / 2), Math.min(l[1] * f, text)) : l[1] * f;
 			gross.push([e, e.style.fontSize, e.style.maxWidth]);
 			if (l[2] !== 'none' && l[2].indexOf('%') < 0) { e.style.maxWidth = l[2]; }
 			e.setAttribute('data-th-gross', '');
-			e.style.setProperty('font-size', Math.round(l[1] * f * 10) / 10 + 'px', 'important');
+			e.style.setProperty('font-size', Math.round(neu * 10) / 10 + 'px', 'important');
 		});
 	}
 	if (stufe) { schrift(FAKTOR[stufe]); }
