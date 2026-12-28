@@ -2,7 +2,7 @@
 // Offline-Test der WordPress-Anbindung von 1AB Spamschutz mit Attrappen für WordPress und die Datenbank: php tests/test-spamschutz-wp.php
 // Geprüft wird der Ablauf (Hooks, Modi, Protokoll, Lernen aus Klicks und von Akismet). Echte SQL-Abfragen werden hier NICHT ausgeführt.
 define( 'ABSPATH', dirname( __DIR__ ) . '/' );
-define( 'ABSPAM_VER', '0.2.1' ); define( 'ABSPAM_FILE', dirname( __DIR__ ) . '/spamschutz/1ab-spamschutz.php' );
+define( 'ABSPAM_VER', '0.3.0' ); define( 'ABSPAM_FILE', dirname( __DIR__ ) . '/spamschutz/1ab-spamschutz.php' );
 const DAY_IN_SECONDS = 86400; const HOUR_IN_SECONDS = 3600; const ARRAY_N = 'N'; const ARRAY_A = 'A'; const OBJECT_K = 'K';
 
 $GLOBALS['opt'] = array(); $GLOBALS['cmeta'] = array(); $GLOBALS['hooks'] = array(); $GLOBALS['user'] = ''; $GLOBALS['admin'] = false; $GLOBALS['deleted'] = array();
@@ -100,6 +100,16 @@ ok( strpos( get_comment_meta( 100, 'abspam' ), '|ham|' ) !== false, 'Kommentar b
 request( array( abspam_hp_name() => 'http://spam.example' ) );
 $r = submit( cd( 'Great post http://a.xyz/1 http://b.xyz/2' ), 1, 101 );
 ok( $r === 1 && $GLOBALS['wpdb']->inserts[0][1]['decision'] === 'spam', 'Beobachten: Spam wird als „Spam“ protokolliert, aber nicht aussortiert' );
+
+/* ---------- Beobachten: Lob-Spam wird trotzdem zurückgehalten ---------- */
+$lob = 'Toller Beitrag! Ich fand die Tipps sehr hilfreich. Ich werde eure Empfehlungen auf jeden Fall ausprobieren. Danke!';
+request();
+ok( submit( cd( $lob, array( 'comment_author' => 'Win' ) ), 1, 120 ) === 0 && $GLOBALS['wpdb']->inserts[0][1]['fin'] === 'hold', 'Beobachten: Lob-Spam wartet auf Freigabe' );
+request();
+ok( submit( cd( $lob ), 1, 121 ) === 1, 'Beobachten: gleicher Text mit normalem Namen bleibt freigegeben' );
+$o = abspam_defaults(); $o['lob_hold'] = 0; update_option( 'abspam_options', $o ); request();
+ok( submit( cd( $lob . ' Gern.', array( 'comment_author' => 'Win' ) ), 1, 122 ) === 1, 'Schalter aus: Beobachten greift nicht ein' );
+set_mode( 'observe' );
 
 /* ---------- Aktiv ---------- */
 set_mode( 'active' );

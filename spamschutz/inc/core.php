@@ -28,6 +28,7 @@ function abspam_defaults() {
 		'behavior'      => 1,         // Verhalten im Formular (Maus, Touch, Scrollen, Tasten) mitbewerten – nur als Punkte, nie hart
 		'mx_check'      => 0,         // E-Mail-Domain auf Mailserver prüfen (DNS-Abfrage beim Absenden), Standard aus
 		'url_mode'      => 'keep',    // Website-Angabe im Kommentar: keep | werbung (entfernen, wenn Name = Webadresse) | alle (Feld ausblenden und nie speichern)
+		'lob_hold'      => 1,         // Lob-Spam auch im Beobachtungsmodus in die Moderation
 		'block_list'    => '',        // Sperrliste: IP/Netz, E-Mail, @domain, domain – eine je Zeile
 		'allow_list'    => '',        // Erlaubnisliste: IP/Netz, E-Mail, @domain – eine je Zeile
 	);
@@ -272,6 +273,18 @@ class ABSPAM_Signals {
 		return array( 'great post', 'nice post', 'nice article', 'great article', 'thanks for sharing', 'thank you for sharing', 'very informative', 'good job', 'well written',
 			'toller beitrag', 'toller blogbeitrag', 'toller artikel', 'schöner beitrag', 'vielen dank für die hilfreichen', 'danke für die hilfreiche', 'danke für die tipps', 'sehr hilfreich', 'wirklich hilfreich', 'super hilfreich', 'thanks for the tips', 'very helpful', 'really helpful', 'muchas gracias por', 'très utile', 'danke fürs teilen', 'danke für die informationen', 'sehr informativ', 'gut geschrieben', 'gran artículo', 'buen artículo', 'gracias por compartir', 'très bon article', 'merci pour le partage' );
 	}
+	/** Lob-Spam ohne Link: Antwort 0 = nein, 1 = allgemeines Lob mit Floskel, 2 = dazu leerer, sehr kurzer oder werblicher Name. */
+	public static function lob( $author, $content ) {
+		$t = trim( preg_replace( '~\s+~u', ' ', ABSPAM_Text::plain( $content ) ) );
+		$len = ABSPAM_Text::len( $t );
+		if ( $len < 60 || $len > 450 || ABSPAM_Text::link_count( $content ) > 0 ) { return 0; }
+		// 1. Der Kommentar beginnt mit einem Lob oder Dank, der unter jeden Artikel passt.
+		if ( ! preg_match( '~^(?:(?:ein )?(?:wirklich |sehr |super )?(?:toller|super|klasse|interessanter|informativer|hilfreicher|großartiger)(?: informativer| hilfreicher| interessanter)? (?:blog)?(?:beitrag|artikel)|(?:vielen )?(?:lieben )?dank(?:e)? für (?:den|die|diesen|diese) (?:\p{L}+ ){0,2}?(?:beitrag|artikel|tipps|infos|informationen|einblicke)|(?:great|nice|very informative|awesome) (?:post|article)|thank(?:s| you) for (?:sharing|this|the))(?![\p{L}])~u', $t ) ) { return 0; }
+		// 2. Dazu eine Floskel: Versprechen, Vorfreude oder Frage in die Runde.
+		if ( ! preg_match( '~werde[^.!?]{0,80}(?:ausprobieren|umsetzen|versuchen)|(?:ausprobieren|umsetzen|versuchen) werde|kann es (?:kaum )?(?:erwarten|abwarten)|freue mich (?:schon )?darauf|habt ihr[^?]{0,80}erfahrungen|(?:methoden|tipps)[^?]{0,60}(?:am besten|bei euch)[^?]{0,30}\?|gute[n]? einblicke?|danke für die inspiration|hätte nie gedacht|can\'?t wait to|i will (?:definitely )?try~u', $t ) ) { return 0; }
+		$n = ABSPAM_Text::lower( trim( (string) $author ) );
+		return ( ABSPAM_Text::len( $n ) <= 5 || preg_match( '~(?<![\p{L}])(?:apk|casino)(?![\p{L}])~u', $n ) ) ? 2 : 1;
+	}
 	public static function shorteners() { return array( 'bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'cutt.ly', 'is.gd', 'ow.ly', 'rebrand.ly', 'buff.ly', 'shorturl.at', 'tiny.cc', 'rb.gy', 't.ly', 'lnkd.in', 'soo.gd' ); }
 	public static function bad_tlds() { return array( 'ru', 'su', 'top', 'xyz', 'click', 'loan', 'work', 'icu', 'cn', 'tk', 'ml', 'ga', 'cf', 'gq', 'buzz', 'rest', 'monster', 'cam', 'bid', 'win', 'vip', 'men', 'date', 'party', 'review', 'download', 'stream', 'racing', 'accountant', 'science', 'trade', 'webcam', 'cyou', 'sbs', 'quest' ); }
 	public static function disposable() { return array( 'mailinator.com', 'guerrillamail.com', 'guerrillamail.net', '10minutemail.com', 'tempmail.com', 'temp-mail.org', 'yopmail.com', 'trashmail.com', 'sharklasers.com', 'getnada.com', 'dispostable.com', 'maildrop.cc', 'throwawaymail.com', 'fakeinbox.com', 'mailnesia.com', 'mohmal.com', 'emailondeck.com', 'tempail.com', 'mintemail.com', 'spamgourmet.com' ); }
@@ -387,6 +400,9 @@ class ABSPAM_Signals {
 				}
 			}
 		}
+		$lob = ( $type === 'comment' && $level === '' ) ? self::lob( $author, $content ) : 0;
+		if ( $lob ) { $add( 20, 'Allgemeines Lob ohne Bezug (Floskel)' ); }
+		if ( $lob === 2 ) { $add( 15, 'Dazu Name leer, sehr kurz oder werblich' ); }
 		$praise = false;
 		foreach ( self::praise() as $ph ) { if ( strpos( $plain, $ph ) !== false ) { $praise = true; break; } }
 		if ( $praise ) {
@@ -408,12 +424,12 @@ class ABSPAM_Signals {
 		if ( ! empty( $o['ip_rep'] ) ) {
 			$s = max( (int) $g( $c, 'ip_spam', 0 ), (int) $g( $c, 'email_spam', 0 ) );
 			if ( $s >= 5 ) { $add( 50, 'Früher schon ' . $s . '× Spam' ); } elseif ( $s >= 2 ) { $add( 30, 'Früher schon ' . $s . '× Spam' ); } elseif ( $s === 1 ) { $add( 10, 'Früher schon 1× Spam' ); }
-			if ( (int) $g( $c, 'email_ham', 0 ) >= 1 && (int) $g( $c, 'email_spam', 0 ) === 0 ) { $add( -30, 'E-Mail-Absender schon einmal freigegeben' ); }
+			if ( (int) $g( $c, 'email_ham', 0 ) >= 1 && (int) $g( $c, 'email_spam', 0 ) === 0 && $lob !== 2 ) { $add( -30, 'E-Mail-Absender schon einmal freigegeben' ); }
 		}
 		$dup = (int) $g( $c, 'dup', 0 );
 		if ( $dup >= 3 ) { $add( 60, 'Gleicher Text schon ' . $dup . '× gesendet' ); } elseif ( $dup >= 1 ) { $add( 40, 'Gleicher Text schon gesendet' ); }
 
-		return array( 'points' => $pts, 'reasons' => $why, 'no_token' => $notok );
+		return array( 'points' => $pts, 'reasons' => $why, 'no_token' => $notok, 'lob' => $lob === 2 );
 	}
 }
 
@@ -435,6 +451,7 @@ class ABSPAM_Engine {
 				$bp = (int) round( $b['p'] * 100 );
 				$x  = (int) round( ( $b['p'] - 0.5 ) * 2 * 70 * $b['conf'] ); $capped = false;
 					if ( $x < -10 && ! empty( $r['no_token'] ) ) { $x = -10; $capped = true; } // ohne Browser-Angabe (kein echter Browser) zieht der Lernfilter höchstens 10 Punkte ab: Lob-Spam in guter Sprache sieht für ihn sonst echt aus
+				if ( $x < 0 && ! empty( $r['lob'] ) ) { $x = 0; } // Lob-Spam: der Lernfilter darf nichts abziehen
 				$tp = array();
 				foreach ( $b['top'] as $w => $f ) { $tp[] = ( strlen( $w ) > 2 && $w[1] === ':' ? substr( $w, 2 ) : $w ) . ' ' . round( $f * 100 ) . '%'; }
 				if ( $x !== 0 ) { $pts += $x; $why[] = array( $x, 'Lernfilter ' . $bp . ' % Spam (' . implode( ', ', array_slice( $tp, 0, 3 ) ) . ')' . ( $capped ? ', begrenzt: Browser-Angabe fehlt' : '' ) ); }
@@ -442,6 +459,6 @@ class ABSPAM_Engine {
 		}
 		$parts = array();
 		foreach ( $why as $w ) { $parts[] = ( $w[0] > 0 ? '+' : '' ) . $w[0] . ' ' . $w[1]; }
-		return array( 'score' => $pts, 'decision' => self::decide( $pts, $o ), 'bayes' => $bp, 'reasons' => $why, 'txt' => implode( '; ', $parts ) );
+		return array( 'score' => $pts, 'decision' => self::decide( $pts, $o ), 'bayes' => $bp, 'reasons' => $why, 'txt' => implode( '; ', $parts ), 'lob' => ! empty( $r['lob'] ) );
 	}
 }
