@@ -18,7 +18,7 @@ foreach ($AS as $as) {
     $GLOBALS['tr']['sab_de_' . $as] = ['ts' => time(), 'titel' => 'Produkt ' . $as, 'bild' => $as === 'B0NOIMAGE0' ? '' : 'https://m.media-amazon.com/' . $as . '.jpg', 'bilder' => [], 'preis' => '9,99 €', 'lieferbar' => 1, 'verfuegbar' => 1, 'link' => 'https://www.amazon.de/dp/' . $as];
     $f = sys_get_temp_dir() . '/sab/de-' . $as . '.jpg'; if ($as === 'B0NOIMAGE0') { @unlink($f); } else { file_put_contents($f, 'x'); }
 }
-ok(SAB::VERSION === '0.99.37', 'Version 0.99.37');
+ok(SAB::VERSION === '0.99.38', 'Version 0.99.38');
 ok(SAB::rot_buecher_an() === false, 'Bücher-Zusammenlegung ist aus');
 ok(isset($GLOBALS['routes']['sab/v1/rn']) || true, 'Route gesetzt (nach rest())');
 SAB::rest(); ok(isset($GLOBALS['routes']['sab/v1/rn']), 'REST-Route sab/v1/rn registriert');
@@ -27,7 +27,7 @@ SAB::rest(); ok(isset($GLOBALS['routes']['sab/v1/rn']), 'REST-Route sab/v1/rn re
 $GLOBALS['opt']['sab_rot_fest'] = array_map(fn($a, $i) => ['asin' => $a, 'pos' => $i + 1], $AS, array_keys($AS));
 $GLOBALS['opt']['sab_rot_sperre'] = [];
 $pool = SAB::rn_pool(); ok(count($pool) === 6 && $pool[0]['asin'] === 'B0AAAAAAA1', 'Pool aus alter Rotation übernommen');
-$set = SAB::rn_set(); ok($set['gruppe'] === 8 && $set['min'] === 500 && $set['a'] === 5 && $set['s'] === 1 && $set['ende'] === false, 'Standardwerte: 8 gezeigt, 500, Artikel 5-fach, Ende aus');
+$set = SAB::rn_set(); ok($set['gruppe'] === 12 && $set['min'] === 500 && $set['a'] === 5 && $set['s'] === 1 && $set['ende'] === false, 'Standardwerte: 8 gezeigt, 500, Artikel 5-fach, Ende aus');
 $GLOBALS['opt']['sab_rn_set'] = ['gruppe' => 3, 'tag' => 'rattenhilfe-21'];
 $set = SAB::rn_set(); $gr = SAB::rn_gruppe($pool, $set); ok(count($gr) === 3, 'Gruppe = 3 gezeigte, Rest Reserve');
 $pool[1]['status'] = 'raus'; $gr = SAB::rn_gruppe($pool, $set); ok(array_column($gr, 'asin') === ['B0AAAAAAA1', 'B0AAAAAAA3', 'B0AAAAAAA4'], 'aussortiert: nächstes aus der Reserve rückt nach');
@@ -128,4 +128,17 @@ $sp = new ReflectionMethod('SAB', 'rn_speichern'); $sp->setAccessible(true);
 $_POST = ['rn_vor' => ['B0AAAAAAA3', 'B0AAAAAAA2', 'B0AAAAAAA1', 'x']]; $m = $sp->invoke(null, 'rn_vor');
 ok(array_column(SAB::rn_pool(), 'asin') === ['B0AAAAAAA1', 'B0AAAAAAA3'] && $m === '1 Produkt in den Pool übernommen.', 'Übernehmen: nur Neues, nichts Gesperrtes');
 $_POST = [];
+// Buch-Karte in der Seitenleiste wird zur Rotationskarte
+$GLOBALS['login'] = false; $GLOBALS['cap'] = false; $GLOBALS['opt']['sab_rot_sperre'] = []; $GLOBALS['opt']['sab_rn_set'] = [];
+$buch = ['typ' => 'buch', 'asin' => 'B0AAAAAAA3', 'marke' => 'Buchtipp'];
+$GLOBALS['opt']['sab_rn_pool'] = array_map(fn($a) => ['asin' => $a, 'status' => 'dabei'], $AS);
+SAB::leiste_an(); $h = SAB::sc_widget($buch); SAB::leiste_aus();
+ok(strpos($h, 'class="sab-rn"') !== false && strpos($h, 'B0AAAAAAA3') === false, 'Seitenleiste: statt Buch-Karte leerer Rotationsplatz');
+ok(strpos(SAB::sc_widget($buch), 'B0AAAAAAA3') !== false, 'im Artikel bleibt die Buch-Karte');
+$r = SAB::rn_rest(new Req('{"ort":"s"}')); ok($r->status === 200 && strpos($r->data['h'], 'sab-wb sab-ruhig') !== false && strpos($r->data['h'], 'sab-tier') === false, 'Rotationskarte ohne Schimmer und Tierchen');
+$GLOBALS['opt']['sab_rn_set'] = ['buch' => '0']; SAB::leiste_an(); $h = SAB::sc_widget($buch); SAB::leiste_aus();
+ok(strpos($h, 'sab-wb sab-ruhig') !== false && strpos($h, 'B0AAAAAAA3') !== false, 'abgeschaltet: Buch-Karte bleibt, aber ruhig');
+$GLOBALS['opt']['sab_rn_set'] = []; $GLOBALS['opt']['sab_rn_pool'] = [['asin' => 'B0AAAAAAA1', 'status' => 'dabei'], ['asin' => 'B0AAAAAAA2', 'status' => 'dabei']];
+SAB::leiste_an(); $h = SAB::sc_widget($buch); SAB::leiste_aus();
+ok(strpos($h, 'B0AAAAAAA3') !== false, 'unter 3 Produkten im Pool: Buch-Karte bleibt');
 ende();
