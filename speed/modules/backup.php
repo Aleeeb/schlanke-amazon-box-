@@ -8,7 +8,7 @@
  * 0.5.0: inkrementell (nur geänderte/neue Dateien, Index je Sicherung), Aufbewahrung (neueste, ca. 1 Woche, optional ca. 1 Monat).
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
-define( 'ABBK_VER', '0.8.2' );
+define( 'ABBK_VER', '0.9.0' );
 define( 'ABBK_TMP', 'abt_' );
 define( 'ABBK_OLD', 'abo_' );
 
@@ -1266,16 +1266,24 @@ add_action( 'wp_ajax_abbk_dl', function () {
 add_action( 'admin_menu', function () {
 	/* Untermenü von „1AB Speed“ */
 	add_submenu_page( 'abspeed', 'Sicherung & Umzug', 'Sicherung', 'manage_options', 'abspeed-backup', 'abbk_page' );
+	add_submenu_page( 'abspeed', 'Suchen & Ersetzen', 'Suchen &amp; Ersetzen', 'manage_options', 'abspeed-replace', 'abbk_replace_page' );
 }, 20 );
 
-function abbk_page() {
+/* Eigener Menüpunkt. Nutzt dasselbe Markup und Skript wie „Sicherung“, zeigt aber nur Suchen & Ersetzen. */
+function abbk_replace_page() {
+	abbk_page( true );
+}
+
+function abbk_page( $sr = false ) {
+	$sr = ( true === $sr ); // WordPress übergibt Menü-Callbacks sonst eigene Werte
 	if ( ! current_user_can( 'manage_options' ) ) { return; }
 	$nonce = wp_create_nonce( 'abbk' );
 	$comps = abbk_components();
 	$u     = wp_get_upload_dir();
-	echo '<div class="wrap" id="abbk"><h1>Sicherung &amp; Umzug <small>v' . esc_html( ABBK_VER ) . '</small></h1>';
+	echo '<div class="wrap" id="abbk"><h1>' . ( $sr ? 'Suchen &amp; Ersetzen' : 'Sicherung &amp; Umzug' ) . ' <small>v' . esc_html( ABBK_VER ) . '</small></h1>';
 	if ( function_exists( 'abspeed_update_box' ) ) { abspeed_update_box(); }
 	if ( ! class_exists( 'ZipArchive' ) ) { echo '<div class="notice notice-error"><p>PHP-Erweiterung ZipArchive fehlt – Sicherung nicht möglich.</p></div>'; }
+	echo '<div' . ( $sr ? ' hidden' : '' ) . '>'; // Sicherung und Umzug
 	echo '<div id="abbk-top" style="background:#fff;border:1px solid #ccd0d4;border-left:4px solid #2271b1;padding:12px 16px;max-width:900px;margin:12px 0"><div id="abbk-topin">Seitengröße wird geladen …</div><p style="margin:10px 0 0">Speicherplatz auf dem Server (GB): <input type="text" id="abbk-quota" style="width:80px" placeholder="z. B. 2"> <button class="button" id="abbk-quotasave">Speichern</button> <span class="description">Laut Hoster-Tarif eintragen. Daraus wird „belegt“ und „frei“ berechnet.</span></p><p style="margin:8px 0 0"><label><input type="checkbox" id="abbk-sstand"> <strong>Server-Stand:</strong> eine Sicherung auf dem Server, täglich fortgeführt (nur Änderungen)</label> <span class="description">Nur mit eingetragenem Serverplatz und mindestens dem Doppelten einer vollen Sicherung frei.</span></p></div>';
 	echo '<h2>Stand</h2><div id="abbk-status" style="background:#fff;border:1px solid #ccd0d4;padding:10px;max-width:900px">Lade …</div>';
 	echo '<p><label>Automatisch sichern: <select id="abbk-freq"><option value="off">aus</option><option value="daily">täglich</option><option value="weekly">wöchentlich</option></select></label> <span class="description">läuft auf dem Server über den WordPress-Zeitplaner (startet bei Seitenaufrufen, kein offener Browser nötig).</span></p>';
@@ -1291,17 +1299,20 @@ function abbk_page() {
 	echo '<p class="description">Wird auf dem Server in einem geschützten Ordner abgelegt. Sie enthält auch Nutzerdaten (Kommentare, E-Mails): Nicht weitergeben, nach dem Kopieren auf den eigenen Computer vom Server löschen. wp-config.php wird bewusst nicht gesichert.</p>';
 	echo '<h2>2. Vorhandene Sicherungen</h2><div id="abbk-list">Lade …</div><p><button class="button" id="abbk-prune">Jetzt aufräumen (Server)</button> <button class="button" id="abbk-pcclean">Aufräumen im Ordner auf meinem Computer</button></p>';
 	echo '<h2>3. Umzug: Sicherung vom eigenen Computer hochladen</h2><p><button class="button" id="abbk-up">Ordner mit Sicherung wählen und hochladen</button> <span id="abbk-upprog"></span></p>';
-	echo '<h2>4. Suchen &amp; Ersetzen in der Datenbank</h2><p class="description" style="max-width:800px">Ersetzt Text in der ganzen Datenbank, auch in serialisierten Daten (Widgets, Einstellungen), ohne sie zu beschädigen. Zuerst Probelauf: Er ändert nichts und zeigt, wo etwas gefunden wird. Das echte Ersetzen legt vorher automatisch eine Sicherung der Datenbank an.</p>';
+	echo '</div><div' . ( $sr ? '' : ' hidden' ) . '>'; // Suchen & Ersetzen
+	echo '<p class="description" style="max-width:800px">Ersetzt Text in der ganzen Datenbank, auch in serialisierten Daten (Widgets, Einstellungen), ohne sie zu beschädigen. Zuerst Probelauf: Er ändert nichts und zeigt, wo etwas gefunden wird. Das echte Ersetzen legt vorher automatisch eine Sicherung der Datenbank an.</p>';
 	echo '<p><input type="text" id="abbk-from" class="regular-text" placeholder="Suchen, z. B. https://alt.example"> → <input type="text" id="abbk-to" class="regular-text" placeholder="Ersetzen durch"> <label><input type="checkbox" id="abbk-cs" checked> Groß-/Kleinschreibung beachten</label></p>';
 	echo '<details id="abbk-tabbox"><summary>Tabellen auswählen (<span id="abbk-tabcount">alle</span>)</summary><p><a href="#" id="abbk-taball">alle</a> · <a href="#" id="abbk-tabnone">keine</a></p><div id="abbk-tabs" style="columns:3;max-width:900px">Lade …</div></details>';
-	echo '<p><button class="button" id="abbk-dry">Probelauf (ändert nichts)</button> <button class="button button-primary" id="abbk-real" disabled>Jetzt ersetzen (mit Sicherung vorher)</button></p><div id="abbk-sr"></div>';
+	echo '<p><button class="button" id="abbk-dry">Probelauf (ändert nichts)</button> <button class="button button-primary" id="abbk-real" disabled>Jetzt ersetzen (mit Sicherung vorher)</button></p><div id="abbk-sr"></div></div>';
 	echo '<h2>Verlauf</h2><div id="abbk-bar" style="height:14px;background:#e0e0e0;border-radius:7px;max-width:900px;overflow:hidden"><div id="abbk-barin" style="height:100%;width:0;background:#2271b1;transition:width .3s"></div></div><p id="abbk-now" style="margin:6px 0;font-weight:600"></p><div id="abbk-err" style="display:none"></div><ul id="abbk-story" style="list-style:none;margin:0;padding:0;max-width:900px"></ul>';
 	echo '<details style="margin-top:8px"><summary>Technisches Protokoll (für Fehlersuche)</summary><pre id="abbk-log" style="white-space:pre-wrap;background:#fff;border:1px solid #ccd0d4;padding:8px;max-height:240px;overflow:auto"></pre></details>';
-	echo '<p class="description">Ordnerzugriff auf dem eigenen Computer: Chrome oder Edge (Windows und Mac). Safari/Firefox: Teile einzeln herunterladen.</p></div>';
+	if ( ! $sr ) { echo '<p class="description">Ordnerzugriff auf dem eigenen Computer: Chrome oder Edge (Windows und Mac). Safari/Firefox: Teile einzeln herunterladen.</p>'; }
+	echo '</div>';
 	?>
 <script>
 (function(){
 var N=<?php echo wp_json_encode( $nonce ); ?>, SITE=<?php echo wp_json_encode( abbk_site_name() ); ?>, HOME=<?php echo wp_json_encode( home_url() ); ?>, AJ=<?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>, COMPS=<?php echo wp_json_encode( $comps ); ?>;
+var SRPAGE=<?php echo $sr ? 'true' : 'false'; ?>;
 var $=function(i){return document.getElementById(i)};
 function log(t){var l=$('abbk-log');l.textContent+=new Date().toLocaleTimeString()+'  '+t+'\n';l.scrollTop=l.scrollHeight;if(String(t).indexOf('FEHLER: ')===0)showErr(String(t).slice(8));}
 function say(t,c){var li=document.createElement('li');li.style.cssText='padding:3px 0;color:'+(c==='err'?'#b32d2e':'#1d2327');li.textContent=(c==='err'?'✗ ':c==='wait'?'… ':'✓ ')+t;$('abbk-story').appendChild(li);}
@@ -1433,10 +1444,10 @@ async function sr(dry){var from=$('abbk-from').value,to=$('abbk-to').value,tabs=
  try{if(dry){var tot=await srRun(true,from,to,tabs);SRKEY=srKey();bar(100,'Probelauf fertig');$('abbk-real').disabled=false;}
   else{if(SRKEY!==srKey()){alert('Bitte zuerst einen Probelauf mit genau diesen Eingaben machen.');return;}
    if(!confirm('Wirklich ersetzen? Zuerst wird automatisch eine Sicherung der Datenbank angelegt.'))return;
-   $('abbk-story').innerHTML='';PH={};say('Sicherheitskopie der Datenbank wird angelegt','wait');var pid=await post({op:'srbackup'});await drive('step',pid,$('abbk-prog'));say('Sicherheitskopie fertig (Vorab-Sicherung in der Liste)');
+   $('abbk-story').innerHTML='';PH={};say('Sicherheitskopie der Datenbank wird angelegt','wait');var pid=await post({op:'srbackup'});await drive('step',pid,$('abbk-prog'));say('Sicherheitskopie fertig (Vorab-Sicherung unter „Sicherung“)');
    say('Ersetzen läuft','wait');var tot2=await srRun(false,from,to,tabs);say('Ersetzen fertig: '+tot2+' Stellen geändert');bar(100,'Fertig');$('abbk-real').disabled=true;}
  }catch(e){log('FEHLER: '+e.message);}finally{$('abbk-dry').disabled=false;}}
-$('abbk-dry').onclick=function(){sr(true)};$('abbk-real').onclick=function(){sr(false)};loadTabs();
+$('abbk-dry').onclick=function(){sr(true)};$('abbk-real').onclick=function(){sr(false)};if(SRPAGE)loadTabs();
 /* ---- Stand, Zeitplan, automatische Kopie ---- */
 function idb(){return new Promise(function(res,rej){var q=indexedDB.open('abbk',1);q.onupgradeneeded=function(){q.result.createObjectStore('h');};q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)};});}
 async function idbSet(h){var d=await idb();return new Promise(function(res){var t=d.transaction('h','readwrite');t.objectStore('h').put(h,'dir');t.oncomplete=function(){res();showFolder();};});}
@@ -1476,10 +1487,10 @@ async function autoCopy(interactive){if(BUSY||COPYING||RUNNING||!window.showDire
  try{await h.values().next();}catch(e){log('Ordner auf dem Computer nicht erreichbar (Laufwerk nicht verbunden?)');return;}
  var L=await post({op:'list'});var s=L.filter(function(x){return x.complete&&!x.kind})[0];if(!s)return;var st=await post({op:'status'});if(st.pc&&st.pc.id===s.id&&!interactive)return;
  BUSY=true;try{await savePC(s.id,null,h,true);}finally{BUSY=false;}}
-setInterval(function(){showStatus();autoCopy(false);},600000);
+if(!SRPAGE){setInterval(function(){showStatus();autoCopy(false);},600000);
 showFolder();
 showStatus().then(function(){autoCopy(false);});
-load();
+load();}
 })();
 </script>
 	<?php

@@ -1,6 +1,6 @@
 <?php
 /* 1AB Speed – Modul Cache aufwärmen.
-   1) Knopf im Reiter „Aufwärmen“: ruft Startseite und alle veröffentlichten Seiten/Beiträge nacheinander ab (sanft: 2 Adressen pro Schritt,
+   1) Knopf im Reiter „Aufwärmen“: ruft Startseite, Kategorie-/Schlagwortseiten und alle veröffentlichten Seiten/Beiträge nacheinander ab (sanft: 2 Adressen pro Schritt,
       Pause dazwischen), damit Cloudflare/Varnish nach dem Leeren wieder gefüllt ist. Läuft über den Browser des Admins.
    2) Automatik (ab 0.10.0, standardmäßig AUS): Hintergrundjob über WP-Cron. Merkt sich je Adresse, wann der Cache-Eintrag entstanden ist
       (aus der Kopfzeile „Age“ bzw. HIT/MISS von Varnish/Cloudflare) und ruft die Seite erst kurz vor dem Ablauf wieder ab, nicht im Minutentakt.
@@ -12,9 +12,20 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 define( 'ABWARM_STEP', 2 );     // Adressen pro Schritt (Knopf)
 define( 'ABWARM_MAX', 5000 );   // Obergrenze
 
-/** Alle Adressen: Startseite + veröffentlichte, öffentliche Inhalte (ohne Anhänge) */
+/** Alle Adressen: Startseite, Kategorie- und Schlagwortseiten, veröffentlichte öffentliche Inhalte (ohne Anhänge).
+    Archivseiten: nur die erste Seite und nur Begriffe mit Beiträgen. */
 function abwarm_urls() {
 	$urls = array( home_url( '/' ) );
+	if ( function_exists( 'get_terms' ) ) {
+		foreach ( array( 'category', 'post_tag' ) as $tax ) {
+			$terms = get_terms( array( 'taxonomy' => $tax, 'hide_empty' => true ) );
+			if ( ! is_array( $terms ) ) { continue; } // WP_Error
+			foreach ( $terms as $t ) {
+				$l = get_term_link( $t );
+				if ( is_string( $l ) && $l !== '' ) { $urls[] = $l; }
+			}
+		}
+	}
 	$types = get_post_types( array( 'public' => true ), 'names' );
 	unset( $types['attachment'] );
 	$ids = get_posts( array( 'post_type' => array_values( $types ), 'post_status' => 'publish', 'posts_per_page' => ABWARM_MAX, 'fields' => 'ids', 'orderby' => 'modified', 'order' => 'DESC', 'no_found_rows' => true, 'suppress_filters' => true ) );
@@ -381,7 +392,7 @@ function abwarm_auto_box() {
 function abwarm_render() {
 	$last = (int) get_option( 'abwarm_last', 0 );
 	echo '<h2>Cache aufwärmen</h2>';
-	echo '<p>Nach dem Leeren des Caches (z. B. bei Cloudflare) sind die ersten Aufrufe langsam. Der Knopf ruft die Startseite und alle veröffentlichten Seiten und Beiträge nacheinander ab, damit sie wieder schnell ausgeliefert werden. Das geht sanft (zwei Seiten, dann eine kurze Pause). Dieses Fenster bitte offen lassen, bis „Fertig“ erscheint.</p>';
+	echo '<p>Nach dem Leeren des Caches (z. B. bei Cloudflare) sind die ersten Aufrufe langsam. Der Knopf ruft die Startseite, die Kategorie- und Schlagwortseiten und alle veröffentlichten Seiten und Beiträge nacheinander ab, damit sie wieder schnell ausgeliefert werden. Das geht sanft (zwei Seiten, dann eine kurze Pause). Dieses Fenster bitte offen lassen, bis „Fertig“ erscheint.</p>';
 	echo '<p>Zuletzt komplett aufgewärmt: <strong>' . ( $last ? esc_html( wp_date( 'd.m.Y H:i', $last ) ) : 'noch nie' ) . '</strong></p>';
 	echo '<p><button type="button" class="button button-primary" id="abw-go">Cache jetzt aufwärmen</button> <button type="button" class="button" id="abw-stop" style="display:none">Anhalten</button></p>';
 	echo '<div style="max-width:600px;background:#e5e5e5;border-radius:4px;height:18px;overflow:hidden"><div id="abw-bar" style="height:18px;width:0;background:#2271b1"></div></div>';
