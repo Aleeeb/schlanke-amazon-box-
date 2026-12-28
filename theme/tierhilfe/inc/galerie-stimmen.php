@@ -159,7 +159,7 @@ function tierhilfe_gal_sortierung( $anfrage ) {
 	}
 	tierhilfe_gal_speichern( $id, $d );
 	if ( function_exists( 'tierhilfe_cf_vormerken' ) ) {
-		tierhilfe_cf_vormerken();
+		tierhilfe_cf_vormerken( array( get_permalink( $id ) ) );
 	}
 	return rest_ensure_response( array( 'ok' => true ) );
 }
