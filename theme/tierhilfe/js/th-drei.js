@@ -30,18 +30,18 @@
 		d.dispatchEvent(new CustomEvent('th-drei', { detail: { v: variante, e: ereignis } }));
 	}
 
-	/* ---------- Große Schrift: nur der Lesetext wächst; Karten, Knöpfe, Bilder bleiben. ---------- */
-	var SEL = ['p', 'li', 'blockquote', 'dd', 'dt', 'figcaption', 'td', 'th', 'summary'].map(function (t) { return '.th-inhalt ' + t; }).join(',') + ',.th-seitenleiste p,.th-seitenleiste li';
+	/* ---------- Große Schrift: Lesetext und seine Überschriften wachsen; Karten, Knöpfe, Bilder bleiben. ---------- */
+	var SEL = ['p', 'li', 'blockquote', 'dd', 'dt', 'figcaption', 'td', 'th', 'summary', 'h2', 'h3', 'h4', 'h5', 'h6'].map(function (t) { return '.th-inhalt ' + t; }).join(',') + ',.th-seitenleiste p,.th-seitenleiste li,.th-artikel__kopf .th-titel';
 	var NICHT = '[class*="sab-"],[class*="karte"],[class*="btn"],[class*="knopf"],.wp-block-button,.wp-block-buttons,.ab-dank,.dk-danke,nav,form,button,.th-toc-reihe,.th-toc,[class*="sh-"],[class*="hero"],article,.about,.cards,.card';
 	var BEIWERK = 'a[class*="btn"],a[class*="button"],a[class*="knopf"],a[style*="999px"],button,[class*="sab-"],[class*="sh-"],img,picture,iframe,video,figure,table';
 	var gross = [];
 	function ausgenommen(e) {
-		for (var x = e; x && !x.matches('.th-inhalt,.th-seitenleiste,body'); x = x.parentElement) { if (x.matches(NICHT)) { return true; } }
+		for (var x = e; x && !x.matches('.th-inhalt,.th-seitenleiste,.th-artikel__kopf,body'); x = x.parentElement) { if (x.matches(NICHT)) { return true; } }
 		var tabelle = e.closest('table');
 		return !!e.querySelector(BEIWERK) || !!(tabelle && tabelle.querySelector('img'));
 	}
 	function schrift(f) {
-		gross.forEach(function (g) { g[0].style.fontSize = g[1]; g[0].style.maxWidth = g[2]; });
+		gross.forEach(function (g) { g[0].style.fontSize = g[1]; g[0].style.maxWidth = g[2]; g[0].removeAttribute('data-th-gross'); });
 		gross = [];
 		if (f === 1) { return; }
 		var liste = Array.prototype.filter.call(d.querySelectorAll(SEL), function (e) { return !ausgenommen(e); }).map(function (e) {
@@ -52,6 +52,7 @@
 			var e = l[0];
 			gross.push([e, e.style.fontSize, e.style.maxWidth]);
 			if (l[2] !== 'none' && l[2].indexOf('%') < 0) { e.style.maxWidth = l[2]; }
+			e.setAttribute('data-th-gross', '');
 			e.style.setProperty('font-size', Math.round(l[1] * f * 10) / 10 + 'px', 'important');
 		});
 	}

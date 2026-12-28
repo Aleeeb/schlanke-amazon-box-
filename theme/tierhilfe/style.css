@@ -738,3 +738,5 @@ html body .th-kopf.th-schmal .th-kopf__innen>.th-drei-knopf{margin:0 0 0 -.1rem}
 }
 .th-drei-fenster .th-drei-wahl[aria-pressed="true"]{background:var(--th-leit-hell)!important}
 .th-drei-fenster .th-drei-wahl[aria-pressed="true"]::before{content:"✓";margin-right:.45em}
+/* Große Schrift: lange Wörter in Überschriften brechen um, statt aus dem Bildschirm zu laufen. */
+:is(h1,h2,h3,h4,h5,h6)[data-th-gross]{overflow-wrap:break-word;hyphens:auto}
