@@ -9,3 +9,6 @@
 .th-inhalt>:is(figure,.wp-caption):not(.alignleft):not(.alignright) img{display:block;margin-inline:auto}
 /* beta.164: Infografiken nie beschneiden. */
 .th-inhalt img.th-quer.th-ganz{object-fit:contain!important}
+/* beta.177: In den Endblock-Karten füllt das Bild die Karte, die runden Vorschaubilder bleiben 54 px. */
+.th-inhalt .sm-nc img.th-quer{height:100%!important;aspect-ratio:auto!important}
+.th-inhalt .sm-ul img.th-quer{width:54px!important;height:54px!important;aspect-ratio:1!important}
