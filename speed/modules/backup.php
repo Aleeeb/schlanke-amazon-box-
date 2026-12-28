@@ -8,11 +8,18 @@
  * 0.5.0: inkrementell (nur geänderte/neue Dateien, Index je Sicherung), Aufbewahrung (neueste, ca. 1 Woche, optional ca. 1 Monat).
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
-define( 'ABBK_VER', '0.8.1' );
+define( 'ABBK_VER', '0.8.2' );
 define( 'ABBK_TMP', 'abt_' );
 define( 'ABBK_OLD', 'abo_' );
 
 /* ================= Hilfen ================= */
+/* Name der Webseite für Ordner und Dateinamen auf dem Computer, z. B. schneckenhilfe.de */
+function abbk_site_name() {
+	$h = strtolower( (string) parse_url( home_url(), PHP_URL_HOST ) );
+	$h = preg_replace( '/^www\./', '', $h );
+	$h = preg_replace( '/[^a-z0-9.-]/', '-', $h );
+	return trim( $h, '.-' ) !== '' ? trim( $h, '.-' ) : 'webseite';
+}
 function abbk_root() {
 	$d = get_option( 'abbk_dir' );
 	if ( $d && is_dir( WP_CONTENT_DIR . '/' . $d ) ) { return WP_CONTENT_DIR . '/' . $d; }
@@ -1249,7 +1256,8 @@ add_action( 'wp_ajax_abbk_dl', function () {
 	nocache_headers();
 	header( 'Content-Type: application/octet-stream' );
 	header( 'Content-Length: ' . filesize( $f ) );
-	header( 'Content-Disposition: attachment; filename="' . $name . '"' );
+	$dl_name = abbk_site_name() . '_' . substr( $id, 0, 8 ) . '_' . max( 1, (int) round( filesize( $f ) / 1048576 ) ) . 'MB_' . $name;
+	header( 'Content-Disposition: attachment; filename="' . $dl_name . '"' );
 	readfile( $f );
 	exit;
 } );
@@ -1273,7 +1281,7 @@ function abbk_page() {
 	echo '<p><label>Automatisch sichern: <select id="abbk-freq"><option value="off">aus</option><option value="daily">täglich</option><option value="weekly">wöchentlich</option></select></label> <span class="description">läuft auf dem Server über den WordPress-Zeitplaner (startet bei Seitenaufrufen, kein offener Browser nötig).</span></p>';
 	echo '<p><label><input type="checkbox" id="abbk-zeus"> Sicherungen nach der geprüften Kopie auf meinen Computer vom Server löschen (empfohlen: auf dem Server bleibt nur eine kleine Stand-Liste)</label> · <label><input type="checkbox" id="abbk-week"> auf dem Computer zusätzlich einen Wochenstand behalten</label></p>';
 	echo '<p>Höchstens <input type="number" id="abbk-max" min="1" max="10" style="width:60px"> Sicherungen auf dem Server · <label><input type="checkbox" id="abbk-needpc"> erst löschen, wenn sie geprüft auf meinem Computer liegen</label> <label><input type="checkbox" id="abbk-ack"> Platzwarnung vor dem Start nicht mehr anzeigen (bei wirklich zu wenig Platz wird trotzdem gestoppt)</label> <button class="button" id="abbk-savecfg">Speichern</button> <button class="button" id="abbk-rescan">Platzbedarf neu messen</button></p>';
-	echo '<p><label><input type="checkbox" id="abbk-autopc"> Automatisch auf meinen Computer kopieren, sobald der Ordner verfügbar ist</label> <button class="button" id="abbk-pcfolder">Ordner wählen und merken</button> <button class="button" id="abbk-pcallow" style="display:none">Zugriff erlauben und jetzt kopieren</button><br><span class="description">Chrome fragt einmal nach der Ordner-Freigabe: „Bei jedem Besuch zulassen“ wählen, dann braucht es danach keine Klicks mehr (Chrome ab Version 122). Geht nur in Chrome/Edge und nur, solange dieser Admin-Tab geöffnet ist. Ohne offenen Tab wird nicht kopiert.</span></p>';
+	echo '<p><label><input type="checkbox" id="abbk-autopc"> Automatisch auf meinen Computer kopieren, sobald der Ordner verfügbar ist</label> <button class="button" id="abbk-pcfolder">Ordner wählen und merken</button> <button class="button" id="abbk-pcallow" style="display:none">Zugriff erlauben und jetzt kopieren</button><br><span class="description">Chrome fragt einmal nach der Ordner-Freigabe: „Bei jedem Besuch zulassen“ wählen, dann braucht es danach keine Klicks mehr (Chrome ab Version 122). Du kannst auf allen Seiten denselben Ordner wählen: darunter entsteht je Seite ein Unterordner. Geht nur in Chrome/Edge und nur, solange dieser Admin-Tab geöffnet ist. Ohne offenen Tab wird nicht kopiert.</span></p>';
 	echo '<h2>1. Neue Sicherung</h2><p>';
 	foreach ( $comps as $k => $l ) { echo '<label style="margin-right:14px"><input type="checkbox" class="abbk-c" value="' . esc_attr( $k ) . '" checked> ' . esc_html( $l ) . '</label>'; }
 	echo '</p><p><label>Bezeichnung <input type="text" id="abbk-label" class="regular-text" placeholder="z. B. vor Umzug"></label> <label>Teilgröße (MB) <input type="number" id="abbk-chunk" min="5" max="500" value="' . (int) get_option( 'abbk_chunk_mb', 50 ) . '" style="width:70px"></label></p>';
@@ -1293,7 +1301,7 @@ function abbk_page() {
 	?>
 <script>
 (function(){
-var N=<?php echo wp_json_encode( $nonce ); ?>, AJ=<?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>, COMPS=<?php echo wp_json_encode( $comps ); ?>;
+var N=<?php echo wp_json_encode( $nonce ); ?>, SITE=<?php echo wp_json_encode( abbk_site_name() ); ?>, HOME=<?php echo wp_json_encode( home_url() ); ?>, AJ=<?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>, COMPS=<?php echo wp_json_encode( $comps ); ?>;
 var $=function(i){return document.getElementById(i)};
 function log(t){var l=$('abbk-log');l.textContent+=new Date().toLocaleTimeString()+'  '+t+'\n';l.scrollTop=l.scrollHeight;if(String(t).indexOf('FEHLER: ')===0)showErr(String(t).slice(8));}
 function say(t,c){var li=document.createElement('li');li.style.cssText='padding:3px 0;color:'+(c==='err'?'#b32d2e':'#1d2327');li.textContent=(c==='err'?'✗ ':c==='wait'?'… ':'✓ ')+t;$('abbk-story').appendChild(li);}
@@ -1325,6 +1333,18 @@ $('abbk-list').addEventListener('click',async function(ev){var b=ev.target.close
  if(a==='pin'){await post({op:'pin',id:id});load();}
  if(a==='rs'){restore(id,b.dataset.comps.split(','),b.dataset.home);}});
 var COPYING=false,RUNNING=false;
+/* Ein gemeinsamer Ordner für alle Webseiten: darunter je Seite ein Unterordner. Wer schon einen Ordner nur für diese Seite hat (Name oder frühere Kopien), behält ihn. */
+async function hasOwn(dir){try{for await(var e of dir.values()){if(e.kind!=='directory'||!/^[0-9]{8}-[0-9]{6}-[a-z0-9]{4,8}$/.test(e.name))continue;
+   try{var m=JSON.parse(await(await(await(await dir.getDirectoryHandle(e.name)).getFileHandle('manifest.json')).getFile()).text());if(m.home===HOME)return true;}catch(x){}}}catch(x){}return false;}
+async function siteDir(root,create){var n=root.name.toLowerCase();if(n===SITE||n===SITE.split('.')[0])return root;if(await hasOwn(root))return root;
+ try{return await root.getDirectoryHandle(SITE,{create:create});}catch(e){if(create)throw e;return root;}}
+/* Kleine Merkdatei je Sicherung: Seite, Datum und Größe stehen im Dateinamen. */
+async function writeInfo(sroot,s,list){try{var d=new Date(s.created*1000),z=function(n){return(n<10?'0':'')+n};
+  var day=d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()),tm=z(d.getHours())+'-'+z(d.getMinutes());
+  var bytes=list.reduce(function(a,p){return a+(p.size||0)},0),size=Math.max(1,Math.round(bytes/1048576))+'MB';
+  var dir=await sroot.getDirectoryHandle(s.id,{create:true});var w=await(await dir.getFileHandle('INFO_'+SITE+'_'+day+'_'+tm+'_'+size+'.txt',{create:true})).createWritable();
+  await w.write('Webseite: '+HOME+'\r\nStand: '+day+' '+tm.replace('-',':')+'\r\nGröße aller Teile: '+size+'\r\nSicherungs-ID: '+s.id+'\r\nUnveränderte Dateien liegen in den Nachbarordnern früherer Stände.\r\n');await w.close();
+ }catch(e){log('Merkdatei nicht geschrieben: '+e.message);}}
 async function savePC(id,btn,root0,quiet){if(!window.showDirectoryPicker){alert('Ordnerzugriff nur in Chrome/Edge. Bitte dort öffnen oder Teile einzeln herunterladen.');return;}
  if(COPYING){if(!quiet)alert('Es wird gerade schon kopiert. Bitte warten, bis es fertig ist.');return;}
  if(RUNNING){if(!quiet)alert('Es läuft gerade eine Sicherung oder Wiederherstellung. Bitte warten, bis sie fertig ist.');return;}
@@ -1332,9 +1352,10 @@ async function savePC(id,btn,root0,quiet){if(!window.showDirectoryPicker){alert(
  var L=await post({op:'list'});var s=L.filter(function(x){return x.id===id})[0];if(!s)return;if(btn)btn.disabled=true;COPYING=true;
  var list=s.parts.map(function(p){return {name:p.name,size:p.size,sha256:p.sha256,own:p.set||id,srv:p.srv!==false}}).concat([{name:'manifest.json',size:0,sha256:'',own:id,srv:true}]);
  $('abbk-err').style.display='none';$('abbk-story').innerHTML='';PH={};say('Kopie auf den Computer gestartet ('+list.length+' Teile)','wait');
- var cur='';
- try{for(var i=0;i<list.length;i++){var p=list[i];cur=p.own+'/'+p.name;bar(Math.round(100*i/list.length),'Kopiere '+(i+1)+' von '+list.length+': '+p.name);
-  var sub=await root.getDirectoryHandle(p.own,{create:true});
+ var cur='',where=root.name;
+ try{var sroot=await siteDir(root,true);if(sroot!==root)where=root.name+'/'+sroot.name;
+  for(var i=0;i<list.length;i++){var p=list[i];cur=p.own+'/'+p.name;bar(Math.round(100*i/list.length),'Kopiere '+(i+1)+' von '+list.length+': '+p.name);
+  var sub=await sroot.getDirectoryHandle(p.own,{create:true});
   if(!p.srv){var zf=null;try{zf=await(await sub.getFileHandle(p.name)).getFile();}catch(e){}
    if(!zf||(p.size&&zf.size!==p.size))throw new Error('Basisteil '+cur+' fehlt auf dem Computer. Bitte eine volle Sicherung machen (Häkchen „Volle Sicherung“) oder den Ordner wählen, in dem die frühere Sicherung liegt.');
    log('Basisteil liegt schon auf dem Computer: '+cur);continue;}
@@ -1352,15 +1373,15 @@ async function savePC(id,btn,root0,quiet){if(!window.showDirectoryPicker){alert(
    }catch(e){err=e;log('Versuch '+t+' von 3 für '+cur+' fehlgeschlagen: '+(e.name||'')+' '+e.message);try{await sub.removeEntry(p.name);}catch(x){}await new Promise(function(r2){setTimeout(r2,3000)});}}
   if(!ok)throw new Error('Kopieren von '+cur+' nach 3 Versuchen abgebrochen: '+(err?(err.name||'')+' '+err.message:''));
  }
- bar(100,'Fertig');say('Alle '+list.length+' Teile liegen im Ordner „'+root.name+'“ (vorhandene Teile wurden übersprungen).');
- await post({op:'pcsaved',id:id,name:root.name});COPYING=false;showStatus();load();if(!quiet)alert('Fertig. Ordner: '+id);}
+ bar(100,'Fertig');await writeInfo(sroot,s,list);say('Alle '+list.length+' Teile liegen im Ordner „'+where+'“ (vorhandene Teile wurden übersprungen).');
+ await post({op:'pcsaved',id:id,name:where});COPYING=false;showStatus();load();if(!quiet)alert('Fertig. Ordner: '+where+'/'+id);}
  catch(e){say('Kopie unterbrochen bei '+cur+'. Beim nächsten Start werden schon kopierte, geprüfte Teile übersprungen.','err');log('FEHLER: Kopie unterbrochen – '+e.message);}
  COPYING=false;if(btn)btn.disabled=false;}
 async function sha(buf){var d=await crypto.subtle.digest('SHA-256',buf);return [].map.call(new Uint8Array(d),function(x){return ('0'+x.toString(16)).slice(-2)}).join('');}
 $('abbk-up').onclick=async function(){if(!window.showDirectoryPicker){alert('Nur in Chrome/Edge.');return;}
  try{var dir=await window.showDirectoryPicker({mode:'read'});}catch(e){return;}
  var RX=/^[0-9]{8}-[0-9]{6}-[a-z0-9]{4,8}$/;this.disabled=true;var P=$('abbk-upprog');
- try{var dirs={},mans={};
+ try{dir=await siteDir(dir,false);var dirs={},mans={};
   async function scan(h,id){try{var mh=await h.getFileHandle('manifest.json');var m=JSON.parse(await(await mh.getFile()).text());dirs[id]=h;mans[id]=m;}catch(e){dirs[id]=h;}}
   if(RX.test(dir.name)){await scan(dir,dir.name);}
   for await(var e of dir.values()){if(e.kind==='directory'&&RX.test(e.name)){await scan(await dir.getDirectoryHandle(e.name),e.name);}}
@@ -1374,10 +1395,10 @@ $('abbk-up').onclick=async function(){if(!window.showDirectoryPicker){alert('Nur
 $('abbk-prune').onclick=async function(){this.disabled=true;try{var l=await post({op:'prune'});log('Aufgeräumt. '+(l.length?l.join(' '):'Nichts zu entfernen.'));}catch(e){log('FEHLER: '+e.message);}this.disabled=false;load();};
 $('abbk-pcclean').onclick=async function(){if(!window.showDirectoryPicker){alert('Nur in Chrome/Edge.');return;}
  var RX=/^[0-9]{8}-[0-9]{6}-[a-z0-9]{4,8}$/;try{var root=await window.showDirectoryPicker({mode:'readwrite'});}catch(e){return;}this.disabled=true;
- try{var mans={},dirs={};for await(var e of root.values()){if(e.kind==='directory'&&RX.test(e.name)){var h=await root.getDirectoryHandle(e.name);dirs[e.name]=h;try{mans[e.name]=JSON.parse(await(await(await h.getFileHandle('manifest.json')).getFile()).text());}catch(x){}}}
+ try{root=await siteDir(root,false);var mans={},dirs={};for await(var e of root.values()){if(e.kind==='directory'&&RX.test(e.name)){var h=await root.getDirectoryHandle(e.name);dirs[e.name]=h;try{mans[e.name]=JSON.parse(await(await(await h.getFileHandle('manifest.json')).getFile()).text());}catch(x){}}}
   var sets=Object.keys(mans).map(function(i){return {id:i,created:mans[i].created,home:mans[i].home,kind:mans[i].kind||''}});if(!sets.length){alert('Keine Sicherungen im Ordner.');this.disabled=false;return;}
   var keep=await post({op:'policy',sets:JSON.stringify(sets)});var need={};keep.forEach(function(i){if(mans[i])mans[i].parts.forEach(function(p){need[(p.set||i)+'/'+p.name]=1});});
-  var del=[],tot=0;for(var id in dirs){for await(var f of dirs[id].values()){if(f.kind!=='file')continue;var keepit=f.name==='manifest.json'?keep.indexOf(id)>-1:!!need[id+'/'+f.name];if(!keepit){var fl=await f.getFile();tot+=fl.size;del.push([id,f.name]);}}}
+  var del=[],tot=0;for(var id in dirs){for await(var f of dirs[id].values()){if(f.kind!=='file')continue;var keepit=(f.name==='manifest.json'||f.name.indexOf('INFO_')===0)?keep.indexOf(id)>-1:!!need[id+'/'+f.name];if(!keepit){var fl=await f.getFile();tot+=fl.size;del.push([id,f.name]);}}}
   if(!del.length){alert('Nichts aufzuräumen. Behalten: '+keep.join(', '));this.disabled=false;return;}
   if(!confirm(del.length+' Dateien ('+mb(tot)+') im Ordner löschen? Behalten werden: '+keep.join(', ')+'. Hinweis: Nur Sicherungen dieser Webseite werden nach der Regel aufgeräumt.')){this.disabled=false;return;}
   for(var i=0;i<del.length;i++){await dirs[del[i][0]].removeEntry(del[i][1]);}
