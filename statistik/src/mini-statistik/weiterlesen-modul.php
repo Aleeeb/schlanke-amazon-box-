@@ -749,7 +749,7 @@ JS;
         $rows = $wpdb->get_results("SELECT variante,ereignis,SUM(n) n FROM $t WHERE bereich='k3' AND tag >= '2026-12-29' AND tag >= (CURDATE() - INTERVAL " . self::tage() . " DAY) GROUP BY variante,ereignis", ARRAY_A);
         $n = array();
         foreach ($rows as $r) $n[$r['variante']][$r['ereignis']] = (int) $r['n'];
-        $h = '<div class="ab1-karte"><h3>Dritter Knopf im Kopf (ABC-Test)</h3><p class="d">Jeden Tag ist ein anderer Knopf zu sehen. „Genutzt“ heißt: im Fenster etwas angetippt oder die Schrift verstellt. Gezählt werden nur Zahlen, ohne Cookie und ohne Wiedererkennung. Ausgewertet ab 29.12.; gezählt wird erst nach einer Maus-, Finger- oder Tasteneingabe.</p>';
+        $h = '<div class="ab1-karte"><h3>Dritter Knopf im Kopf (ABC-Test)</h3><p class="d">Jeden Tag ist ein anderer Knopf zu sehen. „Genutzt“ heißt: im Fenster etwas angetippt oder die Schrift verstellt. Gezählt werden nur Zahlen, ohne Cookie und ohne Wiedererkennung. Ausgewertet ab 29.12.; gezählt wird erst nach einer Maus-, Finger- oder Tasteneingabe. Diese Tabelle: nur diese Seite.</p>';
         if (!$n) return $h . '<p class="d">Noch keine Daten.</p></div>';
         $h .= '<table class="ab1-t"><thead><tr><th>Knopf</th><th>Gezeigt</th><th>Angeklickt</th><th>Klickrate</th><th>Genutzt</th></tr></thead><tbody>';
         foreach (array('a' => 'Unterstützen', 'b' => 'Teilen', 'c' => 'Größere Schrift') as $k => $l) {
@@ -1180,6 +1180,7 @@ JS;
             . self::ergebnis_tabelle('wf', 'Weiterlesen-Box: Frage gegen Aussage', 'Gleiche Artikel, nur andere Überschrift.')
             . self::ergebnis_tabelle('wp', 'Position: Teaser oben gegen nur Ende', 'Klicks auf alle Empfehlungen des Artikels.')
             . self::ergebnis_tabelle('tz', 'Teaser weiter oben', 'Nur der Teaser selbst.')
+            . (class_exists('Mini_Statistik_Tests') ? Mini_Statistik_Tests::karte() : '')
             . self::knopf3_tabelle()
             . self::modus_tabelle();
         $z = $GLOBALS['wpdb']->prefix . 'ab1_wl_zaehler';
