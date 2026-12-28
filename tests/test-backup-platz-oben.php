@@ -33,6 +33,7 @@ function get_bloginfo() { return '6.8'; }
 function is_serialized( $d ) { return false; }
 class FakeDB { public $base_prefix = 'wp_'; public $dbh = null; function get_col() { return array(); } function prepare( $q ) { return $q; } function esc_like( $s ) { return $s; } function query() { return 0; } }
 $wpdb = new FakeDB;
+define( 'ABBK_BLOAT_MIN', 1000 );
 require __DIR__ . '/../speed/modules/backup.php';
 update_option( 'abbk_zeus', 0 ); update_option( 'abbk_week', 1 );
 
@@ -110,4 +111,27 @@ $y4 = bk( 'inc', 0 );
 foreach ( abbk_live_manifests() as $old => $m ) { if ( $old !== $y4 ) { $m['pruned'] = true; abbk_jsave( abbk_set_dir( $old ) . '/manifest.json', $m ); } }
 $h = abbk_hidden(); $l = abbk_list_sets();
 ok( count( $l ) === 1 && $l[0]['borrowed'] > 0 && $h['base'] === $l[0]['borrowed'] && $h['total'] === abbk_dir_size( abbk_root() ) && $h['rest'] >= 0, 'Ausgeblendete Grundpakete werden angezeigt (' . $h['base'] . ' Byte)' );
+// Aufbewahrung: gestern, eine Woche, 30 Tage bei täglichen Sicherungen über 60 Tage
+$now = 1800000000; $sets = array();
+for ( $d = 0; $d < 60; $d++ ) {
+	$now_d = $now + $d * 86400;
+	$sets[ "d$d" ] = array( 'id' => "d$d", 'created' => $now_d, 'kind' => '', 'home' => 'https://aide.test', 'pinned' => false );
+	$k = abbk_policy( array_values( $sets ), $now_d + 60, true, 'https://aide.test', true );
+	$sets = array_intersect_key( $sets, array_flip( $k ) );
+}
+$ages = array_map( function ( $x ) use ( $now_d ) { return (int) round( ( $now_d - $x['created'] ) / 86400 ); }, array_values( $sets ) ); sort( $ages );
+ok( count( $ages ) <= 7 && $ages[0] === 0 && $ages[1] === 1 && array_filter( $ages, function ( $a ) { return $a >= 7 && $a <= 13; } ) && max( $ages ) >= 28 && max( $ages ) < 35, 'Aufbewahrung: Alter in Tagen ' . implode( ',', $ages ) );
+// Fremde Sicherungsordner
+ok( abbk_foreign_dir( 'uploads', 'updraft' ) && abbk_foreign_dir( 'uploads', 'backwpup-ab12-backups' ) && abbk_foreign_dir( 'others', 'wpvividbackups' ) && abbk_foreign_dir( 'plugins', 'all-in-one-wp-migration/storage' ) && ! abbk_foreign_dir( 'plugins', 'backwpup' ) && ! abbk_foreign_dir( 'uploads', '2026' ), 'Fremde Sicherungsordner ausgeschlossen, Plugin-Code nicht' );
+// Aufblähung: viele gelöschte Dateien im alten Paket
+foreach ( abbk_live_manifests() as $old => $m ) { $m['pruned'] = true; abbk_jsave( abbk_set_dir( $old ) . '/manifest.json', $m ); }
+array_map( 'unlink', glob( WP_CONTENT_DIR . '/uploads/*' ) );
+for ( $i = 1; $i <= 6; $i++ ) { w( "uploads/h$i.jpg", random_bytes( 100000 ) ); }
+$b0 = bk( 'voll', 0 ); sleep( 1 );
+ok( ! abbk_bloated(), 'Unverändert: keine neue Vollsicherung' );
+for ( $i = 1; $i <= 5; $i++ ) { unlink( WP_CONTENT_DIR . "/uploads/h$i.jpg" ); }
+$b1 = bk( 'weniger', 0 ); sleep( 1 );
+ok( abbk_bloated(), 'Viel Veraltetes im Grundpaket wird erkannt' );
+$b2 = bk( 'neu', 0 ); $mm = abbk_jload( abbk_set_dir( $b2 ) . '/manifest.json' );
+ok( $mm['mode'] === 'full' && ! abbk_bloated(), 'Danach automatisch neu voll gesichert (' . $mm['mode'] . ')' );
 echo ! empty( $GLOBALS['fail'] ) ? "\nFEHLER\n" : "\nALLE TESTS OK\n";

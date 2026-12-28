@@ -8,7 +8,10 @@
  * 0.5.0: inkrementell (nur geänderte/neue Dateien, Index je Sicherung), Aufbewahrung (neueste, ca. 1 Woche, optional ca. 1 Monat).
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
-define( 'ABBK_VER', '0.9.2' );
+define( 'ABBK_VER', '0.9.3' );
+/* Neu voll sichern, wenn die Grundpakete so viel größer sind als ihr noch gebrauchter Inhalt (Faktor und Mindestmenge). */
+define( 'ABBK_BLOAT', 1.5 );
+if ( ! defined( 'ABBK_BLOAT_MIN' ) ) { define( 'ABBK_BLOAT_MIN', 20 * 1048576 ); }
 define( 'ABBK_TMP', 'abt_' );
 define( 'ABBK_OLD', 'abo_' );
 
@@ -198,7 +201,7 @@ function abbk_site_size( $force = false ) {
 		if ( ! is_dir( $root ) ) { continue; }
 		$it = new RecursiveIteratorIterator( new RecursiveCallbackFilterIterator( new RecursiveDirectoryIterator( $root, FilesystemIterator::SKIP_DOTS ), function ( $cur ) use ( $comp, $root ) {
 			if ( $cur->isLink() ) { return false; }
-			if ( $cur->isDir() ) { $rel = ltrim( substr( $cur->getPathname(), strlen( $root ) ), '/\\' ); return ! abbk_skip_dir( $cur->getFilename(), $comp === 'others' && strpos( $rel, '/' ) === false && strpos( $rel, '\\' ) === false ); }
+			if ( $cur->isDir() ) { $rel = ltrim( substr( $cur->getPathname(), strlen( $root ) ), '/\\' ); return ! abbk_skip_dir( $cur->getFilename(), $comp === 'others' && strpos( $rel, '/' ) === false && strpos( $rel, '\\' ) === false ) && ! abbk_foreign_dir( $comp, $rel ); }
 			return true;
 		} ), RecursiveIteratorIterator::LEAVES_ONLY );
 		$cl = strlen( $root ) + 1;
@@ -281,6 +284,34 @@ function abbk_space_check( $full_needed, $kind ) {
 }
 function abbk_last_new() { foreach ( abbk_live_manifests() as $m ) { if ( empty( $m['kind'] ) && isset( $m['new_bytes'] ) ) { return (int) $m['new_bytes']; } } return 0; }
 
+/* ================= Veraltetes in den Grundpaketen ================= */
+/* Größe der Pakete, auf die der letzte Stand zeigt, gegen die Größe der Dateien, die daraus noch gebraucht werden. */
+function abbk_bloat() {
+	$out = array( 'packed' => 0, 'live' => 0 );
+	$ix = false; $parts = array();
+	if ( abbk_zeus() ) {
+		if ( get_option( 'abbk_state_home' ) === abbk_home() ) { $ix = abbk_state_file(); $parts = abbk_state_parts(); }
+	} else {
+		foreach ( abbk_live_manifests() as $id => $m ) {
+			if ( ! empty( $m['kind'] ) || untrailingslashit( $m['home'] ) !== abbk_home() ) { continue; }
+			$ix = abbk_index_file( abbk_set_dir( $id ) ); break;
+		}
+	}
+	$keys = array(); $live = 0;
+	abbk_index_each_file( $ix, function ( $c, $rel, $size, $mt, $key ) use ( &$keys, &$live ) { $keys[ $key ] = 1; $live += $size; } );
+	foreach ( array_keys( $keys ) as $k ) {
+		if ( isset( $parts[ $k ] ) ) { $out['packed'] += (int) $parts[ $k ]['size']; continue; }
+		$f = abbk_key_path( $k );
+		if ( $f && is_file( $f ) ) { $out['packed'] += (int) filesize( $f ); }
+	}
+	$out['live'] = $live;
+	return $out;
+}
+function abbk_bloated() {
+	$b = abbk_bloat();
+	return $b['live'] > 0 && $b['packed'] > ABBK_BLOAT * $b['live'] && $b['packed'] - $b['live'] > ABBK_BLOAT_MIN;
+}
+
 /* ================= Sicherung ================= */
 function abbk_backup_start( $comps, $label = '', $full = false, $kind = '', $auto = false ) {
 	$r = abbk_root();
@@ -289,6 +320,8 @@ function abbk_backup_start( $comps, $label = '', $full = false, $kind = '', $aut
 	$ok = array_keys( abbk_components() );
 	$comps = array_values( array_intersect( $ok, (array) $comps ) );
 	if ( ! $comps ) { return new WP_Error( 'none', 'Nichts ausgewählt.' ); }
+	/* Zu viel Veraltetes: neu voll sichern, aber nur, wenn dafür Platz ist (sonst wie bisher nur Änderungen). */
+	if ( ! $full && $kind !== 'pre' && abbk_bloated() && abbk_space_check( true, $kind ) === '' ) { $full = true; }
 	$full_needed = $full || ! abbk_last_full_size();
 	$sc = abbk_space_check( $full_needed, $kind );
 	if ( $sc ) { return new WP_Error( 'space', $sc ); }
@@ -400,6 +433,16 @@ function abbk_skip_dir( $name, $top ) {
 	return in_array( $name, array( '.git', 'node_modules' ), true );
 }
 
+/* Sicherungsordner anderer Plugins, die sonst mit in unsere Sicherung kämen. $rel = Pfad innerhalb des Teils. */
+function abbk_foreign_dir( $comp, $rel ) {
+	$rel = strtolower( str_replace( '\\', '/', $rel ) );
+	if ( $comp === 'plugins' ) { return $rel === 'all-in-one-wp-migration/storage'; }
+	$top = strpos( $rel, '/' ) === false ? $rel : strstr( $rel, '/', true );
+	if ( $comp === 'uploads' ) { return (bool) preg_match( '/^(updraft|backwpup.*|backupbuddy_backups|backups-dup-lite|backups-dup-pro|wpvividbackups|ai1wm-backups|backup-guard)$/', $top ); }
+	if ( $comp === 'others' ) { return in_array( $top, array( 'backups-dup-lite', 'backups-dup-pro', 'wpvividbackups' ), true ); }
+	return false;
+}
+
 /* Stand der letzten passenden Sicherung für ein Teil: rel => array( size, mtime, key ). Nur Einträge, deren Teil noch existiert. */
 function abbk_base_map( $comp, &$base_id ) {
 	$base_id = '';
@@ -451,7 +494,7 @@ function abbk_build_list( $comp, $file, $idxfile, $base ) {
 			if ( $cur->isLink() ) { return false; }
 			if ( $cur->isDir() ) {
 				$rel = ltrim( substr( $cur->getPathname(), strlen( $root ) ), '/\\' );
-				return ! abbk_skip_dir( $cur->getFilename(), $comp === 'others' && strpos( $rel, '/' ) === false && strpos( $rel, '\\' ) === false );
+				return ! abbk_skip_dir( $cur->getFilename(), $comp === 'others' && strpos( $rel, '/' ) === false && strpos( $rel, '\\' ) === false ) && ! abbk_foreign_dir( $comp, $rel );
 			}
 			return true;
 		}
@@ -590,7 +633,7 @@ function abbk_task_final( &$job, $dir, $dl ) {
 	);
 	abbk_jsave( $dir . '/manifest.json', $man );
 	$job['msg'] = 'Fertig';
-	$l = abbk_prune( (bool) get_option( 'abbk_autoprune', 0 ) ); if ( $l ) { $job['msg'] = 'Fertig. Aufgeräumt: ' . implode( ' ', $l ); }
+	$l = abbk_prune( (bool) get_option( 'abbk_rule', 1 ) ); if ( $l ) { $job['msg'] = 'Fertig. Aufgeräumt: ' . implode( ' ', $l ); }
 	return true;
 }
 
@@ -605,14 +648,16 @@ function abbk_policy( $sets, $now, $month, $home, $week = true ) {
 	}
 	usort( $elig, function ( $a, $b ) { return $b['created'] <=> $a['created']; } );
 	if ( $elig ) { $keep[ $elig[0]['id'] ] = 1; }
-	$wk = null; $mo = null; $day = 86400;
-	for ( $i = 1; $i < count( $elig ); $i++ ) {
-		$age = $now - $elig[ $i ]['created'];
-		if ( $age < 8 * $day ) { $wk = $elig[ $i ]; }
-		elseif ( $month && $age < 35 * $day ) { $mo = $elig[ $i ]; }
+	/* Regel: neuester Stand, ein Stand vom Vortag (oder davor), dazu je Woche der erste Stand der letzten 35 Tage.
+	   So gibt es immer etwas von gestern, von vor etwa einer Woche und von vor etwa 30 Tagen. */
+	$day = 86400;
+	if ( $elig && ( $week || $month ) ) {
+		$newest = gmdate( 'Ymd', $elig[0]['created'] );
+		foreach ( $elig as $e ) { if ( gmdate( 'Ymd', $e['created'] ) !== $newest ) { $keep[ $e['id'] ] = 1; break; } }
+		$first = array();
+		foreach ( $elig as $e ) { if ( $now - $e['created'] < 35 * $day ) { $first[ (int) floor( $e['created'] / ( 7 * $day ) ) ] = $e['id']; } } // neueste zuerst: am Ende steht der erste der Woche
+		foreach ( $first as $fid ) { $keep[ $fid ] = 1; }
 	}
-	if ( $wk && $week ) { $keep[ $wk['id'] ] = 1; }
-	if ( $mo ) { $keep[ $mo['id'] ] = 1; }
 	usort( $pre, function ( $a, $b ) { return $b['created'] <=> $a['created']; } );
 	foreach ( array_slice( $pre, 0, 2 ) as $p ) { if ( $now - $p['created'] < 7 * $day ) { $keep[ $p['id'] ] = 1; } }
 	return array_keys( $keep );
@@ -669,7 +714,7 @@ function abbk_policy_sets() {
 /* Aufräumen nach Regel: neueste + ca. 1 Woche (+ optional ca. 1 Monat) */
 /* Höchstzahl: älteste Sicherungen entfernen, aber nie die neueste und (Standard) nur, wenn sie geprüft auf dem Computer liegen */
 function abbk_enforce_cap() {
-	$max  = abbk_sstand() ? 1 : max( 1, min( 10, (int) get_option( 'abbk_max', 3 ) ) );
+	$max  = abbk_sstand() ? 1 : max( 1, min( 10, (int) get_option( 'abbk_max', 8 ) ) );
 	$need = abbk_sstand() ? false : (bool) get_option( 'abbk_need_pc', 1 );
 	$pc   = (array) get_option( 'abbk_pc_ids', array() );
 	$pins = abbk_pins(); $home = abbk_home(); $el = array();
@@ -693,9 +738,11 @@ function abbk_enforce_cap() {
 function abbk_prune( $policy = true ) {
 	$gone = array();
 	if ( $policy ) {
-		$keep = abbk_policy( abbk_policy_sets(), time(), ! abbk_sstand() && (bool) get_option( 'abbk_month', 0 ), abbk_home(), ! abbk_sstand() && (bool) get_option( 'abbk_week', 0 ) );
+		$keep = abbk_policy( abbk_policy_sets(), time(), ! abbk_sstand(), abbk_home(), ! abbk_sstand() );
+		$need = ! abbk_sstand() && (bool) get_option( 'abbk_need_pc', 1 ); $pc = (array) get_option( 'abbk_pc_ids', array() );
 		foreach ( abbk_live_manifests() as $id => $m ) {
 			if ( in_array( $id, $keep, true ) ) { continue; }
+			if ( $need && ! in_array( $id, $pc, true ) && ( ! isset( $m['kind'] ) || $m['kind'] !== 'pre' ) ) { continue; } // noch nicht auf dem Computer
 			$m['pruned'] = true;
 			abbk_jsave( abbk_set_dir( $id ) . '/manifest.json', $m );
 			$gone[] = $id;
@@ -1178,7 +1225,7 @@ function abbk_ajax() {
 			$comps = isset( $_POST['comps'] ) ? array_map( 'sanitize_key', (array) $_POST['comps'] ) : array();
 			if ( isset( $_POST['chunk'] ) ) { update_option( 'abbk_chunk_mb', max( 5, min( 500, (int) $_POST['chunk'] ) ), false ); }
 			update_option( 'abbk_month', empty( $_POST['month'] ) || $_POST['month'] === '0' ? 0 : 1, false );
-				update_option( 'abbk_autoprune', ! empty( $_POST['autoprune'] ) && $_POST['autoprune'] !== '0' ? 1 : 0, false );
+				update_option( 'abbk_rule', ! empty( $_POST['autoprune'] ) && $_POST['autoprune'] !== '0' ? 1 : 0, false );
 				$ok( abbk_backup_start( $comps, isset( $_POST['label'] ) ? wp_unslash( $_POST['label'] ) : '', ! empty( $_POST['full'] ) && $_POST['full'] !== '0' ) );
 		case 'step':
 			$ok( abbk_backup_step( $id ) );
@@ -1223,7 +1270,7 @@ function abbk_ajax() {
 					if ( ! is_array( $s ) || ! isset( $s['id'], $s['created'], $s['home'] ) || ! abbk_valid_id( $s['id'] ) ) { continue; }
 					$in[] = array( 'id' => $s['id'], 'created' => (int) $s['created'], 'kind' => ( isset( $s['kind'] ) && $s['kind'] === 'pre' ) ? 'pre' : '', 'home' => (string) $s['home'], 'pinned' => in_array( $s['id'], $pins, true ) );
 				}
-				wp_send_json_success( abbk_policy( $in, time(), (bool) get_option( 'abbk_month', 0 ), abbk_home(), (bool) get_option( 'abbk_week', 0 ) ) );
+				wp_send_json_success( abbk_policy( $in, time(), true, abbk_home(), true ) );
 			case 'delete':
 			wp_send_json_success( abbk_delete_set( $id ) );
 		case 'rstart':
@@ -1318,15 +1365,15 @@ function abbk_page( $sr = false ) {
 	echo '<div id="abbk-top" style="background:#fff;border:1px solid #ccd0d4;border-left:4px solid #2271b1;padding:12px 16px;max-width:900px;margin:12px 0"><div id="abbk-topin">Seitengröße wird geladen …</div><p style="margin:10px 0 0">Speicherplatz auf dem Server (GB): <input type="text" id="abbk-quota" style="width:80px" placeholder="z. B. 2"> <button class="button" id="abbk-quotasave">Speichern</button> <span class="description">Laut Hoster-Tarif eintragen. Daraus wird „belegt“ und „frei“ berechnet.</span></p><p style="margin:8px 0 0"><label><input type="checkbox" id="abbk-sstand"> <strong>Server-Stand:</strong> eine Sicherung auf dem Server, täglich fortgeführt (nur Änderungen)</label> <span class="description">Nur mit eingetragenem Serverplatz und mindestens dem Doppelten einer vollen Sicherung frei.</span></p></div>';
 	echo '<h2>Stand</h2><div id="abbk-status" style="background:#fff;border:1px solid #ccd0d4;padding:10px;max-width:900px">Lade …</div>';
 	echo '<p><label>Automatisch sichern: <select id="abbk-freq"><option value="off">aus</option><option value="daily">täglich</option><option value="weekly">wöchentlich</option></select></label> <span class="description">läuft auf dem Server über den WordPress-Zeitplaner (startet bei Seitenaufrufen, kein offener Browser nötig).</span></p>';
-	echo '<p><label><input type="checkbox" id="abbk-zeus"> Sicherungen nach der geprüften Kopie auf meinen Computer vom Server löschen (empfohlen: auf dem Server bleibt nur eine kleine Stand-Liste)</label> · <label><input type="checkbox" id="abbk-week"> auf dem Computer zusätzlich einen Wochenstand behalten</label></p>';
+	echo '<p><label><input type="checkbox" id="abbk-zeus"> Sicherungen nach der geprüften Kopie auf meinen Computer vom Server löschen (empfohlen: auf dem Server bleibt nur eine kleine Stand-Liste)</label><input type="checkbox" id="abbk-week" style="display:none"></p>';
 	echo '<p>Höchstens <input type="number" id="abbk-max" min="1" max="10" style="width:60px"> Sicherungen auf dem Server · <label><input type="checkbox" id="abbk-needpc"> erst löschen, wenn sie geprüft auf meinem Computer liegen</label> <label><input type="checkbox" id="abbk-ack"> Platzwarnung vor dem Start nicht mehr anzeigen (bei wirklich zu wenig Platz wird trotzdem gestoppt)</label> <button class="button" id="abbk-savecfg">Speichern</button> <button class="button" id="abbk-rescan">Platzbedarf neu messen</button></p>';
 	echo '<p><label><input type="checkbox" id="abbk-autopc"> Automatisch auf meinen Computer kopieren, sobald der Ordner verfügbar ist</label> <button class="button" id="abbk-pcfolder">Ordner wählen und merken</button> <button class="button" id="abbk-pcallow" style="display:none">Zugriff erlauben und jetzt kopieren</button><br><strong id="abbk-chosen" style="display:block;margin:6px 0"></strong><span class="description">Chrome fragt einmal nach der Ordner-Freigabe: „Bei jedem Besuch zulassen“ wählen, dann braucht es danach keine Klicks mehr (Chrome ab Version 122). Du kannst auf allen Seiten denselben Ordner wählen: darunter entsteht je Seite ein Unterordner. Geht nur in Chrome/Edge und nur, solange dieser Admin-Tab geöffnet ist. Ohne offenen Tab wird nicht kopiert.</span></p>';
 	echo '<h2>1. Neue Sicherung</h2><p>';
 	foreach ( $comps as $k => $l ) { echo '<label style="margin-right:14px"><input type="checkbox" class="abbk-c" value="' . esc_attr( $k ) . '" checked> ' . esc_html( $l ) . '</label>'; }
 	echo '</p><p><label>Bezeichnung <input type="text" id="abbk-label" class="regular-text" placeholder="z. B. vor Umzug"></label> <label>Teilgröße (MB) <input type="number" id="abbk-chunk" min="5" max="500" value="' . (int) get_option( 'abbk_chunk_mb', 50 ) . '" style="width:70px"></label></p>';
-	echo '<p><label style="margin-right:14px"><input type="checkbox" id="abbk-full"> Volle Sicherung (alles neu, sonst nur Änderungen seit der letzten)</label> <label style="margin-right:14px"><input type="checkbox" id="abbk-month"' . ( get_option( 'abbk_month', 0 ) ? ' checked' : '' ) . '> Monatsstand behalten</label> <label><input type="checkbox" id="abbk-auto"' . ( get_option( 'abbk_autoprune', 0 ) ? ' checked' : '' ) . '> Danach automatisch aufräumen</label></p>';
+	echo '<p><label style="margin-right:14px"><input type="checkbox" id="abbk-full"> Volle Sicherung (alles neu, sonst nur Änderungen seit der letzten)</label> <input type="checkbox" id="abbk-month" style="display:none"> <label><input type="checkbox" id="abbk-auto"' . ( get_option( 'abbk_rule', 1 ) ? ' checked' : '' ) . '> Danach automatisch aufräumen</label></p>';
 	echo '<p><button class="button button-primary" id="abbk-go">Sicherung starten</button> <span id="abbk-prog"></span></p>';
-	echo '<p class="description">Aufbewahrung: neuester Stand, ein Stand von ca. einer Woche, optional ca. ein Monat. „Behalten“ schützt eine Sicherung vor dem Aufräumen.</p>';
+	echo '<p class="description">Aufbewahrung: neuester Stand, der vom Vortag und je Woche einer für etwa 30 Tage (also gestern, vor einer Woche, vor einem Monat). Steckt in den alten Paketen zu viel Veraltetes (ab dem 1,5-Fachen), wird automatisch neu voll gesichert. „Behalten“ schützt eine Sicherung vor dem Aufräumen.</p>';
 	echo '<p class="description">Wird auf dem Server in einem geschützten Ordner abgelegt. Sie enthält auch Nutzerdaten (Kommentare, E-Mails): Nicht weitergeben, nach dem Kopieren auf den eigenen Computer vom Server löschen. wp-config.php wird bewusst nicht gesichert.</p>';
 	echo '<h2>2. Vorhandene Sicherungen</h2><div id="abbk-list">Lade …</div><p><button class="button" id="abbk-prune">Jetzt aufräumen (Server)</button> <button class="button" id="abbk-pcclean">Aufräumen im Ordner auf meinem Computer</button></p>';
 	echo '<h2>3. Umzug: Sicherung vom eigenen Computer hochladen</h2><p><button class="button" id="abbk-up">Ordner mit Sicherung wählen und hochladen</button> <span id="abbk-upprog"></span></p>';
