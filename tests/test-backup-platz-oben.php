@@ -103,6 +103,7 @@ update_option( 'abbk_sstand', 0 );
 // Anzeige der ausgeblendeten Daten: Grundpakete eines aufgeräumten Stands
 update_option( 'abbk_zeus', 0 );
 for ( $i = 1; $i <= 5; $i++ ) { w( "uploads/g$i.bin", str_repeat( 'z', 200000 ) ); }
+foreach ( abbk_live_manifests() as $old => $m ) { $m['pruned'] = true; abbk_jsave( abbk_set_dir( $old ) . '/manifest.json', $m ); } // eindeutige Basis
 bk( 'basis', 0 ); sleep( 1 );
 w( 'uploads/neu.bin', str_repeat( 'y', 1000 ) );
 $y4 = bk( 'inc', 0 );
