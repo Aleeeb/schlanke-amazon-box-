@@ -22,11 +22,11 @@ html[data-sab-btn] body .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"])
 html .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"]) .sab-karte-ebay{font-size:.74rem;padding:0 2px !important}
 html[lang] .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"]) a.sab-karte-ebay::after{font-size:.76rem;line-height:1.2}
 }
-/* beta.180: alter Kartenstil .sab-schmal (von Hand in Artikeln auf Ayuda, Slughelp, Aide): am Handy Bild über Text, sonst schneidet die Karte den Knopf ab. Knopftext großer Karten darf auf schmalen Handys umbrechen. */
+/* beta.180/181: alter Kartenstil .sab-schmal (von Hand in Artikeln auf Ayuda, Slughelp, Aide): am Handy Bild über Text, sonst schneidet die Karte den Knopf ab. Knopftext großer Karten darf auf schmalen Handys umbrechen. */
 @media (max-width:599px){html .sab-schmal .sab-karte>a.sab-bild{display:flex;flex-direction:column;align-items:center;text-align:center}
 html .sab-schmal .sab-karte>a.sab-bild>.sab-karte-titel{align-self:center}
 html body .sab-schmal .sab-karte>a.sab-bild>.sab-karte-btn{align-self:center;max-width:100%;box-sizing:border-box;white-space:normal !important}}
-@media (max-width:400px){html body .sab-karte.sab-karte-einzel .sab-karte-cta-l{white-space:normal;max-width:100%;box-sizing:border-box;text-align:center;line-height:1.25}}
+@media (max-width:350px){html[lang] body .sab-karte.sab-karte-einzel .sab-karte-cta-l.sab-karte-cta-l.sab-karte-cta-l{white-space:normal !important;max-width:100%;box-sizing:border-box;text-align:center}}
 .sab-karte-einzel a.sab-bild img{width:auto !important;max-width:100% !important;height:300px !important}
 @media (max-width:600px){.sab-karte-einzel a.sab-bild img{height:240px !important}}
 
