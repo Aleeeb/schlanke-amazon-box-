@@ -1,4 +1,4 @@
-# 1AB Anbindung 0.5.0 (auf den Seiten läuft 0.4.1; 0.4.2 und 0.5.0 sind noch nicht ausgerollt)
+# 1AB Anbindung 0.5.0
 
 Verbindet eine WordPress-Seite mit Claude und ChatGPT (MCP, „Streamable HTTP“, OAuth mit PKCE).
 
