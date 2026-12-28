@@ -147,10 +147,18 @@ function abwarm_skip( $url, $cfg ) {
 }
 /** Seit wann ist der Eintrag im Cache? Treffer mit Age: jetzt − Age. Sonst (neu gefüllt oder unbekannt): jetzt. */
 function abwarm_fill_time( $state, $age, $now ) { return ( $state === 'hit' && $age >= 0 ) ? $now - $age : $now; }
-/** Ab wann soll die Adresse erneuert werden? 0 = sofort */
+/** Ab wann soll die Adresse erneuert werden? 0 = sofort.
+    Nach einem Abruf ist nie sofort wieder Schluss mit Warten: Liefert der Cache eine Seite, die älter ist als eingestellt
+    (er hält sie also länger), oder schlug der Abruf fehl, gibt es den nächsten Versuch erst nach dem Abstand, höchstens 4 Std. */
 function abwarm_due_at( $e, $cfg ) {
-	if ( empty( $e ) || empty( $e['f'] ) || ! empty( $e['u'] ) ) { return 0; }
-	return (int) $e['f'] + ( $cfg['ttl_h'] - $cfg['lead_h'] ) * 3600;
+	if ( empty( $e ) || ! empty( $e['u'] ) ) { return 0; }
+	$step  = ( $cfg['ttl_h'] - $cfg['lead_h'] ) * 3600;
+	$w     = isset( $e['w'] ) ? (int) $e['w'] : 0;
+	$retry = $w + min( $step, 4 * 3600 );
+	if ( $w && isset( $e['c'] ) && ( $e['c'] < 200 || $e['c'] >= 400 ) ) { return $retry; }
+	if ( empty( $e['f'] ) ) { return 0; }
+	$at = (int) $e['f'] + $step;
+	return ( $w && $at <= $w ) ? $retry : $at;
 }
 /** Ergebnis eines Abrufs im Zustand vermerken (Zustand ist ein Array, wird verändert) */
 function abwarm_apply( &$st, $url, $p, $now ) {
