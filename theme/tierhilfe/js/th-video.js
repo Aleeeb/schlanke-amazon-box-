@@ -1,4 +1,4 @@
-/* Tierhilfe – Hero-Video, bis 3 zufällig (inc/hero.php); auf Wunsch ein anderes Video im Fuß (footer.php) */
+/* Tierhilfe – Hero-Video, bis 4 zufällig (inc/hero.php); auf Wunsch ein anderes Video im Fuß (footer.php) */
 (function(){
 var h=document.querySelector('.th-hero[data-th-video]'),f=document.querySelector('.th-fuss[data-th-fuss-video]'),
 q=h||f&&f.dataset.thVideos&&f,n=navigator.connection||{},d=q&&q.dataset;

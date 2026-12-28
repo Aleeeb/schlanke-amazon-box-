@@ -610,6 +610,12 @@ function tierhilfe_optionen() {
 			'bereich'  => 'hero',
 			'label'    => __( 'Third video MP4 (optional, random like the second)', 'tierhilfe' ),
 		),
+		'hero_video_4'      => array(
+			'typ'      => 'video',
+			'standard' => 0,
+			'bereich'  => 'hero',
+			'label'    => __( 'Fourth video MP4 (optional, random like the second)', 'tierhilfe' ),
+		),
 		'hero_video_fuss_a' => array(
 			'typ'      => 'video',
 			'standard' => 0,

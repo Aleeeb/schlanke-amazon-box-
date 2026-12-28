@@ -11,7 +11,7 @@
  *   oder „Bewegung reduzieren“; am Handy nur, wenn „Auch am Handy abspielen“ an ist.
  * - Immer stumm, in Schleife, mit Pause-Knopf; hält an, wenn der Hero aus dem Bild scrollt.
  * - WebM (falls eingestellt) zuerst, MP4 als Rückfall.
- * - Bis zu drei MP4-Videos: pro Besuch wird zufällig eines gewählt (möglichst nicht das vom letzten Besuch),
+ * - Bis zu vier MP4-Videos: pro Besuch wird zufällig eines gewählt (möglichst nicht das vom letzten Besuch),
  *   nur dieses lädt. Das Standbild bleibt das von Video 1; das gewählte Video blendet sanft darüber.
  *
  * @package Tierhilfe
@@ -47,7 +47,7 @@ function tierhilfe_hero_videos() {
 }
 
 /**
- * Weitere MP4-Videos für den Zufallswechsel (Customizer: Video 2 und 3). Pro Besuch wählt js/th-video.js
+ * Weitere MP4-Videos für den Zufallswechsel (Customizer: Video 2 bis 4). Pro Besuch wählt js/th-video.js
  * genau eines aus der Liste „Video 1 + weitere“ und lädt nur dieses.
  *
  * @return string[] URLs, ohne Video 1.
@@ -57,7 +57,7 @@ function tierhilfe_hero_weitere_videos() {
 		return array();
 	}
 	$urls = array();
-	foreach ( array( 'hero_video_2', 'hero_video_3' ) as $schluessel ) {
+	foreach ( array( 'hero_video_2', 'hero_video_3', 'hero_video_4' ) as $schluessel ) {
 		$id  = (int) tierhilfe_wert( $schluessel );
 		$url = $id && 'video/mp4' === get_post_mime_type( $id ) ? wp_get_attachment_url( $id ) : '';
 		if ( $url ) {
@@ -75,7 +75,7 @@ function tierhilfe_hero_weitere_videos() {
  */
 function tierhilfe_hero_namen() {
 	$namen = array();
-	foreach ( array( 'hero_video', 'hero_video_2', 'hero_video_3', 'hero_video_fuss_a', 'hero_video_fuss_b' ) as $schluessel ) {
+	foreach ( array( 'hero_video', 'hero_video_2', 'hero_video_3', 'hero_video_4', 'hero_video_fuss_a', 'hero_video_fuss_b' ) as $schluessel ) {
 		$id    = (int) tierhilfe_wert( $schluessel );
 		$url   = $id && 'video/mp4' === get_post_mime_type( $id ) ? wp_get_attachment_url( $id ) : '';
 		$titel = $id ? trim( wp_strip_all_tags( get_the_title( $id ) ) ) : '';
@@ -94,7 +94,7 @@ function tierhilfe_hero_namen() {
  */
 function tierhilfe_hero_handy() {
 	$liste = array();
-	foreach ( array( 'hero_video', 'hero_video_2', 'hero_video_3', 'hero_video_fuss_a', 'hero_video_fuss_b' ) as $schluessel ) {
+	foreach ( array( 'hero_video', 'hero_video_2', 'hero_video_3', 'hero_video_4', 'hero_video_fuss_a', 'hero_video_fuss_b' ) as $schluessel ) {
 		$id    = (int) tierhilfe_wert( $schluessel );
 		$datei = $id ? (string) get_attached_file( $id ) : '';
 		$klein = preg_replace( '/(-\d+)?\.mp4$/i', '-handy.mp4', $datei );
