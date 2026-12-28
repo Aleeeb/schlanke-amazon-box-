@@ -54,5 +54,7 @@ on( 'b' ); absv_sync(); ok( n() === 2, 'b führt c nicht mehr' );
 sleep( 1 ); on( 'c' ); ok( absv_join( $code ) === '' && n() === 3, 'c wieder beigetreten' );
 on( 'a' ); ok( n() === 3, 'a führt c wieder' );
 
+foreach ( array( 'wp-admin/x.php' => 'core', 'wp-config.php' => 'core', 'wp-content/uploads/2026/a.jpg' => 'uploads', 'wp-content/cache/a/b.html' => 'cache', 'wp-content/updraft/x.zip' => 'fremd', 'wp-content/uploads/backwpup-1/x.zip' => 'fremd', 'wp-content/plugins/p/p.php' => 'plugins', 'wp-content/themes/t/s.css' => 'themes', 'staging/x.bin' => 'rest', 'wp-content/debug.log' => 'rest' ) as $rel => $g ) { ok( absv_group( $rel ) === $g, "Gruppe $rel = $g" ); }
+on( 'a' ); $m = absv_get()['members']['https://b.test']; ok( array_sum( $m['parts'] ) === $m['files'] + $m['db'], 'Aufschlüsselung ergibt die Gesamtzahl und kommt bei anderen an' );
 unlink( WP_CONTENT_DIR . '/a.bin' ); rmdir( WP_CONTENT_DIR ); rmdir( ABSPATH );
 exit( empty( $GLOBALS['fail'] ) ? 0 : 1 );

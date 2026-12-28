@@ -26,17 +26,39 @@ function absv_url_ok( $u ) { return is_string( $u ) && strlen( $u ) < 200 && pre
 function absv_bytes( $e ) { return (int) $e['files'] + (int) $e['db']; }
 
 /* ================= Messen ================= */
+function absv_labels() {
+	return array( 'db' => 'Datenbank', 'uploads' => 'Mediathek (Uploads)', 'bk' => 'Sicherungen von 1AB', 'fremd' => 'Sicherungen anderer Plugins', 'cache' => 'Zwischenspeicher (Cache, Update-Reste)', 'plugins' => 'Plugins', 'themes' => 'Themes', 'core' => 'WordPress selbst', 'rest' => 'Sonstige Ordner und Dateien' );
+}
+/* Ordnet eine Datei (Pfad relativ zur Installation, wp-content immer als „wp-content/…“) einer Gruppe zu */
+function absv_group( $rel ) {
+	$p = explode( '/', $rel );
+	$n = count( $p );
+	if ( $p[0] !== 'wp-content' ) {
+		if ( $p[0] === 'wp-admin' || $p[0] === 'wp-includes' || ( $n === 1 && preg_match( '/^(wp-[a-z-]+|index|xmlrpc)\.php$/', $p[0] ) ) ) { return 'core'; }
+		return 'rest';
+	}
+	$top = $n > 2 ? strtolower( $p[1] ) : '';
+	if ( strpos( $top, 'abbk-' ) === 0 ) { return 'bk'; }
+	if ( preg_match( '/^(updraft|ai1wm-backups|backup|backups|backup-db|backwpup.*|backups-dup.*|wpvividbackups)$/', $top ) ) { return 'fremd'; }
+	if ( $top === 'cache' || $top === 'upgrade' || $top === 'mu-plugins-cache' ) { return 'cache'; }
+	$sub = $n > 3 ? strtolower( $p[2] ) : '';
+	if ( $top === 'uploads' ) { return preg_match( '/^(updraft|backwpup.*|backupbuddy_backups|backups-dup.*|wpvividbackups|ai1wm-backups|backup-guard)$/', $sub ) ? 'fremd' : ( $sub === 'cache' ? 'cache' : 'uploads' ); }
+	if ( $top === 'plugins' ) { return $sub === 'all-in-one-wp-migration' && $n > 4 && $p[3] === 'storage' ? 'fremd' : 'plugins'; }
+	return $top === 'themes' ? 'themes' : 'rest';
+}
 /* Ganze Installation (auch Zwischenspeicher, WordPress-Kern, Sicherungen) plus Datenbank. */
 function absv_measure( $seconds = 45 ) {
 	@set_time_limit( $seconds + 30 );
 	$end = microtime( true ) + $seconds;
 	$root = rtrim( ABSPATH, '/\\' );
 	$bkdir = function_exists( 'abbk_root' ) ? abbk_root() : false;
+	$content = wp_normalize_path( rtrim( WP_CONTENT_DIR, '/\\' ) ) . '/';
 	$roots = array( $root );
 	/* wp-content kann außerhalb von ABSPATH liegen */
-	if ( strpos( wp_normalize_path( WP_CONTENT_DIR ) . '/', wp_normalize_path( $root ) . '/' ) !== 0 ) { $roots[] = WP_CONTENT_DIR; }
-	$sum = 0; $bk = 0; $partial = false;
+	if ( strpos( $content, wp_normalize_path( $root ) . '/' ) !== 0 ) { $roots[] = WP_CONTENT_DIR; }
+	$sum = 0; $bk = 0; $partial = false; $parts = array(); $dirs = array();
 	$bkn = $bkdir ? wp_normalize_path( $bkdir ) . '/' : '';
+	$base = wp_normalize_path( $root ) . '/';
 	foreach ( $roots as $r ) {
 		if ( ! is_dir( $r ) ) { continue; }
 		try {
@@ -45,7 +67,16 @@ function absv_measure( $seconds = 45 ) {
 				if ( ! $f->isLink() && $f->isFile() ) {
 					$z = (int) $f->getSize();
 					$sum += $z;
-					if ( $bkn !== '' && strpos( wp_normalize_path( $f->getPathname() ), $bkn ) === 0 ) { $bk += $z; }
+					$path = wp_normalize_path( $f->getPathname() );
+					$rel = strpos( $path, $content ) === 0 ? 'wp-content/' . substr( $path, strlen( $content ) ) : substr( $path, strlen( $base ) );
+					$g = $bkn !== '' && strpos( $path, $bkn ) === 0 ? 'bk' : absv_group( $rel );
+					if ( $g === 'bk' ) { $bk += $z; }
+					$parts[ $g ] = ( isset( $parts[ $g ] ) ? $parts[ $g ] : 0 ) + $z;
+					if ( $g === 'rest' || $g === 'fremd' || $g === 'cache' ) {
+						$p = explode( '/', $rel );
+						$dir = count( $p ) === 1 ? '(einzelne Dateien)' : ( $p[0] === 'wp-content' && count( $p ) > 2 ? $p[0] . '/' . $p[1] : $p[0] );
+						$dirs[ $dir ] = ( isset( $dirs[ $dir ] ) ? $dirs[ $dir ] : 0 ) + $z;
+					}
 				}
 				if ( microtime( true ) > $end ) { $partial = true; break 2; }
 			}
@@ -57,12 +88,14 @@ function absv_measure( $seconds = 45 ) {
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SHOW TABLE STATUS LIKE %s', $wpdb->esc_like( $wpdb->base_prefix ) . '%' ), ARRAY_A );
 		foreach ( (array) $rows as $row ) { $db += (int) ( isset( $row['Data_length'] ) ? $row['Data_length'] : 0 ) + (int) ( isset( $row['Index_length'] ) ? $row['Index_length'] : 0 ); }
 	}
-	return array( 'name' => (string) preg_replace( '/^www\./', '', (string) parse_url( home_url(), PHP_URL_HOST ) ), 'files' => $sum, 'db' => $db, 'bk' => $bk, 'partial' => $partial, 't' => time() );
+	$parts['db'] = $db;
+	arsort( $dirs );
+	return array( 'parts' => $parts, 'top' => array_slice( $dirs, 0, 5, true ), 'name' => (string) preg_replace( '/^www\./', '', (string) parse_url( home_url(), PHP_URL_HOST ) ), 'files' => $sum, 'db' => $db, 'bk' => $bk, 'partial' => $partial, 't' => time() );
 }
 function absv_update_self( $max_age = 43200 ) {
 	$d = absv_get();
 	$me = absv_self();
-	if ( isset( $d['members'][ $me ] ) && time() - $d['members'][ $me ]['t'] < $max_age ) { return; }
+	if ( isset( $d['members'][ $me ]['parts'] ) && time() - $d['members'][ $me ]['t'] < $max_age ) { return; }
 	$m = absv_measure();
 	$d = absv_get();
 	$d['members'][ $me ] = $m;
@@ -73,7 +106,10 @@ function absv_update_self( $max_age = 43200 ) {
 /* ================= Zusammenführen ================= */
 function absv_clean_entry( $e ) {
 	if ( ! is_array( $e ) || ! isset( $e['t'], $e['files'], $e['db'] ) ) { return null; }
-	return array(
+	$parts = array(); $top = array();
+	foreach ( absv_labels() as $k => $l ) { if ( ! empty( $e['parts'][ $k ] ) ) { $parts[ $k ] = max( 0, (int) $e['parts'][ $k ] ); } }
+	foreach ( array_slice( isset( $e['top'] ) && is_array( $e['top'] ) ? $e['top'] : array(), 0, 5, true ) as $k => $v ) { $top[ substr( sanitize_text_field( (string) $k ), 0, 120 ) ] = max( 0, (int) $v ); }
+	return ( $parts ? array( 'parts' => $parts, 'top' => $top ) : array() ) + array(
 		'name' => substr( sanitize_text_field( isset( $e['name'] ) ? (string) $e['name'] : '' ), 0, 80 ),
 		'files' => max( 0, (int) $e['files'] ), 'db' => max( 0, (int) $e['db'] ), 'bk' => max( 0, isset( $e['bk'] ) ? (int) $e['bk'] : 0 ),
 		'partial' => ! empty( $e['partial'] ), 't' => min( max( 0, (int) $e['t'] ), time() + 600 ),
@@ -91,7 +127,12 @@ function absv_merge( $in ) {
 	foreach ( (array) ( isset( $in['members'] ) ? $in['members'] : array() ) as $u => $e ) {
 		$e = absv_clean_entry( $e );
 		if ( ! $e || $u === $me || ! absv_url_ok( $u ) ) { continue; }
-		if ( isset( $d['members'][ $u ] ) && $d['members'][ $u ]['t'] >= $e['t'] ) { continue; }
+		if ( isset( $d['members'][ $u ] ) ) {
+			$old = $d['members'][ $u ];
+			/* gleicher Stand, aber mit Aufschlüsselung (kam zuvor über eine Seite mit älterer Version) */
+			$mehr = $old['t'] === $e['t'] && isset( $e['parts'] ) && ! isset( $old['parts'] );
+			if ( $old['t'] >= $e['t'] && ! $mehr ) { continue; }
+		}
 		if ( ! isset( $d['members'][ $u ] ) && count( $d['members'] ) >= ABSV_MAX ) { continue; }
 		$d['members'][ $u ] = $e;
 	}
@@ -280,6 +321,21 @@ function absv_extra( $counted, $with_backups = true ) {
 }
 
 /* ================= Seite ================= */
+/* Aufklappbare Aufschlüsselung einer Seite */
+function absv_details( $e ) {
+	if ( empty( $e['parts'] ) ) { return '<br><span class="description">Aufschlüsselung kommt, sobald diese Seite aktualisiert ist und neu gemessen hat.</span>'; }
+	$labels = absv_labels();
+	arsort( $e['parts'] );
+	$h = '<details><summary>Woraus besteht das?</summary><table style="margin:4px 0">';
+	foreach ( $e['parts'] as $k => $v ) { $h .= '<tr><td style="padding:1px 12px 1px 0">' . esc_html( $labels[ $k ] ) . '</td><td style="padding:1px 0;text-align:right">' . esc_html( absv_gb( $v ) ) . '</td></tr>'; }
+	$h .= '</table>';
+	if ( ! empty( $e['top'] ) ) {
+		$h .= '<span class="description">Größte Ordner außerhalb von Mediathek, Plugins und Themes:';
+		foreach ( $e['top'] as $dir => $v ) { $h .= '<br><code>' . esc_html( $dir ) . '</code> ' . esc_html( absv_gb( $v ) ); }
+		$h .= '</span>';
+	}
+	return $h . '</details>';
+}
 add_action( 'admin_menu', function () {
 	add_submenu_page( 'abspeed', 'Speicher aller Seiten', 'Speicher (alle Seiten)', 'manage_options', 'abspeed-speicher', 'absv_page' );
 }, 21 );
@@ -341,10 +397,11 @@ function absv_page() {
 	}
 	if ( $stale ) { echo '<div class="notice notice-warning inline"><p>Mindestens eine Zahl ist veraltet oder unvollständig, der freie Platz kann kleiner sein.</p></div>'; }
 
+	echo '<p class="description">„Belegt“ ist alles, was die Seite auf dem Server liegen hat. Der Reiter „Sicherung“ zählt unter „Ganze Seite“ nur, was in eine Sicherung kommt, also ohne WordPress selbst, Zwischenspeicher und Sicherungsordner.</p>';
 	echo '<table class="widefat striped"><thead><tr><th>Seite</th><th>Belegt</th><th>davon Sicherungen</th><th>Stand</th><th></th></tr></thead><tbody>';
 	foreach ( $d['members'] as $u => $e ) {
 		$note = isset( $d['err'][ $u ] ) ? '<br><span style="color:#b32d2e">' . esc_html( $d['err'][ $u ] ) . '</span>' : '';
-		echo '<tr><td><strong>' . esc_html( $e['name'] ?: $u ) . '</strong>' . ( $u === $me ? ' (diese Seite)' : '' ) . $note . '</td><td>' . esc_html( absv_gb( absv_bytes( $e ) ) ) . ( $e['partial'] ? ' (mindestens)' : '' ) . '</td><td>' . esc_html( $e['bk'] ? absv_gb( $e['bk'] ) : '–' ) . '</td><td>' . esc_html( sprintf( 'vor %s', human_time_diff( $e['t'], time() ) ) ) . '</td><td>';
+		echo '<tr><td><strong>' . esc_html( $e['name'] ?: $u ) . '</strong>' . ( $u === $me ? ' (diese Seite)' : '' ) . $note . absv_details( $e ) . '</td><td>' . esc_html( absv_gb( absv_bytes( $e ) ) ) . ( $e['partial'] ? ' (mindestens)' : '' ) . '</td><td>' . esc_html( $e['bk'] ? absv_gb( $e['bk'] ) : '–' ) . '</td><td>' . esc_html( sprintf( 'vor %s', human_time_diff( $e['t'], time() ) ) ) . '</td><td>';
 		if ( $u !== $me ) { echo '<form method="post" onsubmit="return confirm(\'Diese Seite aus der Liste nehmen?\')">' . $nonce . '<input type="hidden" name="absv_op" value="remove"><input type="hidden" name="url" value="' . esc_attr( $u ) . '"><button class="button-link">Entfernen</button></form>'; }
 		echo '</td></tr>';
 	}
