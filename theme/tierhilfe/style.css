@@ -730,7 +730,7 @@ html body .th-kopf__innen:has(>.th-drei-knopf:not([hidden]))>.th-menue-knopf>spa
 @media (min-width:1100px) and (max-width:1179px){html body .th-kopf .th-kopf__innen:has(>.th-drei-knopf:not([hidden])) .th-menue>li>a{padding-left:.3rem!important;padding-right:.1rem!important}}
 /* Drei gleiche Kreise am Rechner: Die Suche sieht zugeklappt aus wie Hell/Dunkel und der dritte Knopf, mit gleichem Abstand. */
 @media (min-width:1100px){
-html body .th-kopf .th-kopf__suche .th-suche:not(:hover):not(:focus-within) .th-suche__knopf{box-sizing:border-box;background:var(--th-hintergrund)!important;border:2px solid var(--th-linie)!important;color:var(--th-text)!important}
+html body .th-kopf .th-kopf__suche .th-suche:not(:hover):not(:focus-within) .th-suche__knopf:not(#x){box-sizing:border-box;background:var(--th-hintergrund)!important;border:2px solid var(--th-linie)!important;color:var(--th-text)!important}
 html body .th-kopf .th-kopf__innen>.th-modus-knopf{margin:0 0 0 -.35rem}
 }
 .th-drei-fenster .th-drei-wahl[aria-pressed="true"]{background:var(--th-leit-hell)!important}
