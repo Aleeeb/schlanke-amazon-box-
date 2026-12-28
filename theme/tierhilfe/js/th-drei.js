@@ -4,10 +4,10 @@
 	if (!knopf) { return; }
 
 	var TEXTE = {
-		de: { a: 'Unterstützen', b: 'Teilen', c: 'Größere Schrift', zu: 'Schließen', herz: 'Deine Unterstützung hält diese Seite am Leben', nichts: 'Wenn Du ohnehin bestellst: Über diese Links unterstützt Du uns, ohne Mehrkosten.', leiter: 'Zu den Partnerlinks', kopieren: 'Link kopieren', kopiert: 'Link kopiert', mail: 'Per E-Mail', stufe: ['normal', 'groß', 'sehr groß'] },
-		es: { a: 'Apoyar', b: 'Compartir', c: 'Letra más grande', zu: 'Cerrar', herz: 'Tu apoyo mantiene viva esta web', nichts: 'Si vas a comprar de todos modos, con estos enlaces nos apoyas sin coste extra.', leiter: 'Ver los enlaces de afiliado', kopieren: 'Copiar enlace', kopiert: 'Enlace copiado', mail: 'Por correo', stufe: ['normal', 'grande', 'muy grande'] },
-		fr: { a: 'Soutenir', b: 'Partager', c: 'Agrandir le texte', zu: 'Fermer', herz: 'Votre soutien fait vivre ce site', nichts: 'Si vous commandez de toute façon, ces liens nous soutiennent sans frais supplémentaires.', leiter: 'Voir les liens partenaires', kopieren: 'Copier le lien', kopiert: 'Lien copié', mail: 'Par e-mail', stufe: ['normal', 'grand', 'très grand'] },
-		en: { a: 'Support us', b: 'Share', c: 'Larger text', zu: 'Close', herz: 'Your support keeps this site going', nichts: 'If you are ordering anyway, these links support us at no extra cost.', leiter: 'See the affiliate links', kopieren: 'Copy link', kopiert: 'Link copied', mail: 'By e-mail', stufe: ['normal', 'large', 'very large'] }
+		de: { a: 'Unterstützen', b: 'Teilen', c: 'Größere Schrift', zu: 'Schließen', herz: 'Deine Unterstützung hält diese Seite am Leben', nichts: 'Wenn Du ohnehin bestellst: Über diese Links unterstützt Du uns, ohne Mehrkosten.', leiter: 'Zu den Partnerlinks', kopieren: 'Link kopieren', kopiert: 'Link kopiert', mail: 'Per E-Mail', ansicht: 'Darstellung', auto: 'Automatisch', hell: 'Hell', dunkel: 'Dunkel', stufe: ['normal', 'groß', 'sehr groß'] },
+		es: { a: 'Apoyar', b: 'Compartir', c: 'Letra más grande', zu: 'Cerrar', herz: 'Tu apoyo mantiene viva esta web', nichts: 'Si vas a comprar de todos modos, con estos enlaces nos apoyas sin coste extra.', leiter: 'Ver los enlaces de afiliado', kopieren: 'Copiar enlace', kopiert: 'Enlace copiado', mail: 'Por correo', ansicht: 'Apariencia', auto: 'Automático', hell: 'Claro', dunkel: 'Oscuro', stufe: ['normal', 'grande', 'muy grande'] },
+		fr: { a: 'Soutenir', b: 'Partager', c: 'Agrandir le texte', zu: 'Fermer', herz: 'Votre soutien fait vivre ce site', nichts: 'Si vous commandez de toute façon, ces liens nous soutiennent sans frais supplémentaires.', leiter: 'Voir les liens partenaires', kopieren: 'Copier le lien', kopiert: 'Lien copié', mail: 'Par e-mail', ansicht: 'Affichage', auto: 'Automatique', hell: 'Clair', dunkel: 'Sombre', stufe: ['normal', 'grand', 'très grand'] },
+		en: { a: 'Support us', b: 'Share', c: 'Larger text', zu: 'Close', herz: 'Your support keeps this site going', nichts: 'If you are ordering anyway, these links support us at no extra cost.', leiter: 'See the affiliate links', kopieren: 'Copy link', kopiert: 'Link copied', mail: 'By e-mail', ansicht: 'Appearance', auto: 'Automatic', hell: 'Light', dunkel: 'Dark', stufe: ['normal', 'large', 'very large'] }
 	};
 	var T = TEXTE[(d.documentElement.lang || 'de').slice(0, 2)] || TEXTE.en;
 	var FAKTOR = [1, 1.15, 1.3], SPEICHER = 'th-schrift';
@@ -65,7 +65,8 @@
 	});
 
 	/* ---------- Fenster unter dem Knopf ---------- */
-	var fenster = null;
+	var fenster = null, anker = null, perMaus = false, rollStart = 0, auf, zuWarte;
+	var MAUS = w.matchMedia('(hover:hover) and (pointer:fine)').matches;
 	function el(name, klasse, text) {
 		var e = d.createElement(name);
 		if (klasse) { e.className = klasse; }
@@ -73,13 +74,18 @@
 		return e;
 	}
 	function schliessen(fokus) {
+		clearTimeout(zuWarte);
 		if (!fenster) { return; }
 		fenster.remove();
 		fenster = null;
-		knopf.setAttribute('aria-expanded', 'false');
-		if (fokus) { knopf.focus(); }
+		if (anker.hasAttribute('aria-expanded')) { anker.setAttribute('aria-expanded', 'false'); }
+		if (fokus) { anker.focus(); }
 	}
-	function oeffnen(titel) {
+	function oeffnen(titel, von, maus) {
+		schliessen();
+		anker = von || knopf;
+		perMaus = !!maus;
+		rollStart = w.scrollY;
 		fenster = el('div', 'th-drei-fenster');
 		fenster.setAttribute('role', 'dialog');
 		fenster.setAttribute('aria-label', titel);
@@ -89,22 +95,45 @@
 		zu.addEventListener('click', function () { schliessen(true); });
 		fenster.appendChild(zu);
 		fenster.appendChild(el('p', 'th-drei-titel', titel));
+		if (MAUS) {
+			fenster.addEventListener('pointerenter', function () { clearTimeout(zuWarte); });
+			fenster.addEventListener('pointerleave', weg);
+		}
 		d.body.appendChild(fenster);
-		var r = knopf.getBoundingClientRect();
+		var r = anker.getBoundingClientRect(), breit = fenster.offsetWidth, platz = d.documentElement.clientWidth;
 		fenster.style.top = Math.round(r.bottom + 8) + 'px';
-		var breit = fenster.offsetWidth, platz = d.documentElement.clientWidth;
 		fenster.style.left = Math.round(Math.max(8, Math.min(r.right - breit, platz - breit - 8))) + 'px';
-		knopf.setAttribute('aria-expanded', 'true');
-		zu.focus();
+		if (anker.hasAttribute('aria-expanded')) { anker.setAttribute('aria-expanded', 'true'); }
+		if (!maus) { zu.focus(); }
 		return fenster;
+	}
+	// Maus weg: nur ein per Maus geöffnetes Fenster schließt sich von selbst.
+	function weg() {
+		clearTimeout(auf);
+		clearTimeout(zuWarte);
+		if (fenster && perMaus) { zuWarte = setTimeout(function () { schliessen(); }, 350); }
+	}
+	// Beim Drüberfahren öffnen (nur mit Maus; am Handy bleibt alles beim Antippen).
+	function beimDrueber(von, zeigen) {
+		if (!MAUS) { return; }
+		von.addEventListener('pointerenter', function () {
+			von.removeAttribute('title'); // Sonst liegt der Kurzhinweis über dem Fenster.
+			clearTimeout(zuWarte);
+			clearTimeout(auf);
+			if (fenster && anker === von) { return; }
+			auf = setTimeout(function () { zeigen(true); }, 120);
+		});
+		von.addEventListener('pointerleave', weg);
 	}
 	function reihe(f, text, href, aktion) {
 		var a = el(href ? 'a' : 'button', 'th-drei-wahl', text);
 		if (href) { a.href = href; a.target = '_blank'; a.rel = 'noopener'; } else { a.type = 'button'; }
-		a.addEventListener('click', function () { melden('s'); if (aktion) { aktion(a); } });
+		// Wer im Fenster etwas wählt, zählt als angeklickt und genutzt; bloßes Drüberfahren zählt nicht.
+		a.addEventListener('click', function () { if (anker === knopf) { melden('c'); melden('s'); } if (aktion) { aktion(a); } });
 		f.appendChild(a);
 		return a;
 	}
+	function gewaehlt(a, ja) { a.setAttribute('aria-pressed', ja ? 'true' : 'false'); }
 
 	/* ---------- a: Partnerlinks aus dem Unterstützer-Kasten der Seite ---------- */
 	var KASTEN = '.uh-box,.ab-widget--affiliate';
@@ -121,8 +150,8 @@
 			});
 		}, Promise.resolve(null));
 	}
-	function herz() {
-		var f = oeffnen(T.herz);
+	function herz(maus) {
+		var f = oeffnen(T.herz, knopf, maus);
 		f.appendChild(el('p', '', T.nichts));
 		kastenHolen().then(function (k) {
 			if (fenster !== f) { return; }
@@ -146,13 +175,13 @@
 	}
 
 	/* ---------- b: Teilen ---------- */
-	function teilen() {
+	function teilen(maus) {
 		var adresse = location.href.split('#')[0].replace(/([?&])th-drei=[abc]&?/, '$1').replace(/[?&]$/, ''), titel = d.title;
 		if (navigator.share && w.matchMedia('(pointer:coarse)').matches) {
 			navigator.share({ title: titel, url: adresse }).then(function () { melden('s'); }).catch(function () {});
 			return;
 		}
-		var f = oeffnen(T.b);
+		var f = oeffnen(T.b, knopf, maus);
 		reihe(f, T.kopieren, '', function (a) {
 			if (navigator.clipboard) { navigator.clipboard.writeText(adresse).then(function () { a.textContent = T.kopiert; }); } else { w.prompt(T.kopieren, adresse); }
 		});
@@ -167,12 +196,20 @@
 		knopf.title = text;
 		knopf.setAttribute('data-stufe', stufe);
 	}
-	function groesser() {
-		stufe = (stufe + 1) % 3;
+	function setzen(neu) {
+		stufe = neu;
 		try { if (stufe) { localStorage.setItem(SPEICHER, stufe); } else { localStorage.removeItem(SPEICHER); } } catch (e) {}
 		schrift(FAKTOR[stufe]);
 		beschriften();
+		if (MAUS) { knopf.removeAttribute('title'); }
+		if (fenster && anker === knopf) { Array.prototype.forEach.call(fenster.querySelectorAll('.th-drei-wahl'), function (a, i) { gewaehlt(a, i === stufe); }); }
 		melden('s');
+	}
+	function stufen(maus) {
+		var f = oeffnen(T.c, knopf, maus);
+		T.stufe.forEach(function (name, i) {
+			gewaehlt(reihe(f, name.charAt(0).toUpperCase() + name.slice(1), '', function () { setzen(i); }), i === stufe);
+		});
 	}
 
 	knopf.setAttribute('data-variante', variante);
@@ -183,14 +220,42 @@
 	melden('i');
 
 	knopf.addEventListener('click', function () {
+		clearTimeout(auf);
 		melden('c');
-		if (variante === 'c') { groesser(); return; }
-		if (fenster) { schliessen(); return; }
+		if (variante === 'c') { setzen((stufe + 1) % 3); return; }
+		if (fenster && anker === knopf) {
+			if (perMaus) { perMaus = false; clearTimeout(zuWarte); } else { schliessen(); }
+			return;
+		}
 		if (variante === 'a') { herz(); } else { teilen(); }
 	});
+	beimDrueber(knopf, variante === 'a' ? herz : variante === 'b' ? teilen : stufen);
+
+	/* ---------- Hell/Dunkel: beim Drüberfahren alle drei zur Wahl ---------- */
+	var modus = d.querySelector('.th-modus-knopf');
+	// Der Schalter wechselt Auto → Hell → Dunkel. Für eine direkte Wahl wird der Vorgänger gemerkt und
+	// einmal geklickt; so gelten Schalter-Skript und Zählung unverändert.
+	var VORHER = { hell: 'auto', dunkel: 'hell', auto: 'dunkel' };
+	function ansicht(maus) {
+		var f = oeffnen(T.ansicht, modus, maus);
+		['auto', 'hell', 'dunkel'].forEach(function (wert) {
+			var a = reihe(f, T[wert], '', function () {
+				if (modus.getAttribute('data-modus') !== wert) {
+					try { if (VORHER[wert] === 'auto') { localStorage.removeItem('th-modus'); } else { localStorage.setItem('th-modus', VORHER[wert]); } } catch (e) {}
+					modus.click();
+					modus.removeAttribute('title');
+				}
+				schliessen();
+			});
+			gewaehlt(a, modus.getAttribute('data-modus') === wert);
+		});
+	}
+	if (modus) {
+		beimDrueber(modus, ansicht);
+		modus.addEventListener('click', function () { clearTimeout(auf); schliessen(); });
+	}
+
 	d.addEventListener('keydown', function (e) { if (e.key === 'Escape') { schliessen(true); } });
-	d.addEventListener('click', function (e) { if (fenster && !fenster.contains(e.target) && !knopf.contains(e.target)) { schliessen(); } });
-	var rollStart = 0;
-	knopf.addEventListener('click', function () { rollStart = w.scrollY; });
+	d.addEventListener('click', function (e) { if (fenster && !fenster.contains(e.target) && !anker.contains(e.target)) { schliessen(); } });
 	w.addEventListener('scroll', function () { if (fenster && Math.abs(w.scrollY - rollStart) > 80) { schliessen(); } }, { passive: true });
 }());
