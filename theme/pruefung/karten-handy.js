@@ -1,7 +1,8 @@
 /* Kartenprüfung am Handy (beta.178): in der Browser-Konsole einer der Websites ausführen, dann
    await kartenHandy.lauf(14,[320,340,360,375,390,414,430,480])  → prüft echte Seiten ohne Anmeldung auf Überschneidungen,
    abgeschnittenen Knopftext, Karten außerhalb und seitliches Scrollen.
-   await kartenHandy.zeig('/pfad/',[360,390,430],0)              → zeigt den n-ten Kartenblock nebeneinander in diesen Breiten. */
+   await kartenHandy.zeig('/pfad/',[360,390,430],0)              → zeigt den n-ten Kartenblock nebeneinander in diesen Breiten.
+   kartenHandy.alle([340,390]); später kartenHandy.stand()       → prüft im Hintergrund alle Seiten und Beiträge mit Karten. */
 window.kartenHandy = (() => {
 	const warte = ms => new Promise(r => setTimeout(r, ms));
 	const lade = async (f, u) => {
@@ -77,5 +78,52 @@ window.kartenHandy = (() => {
 		}
 		return 'ok';
 	};
-	return { finde, pruef, lauf, zeig };
+	/* Alle Seiten und Beiträge mit Karten (auch Einzelkarten), im Hintergrund; Stand jederzeit mit kartenHandy.stand(). */
+	const S = { fertig: false, gesamt: 0, seiten: 0, karten: 0, schmal: [], agg: {} };
+	const alle = async W => {
+		const L = [];
+		for (const t of ['posts', 'pages']) for (let p = 1; p < 9; p++) {
+			const r = await fetch('/wp-json/wp/v2/' + t + '?per_page=50&page=' + p + '&_fields=link,content');
+			if (!r.ok) break;
+			const j = await r.json();
+			for (const x of j) if (/sab-karte/.test(x.content.rendered)) L.push(new URL(x.link).pathname);
+			if (j.length < 50) break;
+		}
+		S.gesamt = L.length;
+		const eine = async u => {
+			const f = document.createElement('iframe');
+			f.style.cssText = 'position:fixed;left:0;top:0;height:900px;opacity:.01;border:0;z-index:-1;width:390px';
+			document.body.append(f);
+			try {
+				await lade(f, u); await warte(600);
+				const d = f.contentDocument, st = d.createElement('style');
+				st.textContent = '*{content-visibility:visible!important}'; d.head.append(st);
+				if (d.querySelector('.sab-schmal .sab-karte')) S.schmal.push(u);
+				for (const w of W) {
+					f.style.width = w + 'px'; await warte(150);
+					const F = new Set();
+					for (const k of d.querySelectorAll('.sab-karte')) {
+						if (!k.offsetWidth) continue;
+						S.karten++;
+						const kr = k.getBoundingClientRect(), art = k.classList.contains('sab-karte-einzel') ? 'Einzelkarte ' : '';
+						if (kr.right > d.documentElement.clientWidth + 1 || kr.left < -1) F.add(art + 'Karte ragt aus dem Bildschirm');
+						for (const b of k.querySelectorAll('.sab-karte-btn,.sab-karte-cta-l,.sab-karte-titel,.sab-karte-ebay')) {
+							if (!b.offsetWidth) continue;
+							const r = b.getBoundingClientRect(), n = b.classList[0].slice(10);
+							if (r.right > kr.right + 1 || r.left < kr.left - 1) F.add(art + n + ' ragt heraus');
+							if (/btn|cta/.test(n) && b.scrollWidth > b.clientWidth + 1 && b.clientWidth) F.add(art + n + ' Text abgeschnitten');
+						}
+					}
+					if (d.documentElement.scrollWidth - d.documentElement.clientWidth > 1) F.add('Seite breiter als Bildschirm');
+					for (const x of F) { const q = w + ' ' + x; (S.agg[q] = S.agg[q] || []).push(u); }
+				}
+			} catch (e) { (S.agg['FEHLER ' + e.message.slice(0, 60)] = S.agg['FEHLER ' + e.message.slice(0, 60)] || []).push(u); }
+			f.remove(); S.seiten++;
+		};
+		const Q = [...L];
+		await Promise.all([1, 2, 3, 4].map(async () => { while (Q.length) await eine(Q.shift()); }));
+		S.fertig = true;
+	};
+	const stand = () => JSON.stringify({ ...S, schmal: [S.schmal.length, ...S.schmal.slice(0, 3)], agg: Object.fromEntries(Object.entries(S.agg).map(([a, b]) => [a, [b.length, ...b.slice(0, 2)]])) });
+	return { finde, pruef, lauf, zeig, alle, stand };
 })();
