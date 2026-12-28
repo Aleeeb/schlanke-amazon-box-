@@ -186,6 +186,6 @@
 	}
 	ordnen();
 	var css = document.createElement('style');
-	css.textContent = '.abg-gross{touch-action:pan-y pinch-zoom}.abg-nav button[aria-pressed=true]{opacity:.75}.abg .th-gal-aus{opacity:.3}';
+	css.textContent = '.abg-gross{touch-action:pan-y pinch-zoom}.abg .abg-gross .abg-nav{flex-wrap:wrap;gap:8px}.abg .abg-gross .abg-nav button{white-space:nowrap;min-width:52px;padding:0 14px!important;font-size:15px!important;line-height:1.2!important}.abg-nav button[aria-pressed=true]{opacity:.75}.abg .th-gal-aus{opacity:.3}';
 	document.head.appendChild(css);
 })();
