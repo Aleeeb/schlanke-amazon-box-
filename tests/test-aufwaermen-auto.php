@@ -45,6 +45,11 @@ abwarm_apply($e,'u',array('ok'=>true,'code'=>200,'ms'=>1,'state'=>'miss','age'=>
 $x=array(); abwarm_apply($x,'v',array('ok'=>false,'code'=>404,'ms'=>1,'state'=>'none','age'=>-1),1000000); t('Fehlerseite: nicht sofort wieder',abwarm_due_at($x['v'],$c4)===1000000+14400);
 t('nach Leerung (f=0) sofort',abwarm_due_at(array('f'=>0,'w'=>1000000,'c'=>200),$c4)===0);
 
+/* Volle Leerung durch das Theme meldet sich, Einzel-Leerung und Fehlschlag nicht */
+$gemeldet=0; function do_action($n){global $gemeldet; if($n==='abwarm_cache_purged')$gemeldet++;}
+abwarm_theme_purge(array('ok'=>true,'menge'=>0)); abwarm_theme_purge(array('ok'=>true,'menge'=>3)); abwarm_theme_purge(array('ok'=>false,'menge'=>0));
+t('nur volle Leerung meldet',$gemeldet===1);
+
 /* Lauf: nur Fälliges, Pause, Zustand */
 $o['abwarm_cfg']=array('on'=>1,'ttl_h'=>720,'lead_h'=>24,'from'=>0,'to'=>0,'pause'=>3,'max_run'=>3,'load'=>0);
 $N=gmdate('U',strtotime('2026-12-12 03:00:00'));

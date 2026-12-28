@@ -319,6 +319,14 @@ add_action( 'abwarm_cache_purged', function () {
 	abwarm_schedule( abwarm_next_window( abwarm_cfg(), time() + 300 ) );
 } );
 
+/* Das Theme (Design > Cloudflare-Cache) hat den ganzen Cache geleert: gleich wieder aufwärmen.
+   Jede weitere Leerung schiebt den Start neu um 5 Minuten hinaus, so läuft es erst nach der letzten. */
+function abwarm_theme_purge( $stand ) {
+	if ( is_array( $stand ) && ! empty( $stand['ok'] ) && empty( $stand['menge'] ) ) { do_action( 'abwarm_cache_purged' ); }
+}
+add_action( 'add_option_tierhilfe_cf_stand', function ( $name, $wert ) { abwarm_theme_purge( $wert ); }, 10, 2 );
+add_action( 'update_option_tierhilfe_cf_stand', function ( $alt, $wert ) { abwarm_theme_purge( $wert ); }, 10, 2 );
+
 /* ---------- Oberfläche ---------- */
 function abwarm_ago( $ts ) {
 	if ( ! $ts ) { return '–'; }
