@@ -1281,7 +1281,7 @@ function abbk_page() {
 	echo '<p><label>Automatisch sichern: <select id="abbk-freq"><option value="off">aus</option><option value="daily">täglich</option><option value="weekly">wöchentlich</option></select></label> <span class="description">läuft auf dem Server über den WordPress-Zeitplaner (startet bei Seitenaufrufen, kein offener Browser nötig).</span></p>';
 	echo '<p><label><input type="checkbox" id="abbk-zeus"> Sicherungen nach der geprüften Kopie auf meinen Computer vom Server löschen (empfohlen: auf dem Server bleibt nur eine kleine Stand-Liste)</label> · <label><input type="checkbox" id="abbk-week"> auf dem Computer zusätzlich einen Wochenstand behalten</label></p>';
 	echo '<p>Höchstens <input type="number" id="abbk-max" min="1" max="10" style="width:60px"> Sicherungen auf dem Server · <label><input type="checkbox" id="abbk-needpc"> erst löschen, wenn sie geprüft auf meinem Computer liegen</label> <label><input type="checkbox" id="abbk-ack"> Platzwarnung vor dem Start nicht mehr anzeigen (bei wirklich zu wenig Platz wird trotzdem gestoppt)</label> <button class="button" id="abbk-savecfg">Speichern</button> <button class="button" id="abbk-rescan">Platzbedarf neu messen</button></p>';
-	echo '<p><label><input type="checkbox" id="abbk-autopc"> Automatisch auf meinen Computer kopieren, sobald der Ordner verfügbar ist</label> <button class="button" id="abbk-pcfolder">Ordner wählen und merken</button> <button class="button" id="abbk-pcallow" style="display:none">Zugriff erlauben und jetzt kopieren</button><br><span class="description">Chrome fragt einmal nach der Ordner-Freigabe: „Bei jedem Besuch zulassen“ wählen, dann braucht es danach keine Klicks mehr (Chrome ab Version 122). Du kannst auf allen Seiten denselben Ordner wählen: darunter entsteht je Seite ein Unterordner. Geht nur in Chrome/Edge und nur, solange dieser Admin-Tab geöffnet ist. Ohne offenen Tab wird nicht kopiert.</span></p>';
+	echo '<p><label><input type="checkbox" id="abbk-autopc"> Automatisch auf meinen Computer kopieren, sobald der Ordner verfügbar ist</label> <button class="button" id="abbk-pcfolder">Ordner wählen und merken</button> <button class="button" id="abbk-pcallow" style="display:none">Zugriff erlauben und jetzt kopieren</button><br><strong id="abbk-chosen" style="display:block;margin:6px 0"></strong><span class="description">Chrome fragt einmal nach der Ordner-Freigabe: „Bei jedem Besuch zulassen“ wählen, dann braucht es danach keine Klicks mehr (Chrome ab Version 122). Du kannst auf allen Seiten denselben Ordner wählen: darunter entsteht je Seite ein Unterordner. Geht nur in Chrome/Edge und nur, solange dieser Admin-Tab geöffnet ist. Ohne offenen Tab wird nicht kopiert.</span></p>';
 	echo '<h2>1. Neue Sicherung</h2><p>';
 	foreach ( $comps as $k => $l ) { echo '<label style="margin-right:14px"><input type="checkbox" class="abbk-c" value="' . esc_attr( $k ) . '" checked> ' . esc_html( $l ) . '</label>'; }
 	echo '</p><p><label>Bezeichnung <input type="text" id="abbk-label" class="regular-text" placeholder="z. B. vor Umzug"></label> <label>Teilgröße (MB) <input type="number" id="abbk-chunk" min="5" max="500" value="' . (int) get_option( 'abbk_chunk_mb', 50 ) . '" style="width:70px"></label></p>';
@@ -1439,7 +1439,12 @@ async function sr(dry){var from=$('abbk-from').value,to=$('abbk-to').value,tabs=
 $('abbk-dry').onclick=function(){sr(true)};$('abbk-real').onclick=function(){sr(false)};loadTabs();
 /* ---- Stand, Zeitplan, automatische Kopie ---- */
 function idb(){return new Promise(function(res,rej){var q=indexedDB.open('abbk',1);q.onupgradeneeded=function(){q.result.createObjectStore('h');};q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)};});}
-async function idbSet(h){var d=await idb();return new Promise(function(res){var t=d.transaction('h','readwrite');t.objectStore('h').put(h,'dir');t.oncomplete=res;});}
+async function idbSet(h){var d=await idb();return new Promise(function(res){var t=d.transaction('h','readwrite');t.objectStore('h').put(h,'dir');t.oncomplete=function(){res();showFolder();};});}
+/* Sichtbarer Vermerk, ob für diese Webseite ein Ordner gewählt ist (Chrome verrät nur den Ordnernamen, nicht den Pfad). */
+async function showFolder(){var el=$('abbk-chosen');if(!el)return;if(!window.showDirectoryPicker){el.textContent='';return;}
+ var h=await idbGet();if(!h){el.style.color='#b32d2e';el.textContent='✗ Für diese Webseite ist noch kein Ordner gewählt.';return;}
+ var perm='';try{perm=await h.queryPermission({mode:'readwrite'});}catch(e){}
+ el.style.color=perm==='granted'?'#007017':'#996800';el.textContent='✓ Ordner gewählt: „'+h.name+'“'+(perm==='granted'?' (Zugriff erlaubt)':' (Chrome muss den Zugriff noch erlauben)');}
 async function idbGet(){try{var d=await idb();return await new Promise(function(res){var r=d.transaction('h').objectStore('h').get('dir');r.onsuccess=function(){res(r.result||null)};r.onerror=function(){res(null)};});}catch(e){return null;}}
 function ago(t){var d=Math.round((Date.now()/1000-t)/60);if(d<2)return 'gerade eben';if(d<120)return 'vor '+d+' Min.';if(d<2880)return 'vor '+Math.round(d/60)+' Std.';return 'vor '+Math.round(d/1440)+' Tagen';}
 var ST=null;
@@ -1466,12 +1471,13 @@ $('abbk-pcfolder').onclick=async function(){if(!window.showDirectoryPicker){aler
 $('abbk-pcallow').onclick=function(){autoCopy(true);};
 var BUSY=false;
 async function autoCopy(interactive){if(BUSY||COPYING||RUNNING||!window.showDirectoryPicker||(!AUTO&&!interactive))return;var h=await idbGet();if(!h){if(interactive)say('Noch kein Ordner auf dem Computer gewählt: bitte oben „Ordner wählen und merken“ klicken. Die Sicherung bleibt bis dahin auf dem Server.','err');return;}
- var perm=await h.queryPermission({mode:'readwrite'});if(perm!=='granted'){if(interactive){perm=await h.requestPermission({mode:'readwrite'});}}
+ var perm=await h.queryPermission({mode:'readwrite'});if(perm!=='granted'){if(interactive){perm=await h.requestPermission({mode:'readwrite'});showFolder();}}
  if(perm!=='granted'){$('abbk-pcallow').style.display='';return;}$('abbk-pcallow').style.display='none';
  try{await h.values().next();}catch(e){log('Ordner auf dem Computer nicht erreichbar (Laufwerk nicht verbunden?)');return;}
  var L=await post({op:'list'});var s=L.filter(function(x){return x.complete&&!x.kind})[0];if(!s)return;var st=await post({op:'status'});if(st.pc&&st.pc.id===s.id&&!interactive)return;
  BUSY=true;try{await savePC(s.id,null,h,true);}finally{BUSY=false;}}
 setInterval(function(){showStatus();autoCopy(false);},600000);
+showFolder();
 showStatus().then(function(){autoCopy(false);});
 load();
 })();
