@@ -11,7 +11,7 @@
 .th-inhalt img.th-quer.th-ganz{object-fit:contain!important}
 /* beta.177: In den Endblock-Karten füllt das Bild die Karte, die runden Vorschaubilder bleiben 54 px. */
 .th-inhalt .sm-nc img.th-quer{height:100%!important;aspect-ratio:auto!important}
-.th-inhalt .sm-ul img.th-quer{width:54px!important;height:54px!important;aspect-ratio:1!important}
+.th-inhalt .sm-ul img.th-quer{width:54px!important;height:54px!important;aspect-ratio:1!important;margin:0!important}
 /* beta.189: Bilder öffnen sich per Klick; Hochkantbilder stehen am Handy groß. */
 .th-inhalt a.th-bild-link{cursor:zoom-in}
 .th-inhalt figure>a.th-bild-link,.th-inhalt .wp-caption>a.th-bild-link{display:block}

@@ -3,7 +3,7 @@ Theme Name: Speed and Light
 Theme URI: https://github.com/Aleeeb/schlanke-amazon-box-
 Author: Alexander (1AB)
 Description: Schnelles, leichtes klassisches Theme ohne jQuery. Leitfarbe je Seite, Tag- und Nachtmodus, Design-Werte als CSS-Variablen.
-Version: 1.0.0-beta.190
+Version: 1.0.0-beta.191
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -639,14 +639,14 @@ html body .th-karte span.th-karte__knopf.th-karte__knopf{background:var(--th-lei
 html[data-th-modus="dunkel"] body .th-karte span.th-karte__knopf.th-karte__knopf{background:#e7efe4!important;color:#14231a!important;-webkit-text-fill-color:#14231a!important}
 @media (prefers-color-scheme:dark){html[data-th-modus="auto"] body .th-karte span.th-karte__knopf.th-karte__knopf{background:#e7efe4!important;color:#14231a!important;-webkit-text-fill-color:#14231a!important}}
 
-/* beta.166: Danke-Karte (dk-danke) auf allen Seiten mit kleinen Farbakzenten: Teilen-Knöpfe zart in ihrer Farbe, drei Kästchen mit eigener Symbolfarbe. */
+/* beta.166: Danke-Karte (dk-danke) auf allen Seiten mit kleinen Farbakzenten: Teilen-Knöpfe (seit beta.191 neutral, nur die Logos farbig), drei Kästchen mit eigener Symbolfarbe. */
 html .dk-danke.dk-danke .dk-teil{--m:#1fa855;--i:#14803e}
 html .dk-danke.dk-danke .dk-teil.fb{--m:#1877f2;--i:#1264d1}
 html .dk-danke.dk-danke .dk-teil.pi{--m:#e60023;--i:#c4001e}
 html .dk-danke.dk-danke .dk-teil.ml{--m:#e8833a;--i:#a8530f}
-html body .th-haupt .dk-danke.dk-danke a.dk-teil.dk-teil{background:color-mix(in srgb,var(--m) 14%,var(--th-flaeche))!important;border-color:color-mix(in srgb,var(--m) 55%,transparent)!important;color:var(--th-text)!important}
+html body .th-haupt .dk-danke.dk-danke a.dk-teil.dk-teil{background:var(--th-flaeche)!important;border-color:color-mix(in srgb,var(--th-text) 18%,transparent)!important;color:var(--th-text)!important}
 html body .th-haupt .dk-danke.dk-danke a.dk-teil.dk-teil span{color:inherit!important}
-html body .th-haupt .dk-danke.dk-danke a.dk-teil.dk-teil svg{color:var(--i)!important}
+html body .th-haupt .dk-danke.dk-danke a.dk-teil.dk-teil svg{color:var(--m)!important}
 .dk-danke .dk-eins:nth-child(2) .dk-ico{background:color-mix(in srgb,#2b66a8 14%,transparent);color:#2b66a8}
 .dk-danke .dk-eins:nth-child(3) .dk-ico{background:color-mix(in srgb,#e8833a 18%,transparent);color:#a8530f}
 
@@ -674,3 +674,10 @@ html body .th-kopf.th-schmal.th-gross .th-menue>li.menu-item-has-children>a,html
 
 /* beta.175: Auch im Dunkelmodus liegt die Hervorhebung nur auf der gemeinsamen Flaeche von Wort und Pfeil. */
 @media (min-width:1100px){html body .th-kopf .th-kopf__innen .th-menue>li.menu-item.menu-item-has-children>a[href],html body .th-kopf .th-kopf__innen .th-menue>li.menu-item.menu-item-has-children>a[href]:hover,html body .th-kopf .th-kopf__innen .th-menue>li.menu-item.menu-item-has-children>a[href]:focus,html body .th-kopf .th-kopf__innen .th-menue>li.menu-item.menu-item-has-children>button.th-unter-knopf[type]{background:transparent!important;box-shadow:none!important}}
+
+/* beta.191: Doppelkarten am Handy – Amazon-Knopf flacher, Karte oben und unten mit mehr Luft. */
+@media(max-width:599px){
+html body .sab-karten:not(.sab-karten-einzel) .sab-karte:not(.sab-karte-schmal):not(.sab-karte-einzel){padding-top:16px!important;padding-bottom:17px!important}
+html body .sab-karten:not(.sab-karten-einzel) .sab-karte:not(.sab-karte-schmal):not(.sab-karte-einzel) .sab-karte-btn.sab-karte-btn.sab-karte-btn{min-height:36px!important;padding-top:.3em!important;padding-bottom:.3em!important}
+html body .sab-karten .sab-karte.sab-karte:not(.sab-karte-schmal):not(.sab-karte-einzel)>a.sab-karte-ebay.sab-karte-ebay.sab-karte-ebay{bottom:10px}
+}
