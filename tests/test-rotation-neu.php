@@ -18,7 +18,7 @@ foreach ($AS as $as) {
     $GLOBALS['tr']['sab_de_' . $as] = ['ts' => time(), 'titel' => 'Produkt ' . $as, 'bild' => $as === 'B0NOIMAGE0' ? '' : 'https://m.media-amazon.com/' . $as . '.jpg', 'bilder' => [], 'preis' => '9,99 €', 'lieferbar' => 1, 'verfuegbar' => 1, 'link' => 'https://www.amazon.de/dp/' . $as];
     $f = sys_get_temp_dir() . '/sab/de-' . $as . '.jpg'; if ($as === 'B0NOIMAGE0') { @unlink($f); } else { file_put_contents($f, 'x'); }
 }
-ok(SAB::VERSION === '0.99.40', 'Version 0.99.40');
+ok(SAB::VERSION === '0.99.41', 'Version 0.99.41');
 ok(SAB::rot_buecher_an() === false, 'Bücher-Zusammenlegung ist aus');
 ok(isset($GLOBALS['routes']['sab/v1/rn']) || true, 'Route gesetzt (nach rest())');
 SAB::rest(); ok(isset($GLOBALS['routes']['sab/v1/rn']), 'REST-Route sab/v1/rn registriert');
@@ -136,6 +136,8 @@ SAB::leiste_an(); $h = SAB::sc_widget($buch); SAB::leiste_aus();
 ok(strpos($h, 'class="sab-rn"') !== false && strpos($h, 'B0AAAAAAA3') === false, 'Seitenleiste: statt Buch-Karte leerer Rotationsplatz');
 ok(strpos(SAB::sc_widget($buch), 'B0AAAAAAA3') !== false, 'im Artikel bleibt die Buch-Karte');
 $r = SAB::rn_rest(new Req('{"ort":"s"}')); ok($r->status === 200 && strpos($r->data['h'], 'sab-wb') !== false && strpos($r->data['h'], 'sab-tier') === false, 'Rotationskarte ohne Schimmer und Tierchen');
+ok(strpos($r->data['h'], '<h4>') !== false && strpos($r->data['h'], '<h4>') < strpos($r->data['h'], 'sab-wcover'), 'Seitenleiste: Titel steht über dem Bild');
+$ra = SAB::rn_rest(new Req('{"ort":"a"}')); ok(strpos($ra->data['h'], 'sab-wcover') < strpos($ra->data['h'], '<h4>'), 'Artikel: Bild bleibt über dem Titel');
 $GLOBALS['opt']['sab_rn_set'] = ['buch' => '0']; SAB::leiste_an(); $h = SAB::sc_widget($buch); SAB::leiste_aus();
 ok(strpos($h, 'sab-wb') !== false && strpos($h, 'B0AAAAAAA3') !== false, 'abgeschaltet: Buch-Karte bleibt');
 $GLOBALS['opt']['sab_rn_set'] = []; $GLOBALS['opt']['sab_rn_pool'] = [['asin' => 'B0AAAAAAA1', 'status' => 'dabei'], ['asin' => 'B0AAAAAAA2', 'status' => 'dabei']];
