@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.38
+ * Version: 0.99.39
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.38';
+    const VERSION = '0.99.39';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -151,6 +151,7 @@ final class SAB {
         add_action('wp_footer',            [__CLASS__, 'widget_zeige_skript'], 100);
         add_action('wp_footer',            [__CLASS__, 'geo_skript'], 98);
         add_action('wp_footer',            [__CLASS__, 'ebay_land_skript'], 98);
+        add_action('wp_footer',            [__CLASS__, 'ebay_text_skript'], 101);
         add_action('admin_bar_menu', [__CLASS__, 'leisten_symbol'], 90);
         add_action('wp_footer', [__CLASS__, 'heat_overlay'], 101);
         add_action('admin_head', [__CLASS__, 'leisten_css']); add_action('wp_head', [__CLASS__, 'leisten_css']);
@@ -2772,7 +2773,7 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
     /** Text des eBay-Links in flachen Karten (nur wenn er sonst nur „eBay“ heißt), je Sprache der Seite. */
     private static function schmal_ebay_text(): string {
         $l = strtolower(substr((string) (function_exists('get_locale') ? get_locale() : 'de_DE'), 0, 2));
-        return ['de' => 'Preise bei eBay vergleichen', 'es' => 'Comparar precios en eBay', 'fr' => 'Comparer les prix sur eBay', 'en' => 'Compare on eBay', 'it' => 'Confronta i prezzi su eBay'][$l] ?? 'eBay';
+        return ['de' => 'Bei eBay vergleichen', 'es' => 'Comparar en eBay', 'fr' => 'Comparer sur eBay', 'en' => 'Compare on eBay', 'it' => 'Confronta su eBay'][$l] ?? 'eBay';
     }
 
     /**
@@ -3050,7 +3051,16 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         $orig = self::asin($a['asin']); $asin = self::getauscht($orig); $land = self::land($a['land']);
         if (strlen($asin) !== 10) { return ''; }
         self::$genutzt = true; self::$karten = true;
-        if ($a['ebay'] === '' && $a['campid'] === '' && !self::$ab_in && get_option('sab_karten_ebay_auto') === '1' && trim((string) get_option('sab_ebay_ids', '')) !== '') { $a['ebay'] = '1'; }   // ab 0.99.33: eBay-Link an jeder Karte (Option)
+        // ab 0.99.39: jede Produktkarte hat einen eBay-Link (abschalten: Option sab_karten_ebay_alle = 0), aber nur mit Kampagnen-ID, sonst wäre er unbezahlt
+        if ($a['ebay'] === '' && $a['campid'] === '' && get_option('sab_karten_ebay_alle') !== '0') {
+            $camp = self::ebay_karten_campid();
+            if ($camp !== '') {
+                $a['ebay'] = '1'; $a['campid'] = $camp;
+            }
+        }
+        if (($a['ebay'] !== '' || $a['campid'] !== '') && trim((string) $a['suche']) === '' && $asin === $orig) {   // ohne eigenen Suchbegriff: der kurze Kartentitel vor dem Strich
+            $a['suche'] = trim((string) preg_replace('/\s*[|\/].*$/u', '', (string) $a['titel']));
+        }
         if (!self::$ab_in && !self::$ab_ctx && ($ez = self::ab_einzel($orig))) { $eh = self::ab_einzel_html($a, $ez); if ($eh !== '') { return $eh; } }
         if (!self::$ab_in && !self::$ab_ctx && $a['stil'] === 'einzel' && ($et = self::etikett_test($asin))) { $eh = self::etikett_html($a, $et); if ($eh !== '') { return $eh; } }
         $p = self::produkt($asin, $land);
@@ -3066,7 +3076,8 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         }
         $btn = self::sc_link(['asin' => $asin, 'land' => $land, 'class' => 'sab-karte-btn', 'tag' => $a['tag']], $a['text'] !== '' ? $a['text'] : (self::BUTTON_TEXT[$land] ?? self::BUTTON_TEXT['de']));
         if ($a['text'] !== '' && $a['rez'] === '' && preg_match(self::REZ_TEXT_RE, (string) $a['text']) && strpos($rzb = self::sc_rezension(['asin' => $asin, 'land' => $land, 'class' => 'sab-karte-btn'], (string) $a['text']), '<a ') === 0) { $btn = $rzb; if (preg_match('#\bhref="([^"]*)"#', $rzb, $rh_)) { $bild = preg_replace('#\bhref="[^"]*"#', 'href="' . $rh_[1] . '"', $bild, 1); } }   // Karte „Rezensionen bei Amazon“ (Produkt, von dem abgeraten wird): der Knopf führt zu den Rezensionen, nicht zum Produkt
-        $ebay = $a['ebay'] !== '' || $a['campid'] !== '' ? self::sc_ebay(['asin' => $orig, 'land' => $land, 'host' => $a['host'], 'campid' => $a['campid'], 'suche' => $a['suche'], 'customid' => $a['customid']], $a['ebay_text'] !== '' ? $a['ebay_text'] : (get_option('sab_karten_ebay_auto') === '1' ? self::schmal_ebay_text() : 'eBay')) : '';
+        $ebay = $a['ebay'] !== '' || $a['campid'] !== '' ? self::sc_ebay(['asin' => $orig, 'land' => $land, 'host' => $a['host'], 'campid' => $a['campid'], 'suche' => $a['suche'], 'customid' => $a['customid']], $a['ebay_text'] !== '' ? $a['ebay_text'] : self::ebay_texte()[0]) : '';
+        if (strpos($ebay, '<a ') !== 0) { $ebay = ''; }   // ohne Suchbegriff lieber nichts als ein toter Text
         if ($ebay !== '') { $ebay = str_replace('<a ', '<a class="sab-karte-ebay" ', $ebay); }
         if ($a['rez'] !== '') {   // Link zu den Rezensionen des Produkts bei Amazon (Partner-ID des Landes), klein neben dem eBay-Link
             $rz = self::sc_rezension(['asin' => $asin, 'land' => $land], trim((string) $a['rez_text']) !== '' ? (string) $a['rez_text'] : 'Rezensionen');
@@ -3409,13 +3420,13 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         $t = trim(preg_replace('/(?:\s|&nbsp;|\x{00a0})+/u', ' ', $text) ?? $text);
         $formen = [
             '~^or (?:on |at )?ebay$~i' => ['or compare on eBay', 'Compare on eBay'],
-            '~^oder (?:bei |auf )ebay$~i' => ['oder bei eBay vergleichen', 'Preise bei eBay vergleichen'],
-            '~^o en ebay$~i' => ['o compara en eBay', 'Comparar precios en eBay'],
-            '~^ou sur ebay$~i' => ['ou comparez sur eBay', 'Comparer les prix sur eBay'],
-            '~^o su ebay$~i' => ['o confronta su eBay', 'Confronta i prezzi su eBay'],
+            '~^oder (?:bei |auf )ebay$~i' => ['oder bei eBay vergleichen', 'Bei eBay vergleichen'],
+            '~^o en ebay$~i' => ['o compara en eBay', 'Comparar en eBay'],
+            '~^ou sur ebay$~i' => ['ou comparez sur eBay', 'Comparer sur eBay'],
+            '~^o su ebay$~i' => ['o confronta su eBay', 'Confronta su eBay'],
         ];
-        foreach ($formen as $re => $neu) { if (preg_match($re, $t)) { return $neu[$karte ? 1 : 0]; } }
-        if ($karte && strcasecmp($t, 'ebay') === 0) { $k = self::schmal_ebay_text(); return $k; }
+        foreach ($formen as $re => $neu) { if (preg_match($re, $t)) { return $karte ? self::ebay_texte()[0] : $neu[0]; } }
+        if ($karte && strcasecmp($t, 'ebay') === 0) { return self::ebay_texte()[0]; }
         return $text;
     }
 
@@ -3475,6 +3486,55 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 }catch(e){}})();
 JS;
         echo '<script id="sab-ebay-land">' . str_replace('__R__', wp_json_encode($ids), $js) . '</script>';
+    }
+
+    /** Kampagnen-ID: die eingetragene, sonst die erste, die schon in diesem Artikel steht. */
+    private static function ebay_karten_campid(): string {
+        $c = self::ebay_campid();
+        if ($c !== '') { return $c; }
+        $pid = function_exists('get_the_ID') ? (int) get_the_ID() : 0;
+        if ($pid && function_exists('get_post_field') && preg_match('~campid=(?:"|%22)?(\d{8,12})~', (string) get_post_field('post_content', $pid), $m)) { return $m[1]; }
+        return '';
+    }
+
+    /** Linktexte an den Karten, je Sprache der Seite. Sie wechseln mit dem Kalendertag (Test), Besucher ohne Skript sehen den ersten. */
+    const EBAY_TEXTE = [
+        'de' => ['Bei eBay vergleichen', 'Bei eBay ansehen', 'Produkte bei eBay vergleichen'],
+        'en' => ['Compare on eBay', 'View on eBay', 'Compare products on eBay'],
+        'es' => ['Comparar en eBay', 'Ver en eBay', 'Comparar productos en eBay'],
+        'fr' => ['Comparer sur eBay', 'Voir sur eBay', 'Comparer les produits sur eBay'],
+        'it' => ['Confronta su eBay', 'Vedi su eBay', 'Confronta i prodotti su eBay'],
+    ];
+
+    private static function ebay_texte(): array {
+        return self::EBAY_TEXTE[strtolower(substr((string) (function_exists('get_locale') ? get_locale() : 'de_DE'), 0, 2))] ?? ['eBay'];
+    }
+
+    /** eBay-Zeile in Karten: sitzt unten in der Karte, das Bild gibt dafür dieselbe Höhe ab. Die Karte wird dadurch nicht höher. */
+    const EBAY_ZEILE_CSS = 'html body .sab-karten .sab-karte.sab-karte:has(>a.sab-karte-ebay){position:relative}'
+        . 'html body .sab-karten .sab-karte.sab-karte>a.sab-karte-ebay.sab-karte-ebay.sab-karte-ebay{position:absolute;left:6px;right:6px;bottom:2px;z-index:2;display:block!important;height:18px;min-height:0!important;margin:0!important;padding:0!important;font-size:12px!important;line-height:18px!important;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+        . 'html body .sab-karten .sab-karte.sab-karte>a.sab-karte-ebay.sab-karte-ebay::after{content:none!important}'
+        . 'html body .sab-karten .sab-karte.sab-karte:has(>a.sab-karte-ebay:not(.sab-karte-rez)):has(>a.sab-karte-rez)>a.sab-karte-ebay:not(.sab-karte-rez){right:50%}'
+        . 'html body .sab-karten .sab-karte.sab-karte:has(>a.sab-karte-ebay:not(.sab-karte-rez)):has(>a.sab-karte-rez)>a.sab-karte-rez{left:50%}'
+        . 'html body .sab-karten .sab-karte.sab-karte:not(.sab-karte-schmal):has(>a.sab-karte-ebay)>a.sab-bild{margin-bottom:18px}'
+        . 'html body .sab-karten .sab-karte.sab-karte.sab-karte:not(.sab-karte-schmal):has(>a.sab-karte-ebay)>a.sab-bild img{box-sizing:border-box;padding-bottom:18px!important;margin-bottom:-18px!important;clip-path:inset(0 0 18px 0);box-shadow:none!important}'
+        // flache Karte: Knopf und eBay-Link gleich breit und linksbündig untereinander; am Handy macht der Vorspann „Klick auf das Bild …“ Platz
+        . 'html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal:has(>a.sab-karte-ebay) a.sab-bild>.sab-karte-cta.sab-karte-cta{flex-direction:column;align-items:flex-start;gap:4px}'
+        . 'html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal:has(>a.sab-karte-ebay) .sab-karte-cta-l.sab-karte-cta-l{width:250px;max-width:100%;box-sizing:border-box;justify-content:center}'
+        . 'html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal>a.sab-karte-ebay.sab-karte-ebay.sab-karte-ebay{position:static;grid-column:2;grid-row:6;justify-self:start;width:250px;max-width:100%;margin:1px 0 0!important}'
+        . '@media(min-width:481px){html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal:has(>a.sab-karte-ebay) .sab-karte-cta-l.sab-karte-cta-l,html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal>a.sab-karte-ebay.sab-karte-ebay.sab-karte-ebay{width:300px}'
+        . 'html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal:has(>a.sab-karte-ebay) .sab-karte-cta-l.sab-karte-cta-l{white-space:nowrap}}'
+        . '@media(max-width:480px){html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal:has(>a.sab-karte-ebay) a.sab-bild>.sab-karte-cta.sab-karte-cta{font-size:0;gap:0}'
+        . 'html body .sab-karten .sab-karte.sab-karte.sab-karte-schmal:has(>a.sab-karte-ebay) .sab-karte-cta-l.sab-karte-cta-l{font-size:14px}}';
+
+    /** Test der Linktexte: welcher Text heute gilt, entscheidet der Kalendertag (UTC). Kein Cookie; Klicks zählen je Text. */
+    public static function ebay_text_skript(): void {
+        if (!self::$karten || (function_exists('is_admin') && is_admin()) || (function_exists('is_feed') && is_feed())) { return; }
+        if (get_option('sab_karten_css') !== '0') { echo '<style id="sab-ebay-zeile">' . self::EBAY_ZEILE_CSS . '</style>'; }
+        $t = self::ebay_texte();
+        if (count($t) < 2 || get_option('sab_ebay_texttest') === '0') { return; }
+        echo '<script id="sab-ebay-text">(function(T){var v=Math.floor(Date.now()/864e5)%T.length,a=document.querySelectorAll("a.sab-karte-ebay:not(.sab-karte-rez)"),i;'
+            . 'for(i=0;i<a.length;i++){if(a[i].textContent.trim()===T[0]){a[i].textContent=T[v];a[i].setAttribute("data-sab-ev",v)}}})(' . wp_json_encode($t) . ');</script>';
     }
 
     /** [amz_ebay asin="…" host="www.ebay.es" campid="…" suche="…"]Text[/amz_ebay]: eBay-Suchlink; nach einem Austausch sucht er mit dem Namen des neuen Produkts. */
@@ -5830,6 +5890,9 @@ JS;
             $wpdb->query($wpdb->prepare("INSERT INTO " . self::seiten_tabelle() . " (tag, pfad, n) VALUES (%s, %s, 1) ON DUPLICATE KEY UPDATE n = n + 1", gmdate('Y-m-d'), self::pfad_sauber((string) ($d['pfad'] ?? ''))));
         } elseif (isset($d['pl'])) {   // Klick auf einen Partnerlink (Awin u. a.): nur Zähler je Seite und Zielhost, ohne Besucherkennung
             $host = substr(preg_replace('/[^a-z0-9.-]/', '', strtolower((string) $d['pl'])), 0, 60); $pf = self::pfad_sauber((string) ($d['pfad'] ?? ''));
+            if (isset($d['ev']) && preg_match('/^[0-2]$/', (string) $d['ev']) && strpos($host, 'ebay.') !== false) {
+                $et = (array) get_option('sab_ebay_textklicks', []); $et[(int) $d['ev']] = (int) ($et[(int) $d['ev']] ?? 0) + 1; update_option('sab_ebay_textklicks', $et, false);
+            }
             if ($host !== '' && $pf !== '') {
                 $z = (array) get_option('sab_pl_klicks', []);
                 if (isset($z[$pf][$host]) || count($z) < 600) { $z[$pf][$host] = ['n' => (int) ($z[$pf][$host]['n'] ?? 0) + 1, 'zuletzt' => gmdate('Y-m-d')]; update_option('sab_pl_klicks', $z, false); }
@@ -5926,7 +5989,7 @@ JS;
            . 'function W(){(window.requestIdleCallback||function(f){setTimeout(f,1500)})(Z)}'
            . 'if(document.readyState==="complete"){W()}else{addEventListener("load",W)}'
            . 'var NR=new RegExp(' . wp_json_encode(self::PARTNER_NETZE) . ',"i");'
-           . 'document.addEventListener("click",function(e){var q=e.target.closest&&e.target.closest("a[href]");if(q&&!q.hasAttribute("data-sab-asin")&&q.hostname&&q.hostname!==location.hostname&&!/amazon\\.|amzn\\.|(^|\\.)a\\.co$/i.test(q.hostname)&&(NR.test(q.hostname)||/ebay\\./i.test(q.hostname)||/sponsored/.test(q.rel||""))){S({id:Math.random().toString(36).slice(2,10),pl:q.hostname,pfad:location.pathname})}},true);'
+           . 'document.addEventListener("click",function(e){var q=e.target.closest&&e.target.closest("a[href]");if(q&&!q.hasAttribute("data-sab-asin")&&q.hostname&&q.hostname!==location.hostname&&!/amazon\\.|amzn\\.|(^|\\.)a\\.co$/i.test(q.hostname)&&(NR.test(q.hostname)||/ebay\\./i.test(q.hostname)||/sponsored/.test(q.rel||""))){S({id:Math.random().toString(36).slice(2,10),pl:q.hostname,pfad:location.pathname,ev:q.getAttribute("data-sab-ev")})}},true);'
            . 'document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[data-sab-asin]");if(!a)return;'
            . 'var id=Math.random().toString(36).slice(2,10),c=a.classList;'
            . 'S({id:id,asin:a.getAttribute("data-sab-asin"),slot:a.getAttribute("data-sab-slot")||"",var:a.getAttribute("data-sab-var")||"",typ:(e.target.closest&&e.target.closest(".sab-karte-btn,.sab-karte-titel,.sab-karte-cta"))?"text":c.contains("sab-bild")?"bild":c.contains("sab-link")?"box":"text",pfad:location.pathname,anker:H(a),z:a.getAttribute("data-sab-z")||"",h:L(),zl:(a.href.match(/amazon\.(co\.uk|com\.au|com|ca|de|fr|it|es)\//i)||[0,""])[1].toLowerCase(),za:((a.href.match(/\/(?:dp|gp\/product)\/([A-Za-z0-9]{10})/)||[0,""])[1]).toUpperCase()});'
@@ -11146,6 +11209,11 @@ JS;
             $art[] = ['id' => (int) $r['ID'], 't' => (string) ($r['post_title'] ?: 'Beitrag ' . $r['ID']), 'e' => $e, 'k' => $ke, 'v' => $v, 'ka' => $ka, 'rate' => $v > 0 ? $ke / $v : null];
         }
         $h = '<h3>eBay im Detail</h3>';
+        $tk = (array) get_option('sab_ebay_textklicks', []);
+        if ($tk) {
+            $z = []; foreach (self::ebay_texte() as $i => $t) { $z[] = '„' . $t . '“: ' . (int) ($tk[$i] ?? 0); }
+            $h .= '<p><strong>Test der Linktexte an Karten, Klicks:</strong> ' . esc_html(implode(' · ', $z)) . ' <span class="description">(Der Text wechselt täglich.)</span></p>';
+        }
         if (!$art) { return $h . '<p>Keine eBay-Links in veröffentlichten Artikeln gefunden.</p>'; }
         $pr = fn(int $a, int $b): string => $b > 0 ? number_format_i18n(100 * $a / $b, 1) . ' %' : '–';
         $h .= '<p><strong>' . count($art) . '</strong> Artikel mit zusammen <strong>' . $sumE . '</strong> eBay-Stellen (Amazon: ' . $sumA . ' Stellen) · eBay-Klicks: <strong>' . $kE . '</strong>, Amazon-Klicks: <strong>' . $kA . '</strong> · Anteil eBay an allen Klicks: <strong>' . $pr($kE, $kE + $kA) . '</strong> · Anteil eBay an allen Stellen: <strong>' . $pr($sumE, $sumE + $sumA) . '</strong>.</p><p class="description">Klickrate = eBay-Klicks je Seitenaufruf in den Artikeln (Seitenaufrufe zählt das Plugin nur auf Seiten mit Produkten). eBay-Klicks werden ab Einspielen dieser Version gezählt, Amazon-Klicks und Seitenaufrufe ab Beginn der Messung. Die Zeiträume sind deshalb nicht gleich lang.</p>';
@@ -12365,7 +12433,7 @@ JS;
                 $ec_ = sanitize_text_field(wp_unslash($_POST['sab_ebay_cert_id'] ?? ''));
                 if ($ec_ !== '') { update_option('sab_ebay_cert_id', $ec_, false); } // leer = unverändert
                 update_option('sab_ebay_karte', !empty($_POST['sab_ebay_karte']) ? '1' : '0', false);
-                update_option('sab_karten_ebay_auto', !empty($_POST['sab_karten_ebay_auto']) ? '1' : '0', false); update_option('sab_trenner_karten', !empty($_POST['sab_trenner_karten']) ? '1' : '0', false);
+                update_option('sab_karten_ebay_alle', !empty($_POST['sab_karten_ebay_alle']) ? '1' : '0', false); update_option('sab_trenner_karten', !empty($_POST['sab_trenner_karten']) ? '1' : '0', false);
                 $dl_ = self::land_schluessel(sanitize_text_field(wp_unslash($_POST['sab_default_land'] ?? 'de'))); update_option('sab_default_land', isset(self::LAENDER[$dl_]) ? $dl_ : 'de', false);
                 update_option('sab_geo', !empty($_POST['sab_geo']) ? '1' : '0', false);
                 update_option('sab_geo_angem', !empty($_POST['sab_geo_angem']) ? '1' : '0', false);
@@ -12900,7 +12968,7 @@ JS;
                . '<tr><th>eBay App ID</th><td><input type="text" name="sab_ebay_app_id" class="regular-text code" autocomplete="off" value="' . esc_attr((string) get_option('sab_ebay_app_id', '')) . '"><p class="description">developer.ebay.com → Application Keys → Production → „App ID (Client ID)“.</p></td></tr>'
                . '<tr><th>eBay Cert ID</th><td><input type="password" name="sab_ebay_cert_id" class="regular-text" autocomplete="new-password" value="" placeholder="' . (get_option('sab_ebay_cert_id') ? 'gespeichert, leer lassen = unverändert' : '') . '"><p class="description">Ebenda „Cert ID (Client Secret)“. Wird nur auf diesem Server benutzt und nie wieder angezeigt.</p></td></tr>'
                . '<tr><th>eBay-Karte</th><td><label><input type="checkbox" name="sab_ebay_karte" value="1"' . (get_option('sab_ebay_karte') === '1' ? ' checked' : '') . '> Eigene Karte mit eBay-Bild und Preis anzeigen, wenn Amazon ein Produkt nicht liefern kann</label><p class="description">Einzeln setzen: <code>[amz_ebay_karte suche="…"]</code>. Die Bilder lädt der Browser des Besuchers von eBay (in die Datenschutzerklärung aufnehmen).</p><p><button class="button" name="sab_ebay_test" value="1">Speichern und eBay-Verbindung testen</button></p></td></tr>'
-               . '<tr><th>eBay-Link an Karten</th><td><label><input type="checkbox" name="sab_karten_ebay_auto" value="1"' . (get_option('sab_karten_ebay_auto') === '1' ? ' checked' : '') . '> Jede Produktkarte bekommt automatisch einen kleinen eBay-Link („Preise bei eBay vergleichen“), wenn oben eine Kampagnen-ID steht und die Karte keinen eigenen hat. Die Karte wird dadurch nicht höher als nötig.</label></td></tr>'
+               . '<tr><th>eBay-Link an Karten</th><td><label><input type="checkbox" name="sab_karten_ebay_alle" value="1"' . (get_option('sab_karten_ebay_alle') !== '0' ? ' checked' : '') . '> Jede Produktkarte bekommt einen dezenten eBay-Link, mit deiner Kampagnen-ID. Die Karte wird dadurch nicht höher; die Linktexte werden gegeneinander getestet.</label></td></tr>'
                . '<tr><th>Trennlinien an Karten</th><td><label><input type="checkbox" name="sab_trenner_karten" value="1"' . (get_option('sab_trenner_karten') === '1' ? ' checked' : '') . '> Waagrechte Linien (hr) direkt vor und nach einem Kartenblock ausblenden; die Karte hat selbst genug Abstand. Flache Karten blenden sie immer aus.</label></td></tr>'
                . '<tr><th>Pflichthinweis</th><td><label><input type="checkbox" name="sab_hinweis_auto" value="1"' . (get_option('sab_hinweis_auto') === '1' ? ' checked' : '')
                . '> automatisch im Fuß jeder Seite mit Partnerlinks</label><br><input type="text" name="sab_hinweis_text" class="large-text" placeholder="leer = Standardsatz je Land" value="'
