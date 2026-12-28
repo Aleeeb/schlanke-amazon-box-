@@ -23,6 +23,9 @@ $GLOBALS['t'] = array(
 	'kann'     => true,
 	'update'   => null,      // zuletzt geschriebenes CSS.
 );
+function tierhilfe_fuss_video() { return false; }
+function tierhilfe_mix_aktiv() { return false; }
+function tierhilfe_mix_top() { return array(); }
 class WP_Theme {
 	private $ordner;
 	public function __construct( $ordner ) { $this->ordner = $ordner; }

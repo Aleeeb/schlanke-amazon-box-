@@ -49,15 +49,3 @@ function tierhilfe_lupe_css() {
 	wp_add_inline_style( 'th-lupe', $css );
 }
 add_action( 'wp_enqueue_scripts', 'tierhilfe_lupe_css', 30 );
-
-/**
- * Skript ans Ende der Seite.
- */
-function tierhilfe_lupe_js() {
-	if ( ! tierhilfe_lupe_noetig() ) {
-		return;
-	}
-	$texte = wp_json_encode( array( __( 'Large image', 'tierhilfe' ), __( 'Close', 'tierhilfe' ) ) );
-	wp_print_inline_script_tag( 'window.thLupe=' . $texte . ';' . tierhilfe_lupe_datei( 'th-lupe.min.js' ), array( 'id' => 'th-lupe' ) );
-}
-add_action( 'wp_footer', 'tierhilfe_lupe_js', 30 );

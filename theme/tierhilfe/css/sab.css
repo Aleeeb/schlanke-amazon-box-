@@ -61,3 +61,5 @@ body .sab-wtag{background:#a54e0c!important}
 
 /* beta.165: Etikett „Empfehlung“: kräftigeres Orange, damit die weiße Schrift lesbar ist. */
 html .sab-karte .sab-etikett.sab-etikett{background:#bf4408!important;color:#fff!important}
+/* beta.189: sehr schmale Handys, Kartenknopf darf umbrechen. */
+@media (max-width:340px){html body .sab-karten .sab-karte .sab-karte-btn.sab-karte-btn.sab-karte-btn.sab-karte-btn,html[data-sab-btn] body .sab-karten .sab-karte .sab-karte-btn.sab-karte-btn.sab-karte-btn.sab-karte-btn{white-space:normal !important;min-width:0;max-width:100%;box-sizing:border-box}}

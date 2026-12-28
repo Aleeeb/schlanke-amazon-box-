@@ -21,6 +21,9 @@ function add_shortcode() {}
 function is_admin() { return false; }
 function is_feed() { return false; }
 function is_singular( $t = '' ) { return '' === $t || $GLOBALS['t']['typ'] === $t; }
+function is_front_page() { return false; }
+function is_home() { return false; }
+function esc_attr__( $s ) { return $s; }
 function is_main_query() { return true; }
 function in_the_loop() { return true; }
 function post_password_required() { return false; }

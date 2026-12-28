@@ -25,7 +25,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$tierhilfe_teile = array( 'werte', 'einrichtung', 'laden', 'bausteine', 'schriften', 'hero', 'zusatz-css', 'vorlagen', 'muster', 'widget-favoriten', 'petition', 'seitenleiste-mix', 'leiste-wachsen', 'kopf-schmal', 'nacht', 'lupe', 'galerie-stimmen', 'buendeln', 'bildgroessen', 'cloudflare', 'karten-bild', 'inhaltsverzeichnis', 'einbettung', 'uebernahme', 'ki-bilder', 'startseite', 'customizer' );
+// Automatische Updates laufen auch dann, wenn WordPress auf dem Server einen Versionsverwaltungs-Ordner findet
+// (bei mehreren Websites fälschlich der Fall; die Updates standen dadurch still).
+add_filter( 'automatic_updates_is_vcs_checkout', '__return_false' );
+
+$tierhilfe_teile = array( 'werte', 'einrichtung', 'laden', 'bausteine', 'schriften', 'hero', 'zusatz-css', 'vorlagen', 'muster', 'widget-favoriten', 'petition', 'seitenleiste-mix', 'leiste-wachsen', 'kopf-schmal', 'nacht', 'lupe', 'galerie-stimmen', 'buendeln', 'bildgroessen', 'bild-oeffnen', 'cloudflare', 'karten-bild', 'inhaltsverzeichnis', 'einbettung', 'uebernahme', 'ki-bilder', 'startseite', 'customizer' );
 if ( is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 	$tierhilfe_teile[] = 'updater';
 	$tierhilfe_teile[] = 'vorheriges-css';
