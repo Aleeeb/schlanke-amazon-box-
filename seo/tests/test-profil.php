@@ -11,9 +11,9 @@ require dirname( __DIR__ ) . '/1ab-seo/inc/profil.php';
 $fehler = 0;
 function pruefe( $n, $ok ) { global $fehler; echo ( $ok ? 'OK   ' : 'FEHLER ' ) . $n . "\n"; if ( ! $ok ) { $fehler++; } }
 $p = ab_seo_profil();
-pruefe( 'Standard Amazon-Text', 'Amazon-Link zur Unterstützung' === $p['amazon_text'] );
-pruefe( 'Standard eBay-Text', 'eBay-Link zur Unterstützung' === $p['ebay_text'] );
+pruefe( 'Standard Amazon-Text', 'Über Amazon unterstützen' === $p['amazon_text'] );
+pruefe( 'Standard eBay-Text', 'Über eBay unterstützen' === $p['ebay_text'] );
 pruefe( 'Standard Partner-ID', 'rattenhilfe-21' === $p['affiliate_tag'] && 'https://www.amazon.de/?tag=rattenhilfe-21' === $p['amazon_url'] );
-pruefe( 'Standard Satz', 'Nur, wenn Du ohnehin bestellst, und für Dich kostet es nichts extra' === $p['affiliate_nach'] );
+pruefe( 'Standard Satz', 'Nur, wenn Du ohnehin bestellst, und für Dich kostet es nichts extra.' === $p['affiliate_nach'] );
 echo "\n" . ( $fehler ? "$fehler Fehler\n" : "Alles in Ordnung\n" );
 exit( $fehler ? 1 : 0 );

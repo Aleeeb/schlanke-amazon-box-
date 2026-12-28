@@ -41,7 +41,11 @@ class AB_SEO_Widget_Affiliate extends WP_Widget {
 		echo wp_kses_post( $args['before_title'] ) . esc_html( $titel ) . wp_kses_post( $args['after_title'] );
 		echo '<p class="ab-hinweis">' . esc_html( $p['affiliate_text'] ) . '</p>';
 		echo '<p class="ab-btn-reihe">' . ab_seo_button( $p['amazon_url'], $p['amazon_text'], 'primaer', true ) . ab_seo_button( $p['ebay_url'], $p['ebay_text'], 'sekundaer', true ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput -- Teile sind einzeln escaped.
-		echo '<p class="ab-hinweis">' . esc_html( $p['affiliate_nach'] ) . '</p><p class="ab-hinweis ab-hinweis--klein">' . esc_html( $p['affiliate_pflicht'] ) . '</p>';
+		echo '<p class="ab-hinweis">' . esc_html( $p['affiliate_nach'] ) . '</p>';
+		if ( ! empty( $p['affiliate_lesezeichen'] ) ) {
+			echo '<p class="ab-hinweis ab-hinweis--stern"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1-4.5-4.2 6.1-.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>' . esc_html( $p['affiliate_lesezeichen'] ) . '</span></p>';
+		}
+		echo '<p class="ab-hinweis ab-hinweis--klein">' . esc_html( $p['affiliate_pflicht'] ) . '</p>';
 		echo wp_kses_post( $args['after_widget'] );
 	}
 

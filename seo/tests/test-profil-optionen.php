@@ -10,6 +10,6 @@ function get_option( $k, $d = false ) { return $GLOBALS['opt'][ $k ] ?? $d; }
 define( 'ABSPATH', __DIR__ . '/' );
 require dirname( __DIR__ ) . '/1ab-seo/inc/profil.php';
 $p  = ab_seo_profil();
-$ok = 'Mein Text' === $p['amazon_text'] && 'xyz-21' === $p['affiliate_tag'] && 'https://www.amazon.de/?tag=xyz-21' === $p['amazon_url'] && 'Mein Satz' === $p['affiliate_nach'] && 'eBay-Link zur Unterstützung' === $p['ebay_text'];
+$ok = 'Mein Text' === $p['amazon_text'] && 'xyz-21' === $p['affiliate_tag'] && 'https://www.amazon.de/?tag=xyz-21' === $p['amazon_url'] && 'Mein Satz' === $p['affiliate_nach'] && 'Über eBay unterstützen' === $p['ebay_text'];
 echo ( $ok ? "OK   Optionen überschreiben Standard\n\nAlles in Ordnung\n" : "FEHLER Optionen\n" );
 exit( $ok ? 0 : 1 );
