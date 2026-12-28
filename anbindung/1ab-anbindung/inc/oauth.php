@@ -152,6 +152,9 @@ function ab_anb_zeile( $s, $art ) {
 function ab_anb_familie_loeschen( $familie ) {
 	global $wpdb;
 	$wpdb->delete( ab_anb_t( 'zugang' ), array( 'familie' => $familie ) );
+	if ( ab_anb_verwaltet( $familie ) ) {
+		ab_anb_freigeben( $familie, false );
+	}
 }
 
 /** Genau einmal einlösen (atomar in der Datenbank, auch bei gleichzeitigen Anfragen). */
@@ -291,7 +294,8 @@ function ab_anb_zustimmung_seite( array $q ) {
 	<fieldset><legend>Was darf <?php echo esc_html( $wer ); ?>?</legend>
 	<label><input type="radio" name="umfang" value="lesen" checked> Nur lesen</label>
 	<label><input type="radio" name="umfang" value="lesen entwurf"> Lesen, eigene Entwürfe anlegen und Bilder hochladen</label>
-	<p><small>Hochgeladene Bilder sind nicht öffentlich, bis Du sie freigibst oder den Beitrag damit veröffentlichst. Veröffentlichen, Löschen, Plugins, Benutzer und Einstellungen sind nicht möglich.</small></p></fieldset>
+	<label><input type="radio" name="umfang" value="verwalten"> Alles verwalten: auch veröffentlichen, Gestaltung und Einstellungen ändern</label>
+	<p><small>„Alles verwalten“ wirkt sofort auf die öffentliche Seite. Jede Änderung steht im Protokoll und lässt sich zurücknehmen. Löschen, Benutzer, fremde Plugins, Code, Schlüssel und Passwörter bleiben gesperrt. Ohne diese Wahl wird nichts veröffentlicht.</small></p></fieldset>
 	<p><small>Angemeldet als <?php echo esc_html( wp_get_current_user()->user_login ); ?>. Die Verbindung endet spätestens nach 90 Tagen und lässt sich jederzeit unter Einstellungen &gt; 1AB Anbindung sperren.</small></p>
 	<button class="ja" name="antwort" value="ja">Verbinden</button><button name="antwort" value="nein">Abbrechen</button>
 </form></body></html>
@@ -318,13 +322,15 @@ add_action(
 			ab_anb_log( 'Zustimmung abgelehnt', 'Passwort falsch', 0, false );
 			wp_die( 'Das Passwort stimmt nicht. Bitte die Verbindung neu starten.', '1AB Anbindung', array( 'response' => 403 ) );
 		}
-		$code = ab_anb_ausstellen(
+		$familie = bin2hex( random_bytes( 16 ) );
+		$wahl    = isset( $q['umfang'] ) && is_string( $q['umfang'] ) ? $q['umfang'] : '';
+		$code    = ab_anb_ausstellen(
 			'code',
 			array(
-				'familie'   => bin2hex( random_bytes( 16 ) ),
+				'familie'   => $familie,
 				'admin_id'  => get_current_user_id(),
 				'client'    => $w['client_id'],
-				'umfang'    => isset( $q['umfang'] ) && 'lesen entwurf' === $q['umfang'] ? 'lesen entwurf' : 'lesen',
+				'umfang'    => 'lesen entwurf' === $wahl || 'verwalten' === $wahl ? 'lesen entwurf' : 'lesen',
 				'challenge' => $w['code_challenge'],
 				'name'      => ab_anb_name( isset( $q['ab_anb_name'] ) ? $q['ab_anb_name'] : '', $w['redirect_uri'] ),
 				'ruecksprung' => $w['redirect_uri'],
@@ -334,7 +340,10 @@ add_action(
 		if ( ! $code ) {
 			ab_anb_zurueck( array( 'error' => 'server_error' ), $w['state'], $w['redirect_uri'] );
 		}
-		ab_anb_log( 'Verbindung erlaubt', wp_get_current_user()->user_login );
+		if ( 'verwalten' === $wahl ) {
+			ab_anb_freigeben( $familie, true );
+		}
+		ab_anb_log( 'verwalten' === $wahl ? 'Verbindung erlaubt (alles verwalten)' : 'Verbindung erlaubt', wp_get_current_user()->user_login );
 		ab_anb_zurueck( array( 'code' => $code ), $w['state'], $w['redirect_uri'] );
 	}
 );

@@ -60,6 +60,34 @@ add_action(
 				ab_anb_log( 'Bild verworfen', $wer );
 				$info = 'bild_nein';
 			}
+		} elseif ( 'verwalten_an' === $was ) {
+			// Mehr Rechte nur mit Passwort, wie beim Verbinden.
+			$pw = isset( $_POST['ab_anb_pw'] ) && is_string( $_POST['ab_anb_pw'] ) ? wp_unslash( $_POST['ab_anb_pw'] ) : ''; // phpcs:ignore
+			$f  = isset( $_POST['familie'] ) ? sanitize_key( wp_unslash( $_POST['familie'] ) ) : '';
+			if ( '' === $pw || ! wp_check_password( $pw, wp_get_current_user()->user_pass, get_current_user_id() ) ) {
+				ab_anb_log( 'Schreiben nicht erlaubt', 'Passwort falsch' );
+				$info = 'passwort';
+			} else {
+				global $wpdb;
+				$alle = $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT familie FROM ' . ab_anb_t( 'zugang' ) . " WHERE art = 'erneuern' AND ende > %d", time() ) ); // phpcs:ignore
+				foreach ( $alle as $x ) {
+					if ( 'alle' === $f || $x === $f ) {
+						ab_anb_freigeben( $x, true );
+						ab_anb_log( 'Schreiben erlaubt', $wer, 0, false, $x );
+					}
+				}
+				$info = 'verwalten';
+			}
+		} elseif ( 'verwalten_aus' === $was && isset( $_POST['familie'] ) ) {
+			$f = sanitize_key( wp_unslash( $_POST['familie'] ) );
+			ab_anb_freigeben( $f, false );
+			ab_anb_log( 'Schreiben entzogen', $wer, 0, false, $f );
+			$info = 'entzogen';
+		} elseif ( 'zurueck' === $was && isset( $_POST['familie'] ) ) {
+			// Das Rückgängigmachen läuft wie in der Schnittstelle, angemeldet ist hier der Administrator.
+			$r    = ab_anb_zuruecknehmen( (int) $_POST['familie'] );
+			$info = is_wp_error( $r ) ? 'zurueck_fehler' : 'zurueck';
+			ab_anb_log( 'Änderung zurückgenommen', is_wp_error( $r ) ? 'Fehler: ' . $r->get_error_message() : $wer, (int) $_POST['familie'] );
 		} elseif ( 'trennen' === $was && isset( $_POST['familie'] ) ) {
 			$f = sanitize_key( wp_unslash( $_POST['familie'] ) );
 			ab_anb_familie_loeschen( $f );
@@ -90,6 +118,11 @@ function ab_anb_seite() {
 		'an'         => 'Eingeschaltet. Jetzt die Adresse in Claude oder ChatGPT eintragen.',
 		'aus'        => 'Gesperrt. Alle Zugänge sind gelöscht.',
 		'getrennt'   => 'Die Verbindung ist getrennt.',
+		'verwalten'  => 'Schreiben ist erlaubt. Die neuen Werkzeuge erscheinen in Claude oder ChatGPT beim nächsten neuen Gespräch.',
+		'entzogen'   => 'Schreiben ist wieder aus. Lesen und Entwürfe bleiben wie beim Verbinden.',
+		'passwort'   => 'Das Passwort stimmt nicht. Nichts geändert.',
+		'zurueck'    => 'Die Änderung ist zurückgenommen.',
+		'zurueck_fehler' => 'Nicht zurückgenommen: Dort wurde seitdem noch etwas geändert.',
 		'bild_ja'    => 'Das Bild ist freigegeben und liegt in der Mediathek.',
 		'bild_nein'  => 'Das Bild ist verworfen.',
 		'bild_fehler' => 'Das Bild konnte nicht gespeichert werden.',
@@ -102,9 +135,9 @@ function ab_anb_seite() {
 	$an    = ab_anb_an();
 	echo '<div class="wrap"><h1>1AB Anbindung</h1>';
 	if ( isset( $texte[ $info ] ) ) {
-		echo '<div class="notice notice-' . ( in_array( $info, array( 'an', 'aus', 'getrennt', 'offen', 'bild_ja', 'bild_nein' ), true ) ? 'success' : 'error' ) . '"><p>' . esc_html( $texte[ $info ] ) . '</p></div>';
+		echo '<div class="notice notice-' . ( in_array( $info, array( 'an', 'aus', 'getrennt', 'offen', 'bild_ja', 'bild_nein', 'verwalten', 'entzogen', 'zurueck' ), true ) ? 'success' : 'error' ) . '"><p>' . esc_html( $texte[ $info ] ) . '</p></div>';
 	}
-	echo '<p>Verbindet diese Website mit Claude und ChatGPT. Sie können lesen, eigene Entwürfe anlegen und Bilder hochladen (erst nach Freigabe öffentlich). Veröffentlichen, Löschen, Plugins, Benutzer und Einstellungen sind nicht möglich.</p>';
+	echo '<p>Verbindet diese Website mit Claude und ChatGPT. Ohne weitere Erlaubnis können sie lesen, eigene Entwürfe anlegen und Bilder hochladen (erst nach Freigabe öffentlich). Mit „Schreiben erlauben“ dürfen sie auch veröffentlichen, Gestaltung und Einstellungen der eigenen Plugins ändern. Löschen, Benutzer, fremde Plugins, Code, Schlüssel und Passwörter bleiben immer gesperrt.</p>';
 	echo '<h2>' . ( $an ? 'Eingeschaltet' : 'Ausgeschaltet' ) . '</h2><p>';
 	if ( $an ) {
 		ab_anb_knopf( 'aus', 'Zugang sofort sperren', 'button-primary' );
@@ -136,11 +169,33 @@ function ab_anb_seite() {
 	if ( ! $fam ) {
 		echo '<p>Keine.</p>';
 	} else {
+		echo '<form id="ab-anb-pw" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="ab_anb_schalter"><input type="hidden" name="was" value="verwalten_an">';
+		wp_nonce_field( 'ab_anb_schalter' );
+		echo '<p><label>Dein Passwort (nur zum Erlauben): <input type="password" name="ab_anb_pw" autocomplete="current-password"></label> <button class="button button-primary" name="familie" value="alle">Schreiben für alle Verbindungen erlauben</button></p></form>';
 		echo '<table class="widefat striped"><thead><tr><th>Name</th><th>Zuletzt erneuert</th><th>Erlaubt von</th><th>Umfang</th><th>Endet</th><th></th></tr></thead><tbody>';
 		foreach ( $fam as $f ) {
 			$u = get_userdata( (int) $f->admin_id );
-			echo '<tr><td>' . esc_html( (string) $f->name ) . '</td><td>' . esc_html( wp_date( 'd.m.Y H:i', (int) $f->zuletzt ) ) . '</td><td>' . esc_html( $u ? $u->user_login : '–' ) . '</td><td>' . esc_html( 'lesen entwurf' === $f->umfang ? 'Lesen, Entwürfe, Bilder' : 'Nur lesen' ) . '</td><td>' . esc_html( wp_date( 'd.m.Y', (int) $f->ende ) ) . '</td><td>';
+			echo '<tr><td>' . esc_html( (string) $f->name ) . '</td><td>' . esc_html( wp_date( 'd.m.Y H:i', (int) $f->zuletzt ) ) . '</td><td>' . esc_html( $u ? $u->user_login : '–' ) . '</td><td>' . esc_html( ab_anb_verwaltet( $f->familie ) ? 'Alles verwalten' : ( 'lesen entwurf' === $f->umfang ? 'Lesen, Entwürfe, Bilder' : 'Nur lesen' ) ) . '</td><td>' . esc_html( wp_date( 'd.m.Y', (int) $f->ende ) ) . '</td><td>';
+			if ( ab_anb_verwaltet( $f->familie ) ) {
+				ab_anb_knopf( 'verwalten_aus', 'Schreiben entziehen', '', $f->familie );
+			} else {
+				echo '<button class="button" form="ab-anb-pw" name="familie" value="' . esc_attr( $f->familie ) . '" style="margin-right:8px">Schreiben erlauben</button>';
+			}
 			ab_anb_knopf( 'trennen', 'Trennen', '', $f->familie );
+			echo '</td></tr>';
+		}
+		echo '</tbody></table>';
+	}
+	$aend = ab_anb_aenderungen( 50 );
+	if ( $aend ) {
+		echo '<h2>Änderungen (letzte 50)</h2><table class="widefat striped"><thead><tr><th>Nr.</th><th>Zeit</th><th>Art</th><th>Ziel</th><th></th></tr></thead><tbody>';
+		foreach ( $aend as $x ) {
+			echo '<tr><td>' . (int) $x->id . '</td><td>' . esc_html( wp_date( 'd.m.Y H:i', (int) $x->zeit ) ) . '</td><td>' . esc_html( $x->art ) . '</td><td>' . esc_html( $x->ziel ) . '</td><td>';
+			if ( (int) $x->zurueck ) {
+				echo 'zurückgenommen';
+			} else {
+				ab_anb_knopf( 'zurueck', 'Rückgängig', '', (string) $x->id );
+			}
 			echo '</td></tr>';
 		}
 		echo '</tbody></table>';

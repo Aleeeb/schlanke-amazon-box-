@@ -226,10 +226,15 @@ function ab_anb_werkzeuge() {
 	);
 }
 
-/** Darf dieser Inhalt gelesen werden? */
+/** Darf dieser Inhalt gelesen werden? Mit „Alles verwalten“ auch fremde Entwürfe und Geplantes. */
 function ab_anb_lesbar( $p ) {
-	return $p instanceof WP_Post && in_array( $p->post_type, array( 'page', 'post' ), true )
-		&& ( ( 'publish' === $p->post_status && '' === $p->post_password ) || ab_anb_eigener_entwurf( $p ) );
+	if ( ! $p instanceof WP_Post || ! in_array( $p->post_type, array( 'page', 'post' ), true ) ) {
+		return false;
+	}
+	if ( ab_anb_jetzt( 'verwalten' ) ) {
+		return in_array( $p->post_status, array( 'publish', 'draft', 'pending', 'future' ), true ) && '' === $p->post_password;
+	}
+	return ( 'publish' === $p->post_status && '' === $p->post_password ) || ab_anb_eigener_entwurf( $p );
 }
 
 function ab_anb_eigener_entwurf( $p ) {
@@ -284,7 +289,11 @@ function ab_anb_w_suchen( array $a ) {
 	);
 	if ( isset( $a['status'] ) && 'entwurf' === $a['status'] ) {
 		$q['post_status'] = 'draft';
-		$q['author']      = get_current_user_id();
+		if ( ab_anb_jetzt( 'verwalten' ) ) {
+			$q['post_status'] = array( 'draft', 'pending', 'future' );
+		} else {
+			$q['author'] = get_current_user_id();
+		}
 	}
 	if ( isset( $a['suche'] ) && '' !== trim( $a['suche'] ) ) {
 		$q['s'] = $a['suche'];
@@ -299,6 +308,7 @@ function ab_anb_w_suchen( array $a ) {
 			'id'        => $p->ID,
 			'typ'       => $p->post_type,
 			'titel'     => $p->post_title,
+			'status'    => $p->post_status,
 			'adresse'   => get_permalink( $p ),
 			'geaendert' => $p->post_modified_gmt . ' UTC',
 			'zeichen'   => mb_strlen( $p->post_content ),
@@ -385,6 +395,7 @@ function ab_anb_w_menues() {
 			);
 		}
 		$l[] = array(
+			'id'        => (int) $m->term_id,
 			'name'      => $m->name,
 			'ort'       => isset( $orte[ $m->term_id ] ) ? $orte[ $m->term_id ] : '',
 			'eintraege' => $e,
@@ -575,6 +586,20 @@ function ab_anb_w_hochladen( array $a ) {
 		return new WP_Error( 'speichern', 'Speichern fehlgeschlagen.' );
 	}
 	$url = ab_anb_bild_adresse( $schluessel );
+	if ( ab_anb_jetzt( 'verwalten' ) ) {
+		$medium = ab_anb_bild_freigeben( $schluessel );
+		if ( ! $medium ) {
+			return new WP_Error( 'speichern', 'Das Bild ließ sich nicht in die Mediathek legen.' );
+		}
+		$url = wp_get_attachment_url( $medium );
+		return array(
+			'id'      => $medium,
+			'adresse' => $url,
+			'breite'  => (int) $gi[0],
+			'hoehe'   => (int) $gi[1],
+			'html'    => '<figure class="wp-block-image"><img src="' . esc_url( $url ) . '" alt="' . esc_attr( $alt ) . '" class="wp-image-' . $medium . '"/><figcaption>' . esc_html( $quelle ) . '</figcaption></figure>',
+		);
+	}
 	return array(
 		'wartet_auf_freigabe' => true,
 		'adresse'             => $url,

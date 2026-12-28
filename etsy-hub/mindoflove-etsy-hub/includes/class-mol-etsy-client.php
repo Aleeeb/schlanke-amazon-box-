@@ -281,6 +281,24 @@ final class MOL_Etsy_Client {
 		return $attributes;
 	}
 
+	/** Current title, description and tags of one listing, read directly from Etsy. */
+	public function read_listing_texts( $listing_id ) {
+		$credentials = MOL_Etsy_OAuth::get_credentials();
+		$token = MOL_Etsy_OAuth::get_token();
+		if ( empty( $credentials['keystring'] ) || empty( $credentials['shared_secret'] ) || empty( $token['access_token'] ) ) {
+			return new WP_Error( 'mol_not_connected', __( 'Der Etsy-Zugang ist nicht verbunden.', 'mindoflove-etsy-hub' ) );
+		}
+		$current = $this->get_listing_details( $listing_id, $credentials, $token );
+		if ( is_wp_error( $current ) ) { return $current; }
+		// Etsy liefert Texte mit HTML-Entitäten; beim Speichern muss Klartext zurückgehen.
+		$plain = static function ( $text ) { return html_entity_decode( (string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' ); };
+		return array(
+			'titel'        => $plain( isset( $current['title'] ) ? $current['title'] : '' ),
+			'beschreibung' => $plain( isset( $current['description'] ) ? $current['description'] : '' ),
+			'tags'         => array_values( array_map( $plain, isset( $current['tags'] ) && is_array( $current['tags'] ) ? $current['tags'] : array() ) ),
+		);
+	}
+
 	/** Applies one explicitly approved text draft to its Etsy listing. */
 	public function apply_listing_draft( $listing_id, $draft ) {
 		$credentials = MOL_Etsy_OAuth::get_credentials();
