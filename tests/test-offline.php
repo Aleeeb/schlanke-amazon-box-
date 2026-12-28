@@ -2005,7 +2005,7 @@ $GLOBALS['opt']['sab_widget_alt'] = '1';
 $wT = $GLOBALS['sc']['amz_widget'](['typ' => 'buch', 'asin' => 'B0EZ000001', 'titel' => 'Buch A', 'text' => 'Text A', 'alt_text' => 'Zweiter', 'alt_url' => 'https://x.test/']);
 $wAlt0 = $GLOBALS['opt']['sab_widget_alt']; unset($GLOBALS['opt']['sab_widget_alt']);
 $wOhne = $GLOBALS['sc']['amz_widget'](['typ' => 'buch', 'asin' => 'B0EZ000003', 'titel' => 'Buch C', 'text' => 'Text C', 'alt_text' => 'Zweiter', 'alt_url' => 'https://x.test/']);
-ok(strpos($wOhne, 'sab-walt') === false && strpos($wOhne, 'sab-wbtn') !== false && strpos((string) SAB::WIDGET_CSS, 'sabwip') !== false, 'Widget: zweiter Link standardmäßig aus, Wippen-CSS nur mit Bewegungs-Schutz');
+ok(strpos($wOhne, 'sab-walt') === false && strpos($wOhne, 'sab-wbtn') !== false && !preg_match('#animation|@keyframes|sabwip|sabgl|sab-tier#', (string) SAB::WIDGET_CSS), 'Widget: zweiter Link standardmäßig aus, Karten-CSS ohne Bewegung und Schimmer');
 $GLOBALS['opt']['sab_widget_alt'] = $wAlt0;
 ok(strpos($wT, 'data-sab-abe="' . $wid . '"') !== false && strpos($wT, 'Buch A') !== false && strpos($wT, 'Text B') !== false && strpos($wT, 'data-sab-var="B"') !== false && strpos($wT, 'data-sab-slot="ab-' . $wid . '"') !== false && substr_count($wT, 'sab-walt') === 1, 'Widget-Test: beide Karten, Klicks zählen für Test, Alternativlink nur bei A');
 $_POST = ['sab_abw' => 'stop:' . $wid]; $msg2 = $mWsp->invoke(null); $_POST = [];
@@ -2076,10 +2076,9 @@ ok(strpos($tfm, 'entfernt') !== false && strpos($GLOBALS['opt']['widget_block'][
 $mWc2 = new ReflectionMethod('SAB', 'widget_code'); $mWc2->setAccessible(true);
 ok(strpos($mWc2->invoke(null, ['asin' => '3895663891', 'text' => '(amazon fields="3895663891" image_width="300") Gut.', 'titel' => '']), 'text="Gut."') !== false, 'Widget-Umbau: Reste aus AAWP-Text landen nie im Shortcode');
 unset($GLOBALS['opt']['widget_block'], $GLOBALS['opt']['sab_widget_backup']);
-// 0.92.12: Tierchen nur auf Wunsch
-$wTi = $GLOBALS['sc']['amz_widget'](['typ' => 'buch', 'asin' => 'B0EZ000008', 'titel' => 'Buch Y', 'text' => 'Text Y']);
-$GLOBALS['opt']['sab_widget_tiere'] = '1'; $wTi2 = $GLOBALS['sc']['amz_widget'](['typ' => 'buch', 'asin' => 'B0EZ000008', 'titel' => 'Buch Y', 'text' => 'Text Y']); unset($GLOBALS['opt']['sab_widget_tiere']);
-ok(strpos($wTi, 'sab-tier') === false && strpos($wTi2, 'sab-tier') !== false && strpos($wTi2, 'class="sab-tw" style="display:none"') !== false, 'Widget: Tierchen standardmäßig aus, mit Option an und dann mit sicherem Ausgangszustand (versteckt)');
+// 0.99.40: keine Tierchen mehr, auch nicht mit alter Option
+$GLOBALS['opt']['sab_widget_tiere'] = '1'; $wTi = $GLOBALS['sc']['amz_widget'](['typ' => 'buch', 'asin' => 'B0EZ000008', 'titel' => 'Buch Y', 'text' => 'Text Y']); unset($GLOBALS['opt']['sab_widget_tiere']);
+ok(strpos($wTi, 'sab-wb') !== false && strpos($wTi, 'sab-tier') === false && strpos($wTi, 'sab-tw') === false, 'Widget: keine Tierchen mehr, auch nicht mit alter Option');
 // 0.92.13: Widget-CSS kommt auch bei A/B-Widget als erstes und im Fuß
 $GLOBALS['opt']['sab_ab'] = ['cafe0009' => ['an' => 1, 'ziel' => 1000, 'start' => gmdate('Y-m-d'), 'a' => ['B0EZ000009'], 'b' => ['B0EZ000010'], 'w' => 1, 'wf' => ['titel' => 'Buch B', 'text' => 'Text B', 'marke' => 'Buchtipp', 'knopf' => '']]];
 unset($GLOBALS['tr']['sab_alle_asins']);
@@ -2416,18 +2415,12 @@ ok($GLOBALS['gespeichert'] === null && isset($GLOBALS['opt']['sab_karten_lauf'][
 $GLOBALS['wpdb'] = $wpdb_k; unset($GLOBALS['opt']['sab_karten_lauf'], $GLOBALS['pc']);
 // ---- 0.92.83: Bewegungstest und gleiche Buttonhöhe ----
 ok(strpos(SAB::KARTE_CSS, '.sab-karten:has(.sab-karte-ebay) .sab-karte:not(:has(.sab-karte-ebay))::after') !== false, 'Karten: ohne eBay-Link wird Platz reserviert, Amazon-Buttons liegen auf einer Linie');
-$ob5 = $GLOBALS['opt']; $pb5 = $_POST;
-$GLOBALS['opt']['sab_bewegung'] = ['an' => 0];
-$wA = SAB::sc_widget(['typ' => 'buch', 'asin' => 'B0BEWEG001', 'land' => 'es', 'titel' => 'Buch']);
-ok(strpos($wA, 'sab-bw-') === false, 'Bewegungstest: aus = Widget unverändert');
-$mBw = new ReflectionMethod('SAB', 'bewegung_speichern'); $mBw->setAccessible(true);
-$_POST = ['sab_bw_an' => '1', 'sab_bw_ziel' => '600']; $mBw->invoke(null);
+$ob5 = $GLOBALS['opt'];
+$GLOBALS['opt']['sab_bewegung'] = ['an' => 1];
+$GLOBALS['opt']['sab_ab'] = ['e7a90002' => ['an' => 1, 'et' => 1, 'bw' => 1, 'a' => [], 'b' => [], 'c' => [], 'ziel' => 600, 'start' => '2026-11-22']];
 $wB = SAB::sc_widget(['typ' => 'buch', 'asin' => 'B0BEWEG001', 'land' => 'es', 'titel' => 'Buch']);
-ok(strpos($wB, 'data-sab-abe="e7a90002"') !== false && strpos($wB, 'sab-bw-A') !== false && strpos($wB, 'sab-bw-B') !== false && strpos($wB, 'sab-bw-C') !== false, 'Bewegungstest: drei Varianten A, B, C');
-$visB = preg_replace('#<template.*?</template>#s', '', $wB);
-ok(substr_count($visB, '<a ') <= 1 && strpos($visB, 'sab-tier') === false, 'Bewegungstest: Crawler sehen eine Variante mit einem Link, ohne Tier');
-ok(substr_count($wB, 'class="sab-tier') === 1, 'Bewegungstest: nur Variante C enthält das Insekt');
-$GLOBALS['opt'] = $ob5; $_POST = $pb5;
+ok(strpos($wB, 'sab-wb') !== false && strpos($wB, 'sab-bw-') === false && strpos($wB, 'e7a90002') === false, 'Bewegungstest entfernt: auch ein früher laufender Test ändert das Widget nicht');
+$GLOBALS['opt'] = $ob5;
 // ---- 0.92.84: Paare in Zweierboxen/Spalten werden nie zur großen Einzelkarte ----
 unset($GLOBALS['opt']['sab_paar_ohne_titel'], $GLOBALS['opt']['sab_paar_titel'], $GLOBALS['opt']['sab_umbau_ok'], $GLOBALS['opt']['sab_paar_wahl']);
 $paar = fn($asin) => '<p><strong>Mein Titel</strong></p><p>[amz_bild asin="' . $asin . '" land="es"]<a href="x"><img src="a.jpg"></a>[/amz_bild]</p><p>Klick auf das Bild zum [amz_link asin="' . $asin . '" land="es"]Schneckenzaun[/amz_link]</p>';
@@ -2523,8 +2516,6 @@ $mAo = new ReflectionMethod('SAB', 'ab_optionen'); $mAo->setAccessible(true);
 ok(($mAo->invoke(null)['e7a90002']['c'] ?? null) === [], 'Bewegungstest: alter Platzhalter „bw“ wird beim Lesen entfernt');
 $mAa = new ReflectionMethod('SAB', 'alle_asins'); $mAa->setAccessible(true); unset($GLOBALS['tr']['sab_alle_asins']);
 ok(!in_array('BW', array_map('strtoupper', $mAa->invoke(null)), true), 'Bewegungstest: kein Scheinprodukt BW in der Produktliste');
-$_POST = ['sab_bw_an' => '1', 'sab_bw_ziel' => '600']; $mBw->invoke(null);
-ok(($GLOBALS['opt']['sab_ab']['e7a90002']['c'] ?? null) === [], 'Bewegungstest: Speichern legt keinen Platzhalter mehr an');
 $GLOBALS['opt'] = $ob6; $_POST = $pb6;
 // ---- 0.92.94: Endblock (sm-box / sm-prods / sm-prod) als Ganzes zu Karten ----
 $GLOBALS['opt']['sab_partner_tag_es'] = $GLOBALS['opt']['sab_partner_tag_es'] ?? '';
