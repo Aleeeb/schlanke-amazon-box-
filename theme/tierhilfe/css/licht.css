@@ -6,11 +6,14 @@
 .th-hero__innen::before{content:"";position:absolute;inset:-18% auto auto -12%;width:min(46vw,420px);aspect-ratio:1;border-radius:50%;pointer-events:none;z-index:-1;background:radial-gradient(circle,color-mix(in srgb,var(--th-akzent) 38%,transparent),transparent 68%);opacity:.55;animation:th-licht-atmen 7s ease-in-out infinite}
 @keyframes th-licht-atmen{50%{opacity:.25;transform:scale(1.12)}}
 
-/* 2) Lichtfaden unter Überschriften: der bestehende Strich bekommt einmal einen Glanz. */
-.th-inhalt h2{position:relative}
-.th-inhalt h2::before{content:"";position:absolute;left:0;bottom:0;width:3.4rem;height:.55rem;pointer-events:none;background:linear-gradient(100deg,transparent 30%,rgb(255 255 255 / .75) 50%,transparent 70%);background-size:250% 100%;background-position:130% 0;opacity:0}
-@supports (animation-timeline:view()){.th-inhalt h2::before{animation:th-licht-glanz linear both;animation-timeline:view();animation-range:entry 15% cover 40%}}
-@keyframes th-licht-glanz{0%{opacity:1;background-position:130% 0}100%{opacity:0;background-position:-30% 0}}
+/* 2) Lichtblick auf der Welle der Startseite (beta.188, inc/hero.php): alle 11 s wandert ein Glanz entlang,
+   danach hebt sich kurz eine zweite, leise Welle. Bewegt nur transform/opacity. */
+.th-lichtwelle{position:absolute;left:0;right:0;bottom:0;height:56px;z-index:1;overflow:hidden;pointer-events:none;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 48' preserveAspectRatio='none'%3E%3Cpath d='M0 26C180 6 360 6 540 22s360 26 540 10 270-24 360-18' fill='none' stroke='black' stroke-width='5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") bottom/100% 56px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 48' preserveAspectRatio='none'%3E%3Cpath d='M0 26C180 6 360 6 540 22s360 26 540 10 270-24 360-18' fill='none' stroke='black' stroke-width='5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") bottom/100% 56px no-repeat;background:rgb(255 214 130 / .28)}
+.th-lichtwelle::before{content:"";position:absolute;top:0;bottom:0;left:0;width:30%;background:linear-gradient(90deg,transparent,#ffd97a 40%,#fff7df 50%,#ffd97a 60%,transparent);transform:translateX(-100%);animation:th-blitz 11s linear infinite}
+@keyframes th-blitz{0%{transform:translateX(-100%)}24%,100%{transform:translateX(340%)}}
+.th-lichtwelle--echo{bottom:9px;background:rgb(255 255 255 / .5);opacity:0;animation:th-echo 11s ease-in-out infinite}
+.th-lichtwelle--echo::before{display:none}
+@keyframes th-echo{0%,22%{opacity:0;transform:translateY(5px)}30%{opacity:.5}42%,100%{opacity:0;transform:translateY(-6px)}}
 
 /* 3) Warmes Leuchten bei Knöpfen (Überfahren, Tastatur-Fokus). */
 .th-knopf:hover,.th-knopf:focus-visible,.sab-karte-btn:hover,.uh-box a.uh-btn:hover{box-shadow:0 0 0 1px color-mix(in srgb,var(--th-akzent) 55%,transparent),0 0 22px 3px color-mix(in srgb,var(--th-akzent) 45%,transparent),0 10px 18px -8px rgb(20 40 30 / .5)}
@@ -22,7 +25,7 @@
 /* Dunkelmodus: etwas weniger Glühen, damit es nicht blendet. */
 @media (prefers-color-scheme:dark){.th-hero__innen::before{opacity:.35}}
 
-@media (prefers-reduced-motion:reduce){.th-hero__innen::before,.th-inhalt h2::before,.th-hinweis::before,.th-dank::before,.sh-danke::before{animation:none!important}.th-hero__innen::before{opacity:.35}}
-@media (prefers-reduced-data:reduce){.th-hero__innen::before{display:none}}
+@media (prefers-reduced-motion:reduce){.th-hero__innen::before,.th-hinweis::before,.th-dank::before,.sh-danke::before{animation:none!important}.th-hero__innen::before{opacity:.35}.th-lichtwelle::before,.th-lichtwelle--echo{display:none}}
+@media (prefers-reduced-data:reduce){.th-hero__innen::before,.th-lichtwelle::before,.th-lichtwelle--echo{display:none}}
 
 

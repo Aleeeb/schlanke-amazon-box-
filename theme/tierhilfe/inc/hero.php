@@ -266,5 +266,8 @@ function tierhilfe_hero( $args = array() ) {
 	</div>
 	<?php
 	tierhilfe_welle( 'th-welle--hero' );
+	if ( is_front_page() ) {
+		echo '<span class="th-lichtwelle" aria-hidden="true"></span><span class="th-lichtwelle th-lichtwelle--echo" aria-hidden="true"></span>';
+	}
 	echo '</section>';
 }
