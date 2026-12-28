@@ -100,4 +100,13 @@ ok( count( abbk_live_manifests() ) === 1, 'Server-Stand: nur eine Sicherung blei
 $rid = abbk_restore_start( $y3, array( 'uploads' ), '', '' ); $res = null; for ( $i = 0; $i < 30; $i++ ) { $res = abbk_restore_step( $rid ); if ( is_wp_error( $res ) || $res['done'] ) { break; } }
 ok( ! is_wp_error( $res ) && $res['done'], 'Server-Stand: neueste Sicherung ist vollständig (Basisteile erhalten)' );
 update_option( 'abbk_sstand', 0 );
+// Anzeige der ausgeblendeten Daten: Grundpakete eines aufgeräumten Stands
+update_option( 'abbk_zeus', 0 );
+for ( $i = 1; $i <= 5; $i++ ) { w( "uploads/g$i.bin", str_repeat( 'z', 200000 ) ); }
+bk( 'basis', 0 ); sleep( 1 );
+w( 'uploads/neu.bin', str_repeat( 'y', 1000 ) );
+$y4 = bk( 'inc', 0 );
+foreach ( abbk_live_manifests() as $old => $m ) { if ( $old !== $y4 ) { $m['pruned'] = true; abbk_jsave( abbk_set_dir( $old ) . '/manifest.json', $m ); } }
+$h = abbk_hidden(); $l = abbk_list_sets();
+ok( count( $l ) === 1 && $l[0]['borrowed'] > 0 && $h['base'] === $l[0]['borrowed'] && $h['total'] === abbk_dir_size( abbk_root() ) && $h['rest'] >= 0, 'Ausgeblendete Grundpakete werden angezeigt (' . $h['base'] . ' Byte)' );
 echo ! empty( $GLOBALS['fail'] ) ? "\nFEHLER\n" : "\nALLE TESTS OK\n";

@@ -8,7 +8,7 @@
  * 0.5.0: inkrementell (nur geänderte/neue Dateien, Index je Sicherung), Aufbewahrung (neueste, ca. 1 Woche, optional ca. 1 Monat).
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
-define( 'ABBK_VER', '0.9.1' );
+define( 'ABBK_VER', '0.9.2' );
 define( 'ABBK_TMP', 'abt_' );
 define( 'ABBK_OLD', 'abo_' );
 
@@ -714,6 +714,32 @@ function abbk_own_by_type( $m ) {
 	return $by;
 }
 
+/* Was die Liste nicht zeigt: Pakete ausgeblendeter früherer Stände, die noch gebraucht werden, und sonstige Reste. Liest nur. */
+function abbk_hidden() {
+	$r = abbk_root();
+	$out = array( 'total' => 0, 'base' => 0, 'base_sets' => 0, 'rest' => 0 );
+	if ( ! $r || ! is_dir( $r ) ) { return $out; }
+	$refs = array();
+	foreach ( abbk_live_manifests() as $id => $m ) {
+		foreach ( $m['parts'] as $p ) { $refs[ ( isset( $p['set'] ) ? $p['set'] : $id ) . '/' . $p['name'] ] = 1; }
+	}
+	$listed = array();
+	foreach ( abbk_list_sets() as $set ) { $listed[ $set['id'] ] = 1; $out['total'] += $set['size']; }
+	$all = abbk_dir_size( $r );
+	$base_sets = array();
+	foreach ( (array) glob( $r . '/*', GLOB_ONLYDIR ) as $d ) {
+		$id = basename( $d );
+		if ( isset( $listed[ $id ] ) ) { continue; }
+		foreach ( (array) glob( $d . '/*' ) as $f ) {
+			if ( is_file( $f ) && isset( $refs[ $id . '/' . basename( $f ) ] ) ) { $out['base'] += (int) filesize( $f ); $base_sets[ $id ] = 1; }
+		}
+	}
+	$out['base_sets'] = count( $base_sets );
+	$out['rest'] = max( 0, $all - $out['total'] - $out['base'] );
+	$out['total'] = $all;
+	return $out;
+}
+
 function abbk_list_sets() {
 	$r = abbk_root();
 	$out = array();
@@ -727,7 +753,7 @@ function abbk_list_sets() {
 		foreach ( (array) glob( $d . '/*' ) as $f ) { $size += (int) @filesize( $f ); }
 		if ( $m ) {
 			if ( ! empty( $m['pruned'] ) ) { continue; }
-			$out[] = array( 'id' => $id, 'label' => $m['label'], 'created' => $m['created'], 'comps' => $m['comps'], 'home' => $m['home'], 'prefix' => $m['prefix'], 'size' => $size, 'parts' => array_map( function ( $p ) use ( $id ) { $k = ( isset( $p['set'] ) ? $p['set'] : $id ) . '/' . $p['name']; $f = abbk_key_path( $k ); $p['srv'] = $f && is_file( $f ); return $p; }, $m['parts'] ), 'complete' => true, 'kind' => isset( $m['kind'] ) ? $m['kind'] : '', 'pinned' => in_array( $id, $pins, true ), 'inc' => ! empty( $m['bases'] ), 'by' => abbk_own_by_type( $m ) );
+			$out[] = array( 'id' => $id, 'label' => $m['label'], 'created' => $m['created'], 'comps' => $m['comps'], 'home' => $m['home'], 'prefix' => $m['prefix'], 'size' => $size, 'parts' => array_map( function ( $p ) use ( $id ) { $k = ( isset( $p['set'] ) ? $p['set'] : $id ) . '/' . $p['name']; $f = abbk_key_path( $k ); $p['srv'] = $f && is_file( $f ); return $p; }, $m['parts'] ), 'complete' => true, 'kind' => isset( $m['kind'] ) ? $m['kind'] : '', 'pinned' => in_array( $id, $pins, true ), 'inc' => ! empty( $m['bases'] ), 'by' => abbk_own_by_type( $m ), 'borrowed' => array_sum( array_map( function ( $p ) use ( $id ) { return isset( $p['set'] ) && $p['set'] !== $id ? (int) $p['size'] : 0; }, $m['parts'] ) ) );
 		} else {
 			$j = abbk_jload( $d . '/job.json' );
 			if ( ! $j ) { continue; }
@@ -1146,6 +1172,8 @@ function abbk_ajax() {
 	switch ( $op ) {
 		case 'list':
 			wp_send_json_success( abbk_list_sets() );
+		case 'hidden':
+			wp_send_json_success( abbk_hidden() );
 		case 'start':
 			$comps = isset( $_POST['comps'] ) ? array_map( 'sanitize_key', (array) $_POST['comps'] ) : array();
 			if ( isset( $_POST['chunk'] ) ) { update_option( 'abbk_chunk_mb', max( 5, min( 500, (int) $_POST['chunk'] ) ), false ); }
@@ -1336,11 +1364,14 @@ $('abbk-go').onclick=async function(){if(COPYING){alert('Es wird gerade auf den 
  if((pc0.level!=='ok'||!pc0.zeus)&&!(pc0.ack&&pc0.level!=='ok'&&pc0.level!=='block')){var q='Achtung: Diese Sicherung wird auf dem Server angelegt und braucht dort ca. '+mb(pc0.need)+(pc0.zeus?' (nur bis sie auf dem Computer liegt)':'')+'.\n'+(pc0.free!==null?'Frei sind '+mb(pc0.free)+(pc0.total?' von '+mb(pc0.total):'')+'.':'Der freie Speicher ist nicht ermittelbar.')+(pc0.why?'\n'+pc0.why:'')+'\n\nTrotzdem anlegen?';if(!pc0.ack){var ok=await askInline(q);if(!ok){RUNNING=false;this.disabled=false;return;}}}
  var id=await post({op:'start',comps:c,label:$('abbk-label').value,chunk:$('abbk-chunk').value,full:$('abbk-full').checked?1:0,month:$('abbk-month').checked?1:0,autoprune:$('abbk-auto').checked?1:0});$('abbk-story').innerHTML='';PH={};log('Sicherung '+id+' gestartet');say('Sicherung gestartet','wait');await drive('step',id,$('abbk-prog'));log('Sicherung fertig.');$('abbk-prog').textContent='Fertig';await showStatus();if(ST&&ST.last)say('Sicherung fertig ('+(ST.last.mode==='inc'?'nur Änderungen'+(ST.last.new!==null?', '+mb(ST.last.new)+' neu':''):'voll')+'). Insgesamt auf dem Server: '+mb(ST.total));$('abbk-label').value='';$('abbk-full').checked=false;RUNNING=false;showStatus();if(ST&&ST.zeus){say('Jetzt wird auf den Computer kopiert; danach wird die Sicherung vom Server gelöscht.','wait');try{await autoCopy(true);}catch(e2){}}}catch(e){log('FEHLER: '+e.message);$('abbk-prog').textContent='Fehler: '+e.message;}RUNNING=false;this.disabled=false;load();};
 async function load(){var L=await post({op:'list'});var h='';if(!L.length)h='<p>Noch keine Sicherung.</p>';
- L.forEach(function(s){var d=new Date(s.created*1000).toLocaleString();h+='<div style="background:#fff;border:1px solid #ccd0d4;padding:8px;margin:6px 0"><strong>'+d+'</strong> '+(s.label?'– '+s.label+' ':'')+' <em>'+mb(s.size)+'</em>'+(s.inc?' <span style="color:#555">(nur Änderungen)</span>':'')+' <span style="color:#555">neu: '+Object.keys(s.by||{}).map(function(k){return (COMPS[k]||k)+' '+mb(s.by[k])}).join(', ')+'</span>'+(s.pinned?' <strong>(behalten)</strong>':'')+(s.complete?'':' <span style="color:#b32d2e">(unvollständig)</span>')+'<br>';
+ L.forEach(function(s){var d=new Date(s.created*1000).toLocaleString();h+='<div style="background:#fff;border:1px solid #ccd0d4;padding:8px;margin:6px 0"><strong>'+d+'</strong> '+(s.label?'– '+s.label+' ':'')+' <em>'+mb(s.size)+(s.borrowed?' eigene Dateien + '+mb(s.borrowed)+' aus früheren Ständen':'')+'</em>'+(s.inc?' <span style="color:#555">(nur Änderungen)</span>':'')+' <span style="color:#555">neu: '+Object.keys(s.by||{}).map(function(k){return (COMPS[k]||k)+' '+mb(s.by[k])}).join(', ')+'</span>'+(s.pinned?' <strong>(behalten)</strong>':'')+(s.complete?'':' <span style="color:#b32d2e">(unvollständig)</span>')+'<br>';
  if(s.complete){h+='Enthält: '+s.comps.map(function(c){return COMPS[c]||c}).join(', ')+' · Quelle: '+s.home+'<br>';
  h+='<button class="button" data-a="pc" data-id="'+s.id+'">Auf meinen Computer speichern</button> <button class="button" data-a="rs" data-id="'+s.id+'" data-home="'+s.home+'" data-comps="'+s.comps.join(',')+'">Wiederherstellen …</button> ';}
  if(s.complete)h+='<button class="button" data-a="pin" data-id="'+s.id+'">'+(s.pinned?'Nicht mehr behalten':'Behalten')+'</button> ';h+='<button class="button" data-a="del" data-id="'+s.id+'">Vom Server löschen</button></div>';});
- $('abbk-list').innerHTML=h;}
+ $('abbk-list').innerHTML=h;
+ try{var H=await post({op:'hidden'});if(H.base||H.rest>1048576){var x=document.createElement('p');x.style.cssText='background:#fff;border:1px dashed #ccd0d4;padding:8px;max-width:884px';
+  x.textContent='Alle Sicherungsdaten auf dem Server: '+mb(H.total)+'. Davon nicht in der Liste: '+mb(H.base)+' Grundpakete aus '+H.base_sets+' früheren Stand/Ständen (werden noch gebraucht, nicht von Hand löschen) und '+mb(H.rest)+' Sonstiges (Verwaltungsdateien und Reste).';
+  $('abbk-list').appendChild(x);}}catch(e){log('Ausgeblendete Daten nicht ermittelbar: '+e.message);}}
 $('abbk-list').addEventListener('click',async function(ev){var b=ev.target.closest('button');if(!b)return;var a=b.dataset.a,id=b.dataset.id;
  if(a==='del'){if(!confirm('Diese Sicherung vom Server löschen?'))return;await post({op:'delete',id:id});load();}
  if(a==='pc'){savePC(id,b);}
