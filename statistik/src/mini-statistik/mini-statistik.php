@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.67.16
+ * Version: 0.67.17
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -18,7 +18,7 @@ require_once __DIR__ . '/module/replay.php';       // 0.64: Sitzungs-Wiedergabe 
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.67.16';
+    const VERSION = '0.67.17';
     const DB_VERSION = '23'; // 23: Spalte ipc (Land aus Server-Kopf, nur bei Aufrufen ohne Bewegungssignal); 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
     // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
@@ -356,7 +356,7 @@ addEventListener("unhandledrejection",function(){jn++;ev("j","UnhandledRejection
 function nv(){try{var n=performance.getEntriesByType("navigation")[0],r=performance.getEntriesByType("resource"),i,kb=n?n.transferSize||0:0;for(i=0;i<r.length;i++)kb+=r[i].transferSize||0;return{tt:n?Math.round(n.responseStart):0,kb:Math.round(kb/1024),rq:r.length+1};}catch(x){return{tt:0,kb:0,rq:0};}}
 var lcp=0;try{new PerformanceObserver(function(l){var e=l.getEntries();if(e.length)lcp=Math.round(e[e.length-1].startTime);}).observe({type:"largest-contentful-paint",buffered:true});}catch(e){}
 send({t:"v",ti:(document.title||"").slice(0,160),r:document.referrer,w:screen.width,z:tz,g:(navigator.language||""),a:wd,q:sq.slice(0,100),f:c.f,n4:c.n4||0,nq:c.nq||"",u:um.slice(0,160),vw:window.innerWidth||screen.width});
-var hs=0,hev=["pointermove","pointerdown","touchstart","keydown","wheel","scroll"];function hu(){if(hs)return;hs=1;hev.forEach(function(n){removeEventListener(n,hu,true);});send({t:"h"});}
+var hs=0,hev=["pointermove","pointerdown","touchstart","keydown","wheel"];function hu(e){if(hs||!e.isTrusted)return;hs=1;hev.forEach(function(n){removeEventListener(n,hu,true);});send({t:"h"});}
 hev.forEach(function(n){addEventListener(n,hu,{capture:true,passive:true});});
 var act=0,last=Date.now(),vis=!document.hidden,sc=0,pend=0,out=0;
 function tick(){var n=Date.now();if(vis)act+=n-last;last=n;}
@@ -459,7 +459,7 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
     // Roboter erkennen: [Muster im User-Agent, Name, Art, Merkmal]; nur der User-Agent wird ausgewertet, nie eine IP
     static function bot_info($ua) {
         static $L = [
-            ['/ki-agent-vermutet/i', 'KI-Agent (vermutet)', 'KI-Crawler', 'Normaler Browser, aber viele Seiten in kurzer Zeit ohne Maus, Touch oder Scrollen: sehr wahrscheinlich ein KI-Agent (z. B. ChatGPT-Agent, der keine Kopfzeile „Signature-Agent“ mitschickt). Geschätzt aus dem Verhalten, nicht bewiesen.'],
+            ['/ki-agent-vermutet/i', 'KI-Agent (vermutet)', 'KI-Crawler', 'Normaler Browser, aber viele Seiten in kurzer Zeit ohne Maus, Touch oder Taste: sehr wahrscheinlich ein KI-Agent (z. B. ChatGPT-Agent, der keine Kopfzeile „Signature-Agent“ mitschickt). Geschätzt aus dem Verhalten, nicht bewiesen.'],
             ['/googlebot|google-inspectiontool|googleother|adsbot-google|mediapartners-google|apis-google|storebot-google/i', 'Google', 'Suchmaschine', 'Googlebot ruft Seiten und robots.txt ab; die echte Herkunft lässt sich nur per Rückwärts-DNS beweisen'],
             ['/google-extended|gemini-deep-research|google-cloudvertexbot/i', 'Google KI', 'KI-Crawler', 'Trainings- und KI-Abruf von Google'],
             ['/bingbot|bingpreview|msnbot/i', 'Bing', 'Suchmaschine', 'Microsoft-Suche, auch Grundlage von Copilot'],
@@ -698,7 +698,7 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
 
     /**
      * Land des Aufrufs aus dem Kopf, den Cloudflare (oder der Server) schon mitschickt. Keine Abfrage, keine IP-Speicherung, nur der Ländercode.
-     * Er bleibt nur bei Aufrufen ohne Bewegungssignal stehen (vermutlich Roboter); sobald Maus, Touch oder Scrollen kommt, wird er wieder geleert.
+     * Er bleibt nur bei Aufrufen ohne Bewegungssignal stehen (vermutlich Roboter); sobald Maus, Touch oder Taste kommt, wird er wieder geleert.
      */
     static function ip_country() {
         foreach (['HTTP_CF_IPCOUNTRY', 'HTTP_X_COUNTRY_CODE', 'GEOIP_COUNTRY_CODE', 'HTTP_GEOIP_COUNTRY_CODE', 'HTTP_CLOUDFRONT_VIEWER_COUNTRY', 'HTTP_X_VERCEL_IP_COUNTRY'] as $k) {
@@ -964,7 +964,7 @@ if(!j.success){box.innerHTML='<p>Keine Berechtigung.</p>';return;}if(box.querySe
 var pu=!!d.pure,h='<div class="ms-now"><span class="ms-big">'+d.now+'</span> '+(pu?'Aufrufe':'Besucher')+' in den letzten 30 Min.<span class="ms-dot"></span>'+(pu?' <span class="ms-pill ms-pure-pill">Pure-Ansicht</span>':'')+'</div>';
 h+='<p class="ms-sub">'+(d.span>30?'In den letzten '+lbl(d.span)+': ':'')+(d.sites.map(function(s){return esc(s.site)+': <b>'+s.n+'</b>';}).join(' &nbsp;·&nbsp; ')||'Gerade niemand.')+'</p>';
 h+=chart(d.buckets,d.span,d.bm,d.rcol);
-if(!pu&&(d.pending||d.gh))h+='<p class="ms-note">'+(d.pending?d.pending+(d.pending===1?' neuer Aufruf wird':' neue Aufrufe werden')+' noch geprüft (Maus, Touch oder Scrollen innerhalb von '+(d.grace||60)+' Sekunden). ':'')+(d.gh?d.gh+(d.gh===1?' Aufruf ohne':' Aufrufe ohne')+' Bewegung zählen nicht als Mensch'+(bots?'.':' („Roboter anzeigen“ zeigt sie grau).'):'')+'</p>';
+if(!pu&&(d.pending||d.gh))h+='<p class="ms-note">'+(d.pending?d.pending+(d.pending===1?' neuer Aufruf wird':' neue Aufrufe werden')+' noch geprüft (Maus, Touch oder Taste innerhalb von '+(d.grace||60)+' Sekunden). ':'')+(d.gh?d.gh+(d.gh===1?' Aufruf ohne':' Aufrufe ohne')+' Bewegung zählen nicht als Mensch'+(bots?'.':' („Roboter anzeigen“ zeigt sie grau).'):'')+'</p>';
 h+=pu?'<p class="ms-sub">Klicks zu Amazon / eBay ('+lbl(d.span)+'): <b>'+d.cv+'</b> <span class="ms-note">(wer klickt und wie oft je Person, entfällt in Pure)</span></p>':'<p class="ms-sub">Besucher mit Klick (30 Min.): <b>'+d.cv+'</b>'+(d.cm?', davon <b>'+d.cm+'</b> mit mehreren Klicks':'')+'</p>';
 if(d.countries.length)h+='<p class="ms-sub">'+d.countries.map(function(c){return '<span class="ms-pill">'+flg(c)+''+esc(c.name)+' <b>'+c.n+'</b></span>';}).join(' ')+'</p>';
 var rs=d.last.map(function(r){var w=when(r.ago),fl=flg(r);
@@ -1883,12 +1883,12 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
             $hid = $bots + $quiet;
             self::bars('Roboter, die sich verstecken (Schätzung)', [
                 ['als automatisiert gemeldet (' . round(100 * $bots / max(1, $hid)) . ' %)', $bots],
-                ['ganz ohne Maus, Touch oder Scrollen (' . round(100 * $quiet / max(1, $hid)) . ' %)', $quiet],
+                ['ganz ohne Maus, Touch oder Taste (' . round(100 * $quiet / max(1, $hid)) . ' %)', $quiet],
             ], '', true);
             $dr = []; foreach (['desktop' => 'Desktop', 'mobil' => 'Mobil', 'tablet' => 'Tablet', 'unbekannt' => 'Unbekannt'] as $k => $l) if (!empty($rdev[$k])) $dr[] = [$l . ' (' . round(100 * $rdev[$k] / max(1, $hid)) . ' %)', $rdev[$k]];
             self::bars('Gerät der versteckten Roboter', $dr, '', true);
         }
-        echo '</div><p class="ms-note">Zahlen links: Zugriffe von Robotern, die sich selbst benennen (Prozent = Anteil an allen benannten Robotern). Rechts: Besucher, die wie Roboter wirken. „Ohne Maus, Touch oder Scrollen" fasst die Signale zusammen, einzeln lassen sie sich nicht trennen. Alles sind Schätzungen und stehen nicht in den Besucherzahlen.';
+        echo '</div><p class="ms-note">Zahlen links: Zugriffe von Robotern, die sich selbst benennen (Prozent = Anteil an allen benannten Robotern). Rechts: Besucher, die wie Roboter wirken. „Ohne Maus, Touch oder Taste" fasst die Signale zusammen, einzeln lassen sie sich nicht trennen. Alles sind Schätzungen und stehen nicht in den Besucherzahlen.';
         return ob_get_clean();
     }
 
@@ -1996,7 +1996,7 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
                 . '<span class="ms-bs-meta">' . esc_html(wp_date('d.m.y H:i', strtotime($x->t0 . ' UTC'))) . ' · ' . esc_html(self::dauer($dur)) . ' · ' . (int)$x->hits . ((int)$x->hits === 1 ? ' Abruf' : ' Abrufe') . ($pages ? ', ' . $pages . ($pages === 1 ? ' Seite' : ' Seiten') : '') . ' · ' . esc_html($x->site) . '</span></summary>';
             echo '<div class="ms-bs-body"><div class="ms-bs-io"><b>Einstieg:</b> ' . self::pg_cell($x->p_in, $x->site) . '</div><div class="ms-bs-io"><b>Ausstieg:</b> ' . self::pg_cell($x->p_out, $x->site) . '</div>';
             echo '<p class="ms-note">' . ((int)$x->js ? 'Führte JavaScript aus (' . (int)$x->js . '×).' : 'Ohne JavaScript, holt nur den Quelltext ab.')
-                . ((int)$x->mv ? ' Maus, Touch oder Scrollen erkannt.' : '') . ((int)$x->sc ? ' Gescrollt bis ' . (int)$x->sc . ' %.' : '')
+                . ((int)$x->mv ? ' Maus, Touch oder Taste erkannt.' : '') . ((int)$x->sc ? ' Gescrollt bis ' . (int)$x->sc . ' %.' : '')
                 . ((int)$x->secs ? ' Gemessene Zeit auf Seiten: ' . esc_html(self::dauer((int)$x->secs)) . '.' : '') . ((int)$x->cl ? ' ' . (int)$x->cl . ' Klicks' . ($x->ct !== '' ? ', zuletzt nach ' . esc_html($x->ct) : '') . '.' : '')
                 . ' Kennung: <code>' . esc_html($x->ua) . '</code></p>';
             if ($st) {
@@ -2048,7 +2048,7 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
         $mins = max(1, (int)round((strtotime($l->ts . ' UTC') - strtotime($f->ts . ' UTC')) / 60));
         $why = [];
         if ($auto * 2 >= $n) $why[] = ['Browser meldet Automatik', 'webdriver, Headless-Kennung oder keine Sprachliste'];
-        else $why[] = ['keine Maus, Touch oder Scrollen', 'kein Bewegungssignal innerhalb von ' . self::BEWEIS_SEKUNDEN . ' Sekunden'];
+        else $why[] = ['keine Maus, Touch oder Taste', 'kein Bewegungssignal innerhalb von ' . self::BEWEIS_SEKUNDEN . ' Sekunden'];
         if ($n >= self::WELLE_MIN) $why[] = ['Welle: ' . $n . ' Aufrufe in ' . $mins . ' Min.', 'gleiches Land, Gerät, Sprache, Browser und System'];
         if ($n >= 6 && count($paths) <= 3) $why[] = ['nur ' . count($paths) . ($n >= 6 && count($paths) === 1 ? ' Seite' : ' Seiten') . ', oft wiederholt', 'Menschen lesen meist verschiedene Artikel'];
         if ($n >= 5 && $direct * 10 >= $n * 9) $why[] = ['kein Verweis (direkt)', 'kein Referrer: weder Suche noch andere Seite'];
@@ -2080,7 +2080,7 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
             }
             echo '</tbody></table></div>';
         } else echo '<p>Keine auffälligen Wellen gefunden.</p>';
-        echo '<p class="ms-note">Eine Welle sind mindestens 3 Aufrufe ohne Maus, Touch oder Scrollen von Besuchern mit gleichem Land, Gerät, Sprache, Browser und System, höchstens ' . (int)(self::WELLE_LUECKE / 60) . ' Minuten Abstand, plus mindestens ein weiterer Grund. Land und Sprache sind geschätzt (Zeitzone und Browsersprache), es wird keine IP verwendet. Nichts wird gelöscht: Die Aufrufe stehen weiter in der Datenbank, zählen aber nicht in den Besucherzahlen. „Roboter einbeziehen“ zeigt sie wieder.</p></div>';
+        echo '<p class="ms-note">Eine Welle sind mindestens 3 Aufrufe ohne Maus, Touch oder Taste von Besuchern mit gleichem Land, Gerät, Sprache, Browser und System, höchstens ' . (int)(self::WELLE_LUECKE / 60) . ' Minuten Abstand, plus mindestens ein weiterer Grund. Land und Sprache sind geschätzt (Zeitzone und Browsersprache), es wird keine IP verwendet. Nichts wird gelöscht: Die Aufrufe stehen weiter in der Datenbank, zählen aber nicht in den Besucherzahlen. „Roboter einbeziehen“ zeigt sie wieder.</p></div>';
         return ob_get_clean();
     }
 
@@ -2110,7 +2110,7 @@ document.addEventListener("DOMContentLoaded",function(){poli();var R=document.qu
             if ($unk) echo '<tr><td>Land nicht ermittelt</td><td class="num"><b>' . number_format_i18n($unk) . '</b></td><td class="num"></td><td class="num">' . round(100 * $unk / max(1, $tot)) . ' %</td></tr>';
             echo '</tbody></table></div>';
         } else echo '<p>Noch kein Land ermittelt. Länder erscheinen für neue Aufrufe nach dem Update.</p>';
-        echo '<p class="ms-note">Das Land kommt aus dem Kopf, den Cloudflare mitschickt (CF-IPCountry), sonst aus einer mitgelieferten Länderdatei (DB-IP, CC BY 4.0, <a href="https://db-ip.com" target="_blank" rel="noopener">db-ip.com</a>); es gibt keine Abfrage bei fremden Diensten und die IP-Adresse wird nicht gespeichert. Nur der Ländercode steht bei Aufrufen ohne Maus, Touch oder Scrollen in der Datenbank; kommt ein Bewegungssignal, wird er gelöscht. Hinter VPN oder Rechenzentren steht das Land des Ausgangspunkts, nicht des Auftraggebers.</p></div>';
+        echo '<p class="ms-note">Das Land kommt aus dem Kopf, den Cloudflare mitschickt (CF-IPCountry), sonst aus einer mitgelieferten Länderdatei (DB-IP, CC BY 4.0, <a href="https://db-ip.com" target="_blank" rel="noopener">db-ip.com</a>); es gibt keine Abfrage bei fremden Diensten und die IP-Adresse wird nicht gespeichert. Nur der Ländercode steht bei Aufrufen ohne Maus, Touch oder Taste in der Datenbank; kommt ein Bewegungssignal, wird er gelöscht. Hinter VPN oder Rechenzentren steht das Land des Ausgangspunkts, nicht des Auftraggebers.</p></div>';
         return ob_get_clean();
     }
 
@@ -3164,7 +3164,7 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
         echo '<form method="get" style="display:inline-block;margin-right:10px"><input type="hidden" name="page" value="mini-statistik"><input type="hidden" name="seite" value="' . esc_attr($sel) . '">' . ($incl ? '<input type="hidden" name="bots" value="1">' : '') . '<input type="date" name="von" value="' . esc_attr($custom ? $from : '') . '" style="width:140px"> – <input type="date" name="bis" value="' . esc_attr($custom ? $to : '') . '" style="width:140px"> <button class="button button-small">Zeitraum</button></form>';
         echo '<form method="get" style="display:inline"><input type="hidden" name="page" value="mini-statistik"><input type="hidden" name="tage" value="' . ($yday ? 'gestern' : (int)$days) . '">' . ($incl ? '<input type="hidden" name="bots" value="1">' : '') . '' . ($custom ? '<input type="hidden" name="von" value="' . esc_attr($from) . '"><input type="hidden" name="bis" value="' . esc_attr($to) . '">' : '') . '<select name="seite" onchange="this.form.submit()"><option value="">Alle Seiten</option>';
         foreach ($sites as $s) echo '<option' . selected($sel, $s, false) . '>' . esc_html($s) . '</option>';
-        echo '</select></form> <a class="button button-small" href="' . esc_url(add_query_arg(['tage' => $yday ? 'gestern' : $days, 'seite' => $sel, 'von' => $custom ? $from : null, 'bis' => $custom ? $to : null, 'bots' => $incl ? null : 1], $base)) . '">' . ($incl ? 'Nur Menschen zeigen' : 'Roboter einbeziehen') . '</a><span class="ms-note" title="' . esc_attr($incl ? 'Menschen und vermutete Roboter zusammen.' : ($pure ? 'Ohne als automatisiert erkannte Aufrufe (Menschen lassen sich in Pure nicht je Aufruf erkennen).' : 'Nur Menschen (Bewegung von Maus, Touch oder Scrollen erkannt).')) . '">' . ($incl ? 'mit Robotern' : 'nur Menschen') . '</span></div>';
+        echo '</select></form> <a class="button button-small" href="' . esc_url(add_query_arg(['tage' => $yday ? 'gestern' : $days, 'seite' => $sel, 'von' => $custom ? $from : null, 'bis' => $custom ? $to : null, 'bots' => $incl ? null : 1], $base)) . '">' . ($incl ? 'Nur Menschen zeigen' : 'Roboter einbeziehen') . '</a><span class="ms-note" title="' . esc_attr($incl ? 'Menschen und vermutete Roboter zusammen.' : ($pure ? 'Ohne als automatisiert erkannte Aufrufe (Menschen lassen sich in Pure nicht je Aufruf erkennen).' : 'Nur Menschen (Bewegung von Maus, Touch oder Taste erkannt).')) . '">' . ($incl ? 'mit Robotern' : 'nur Menschen') . '</span></div>';
         [$pl_sw, $pl_det] = self::pure_leiste($base);
         echo '<div class="ms-card ms-meta">' . $pl_sw . self::zeitraum_hinweis($from, $to, $days, $sel) . '</div>' . $pl_det;
 
@@ -3403,7 +3403,7 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
         echo '</div>';
         ob_start(); echo '<div class="ms-kpis">';
         if ($meas >= 20) foreach ([
-            [round(100 * $rob) . ' %', 'vermutlich Roboter (' . number_format_i18n($bots) . ' als automatisiert gemeldet, ' . number_format_i18n($quiet) . ' ganz ohne Maus, Touch oder Scrollen; gemessen an ' . number_format_i18n($meas) . ($pure ? ' Aufrufen, Schätzung aus Summen' : ' Besuchern seit Version 0.23') . ')'],
+            [round(100 * $rob) . ' %', 'vermutlich Roboter (' . number_format_i18n($bots) . ' als automatisiert gemeldet, ' . number_format_i18n($quiet) . ' ganz ohne Maus, Touch oder Taste; gemessen an ' . number_format_i18n($meas) . ($pure ? ' Aufrufen, Schätzung aus Summen' : ' Besuchern seit Version 0.23') . ')'],
         ] as $k) echo '<div class="ms-kpi"><b>' . esc_html($k[0]) . '</b><span>' . esc_html($k[1]) . '</span>' . ($k[2] ?? '') . '</div>';
         echo '</div>';
         echo self::robot_overview($w_all, $meas, $bots, $quiet, $rdev ?? []);

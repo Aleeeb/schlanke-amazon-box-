@@ -735,16 +735,21 @@ JS;
     public static function knopf3_zaehler() {
         if (is_admin() || is_feed() || get_template() !== 'tierhilfe' || current_user_can('edit_posts')) return;
         $u = esc_url_raw(rest_url(self::REST . '/ereignis'));
-        echo '<script id="ab1-k3">(function(){var u=' . wp_json_encode($u) . ';document.addEventListener("th-drei",function(e){try{var b=new Blob([JSON.stringify({b:"k3",v:e.detail.v,e:e.detail.e})],{type:"text/plain"});if(navigator.sendBeacon)navigator.sendBeacon(u,b)}catch(x){}})})();</script>' . "\n";
+        // 0.67.17: erst zählen, wenn sich wirklich jemand rührt (Maus, Finger, Taste); ein bloßes Laden oder Scrollen reicht nicht
+        echo '<script id="ab1-k3">(function(){var u=' . wp_json_encode($u) . ',ok=0,q=[],ev=["pointermove","pointerdown","touchstart","keydown","wheel"];try{if(navigator.webdriver||localStorage.getItem("ms_off"))return}catch(x){}'
+            . 'function s(d){try{var b=new Blob([JSON.stringify(d)],{type:"text/plain"});if(navigator.sendBeacon)navigator.sendBeacon(u,b)}catch(x){}}'
+            . 'function g(e){if(ok||!e.isTrusted)return;ok=1;ev.forEach(function(n){removeEventListener(n,g,true)});q.forEach(s);q=[]}'
+            . 'ev.forEach(function(n){addEventListener(n,g,{capture:true,passive:true})});'
+            . 'document.addEventListener("th-drei",function(e){var d={b:"k3",v:e.detail.v,e:e.detail.e};if(ok)s(d);else q.push(d)})})();</script>' . "\n";
     }
 
     private static function knopf3_tabelle() {
         global $wpdb;
         $t = $wpdb->prefix . 'ab1_wl_zaehler';
-        $rows = $wpdb->get_results("SELECT variante,ereignis,SUM(n) n FROM $t WHERE bereich='k3' AND tag >= (CURDATE() - INTERVAL " . self::tage() . " DAY) GROUP BY variante,ereignis", ARRAY_A);
+        $rows = $wpdb->get_results("SELECT variante,ereignis,SUM(n) n FROM $t WHERE bereich='k3' AND tag >= '2026-12-29' AND tag >= (CURDATE() - INTERVAL " . self::tage() . " DAY) GROUP BY variante,ereignis", ARRAY_A);
         $n = array();
         foreach ($rows as $r) $n[$r['variante']][$r['ereignis']] = (int) $r['n'];
-        $h = '<div class="ab1-karte"><h3>Dritter Knopf im Kopf (ABC-Test)</h3><p class="d">Jeden Tag ist ein anderer Knopf zu sehen. „Genutzt“ heißt: im Fenster etwas angetippt oder die Schrift verstellt. Gezählt werden nur Zahlen, ohne Cookie und ohne Wiedererkennung.</p>';
+        $h = '<div class="ab1-karte"><h3>Dritter Knopf im Kopf (ABC-Test)</h3><p class="d">Jeden Tag ist ein anderer Knopf zu sehen. „Genutzt“ heißt: im Fenster etwas angetippt oder die Schrift verstellt. Gezählt werden nur Zahlen, ohne Cookie und ohne Wiedererkennung. Ausgewertet ab 29.12.; gezählt wird erst nach einer Maus-, Finger- oder Tasteneingabe.</p>';
         if (!$n) return $h . '<p class="d">Noch keine Daten.</p></div>';
         $h .= '<table class="ab1-t"><thead><tr><th>Knopf</th><th>Gezeigt</th><th>Angeklickt</th><th>Klickrate</th><th>Genutzt</th></tr></thead><tbody>';
         foreach (array('a' => 'Unterstützen', 'b' => 'Teilen', 'c' => 'Größere Schrift') as $k => $l) {
@@ -791,7 +796,7 @@ JS;
             }
             if (!in_array($b, array('wl', 'wk', 'wo', 'wt', 'wf', 'wp', 'tz', 'pu', 'tm', 'k3'), true) || !preg_match('/^[a-jz]$/', $v) || !in_array($e, array('i', 'c', 's'), true)) continue;
             if ($b === 'tm') { if ($e !== 'c' || !in_array($v, array('a', 'b', 'c'), true)) continue; $zeilen[] = $wpdb->prepare('(%s,%s,%s,%s,%d,%d,%d,1)', gmdate('Y-m-d'), 'tm', $v, 'c', 0, 0, 0); continue; }
-            if ($b === 'k3') { if (!in_array($v, array('a', 'b', 'c'), true)) continue; $zeilen[] = $wpdb->prepare('(%s,%s,%s,%s,%d,%d,%d,1)', gmdate('Y-m-d'), 'k3', $v, $e, 0, 0, 0); continue; }
+            if ($b === 'k3') { if (!in_array($v, array('a', 'b', 'c'), true) || (class_exists('Mini_Statistik') && Mini_Statistik::is_bot((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')))) continue; $zeilen[] = $wpdb->prepare('(%s,%s,%s,%s,%d,%d,%d,1)', gmdate('Y-m-d'), 'k3', $v, $e, 0, 0, 0); continue; }
             foreach (array($q, $z) as $pid) if ($pid && !isset($ok[$pid])) $ok[$pid] = get_post_status($pid) === 'publish';
             if (!$q || empty($ok[$q]) || ($z && empty($ok[$z]))) continue;
             $zeilen[] = $wpdb->prepare('(%s,%s,%s,%s,%d,%d,%d,1)', gmdate('Y-m-d'), $b, $v, $e, $q, $z, $p);
