@@ -9,9 +9,8 @@
 .sab-karte-ebay, .sab-karte-rez{padding:0 8px !important}
 .sab-hinweis{font-size:.85em;color:var(--th-text-leise)}
 /* beta.178/179: kleine Produktkarten (auch in der A/B-Hülle .sab-ab-e) stehen bis 599 px zu zweit nebeneinander, eine übrige mittig. Einzelkarten und Bildschirme bis 320 px bleiben einspaltig. */
-@media (max-width:480px){.sab-karten-einzel,.sab-karten[style*="repeat(1,"]{grid-template-columns:minmax(0, 1fr) !important}
-html .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"]) .sab-karte>a.sab-bild{display:flex;flex-direction:column}
-}
+@media (max-width:480px){.sab-karten-einzel,.sab-karten[style*="repeat(1,"]{grid-template-columns:minmax(0, 1fr) !important}}
+@media (max-width:599px){html .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"]) .sab-karte>a.sab-bild{display:flex;flex-direction:column}}
 @media (max-width:320px){.sab-karten{grid-template-columns:minmax(0, 1fr) !important}}
 @media (min-width:321px) and (max-width:599px){
 html .sab-karten:not(.sab-karten-einzel,[style*="repeat(1,"]).sab-karten{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:10px}
