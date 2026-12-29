@@ -40,13 +40,13 @@
 		var tabelle = e.closest('table');
 		return !!e.querySelector(BEIWERK) || !!(tabelle && tabelle.querySelector('img'));
 	}
-	// Startseite, Kategorie-, Archiv- und Suchseiten: Hier steht der Text in Hero, Kacheln und Karten (kein .th-inhalt-Absatz).
-	// Alles mit eigenem Text wächst, nur Knöpfe, Menüs, Formulare und Reiter bleiben.
-	var UEBERSICHT = d.body.matches('.home,.blog,.archive,.search,.error404');
-	var UEBERSICHT_NICHT = 'script,style,noscript,svg,button,nav,form,label,select,option,textarea,input,summary,[class*="btn"],[class*="knopf"],[class*="th-drei"],[class*="th-modus"],[role="tab"],[role="button"],a[style*="999px"],.th-oben,.th-toc-reihe,.th-leiste,.th-sprachen,.wp-block-button';
+	// Alle Seiten: Alles mit eigenem Text im Hauptbereich und in der Seitenleiste wächst (auch Karten, Kacheln, Hero, Vortitel).
+	// Nur Knöpfe, Menüs, Formulare, Reiter, Labels und Zusatz-Hinweise (cta/ebay) bleiben.
+	var UEBERSICHT = true;
+	var UEBERSICHT_NICHT = 'script,style,noscript,svg,button,nav,form,label,select,option,textarea,input,summary,[class*="btn"],[class*="knopf"],[class*="cta"],[class*="ebay"],[class*="th-drei"],[class*="th-modus"],[role="tab"],[role="button"],a[style*="999px"],.th-oben,.th-toc-reihe,.th-leiste,.th-sprachen,.wp-block-button,.screen-reader-text';
 	function uebersicht() {
 		var treffer = [];
-		Array.prototype.forEach.call(d.querySelectorAll('main *'), function (e) {
+		Array.prototype.forEach.call(d.querySelectorAll('main *, .th-seitenleiste *'), function (e) {
 			if (e.matches(UEBERSICHT_NICHT) || e.closest(UEBERSICHT_NICHT)) { return; }
 			var eigen = Array.prototype.some.call(e.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim().length > 1; });
 			if (eigen) { treffer.push(e); }
