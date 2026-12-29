@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.47
+ * Version: 0.99.48
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.47';
+    const VERSION = '0.99.48';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -5272,7 +5272,7 @@ JS;
 
     /** Zwei Varianten in einer Hülle (display:contents, bleibt im Raster oder in der Seitenleiste eine Zelle); das Skript zeigt eine davon. */
     /** Crawler-Skript-Teil: Suchmaschinen und Automaten bekommen nie eine andere Variante als A (und keine Messung). */
-    private const AB_BOT_JS = '/bot|crawl|spider|slurp|headless|lighthouse|facebookexternalhit|preview/i.test(navigator.userAgent)||navigator.webdriver';
+    private const AB_BOT_JS = '/bot|crawl|spider|slurp|headless|lighthouse|facebookexternalhit|preview/i.test(navigator.userAgent)||navigator.webdriver||(function(){try{return !!localStorage.getItem("ms_off")}catch(e){return false}})()';
 
     /** Welche Variante steht heute im HTML (für Crawler)? Wechselt jeden Tag der Reihe nach: Tag 1 A, Tag 2 B, Tag 3 C, dann wieder A. */
     public static ?int $ab_tag = null;
@@ -6070,7 +6070,7 @@ JS;
         if (!self::$genutzt) { $pc = (function_exists('is_singular') && is_singular()) ? (string) get_post_field('post_content', get_the_ID()) : ''; if ($pc === '' || (!self::partner_links($pc) && !self::ebay_stellen($pc))) { return; } }   // nur Seiten mit Produkten, Partnerlinks oder eBay-Links
         $url = esc_url_raw(rest_url('sab/v1/m'));
         echo '<script>(function(){var U=' . wp_json_encode($url) . ',p=null;'
-           . 'function S(o){try{navigator.sendBeacon(U,new Blob([JSON.stringify(o)],{type:"text/plain"}))}catch(e){}}'
+           . 'function S(o){try{if(localStorage.getItem("ms_off"))return;navigator.sendBeacon(U,new Blob([JSON.stringify(o)],{type:"text/plain"}))}catch(e){}}'
            . 'function L(){var t="",l=(navigator.languages&&navigator.languages[0])||navigator.language||"",x=l.split("-")[1]||"";try{t=Intl.DateTimeFormat().resolvedOptions().timeZone||""}catch(e){}'
            . 'var m={"Europe/Berlin":"DE","Europe/Vienna":"AT","Europe/Zurich":"CH","Europe/Madrid":"ES","Atlantic/Canary":"ES","Europe/Paris":"FR","Europe/Rome":"IT","Europe/London":"GB","Europe/Dublin":"IE","Europe/Amsterdam":"NL","Europe/Brussels":"BE","Europe/Luxembourg":"LU","Europe/Lisbon":"PT","Europe/Warsaw":"PL","Europe/Prague":"CZ","Europe/Stockholm":"SE","Europe/Copenhagen":"DK","Europe/Oslo":"NO","Europe/Helsinki":"FI","Europe/Budapest":"HU","Europe/Athens":"GR","America/New_York":"US","America/Chicago":"US","America/Denver":"US","America/Los_Angeles":"US","America/Toronto":"CA","America/Vancouver":"CA","America/Mexico_City":"MX","America/Sao_Paulo":"BR","America/Argentina/Buenos_Aires":"AR","America/Bogota":"CO","America/Santiago":"CL","America/Lima":"PE","Australia/Sydney":"AU","Australia/Melbourne":"AU","Australia/Brisbane":"AU","Australia/Perth":"AU","Pacific/Auckland":"NZ"};'
            . 'return m[t]||(/^[A-Za-z]{2}$/.test(x)?x.toUpperCase():"")}'

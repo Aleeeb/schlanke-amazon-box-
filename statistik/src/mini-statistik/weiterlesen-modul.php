@@ -601,7 +601,7 @@ class AB1_Weiterlesen {
         $cfg = array('u' => esc_url_raw(rest_url(self::REST . '/ereignis')));
         $js = <<<'JS'
 (function(){var C=__CFG__;
-function s(a){try{var b=new Blob([JSON.stringify({ev:a})],{type:"text/plain"});if(navigator.sendBeacon)navigator.sendBeacon(C.u,b);else fetch(C.u,{method:"POST",body:b,keepalive:true})}catch(e){}}
+function mo(){try{return !!localStorage.getItem("ms_off")}catch(e){return false}}function s(a){if(mo())return;try{var b=new Blob([JSON.stringify({ev:a})],{type:"text/plain"});if(navigator.sendBeacon)navigator.sendBeacon(C.u,b);else fetch(C.u,{method:"POST",body:b,keepalive:true})}catch(e){}}
 function r(n){return Math.floor(Math.random()*n)}
 function go(){var b=document.querySelector(".ab1wl");if(!b)return;
 var q=+b.getAttribute("data-q"),K={},cj=document.querySelector(".ab1wl-cfg"),D={},i;try{K=JSON.parse(cj.textContent)}catch(e){}
@@ -686,7 +686,7 @@ JS;
             . '#ab1p .ab1p-karte .ab1p-t{grid-column:2;grid-row:1;align-self:end;padding:16px 18px 6px;font-size:1.15em}'
             . '#ab1p .ab1p-karte .ab1p-k{grid-column:2;grid-row:2;align-self:start;margin:8px 18px 18px}}';
         $js = '(function(){var C=' . wp_json_encode($cfg) . ',t0=Date.now(),done=0,V,P,att={},tr="",ts=0,cl=0,dev=matchMedia("(pointer:coarse)").matches?"m":"d";'
-            . 'function post(u,o){try{var b=new Blob([JSON.stringify(o)],{type:"text/plain"});if(navigator.sendBeacon)navigator.sendBeacon(u,b)}catch(e){}}'
+            . 'function post(u,o){try{if(localStorage.getItem("ms_off"))return}catch(e){}try{var b=new Blob([JSON.stringify(o)],{type:"text/plain"});if(navigator.sendBeacon)navigator.sendBeacon(u,b)}catch(e){}}'
             . 'function zu(g){if(g&&!cl){cl=1;post(C.u+"ereignis",{b:"pu",v:V,e:"x",g:g,s:Date.now()-ts<2000?1:0,q:C.q,z:0,p:0,d:dev})}P.classList.remove("an");setTimeout(function(){P.hidden=true},260);document.removeEventListener("keydown",kd)}'
             . 'function kd(e){if(e.key==="Escape")zu("k")}'
             . 'function mel(g){if(att[g])return;att[g]=1;post(C.u+"ereignis",{b:"pu",v:"z",e:"v",g:g,q:C.q,z:0,p:0,d:dev})}'
@@ -715,7 +715,7 @@ JS;
     public static function modus_zaehler() {
         if (is_admin() || is_feed() || get_template() !== 'tierhilfe') return;
         $u = esc_url_raw(rest_url(self::REST . '/ereignis'));
-        echo '<script id="ab1-tm">(function(){var u=' . wp_json_encode($u) . ';document.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest||!t.closest(".th-modus-knopf"))return;setTimeout(function(){try{var v;try{v=localStorage.getItem("th-modus")}catch(x){}v=v==="hell"?"a":v==="dunkel"?"b":"c";var b=new Blob([JSON.stringify({b:"tm",v:v,e:"c"})],{type:"text/plain"});if(navigator.sendBeacon)navigator.sendBeacon(u,b)}catch(x){}},0)})})();</script>' . "\n";
+        echo '<script id="ab1-tm">(function(){var u=' . wp_json_encode($u) . ';document.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest||!t.closest(".th-modus-knopf"))return;setTimeout(function(){try{if(localStorage.getItem("ms_off"))return;var v;try{v=localStorage.getItem("th-modus")}catch(x){}v=v==="hell"?"a":v==="dunkel"?"b":"c";var b=new Blob([JSON.stringify({b:"tm",v:v,e:"c"})],{type:"text/plain"});if(navigator.sendBeacon)navigator.sendBeacon(u,b)}catch(x){}},0)})})();</script>' . "\n";
     }
 
     private static function modus_tabelle() {

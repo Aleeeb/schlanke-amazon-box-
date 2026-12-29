@@ -2,6 +2,7 @@
 
 Vor jeder Veröffentlichung: `git fetch`, `statistik/update.json` und `git log origin/main -- statistik` ansehen und auf dem neuesten Stand aufbauen. Nie eine ältere Fassung über eine neuere legen. Der Quelltext liegt in `statistik/src/mini-statistik/` (die Zip wird daraus gebaut).
 
+- **0.67.20** = 0.67.19 plus: alle Zähler (Weiterlesen, Popup, Tag/Nacht-Knopf) und die Affiliate-Tests (1AB Affiliate 0.99.48) prüfen ms_off, eigene Klicks zählen nicht. Darauf aufbauen.
 - **0.67.19** = 0.67.18 plus: angemeldete Benutzer zählen nie (Gerät wird auch im Backend markiert, Treffer mit gültigem Anmelde-Cookie werden verworfen). Darauf aufbauen.
 - **0.67.18** = 0.67.17 (Mensch nur bei Maus/Finger/Taste) plus Karte „Tests über alle Seiten“ im Reiter Weiterlesen der Zentrale (test-zentrale.php, REST mini-statistik/v1/tests je Seite, Zugriff mit Seiten-Schlüssel, nur Summen; dritter Kopf-Knopf ab 29.12. und Amazon-Button-Test, heute und gesamt). Darauf aufbauen.
 - **0.67.16** = 0.67.15 plus Zählung des dritten Kopf-Knopfs im Theme (ABC-Test, Bereich 'k3' in ab1_wl_zaehler, Karte bei den Weiterlesen-Zahlen). Darauf aufbauen.
