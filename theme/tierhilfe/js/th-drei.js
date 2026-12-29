@@ -40,11 +40,28 @@
 		var tabelle = e.closest('table');
 		return !!e.querySelector(BEIWERK) || !!(tabelle && tabelle.querySelector('img'));
 	}
+	// Startseite, Kategorie-, Archiv- und Suchseiten: Hier steht der Text in Hero, Kacheln und Karten (kein .th-inhalt-Absatz).
+	// Alles mit eigenem Text wächst, nur Knöpfe, Menüs, Formulare und Reiter bleiben.
+	var UEBERSICHT = d.body.matches('.home,.blog,.archive,.search,.error404');
+	var UEBERSICHT_NICHT = 'script,style,noscript,svg,button,nav,form,label,select,option,textarea,input,summary,[class*="btn"],[class*="knopf"],[class*="th-drei"],[class*="th-modus"],[role="tab"],[role="button"],a[style*="999px"],.th-oben,.th-toc-reihe,.th-leiste,.th-sprachen,.wp-block-button';
+	function uebersicht() {
+		var treffer = [];
+		Array.prototype.forEach.call(d.querySelectorAll('main *'), function (e) {
+			if (e.matches(UEBERSICHT_NICHT) || e.closest(UEBERSICHT_NICHT)) { return; }
+			var eigen = Array.prototype.some.call(e.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim().length > 1; });
+			if (eigen) { treffer.push(e); }
+		});
+		return treffer;
+	}
 	function schrift(f) {
 		gross.forEach(function (g) { g[0].style.fontSize = g[1]; g[0].style.maxWidth = g[2]; g[0].removeAttribute('data-th-gross'); });
 		gross = [];
 		if (f === 1) { return; }
-		var liste = Array.prototype.filter.call(d.querySelectorAll(SEL), function (e) { return !ausgenommen(e); }).map(function (e) {
+		var elemente = Array.prototype.filter.call(d.querySelectorAll(SEL), function (e) { return !ausgenommen(e); });
+		if (UEBERSICHT) {
+			uebersicht().forEach(function (e) { if (elemente.indexOf(e) < 0) { elemente.push(e); } });
+		}
+		var liste = elemente.map(function (e) {
 			var c = getComputedStyle(e);
 			return [e, parseFloat(c.fontSize), c.maxWidth];
 		});
