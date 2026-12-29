@@ -44,10 +44,15 @@
 	// Nur Knöpfe, Menüs, Formulare, Reiter, Labels und Zusatz-Hinweise (cta/ebay) bleiben.
 	var UEBERSICHT = true;
 	var UEBERSICHT_NICHT = 'script,style,noscript,svg,button,nav,form,label,select,option,textarea,input,summary,[class*="btn"],[class*="knopf"],[class*="cta"],[class*="ebay"],[class*="th-drei"],[class*="th-modus"],[role="tab"],[role="button"],a[style*="999px"],.th-oben,.th-toc-reihe,.th-leiste,.th-sprachen,.wp-block-button,.screen-reader-text';
+	// Nur bis <main>/<body> prüfen: Seiten-Klassen im body (z. B. „…-cta…“ im Vorlagennamen) dürfen nichts ausnehmen.
+	function uebersichtAus(e) {
+		for (var x = e; x && x !== d.body && x.tagName !== 'MAIN'; x = x.parentElement) { if (x.matches(UEBERSICHT_NICHT)) { return true; } }
+		return false;
+	}
 	function uebersicht() {
 		var treffer = [];
 		Array.prototype.forEach.call(d.querySelectorAll('main *, .th-seitenleiste *'), function (e) {
-			if (e.matches(UEBERSICHT_NICHT) || e.closest(UEBERSICHT_NICHT)) { return; }
+			if (uebersichtAus(e)) { return; }
 			var eigen = Array.prototype.some.call(e.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim().length > 1; });
 			if (eigen) { treffer.push(e); }
 		});
