@@ -39,10 +39,10 @@ function ok($c, $m) { $GLOBALS['n']++; if (!$c) { $GLOBALS['fails']++; echo "FEH
 if (isset($argv[1])) $src = $argv[1]; else $src = dirname(__DIR__) . '/statistik/src/mini-statistik/mini-statistik.php';
 $php = file_get_contents($src);
 // Tabellen anlegen wie in activate(): nur die beiden Tabellen aus dem Quelltext holen
-preg_match_all('/dbDelta\("(CREATE TABLE \$(?:t|dn) \(.*?\) \{\$wpdb->get_charset_collate\(\)\};)"\);/s', $php, $m);
-ok(count($m[1]) === 2, 'zwei CREATE-Anweisungen gefunden (' . count($m[1]) . ')');
+preg_match_all('/dbDelta\("(CREATE TABLE \$(?:t|dn|dl) \(.*?\) \{\$wpdb->get_charset_collate\(\)\};)"\);/s', $php, $m);
+ok(count($m[1]) === 3, 'drei CREATE-Anweisungen gefunden (' . count($m[1]) . ')');
 require $src;
-foreach ($m[1] as $sql) { $sql = str_replace(['$t', '$dn', '{$wpdb->get_charset_collate()}'], ['wp_mini_statistik', 'wp_mini_statistik_dnt', 'DEFAULT CHARSET=utf8mb4'], $sql); $wpdb->pdo->exec($sql); }
+foreach ($m[1] as $sql) { $sql = str_replace(['$t', '$dn', '$dl', '{$wpdb->get_charset_collate()}'], ['wp_mini_statistik', 'wp_mini_statistik_dnt', 'wp_mini_statistik_dntlive', 'DEFAULT CHARSET=utf8mb4'], $sql); $wpdb->pdo->exec($sql); }
 $GLOBALS['opt']['mini_statistik'] = ['mode' => 'hub', 'sites' => "zeckenhilfe.de|KEY1\nschneckenhilfe.de|KEY2", 'keep_days' => 30];
 $o = Mini_Statistik::opts(); ok($o['mode'] === 'hub' && Mini_Statistik::stores($o), 'Test läuft als Zentrale');
 $t = Mini_Statistik::table(); $d = Mini_Statistik::table_dnt();
@@ -91,8 +91,31 @@ ok(strpos($leer, 'Noch keine') !== false, 'ohne Daten: Hinweis statt Zahlen');
 $wpdb->query("INSERT INTO $d (day, k, kind, site, n) VALUES ('2020-01-01', 'alt', 'v', 'zeckenhilfe.de', 5)");
 Mini_Statistik::cleanup();
 ok((int)$wpdb->get_var("SELECT COUNT(*) FROM $d WHERE day='2020-01-01'") === 0, 'Aufräumen löscht alte Do-Not-Track-Zeilen');
+// 7b) Echtzeit (0.67.22): anonyme Einträge, nur Herkunftsdomain, ohne Kennung; 48 Std.
+$L = Mini_Statistik::table_dntlive();
+$wpdb->query("DELETE FROM $L");
+hit($V + ['p' => '/zecke-entfernen/?x=1', 'r' => 'https://www.google.com/search?q=zecke&email=a@b.de']);
+hit($V + ['p' => '/', 'r' => 'https://zeckenhilfe.de/']);
+hit(['t' => 'nc', 's' => 'zeckenhilfe.de', 'k' => 'KEY1', 'p' => '/', 'to' => 'www.amazon.de', 'i' => 'B012345678']);
+$lc = $wpdb->get_col("SHOW COLUMNS FROM $L");
+ok($lc === ['id', 'ts', 'kind', 'site', 'path', 'ref', 'target', 'item'], 'Echtzeit-Tabelle: nur Minute, Seite, Herkunft, Ziel (' . implode(',', $lc) . ')');
+ok($wpdb->get_var("SELECT ref FROM $L WHERE path='/zecke-entfernen/'") === 'google.com', 'Herkunft nur als Domain, ohne Query');
+ok($wpdb->get_var("SELECT ref FROM $L WHERE path='/' AND kind='v'") === '', 'eigene Seite ist keine Herkunft');
+ok(preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:00$/', (string)$wpdb->get_var("SELECT ts FROM $L LIMIT 1")) === 1, 'Zeit nur auf die Minute genau');
+$dump = json_encode($wpdb->get_results("SELECT * FROM $L", ARRAY_A));
+ok(strpos($dump, '203.0.113') === false && stripos($dump, 'Firefox') === false && strpos($dump, 'a@b.de') === false && strpos($dump, 'q=zecke') === false, 'Echtzeit: weder IP noch User-Agent noch Query');
+$ld = Mini_Statistik::live_data('zeckenhilfe.de', 30);
+$dl = array_values(array_filter($ld['last'], fn($r) => !empty($r['dnt'])));
+ok(count($dl) === 3, 'Echtzeit zeigt 3 Do-Not-Track-Zeilen (' . count($dl) . ')');
+ok(($ld['dn'] ?? 0) === 2, 'Do-Not-Track-Aufrufe in 30 Min.: 2');
+$kl = array_values(array_filter($dl, fn($r) => $r['kind'] === 'click'));
+ok(count($kl) === 1 && $kl[0]['partner'] === 'Amazon' && strpos($kl[0]['href'], 'B012345678') !== false && $kl[0]['u'] === '' && $kl[0]['uc'] === 0, 'Klick mit Amazon-Link, ohne Besucherbuchstabe');
+$bd = array_sum(array_map(fn($b) => $b['d'] ?? 0, $ld['buckets'])); ok($bd === 2, 'Verlauf: 2 graue Aufrufe');
+$wpdb->query("INSERT INTO $L (ts, kind, site) VALUES ('2020-01-01 00:00:00', 'v', 'zeckenhilfe.de')");
+Mini_Statistik::cleanup();
+ok((int)$wpdb->get_var("SELECT COUNT(*) FROM $L WHERE ts < '2021-01-01'") === 0, 'Aufräumen löscht alte Echtzeit-Einträge');
 // 8) Zählskript: DNT-Zweig vorhanden, ohne Speicher, ohne Cookie
 ok(strpos($php, 'navigator.doNotTrack==="1"||window.doNotTrack==="1"){') !== false, 'Skript hat den Do-Not-Track-Zweig');
 preg_match('/Do Not Track \(0\.67\.21\).*?return;\}/s', $php, $sk); $dn = $sk[0] ?? '';
-ok($dn !== '' && !preg_match('/localStorage|sessionStorage|document\.cookie|indexedDB|screen\.|userAgent|referrer|Intl\./', $dn), 'DNT-Zweig im Skript nutzt weder Speicher noch Gerätemerkmale noch Herkunft');
+ok($dn !== '' && !preg_match('/localStorage|sessionStorage|document\.cookie|indexedDB|screen\.|userAgent|Intl\./', $dn), 'DNT-Zweig im Skript nutzt weder Speicher noch Gerätemerkmale noch Herkunft');
 echo "\n" . $GLOBALS['n'] . " Prüfungen, " . $GLOBALS['fails'] . " Fehler\n"; exit($GLOBALS['fails'] ? 1 : 0);

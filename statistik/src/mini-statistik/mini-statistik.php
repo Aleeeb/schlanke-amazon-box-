@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.67.21
+ * Version: 0.67.22
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -19,8 +19,8 @@ require_once __DIR__ . '/module/replay.php';       // 0.64: Sitzungs-Wiedergabe 
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.67.21';
-    const DB_VERSION = '24'; // 24: Tabelle mini_statistik_dnt (anonyme Tagessummen für „Do Not Track“); 23: Spalte ipc (Land aus Server-Kopf, nur bei Aufrufen ohne Bewegungssignal); 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
+    const VERSION = '0.67.22';
+    const DB_VERSION = '25'; // 25: Tabelle mini_statistik_dntlive (anonyme Echtzeit-Einträge für „Do Not Track“, 48 Std.);  24: Tabelle mini_statistik_dnt (anonyme Tagessummen für „Do Not Track“); 23: Spalte ipc (Land aus Server-Kopf, nur bei Aufrufen ohne Bewegungssignal); 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
     // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
     const UPDATE_REPO = 'https://github.com/Aleeeb/schlanke-amazon-box-/';
@@ -168,6 +168,7 @@ class Mini_Statistik {
 
     static function table() { global $wpdb; return $wpdb->prefix . 'mini_statistik'; }
     static function table_ga() { global $wpdb; return $wpdb->prefix . 'mini_statistik_ga'; }
+    static function table_dntlive() { global $wpdb; return $wpdb->prefix . 'mini_statistik_dntlive'; } // 0.67.22: anonyme Echtzeit-Einträge, nur 48 Stunden
     static function table_dnt() { global $wpdb; return $wpdb->prefix . 'mini_statistik_dnt'; } // 0.67.21: Do-Not-Track-Besuche und -Klicks, nur anonyme Tagessummen
     static function table_bs() { global $wpdb; return $wpdb->prefix . 'mini_statistik_bs'; } // Roboter-Besuche mit Nummer
 
@@ -255,6 +256,20 @@ class Mini_Statistik {
             UNIQUE KEY dk (day, k),
             KEY day_site (day, site)
         ) {$wpdb->get_charset_collate()};");
+        // 0.67.22: Echtzeit für Do Not Track: ein Eintrag je Aufruf/Klick mit Minute, Seite, Herkunftsdomain und Linkziel. Ohne Kennung, IP, Gerät, Land: einzelne Einträge lassen sich nicht zu einer Person verknüpfen. Werden nach 48 Stunden gelöscht.
+        $dl = self::table_dntlive();
+        dbDelta("CREATE TABLE $dl (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            ts DATETIME NOT NULL,
+            kind CHAR(1) NOT NULL DEFAULT 'v',
+            site VARCHAR(100) NOT NULL,
+            path VARCHAR(255) NOT NULL DEFAULT '',
+            ref VARCHAR(100) NOT NULL DEFAULT '',
+            target VARCHAR(100) NOT NULL DEFAULT '',
+            item VARCHAR(20) NOT NULL DEFAULT '',
+            PRIMARY KEY (id),
+            KEY ts_site (ts, site)
+        ) {$wpdb->get_charset_collate()};");
         $b = self::table_bs();
         dbDelta("CREATE TABLE $b (
             id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -313,6 +328,7 @@ class Mini_Statistik {
 
     static function cleanup() {
         global $wpdb;
+        $wpdb->query($wpdb->prepare('DELETE FROM ' . self::table_dntlive() . ' WHERE ts < %s', gmdate('Y-m-d H:i:s', time() - 48 * 3600))); // Echtzeit-Einträge Do Not Track: immer nach 48 Std. weg
         $keep = (int)self::opts()['keep_days'];
         if ($keep < 1) return; // 0 = nichts löschen
         $wpdb->query($wpdb->prepare('DELETE FROM ' . self::table() . ' WHERE day < %s', gmdate('Y-m-d', time() - $keep * 86400)));
@@ -364,7 +380,7 @@ class Mini_Statistik {
         ?>
 <script>(function(){var c=<?php echo wp_json_encode($payload); ?>;if(navigator.doNotTrack==="1"||window.doNotTrack==="1"){/* Do Not Track (0.67.21): nur zählen, nicht verfolgen. Kein Cookie, kein Speicher im Browser, keine Kennung, keine Zeit, kein Verlauf; gesendet werden nur Seitenpfad bzw. Linkziel. Heatmap, Wiedergabe und alle übrigen Messungen bleiben aus. */
 if(c.n4)return;var dv=0,dt=["pointermove","pointerdown","touchstart","keydown","wheel"],dp=function(o){try{o.s=c.s;o.k=c.k;var b=new Blob([JSON.stringify(o)],{type:"text/plain"});tx(c.e,b);if(c.e2)tx(c.e2,b);}catch(e){}};
-var dh=function(e){if(dv||!e.isTrusted)return;dv=1;dt.forEach(function(n){removeEventListener(n,dh,true);});dp({t:"n",p:location.pathname});};
+var dh=function(e){if(dv||!e.isTrusted)return;dv=1;dt.forEach(function(n){removeEventListener(n,dh,true);});dp({t:"n",p:location.pathname,r:document.referrer});};
 dt.forEach(function(n){addEventListener(n,dh,{capture:true,passive:true});});
 var dc=function(e){var a=e.target&&e.target.closest?e.target.closest("a[href]"):null;if(!a||!a.hostname||a.hostname===location.hostname||!e.isTrusted)return;var p=a.pathname||"",m,i="";
 if(/amazon|amzn/i.test(a.hostname)){m=p.match(/\/(?:dp|gp\/product|gp\/aw\/d|exec\/obidos\/ASIN|ASIN)\/([A-Z0-9]{10})/i);i=m?m[1].toUpperCase():"";}
@@ -743,6 +759,16 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
             }
         }
         $wpdb->query($wpdb->prepare("INSERT INTO $t (day, k, kind, site, path, target, item, n) VALUES (%s, %s, %s, %s, %s, %s, %s, 1) ON DUPLICATE KEY UPDATE n = n + 1", $day, $k, $kind, $site, $path, $to, $it));
+        // 0.67.22: Echtzeit-Eintrag (Minute, Seite, Herkunftsdomain, Linkziel), ohne Kennung. Schutz vor Flut: höchstens 3000 Einträge je Seite und Stunde.
+        $tl = self::table_dntlive();
+        $since = gmdate('Y-m-d H:i:s', time() - 3600);
+        if ((int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $tl WHERE ts >= %s AND site = %s", $since, $site)) >= 3000) return;
+        $ref = '';
+        if ($kind === 'v') {
+            $rh = wp_parse_url((string)($d['r'] ?? ''), PHP_URL_HOST);
+            if ($rh) { $rh = strtolower(preg_replace('/^www\./', '', $rh)); if ($rh !== preg_replace('/^www\./', '', $site)) $ref = substr(preg_replace('/[^a-z0-9.\-]/', '', $rh), 0, 100); }
+        }
+        $wpdb->insert($tl, ['ts' => gmdate('Y-m-d H:i:00'), 'kind' => $kind, 'site' => $site, 'path' => $path, 'ref' => $ref, 'target' => $to, 'item' => $it]);
     }
 
     /** Karte „Do Not Track“ in der Übersicht: Aufrufe und Klicks von Besuchern mit eingeschaltetem „Do Not Track“, nur als Summen; mit Anteil an allen Aufrufen und Klicks */
@@ -922,6 +948,18 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
         $now = (int)$wpdb->get_var($wpdb->prepare("SELECT $cnt FROM $t WHERE kind='view' AND ts >= %s$sf$hw", gmdate('Y-m-d H:i:s', time() - 1800)));
         $sites = $wpdb->get_results($wpdb->prepare("SELECT site, $cnt n FROM $t WHERE kind='view' AND ts >= %s$sf$hw GROUP BY site ORDER BY n DESC", gmdate('Y-m-d H:i:s', time() - $span * 60)), ARRAY_A);
         $last = $wpdb->get_results($wpdb->prepare("SELECT ts, kind, site, path, ref, device, cc, target, secs, visitor, item, via, pn, label, hr FROM $t WHERE kind IN ('view','click','back','srch','e404') AND ts >= %s$sf$hwk ORDER BY id DESC LIMIT " . ($span > 60 ? 200 : 30) . "", gmdate('Y-m-d H:i:s', time() - $span * 60)), ARRAY_A);
+        // 0.67.22: Do Not Track in der Echtzeit: anonyme Einträge (Minute, Seite, Herkunft, Linkziel), ohne Besucher-Zuordnung
+        $dnl = []; $dnow = 0;
+        if ($wpdb->get_var('SHOW TABLES LIKE \'' . esc_sql(self::table_dntlive()) . '\'')) {
+            $tl = self::table_dntlive();
+            $dnl = $wpdb->get_results($wpdb->prepare("SELECT ts, kind, site, path, ref, target, item FROM $tl WHERE ts >= %s$sf ORDER BY id DESC LIMIT 3000", $since), ARRAY_A);
+            $dnow = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $tl WHERE kind='v' AND ts >= %s$sf", gmdate('Y-m-d H:i:s', time() - 1800)));
+            foreach (array_slice($dnl, 0, $span > 60 ? 200 : 30) as $x) {
+                $last[] = ['ts' => $x['ts'], 'kind' => $x['kind'] === 'c' ? 'click' : 'view', 'site' => $x['site'], 'path' => $x['path'], 'ref' => $x['ref'], 'device' => '', 'cc' => '', 'target' => $x['target'], 'secs' => 0, 'visitor' => '', 'item' => $x['item'], 'via' => '', 'pn' => '', 'label' => '', 'hr' => '', 'dnt' => 1];
+            }
+            usort($last, function ($a, $b) { return strcmp($b['ts'], $a['ts']); });
+            $last = array_slice($last, 0, $span > 60 ? 200 : 30);
+        }
         $pend = 0; $gh = 0;
         if (!$pure) {
             $pend = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $t WHERE kind='view' AND ts >= %s$sf$ghost AND via<>'bot' AND ts >= %s", $since, $ps)); // noch unbestätigt
@@ -934,6 +972,7 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
         foreach ($wpdb->get_results($wpdb->prepare("SELECT site, visitor, COUNT(*) n FROM $t WHERE kind='click' AND ts >= %s$sf GROUP BY site, visitor", gmdate('Y-m-d H:i:s', time() - $span * 60))) as $x) $vclicks[$x->site . '|' . $x->visitor] = (int)$x->n;
         foreach ($vclicks as $n_) if ($n_ > 1) $multi++;
         foreach (array_reverse($last) as &$r) {
+            if (!empty($r['dnt'])) continue;
             $vk = $r['site'] . '|' . $r['visitor'];
             if (!isset($lab[$vk])) { $q_ = count($lab); $lab[$vk] = $q_ < 26 ? chr(65 + $q_) : (string)($q_ + 1); }
         }
@@ -941,7 +980,7 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
         }
         foreach ($last as &$r) {
             $vk = $r['site'] . '|' . $r['visitor'];
-            $r['u'] = $pure ? '' : $lab[$vk]; $r['uc'] = $vclicks[$vk] ?? 0; unset($r['visitor']);
+            $r['u'] = ($pure || !empty($r['dnt'])) ? '' : $lab[$vk]; $r['uc'] = !empty($r['dnt']) ? 0 : ($vclicks[$vk] ?? 0); unset($r['visitor']);
             $r['ago'] = max(0, time() - strtotime($r['ts'] . ' UTC'));
             $r['partner'] = $r['kind'] === 'click' ? self::partner($r['target']) : '';
             $r['href'] = '';
@@ -950,7 +989,7 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
                 if ($r['partner'] === 'Amazon' && $r['item'] !== '') $r['href'] = 'https://www.amazon.de/dp/' . $r['item'];
                 elseif ($r['partner'] === 'eBay' && $r['item'] !== '') $r['href'] = 'https://www.ebay.de/itm/' . $r['item'];
                 elseif (($r['partner'] === 'Sonstige' || $r['partner'] === 'Eigene Seiten') && $hh !== '') $r['href'] = 'https://' . $hh . (preg_match('#^/[A-Za-z0-9._~:/%+\-]*$#', (string)$r['hr']) ? $r['hr'] : '');
-                $r['how'] = $r['via'] === 'img' ? 'Bild' : 'Text';
+                $r['how'] = !empty($r['dnt']) ? '' : ($r['via'] === 'img' ? 'Bild' : 'Text');
             }
             unset($r['via']);
             $r['flag'] = self::flag($r['cc']); $r['fu'] = self::flag_url($r['cc']);
@@ -982,6 +1021,12 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
             if ($i < 0 || $i >= $nb) continue;
             if ($x->kind === 'view') { $bk[$i]['v']++; $k_ = $x->site . $x->path; $pp_[$i][$k_] = ($pp_[$i][$k_] ?? 0) + 1; }
             else { $p = self::partner($x->target); if ($p === 'Amazon' || $p === 'eBay') $bk[$i]['c']++; }
+        }
+        foreach ($dnl as $x) { // Do Not Track: grauer Teil je Balken (Aufrufe), Klicks zu Amazon/eBay zählen bei den Klicks mit
+            $i = $nb - 1 - (int)floor((time() - strtotime($x['ts'] . ' UTC')) / (60 * $bm));
+            if ($i < 0 || $i >= $nb) continue;
+            if ($x['kind'] === 'v') $bk[$i]['d'] = ($bk[$i]['d'] ?? 0) + 1;
+            else { $p = self::partner($x['target']); if ($p === 'Amazon' || $p === 'eBay') $bk[$i]['c']++; }
         }
         // je Balken die meistbesuchten Seiten (Name und Anzahl), höchstens 4
         foreach ($pp_ as $i => $m_) { arsort($m_); $top_ = array_slice($m_, 0, 4, true); $bk[$i]['p'] = []; foreach ($top_ as $k_ => $n_) { $sl_ = strpos($k_, '/'); $bk[$i]['p'][] = [self::pg_name(substr($k_, $sl_), substr($k_, 0, $sl_)), $n_]; } if (count($m_) > 4) $bk[$i]['m'] = count($m_) - 4; }
@@ -1018,7 +1063,7 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
         $cc = $wpdb->get_results($wpdb->prepare("SELECT cc, $cnt n FROM $t WHERE kind='view' AND ts >= %s$sf$hw AND cc <> '' GROUP BY cc ORDER BY n DESC LIMIT 6", gmdate('Y-m-d H:i:s', time() - $span * 60)), ARRAY_A);
         foreach ($cc as &$c) { $c['name'] = self::country_name($c['cc']); $c['flag'] = self::flag($c['cc']); $c['fu'] = self::flag_url($c['cc']); }
         unset($c);
-        return (['now' => $now, 'sites' => $sites, 'last' => $last, 'span' => $span, 'bm' => $bm, 'buckets' => $bk, 'rcol' => (object)$rcol, 'countries' => $cc, 'cv' => $pure ? $cv_ : count($vclicks), 'cm' => $multi, 'pure' => $pure ? 1 : 0, 'pending' => $pend, 'gh' => $gh, 'grace' => self::BEWEIS_SEKUNDEN]);
+        return (['now' => $now, 'sites' => $sites, 'last' => $last, 'span' => $span, 'bm' => $bm, 'buckets' => $bk, 'rcol' => (object)$rcol, 'countries' => $cc, 'cv' => $pure ? $cv_ : count($vclicks), 'dn' => $dnow, 'cm' => $multi, 'pure' => $pure ? 1 : 0, 'pending' => $pend, 'gh' => $gh, 'grace' => self::BEWEIS_SEKUNDEN]);
     }
 
     static function live_box() {
@@ -1041,17 +1086,19 @@ var RK={'Google':'G','Google KI':'G','Bing':'B','DuckDuckGo':'D','OpenAI (ChatGP
 function rk(k){return RK[k]||'';}
 function rsum(x){var t=0,k;if(x.r)for(k in x.r)t+=x.r[k].n;return t;}
 function zeit(i,n,bm){var a=(n-1-i)*bm;return a<1?'gerade eben':(bm>1&&a>=60?hm(new Date(Date.now()-(a+bm)*60000))+'–'+hm(new Date(Date.now()-a*60000))+' Uhr':'vor '+a+(bm>1?'–'+(a+bm):'')+' min');}
-function chart(b,sp,bm,rc){bm=bm||1;rc=rc||{};var n=b.length,mx=1,i,w=1000/n,h='',rs={},Y=(window.innerWidth<600?2.4:1),B=110*Y,M=92*Y,k_;for(i=0;i<n;i++)mx=Math.max(mx,b[i].v+rsum(b[i]),b[i].c);
+function chart(b,sp,bm,rc){bm=bm||1;rc=rc||{};var n=b.length,mx=1,i,w=1000/n,h='',rs={},dts=0,Y=(window.innerWidth<600?2.4:1),B=110*Y,M=92*Y,k_;for(i=0;i<n;i++)mx=Math.max(mx,b[i].v+(b[i].d||0)+rsum(b[i]),b[i].c);
 h='<svg class="ms-lc" viewBox="0 0 1000 '+(B+30)+'" width="100%" role="img" aria-label="Aufrufe und Klicks pro Minute"><defs><linearGradient id="msg-v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa5e6"/><stop offset="1" stop-color="#2271b1"/></linearGradient></defs>';
 [0.5,1].forEach(function(f){var y=B-M*f,v=mx*f;if(v!==Math.floor(v))return;h+='<line x1="0" x2="1000" y1="'+y+'" y2="'+y+'" stroke="#e6e8eb" stroke-dasharray="3 5"/><text x="0" y="'+(y-4)+'" font-size="11" fill="#a0a5ab">'+v+'</text>';});
 h+='<line x1="0" y1="'+B+'" x2="1000" y2="'+B+'" stroke="#c3c4c7"/>';
 var sc=(box.clientWidth||600)/1000;
 for(i=0;i<n;i++){var vh=Math.round(M*b[i].v/mx),ch=b[i].c,x=i*w,bx=(x+w*0.14).toFixed(1),bw=(w*0.72).toFixed(1),t='<b>'+esc(zeit(i,n,bm))+'</b>',seg='',y0=B-vh,e,rh,kb;
 t+='<div><span class="ms-td" style="background:#2271b1"></span>'+b[i].v+(b[i].v===1?' Aufruf':' Aufrufe')+' von Menschen</div>';
+if(b[i].d){t+='<div><span class="ms-td" style="background:#9aa0a6"></span>'+b[i].d+' Do Not Track, anonym gezählt</div>';dts+=b[i].d;}
 if(b[i].p&&b[i].p.length)t+='<div class="ms-tp">'+b[i].p.map(function(q){return esc(q[0])+(q[1]>1?' ('+q[1]+')':'');}).join(', ')+(b[i].m?' und '+b[i].m+' weitere':'')+'</div>';
 if(ch)t+='<div><span class="ms-td" style="background:#d98200"></span>'+ch+(ch===1?' Klick':' Klicks')+' zu Amazon / eBay</div>';
 if(vh)seg+='<rect class="ms-bar-v" x="'+bx+'" y="'+(B-vh)+'" width="'+bw+'" height="'+vh+'" rx="3" fill="url(#msg-v)" style="animation-delay:'+(i*12)+'ms"/>';
-else if(!b[i].r&&!ch)seg+='<rect x="'+bx+'" y="'+(B-2)+'" width="'+bw+'" height="2" rx="1" fill="#e3e5e8"/>';
+else if(!b[i].r&&!ch&&!b[i].d)seg+='<rect x="'+bx+'" y="'+(B-2)+'" width="'+bw+'" height="2" rx="1" fill="#e3e5e8"/>';
+if(b[i].d){rh=Math.max(3,Math.round(M*b[i].d/mx));y0-=rh;seg+='<rect x="'+bx+'" y="'+y0+'" width="'+bw+'" height="'+(rh-1)+'" rx="2" fill="#9aa0a6" fill-opacity=".9"/>';}
 if(b[i].r)for(k_ in b[i].r){e=b[i].r[k_];rh=Math.max(3,Math.round(M*e.n/mx));y0-=rh;rs[k_]=(rs[k_]||0)+e.n;
 t+='<div><span class="ms-td" style="background:'+esc(rc[k_]||'#8c8f94')+'"></span>'+(k_==='ohne Bewegung'?'ohne Bewegung (vermutlich Roboter)':'Roboter '+esc(k_))+' <b>'+e.n+'</b>'+(e.b&&e.b.length?' <span class="ms-tp2">(Besuch #'+e.b.join(', #')+')</span>':'')+'</div>'+(e.p&&e.p.length?'<div class="ms-tp">'+e.p.map(esc).join(', ')+'</div>':'');
 seg+='<rect class="ms-bar-r" x="'+bx+'" y="'+y0+'" width="'+bw+'" height="'+(rh-1)+'" rx="2" fill="'+esc(rc[k_]||'#8c8f94')+'" fill-opacity=".88"/>';
@@ -1060,25 +1107,25 @@ if(ch){var cy=Math.max(11,y0-13),cr=Math.min(11,6+ch*0.8);seg+='<circle cx="'+(x
 h+='<g class="ms-col" data-t="'+esc(t).replace(/"/g,'&quot;')+'"><rect class="ms-band" x="'+x.toFixed(1)+'" y="'+(B-M-14)+'" width="'+w.toFixed(1)+'" height="'+(M+14)+'"/>'+seg+'</g>';}
 var nt=4,ti;for(ti=1;ti<nt;ti++){var mm=Math.round(sp*ti/nt),tx=(1000*(1-mm/sp)).toFixed(1),tl=sp<=60?'vor '+mm+' min':hm(new Date(Date.now()-mm*60000));h+='<line x1="'+tx+'" x2="'+tx+'" y1="'+B+'" y2="'+(B+5)+'" stroke="#c3c4c7"/><text x="'+tx+'" y="'+(B+22)+'" font-size="13" text-anchor="middle" fill="#646970">'+tl+'</text>';}
 h+='<text x="0" y="'+(B+22)+'" font-size="13" fill="#646970">'+(sp<=60?'vor '+lbl(sp):hm(new Date(Date.now()-sp*60000)))+'</text><text x="1000" y="'+(B+22)+'" font-size="13" font-weight="600" text-anchor="end" fill="#2271b1">jetzt</text></svg>';
-h+='<p class="ms-note ms-lgd"><span class="ms-leg"><i style="background:#2271b1"></i>Aufrufe pro '+(bm>1?bm+' Min.':'Minute')+'</span><span class="ms-leg"><i style="background:#d98200;border-radius:50%"></i>Klicks zu Amazon / eBay</span>';
+h+='<p class="ms-note ms-lgd"><span class="ms-leg"><i style="background:#2271b1"></i>Aufrufe pro '+(bm>1?bm+' Min.':'Minute')+'</span><span class="ms-leg"><i style="background:#d98200;border-radius:50%"></i>Klicks zu Amazon / eBay</span>'+(dts?'<span class="ms-leg"><i style="background:#9aa0a6"></i>Do Not Track, anonym gezählt ('+dts+')</span>':'');
 Object.keys(rs).sort(function(a,c){return rs[c]-rs[a];}).forEach(function(k){var kb=rk(k);h+='<span class="ms-leg">'+(kb?'<span class="ms-rkl" style="background:'+esc(rc[k]||'#8c8f94')+'">'+kb+'</span>':'<i style="background:'+esc(rc[k]||'#8c8f94')+'"></i>')+esc(k==='ohne Bewegung'?'ohne Bewegung (vermutlich Roboter)':k)+' ('+rs[k]+')</span>';});
 h+='</p><p class="ms-note ms-hint">'+(Object.keys(rs).length?'Mit der Maus über eine Spalte fahren (am Handy antippen): Menschen, Roboter, Besuch und Seiten.':'Mit der Maus über eine Spalte fahren (am Handy antippen): welche Seiten besucht wurden.')+'</p>';return h;}
 function load(){if(off)return;fetch(u+'&min='+span+(bots?'&bots=1':''),{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(j){
 if(!j.success){box.innerHTML='<p>Keine Berechtigung.</p>';return;}if(box.querySelector('.ms-col.on'))return;var d=j.data;d0=d;d.multi=(d.sites||[]).length>1||[].concat(d.last||[]).some(function(r,i,a){return a[0]&&r.site!==a[0].site;});
-var pu=!!d.pure,h='<div class="ms-now"><span class="ms-big">'+d.now+'</span> '+(pu?'Aufrufe':'Besucher')+' in den letzten 30 Min.<span class="ms-dot"></span>'+(pu?' <span class="ms-pill ms-pure-pill">Pure-Ansicht</span>':'')+'</div>';
+var pu=!!d.pure,h='<div class="ms-now"><span class="ms-big">'+d.now+'</span> '+(pu?'Aufrufe':'Besucher')+' in den letzten 30 Min.<span class="ms-dot"></span>'+(pu?' <span class="ms-pill ms-pure-pill">Pure-Ansicht</span>':'')+(d.dn?' <span class="ms-note">+ '+d.dn+' Do Not Track (anonym gezählt)</span>':'')+'</div>';
 h+='<p class="ms-sub">'+(d.span>30?'In den letzten '+lbl(d.span)+': ':'')+(d.sites.map(function(s){return esc(s.site)+': <b>'+s.n+'</b>';}).join(' &nbsp;·&nbsp; ')||'Gerade niemand.')+'</p>';
 h+=chart(d.buckets,d.span,d.bm,d.rcol);
 if(!pu&&(d.pending||d.gh))h+='<p class="ms-note">'+(d.pending?d.pending+(d.pending===1?' neuer Aufruf wird':' neue Aufrufe werden')+' noch geprüft (Maus, Touch oder Taste innerhalb von '+(d.grace||60)+' Sekunden). ':'')+(d.gh?d.gh+(d.gh===1?' Aufruf ohne':' Aufrufe ohne')+' Bewegung zählen nicht als Mensch'+(bots?'.':' („Roboter anzeigen“ zeigt sie grau).'):'')+'</p>';
 h+=pu?'<p class="ms-sub">Klicks zu Amazon / eBay ('+lbl(d.span)+'): <b>'+d.cv+'</b> <span class="ms-note">(wer klickt und wie oft je Person, entfällt in Pure)</span></p>':'<p class="ms-sub">Besucher mit Klick (30 Min.): <b>'+d.cv+'</b>'+(d.cm?', davon <b>'+d.cm+'</b> mit mehreren Klicks':'')+'</p>';
 if(d.countries.length)h+='<p class="ms-sub">'+d.countries.map(function(c){return '<span class="ms-pill">'+flg(c)+''+esc(c.name)+' <b>'+c.n+'</b></span>';}).join(' ')+'</p>';
 var rs=d.last.map(function(r){var w=when(r.ago),fl=flg(r);
-var cc=['#2271b1','#d98200','#00a32a','#8c3fb5','#d63638','#0a9396','#a0a000','#e0457b'][(String(r.u).charCodeAt(0)||0)%8],uc=pu?'':' <span class="ms-note"><span style="color:'+cc+'">●</span> Besucher <b style="color:'+cc+'">'+esc(r.u)+'</b></span>';
+var cc=['#2271b1','#d98200','#00a32a','#8c3fb5','#d63638','#0a9396','#a0a000','#e0457b'][(String(r.u).charCodeAt(0)||0)%8],uc=r.dnt?' <span class="ms-pill" style="background:#e5e5e5;color:#50575e" title="Do Not Track: nur anonym gezählt, keine Wiedererkennung">Do Not Track</span>':(pu?'':' <span class="ms-note"><span style="color:'+cc+'">●</span> Besucher <b style="color:'+cc+'">'+esc(r.u)+'</b></span>');
 if(r.kind==='robot')return '<tr style="color:#787c82;background:#f6f7f7"><td class="ms-w">'+w+'</td><td>'+pg(r)+'</td><td colspan="2"><span class="ms-pill" style="background:#e5e5e5;color:#50575e"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:-2px;margin-right:3px"><rect x="2.5" y="4.5" width="11" height="9" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="9" r="1.2" fill="currentColor"/><circle cx="10" cy="9" r="1.2" fill="currentColor"/><path d="M8 4.5V2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>'+(r.label==='ohne Bewegung'?'Vermutlich Roboter (keine Bewegung)':'Roboter: '+esc(r.label))+'</span>'+(r.target?' <span class="ms-note">'+esc(r.target)+'</span>':'')+'</td></tr>';
 if(r.kind==='srch')return '<tr><td class="ms-w">'+w+'</td><td>'+pg(r)+uc+'</td><td colspan="2"><span class="ms-pill">suchte: „'+esc(r.label)+'“'+(r.item==='0'?' (keine Treffer)':'')+'</span></td></tr>';
 if(r.kind==='e404')return '<tr><td class="ms-w">'+w+'</td><td>'+pg(r)+uc+'</td><td colspan="2"><span class="ms-pill ms-p-eBay">404: Seite gibt es nicht</span>'+(r.label?' <span class="ms-note">von '+esc(r.label)+'</span>':'')+'</td></tr>';
 if(r.kind==='back')return '<tr><td class="ms-w">'+w+'</td><td>'+pg(r)+uc+'</td><td colspan="2"><span class="ms-pill">kam zurück nach '+(r.secs<60?r.secs+' s':Math.round(r.secs/60)+' min')+'</span></td></tr>';
 var nm=(r.partner==='Sonstige'||r.partner==='Eigene Seiten')?esc(r.target)+(r.label?' · „'+esc(r.label)+'“':' (Bild)'):esc(r.partner)+(r.pn?': '+esc(r.pn.slice(0,50)):(r.item?' '+esc(r.item):''));
-return r.kind==='click'?'<tr><td class="ms-w">'+w+'</td><td>'+pg(r)+uc+'</td><td colspan="2"><span class="ms-pill ms-p-'+esc(r.partner)+'">Klick ('+esc(r.how)+') → '+(r.href?'<a href="'+esc(r.href).replace(/"/g,'&quot;')+'" target="_blank" rel="noopener noreferrer">'+nm+'</a>':nm)+'</span>'+(r.uc>1?' <b style="color:'+cc+'">'+r.uc+' Klicks von Besucher '+esc(r.u)+'</b>':'')+'</td></tr>'
+return r.kind==='click'?'<tr><td class="ms-w">'+w+'</td><td>'+pg(r)+uc+'</td><td colspan="2"><span class="ms-pill ms-p-'+esc(r.partner)+'">Klick'+(r.how?' ('+esc(r.how)+')':'')+' → '+(r.href?'<a href="'+esc(r.href).replace(/"/g,'&quot;')+'" target="_blank" rel="noopener noreferrer">'+nm+'</a>':nm)+'</span>'+(r.uc>1?' <b style="color:'+cc+'">'+r.uc+' Klicks von Besucher '+esc(r.u)+'</b>':'')+'</td></tr>'
 :'<tr><td class="ms-w">'+w+'</td><td>'+pg(r)+uc+'</td><td>'+fl+esc(r.ref||'direkt')+'</td><td>'+esc({desktop:'Computer',mobil:'Handy',tablet:'Tablet'}[r.device]||r.device||'')+'</td></tr>';});h+='<table class="ms-tbl ms-fit ms-live"><tbody>'+rs.slice(0,more?rs.length:3).join('')+'</tbody></table>';if(rs.length>3)h+='<p><a href="#" id="ms-more">'+(more?'weniger anzeigen':(rs.length-3)+' weitere anzeigen')+'</a></p>';
 box.innerHTML=h;var sv=box.querySelector('svg');if(sv&&window.msFtip)msFtip(box,sv,function(c){return c.getAttribute('data-t')||'';});var mo=document.getElementById('ms-more');if(mo)mo.onclick=function(e){e.preventDefault();more=!more;load();};}).catch(function(){});}
 function mk(){[30,60,180,360,720,1440].forEach(function(n){document.getElementById('ms-s'+n).className=n===span?'ms-on':'';});}
@@ -2998,7 +3045,7 @@ b.innerHTML=h;ex(b);
             . "Wir messen auf dieser Website anonym, wie sie genutzt wird und wie schnell sie lädt, um Inhalte und Technik zu verbessern. Dafür verwenden wir keine Cookies und speichern nichts auf Ihrem Gerät. Ihre IP-Adresse wird nicht gespeichert.\n\n"
             . "Was gemessen wird: aufgerufene Seite, Herkunftsseite (nur die Domain), Kampagnen-Kennzeichen aus der Adresse (utm-Angaben wie Quelle, Medium, Kampagne, Inhalt, Begriff), grobe Geräteklasse (Handy, Tablet, Computer), Browser und Betriebssystem als grobe Klasse, Sprache, Land (geschätzt aus Zeitzone und Sprache; bei Aufrufen ohne Mausbewegung, Berührung oder Scrollen zusätzlich als Ländercode aus dem Server-Kopf, ohne Speicherung der IP-Adresse und nur bis zu einem späteren Bewegungssignal), Verweildauer, Scrolltiefe, Klicks auf Links zu anderen Websites, Ladezeiten und Messwerte zur Seitenqualität (zum Beispiel Core Web Vitals), Anzahl und Art von Fehlern beim Laden der Seite sowie, ob Dunkelmodus, Querformat oder Datensparmodus eingestellt sind.\n\n"
             . "Zur Erkennung wiederkehrender Besucher wird aus Ihren technischen Angaben ein Kurzwert gebildet, der sich nach " . ($z > 1 ? $z . ' Tagen' : 'einem Tag') . " ändert und sich danach nicht mehr einer Person zuordnen lässt. " . $keep . "\n\n"
-            . "Rechtsgrundlage ist unser berechtigtes Interesse an einer sicheren, schnellen und nutzerfreundlichen Website (Art. 6 Abs. 1 lit. f DSGVO). Sie können der Messung widersprechen, indem Sie in Ihrem Browser „Do Not Track“ aktivieren. Dann wird nichts über Ihren Besuch aufgezeichnet und Sie werden nicht wiedererkannt; wir zählen nur anonym mit, dass es einen Aufruf einer Seite oder einen Klick auf einen Link gab (Tag, Seite und Linkziel als reine Zahl, ohne IP-Adresse, Kennung, Cookie, Uhrzeit, Herkunft oder Gerät). Diese Zahl lässt sich keiner Person zuordnen.\n\n"
+            . "Rechtsgrundlage ist unser berechtigtes Interesse an einer sicheren, schnellen und nutzerfreundlichen Website (Art. 6 Abs. 1 lit. f DSGVO). Sie können der Messung widersprechen, indem Sie in Ihrem Browser „Do Not Track“ aktivieren. Dann wird nichts über Ihren Besuch aufgezeichnet und Sie werden nicht wiedererkannt; wir halten nur anonym fest, dass es einen Aufruf einer Seite oder einen Klick auf einen Link gab (Seite, Herkunftsseite als Domain, Linkziel und die Minute, ohne IP-Adresse, Kennung, Cookie, Browser, Gerät oder Land). Einzelne Einträge werden nach 48 Stunden gelöscht, übrig bleiben reine Tageszahlen. Es wird nicht geprüft, ob jemand wiederkommt; die Einträge lassen sich keiner Person zuordnen.\n\n"
             . "Für eine Heatmap zählen wir je Seite ohne Bezug zu einer Person, wie weit gelesen wird (auch je Zwischenüberschrift), welche Produktstellen sichtbar waren und welche Links, Knöpfe und Bilder angeklickt werden.\n\n"
             . (class_exists('Mini_Statistik_Replay') && Mini_Statistik_Replay::aktiv() ? Mini_Statistik_Replay::datenschutz_absatz(!empty(Mini_Statistik_Replay::opts()['einwilligung']), (int)Mini_Statistik_Replay::opts()['tage']) . "\n\n" : "")
             . "Die Daten bleiben auf unseren eigenen Servern und werden nicht an Dritte weitergegeben.";
