@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB-Test-Statistik
  * Description: Cookielose, datensparsame Besucherstatistik für mehrere Seiten (Aufrufe, Verweildauer, Scrolltiefe, Klicks auf Partnerlinks, Echtzeit). Eine Seite ist die Zentrale (Hub), die anderen senden dorthin.
- * Version: 0.67.20
+ * Version: 0.67.21
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -19,8 +19,8 @@ require_once __DIR__ . '/module/replay.php';       // 0.64: Sitzungs-Wiedergabe 
 
 class Mini_Statistik {
     const OPT = 'mini_statistik';
-    const VERSION = '0.67.20';
-    const DB_VERSION = '23'; // 23: Spalte ipc (Land aus Server-Kopf, nur bei Aufrufen ohne Bewegungssignal); 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
+    const VERSION = '0.67.21';
+    const DB_VERSION = '24'; // 24: Tabelle mini_statistik_dnt (anonyme Tagessummen für „Do Not Track“); 23: Spalte ipc (Land aus Server-Kopf, nur bei Aufrufen ohne Bewegungssignal); 22: Popup-Sperre Standard 30 Tage; 21: Heatmap Plus (ms_heat_el) und Sitzungen (ms_replay)
     // 20: Heatmap-Tabelle (sab_heat) anlegen, falls Affiliate Help sie nicht schon angelegt hat
     // Ein gemeinsames Repo mit dem Amazon-Plugin: die Statistik liegt im Unterordner statistik/
     const UPDATE_REPO = 'https://github.com/Aleeeb/schlanke-amazon-box-/';
@@ -168,6 +168,7 @@ class Mini_Statistik {
 
     static function table() { global $wpdb; return $wpdb->prefix . 'mini_statistik'; }
     static function table_ga() { global $wpdb; return $wpdb->prefix . 'mini_statistik_ga'; }
+    static function table_dnt() { global $wpdb; return $wpdb->prefix . 'mini_statistik_dnt'; } // 0.67.21: Do-Not-Track-Besuche und -Klicks, nur anonyme Tagessummen
     static function table_bs() { global $wpdb; return $wpdb->prefix . 'mini_statistik_bs'; } // Roboter-Besuche mit Nummer
 
     static function activate() {
@@ -238,6 +239,22 @@ class Mini_Statistik {
         ) {$wpdb->get_charset_collate()};");
         // Roboter-Besuche: jeder Besuch eines Roboters bekommt eine eigene Nummer (id) und eine laufende Nummer je Roboter (nr).
         // Ohne IP und ohne Besucherkennung: ein Besuch = derselbe Roboter auf derselben Website ohne Pause über 30 Minuten.
+        // 0.67.21: Do-Not-Track: nur Summen je Tag, Seite und Ziel. Keine Kennung, keine Uhrzeit, kein Verlauf, kein Browser, keine Herkunft.
+        $dn = self::table_dnt();
+        dbDelta("CREATE TABLE $dn (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            day DATE NOT NULL,
+            k CHAR(32) NOT NULL,
+            kind CHAR(1) NOT NULL DEFAULT 'v',
+            site VARCHAR(100) NOT NULL,
+            path VARCHAR(255) NOT NULL DEFAULT '',
+            target VARCHAR(100) NOT NULL DEFAULT '',
+            item VARCHAR(20) NOT NULL DEFAULT '',
+            n INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (id),
+            UNIQUE KEY dk (day, k),
+            KEY day_site (day, site)
+        ) {$wpdb->get_charset_collate()};");
         $b = self::table_bs();
         dbDelta("CREATE TABLE $b (
             id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -299,6 +316,7 @@ class Mini_Statistik {
         $keep = (int)self::opts()['keep_days'];
         if ($keep < 1) return; // 0 = nichts löschen
         $wpdb->query($wpdb->prepare('DELETE FROM ' . self::table() . ' WHERE day < %s', gmdate('Y-m-d', time() - $keep * 86400)));
+        $wpdb->query($wpdb->prepare('DELETE FROM ' . self::table_dnt() . ' WHERE day < %s', gmdate('Y-m-d', time() - $keep * 86400)));
     }
 
     // ---------- Zählskript (alle Seiten) ----------
@@ -344,7 +362,16 @@ class Mini_Statistik {
             }
         }
         ?>
-<script>(function(){var c=<?php echo wp_json_encode($payload); ?>;if(navigator.doNotTrack==="1")return;try{if(localStorage.getItem("ms_off"))return;}catch(e){}
+<script>(function(){var c=<?php echo wp_json_encode($payload); ?>;if(navigator.doNotTrack==="1"||window.doNotTrack==="1"){/* Do Not Track (0.67.21): nur zählen, nicht verfolgen. Kein Cookie, kein Speicher im Browser, keine Kennung, keine Zeit, kein Verlauf; gesendet werden nur Seitenpfad bzw. Linkziel. Heatmap, Wiedergabe und alle übrigen Messungen bleiben aus. */
+if(c.n4)return;var dv=0,dt=["pointermove","pointerdown","touchstart","keydown","wheel"],dp=function(o){try{o.s=c.s;o.k=c.k;var b=new Blob([JSON.stringify(o)],{type:"text/plain"});tx(c.e,b);if(c.e2)tx(c.e2,b);}catch(e){}};
+var dh=function(e){if(dv||!e.isTrusted)return;dv=1;dt.forEach(function(n){removeEventListener(n,dh,true);});dp({t:"n",p:location.pathname});};
+dt.forEach(function(n){addEventListener(n,dh,{capture:true,passive:true});});
+var dc=function(e){var a=e.target&&e.target.closest?e.target.closest("a[href]"):null;if(!a||!a.hostname||a.hostname===location.hostname||!e.isTrusted)return;var p=a.pathname||"",m,i="";
+if(/amazon|amzn/i.test(a.hostname)){m=p.match(/\/(?:dp|gp\/product|gp\/aw\/d|exec\/obidos\/ASIN|ASIN)\/([A-Z0-9]{10})/i);i=m?m[1].toUpperCase():"";}
+else if(/ebay\./i.test(a.hostname)){m=p.match(/\/itm\/(?:[^\/]*\/)?(\d{9,})/)||(a.search||"").match(/[?&]item=(\d{9,})/);i=m?m[1]:"";}
+dh(e);dp({t:"nc",p:location.pathname,to:a.hostname,i:i});};
+document.addEventListener("click",dc,true);document.addEventListener("auxclick",dc,true);return;}
+try{if(localStorage.getItem("ms_off"))return;}catch(e){}
 function tx(u,b){try{if(!(navigator.sendBeacon&&navigator.sendBeacon(u,b)))fetch(u,{method:"POST",body:b,keepalive:true,mode:"no-cors"});}catch(e){}}
 function send(d){d.s=c.s;d.k=c.k;d.p=location.pathname;try{var b=new Blob([JSON.stringify(d)],{type:"text/plain"});tx(c.e,b);if(c.e2)tx(c.e2,b);}catch(e){}}
 var tz="";try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"";}catch(e){}
@@ -597,6 +624,10 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
             self::note_robot($site, (string)($d['p'] ?? '/'), substr((string)($d['u'] ?? ''), 0, 200), 'srv');
             return $none;
         }
+        if (in_array(($d['t'] ?? ''), ['n', 'nc'], true)) { // 0.67.21: Do Not Track: nur anonyme Tagessumme. UA und IP werden hier weder gespeichert noch zu einer Kennung gemacht (der UA dient nur dazu, Roboter nicht mitzuzählen).
+            if (!self::is_bot($ua)) self::dnt_count($site, (string)$d['t'], $d);
+            return $none;
+        }
         if (self::is_bot($ua)) {
             $bt = (string)($d['t'] ?? '');
             if ($bt === 'v') self::note_robot($site, (string)($d['p'] ?? '/'), $ua, 'js'); // Roboter mit JavaScript
@@ -678,6 +709,71 @@ document.addEventListener("click",click,true);document.addEventListener("auxclic
         $wpdb->insert($t, $row);
         if ($type === 'v') { self::note_search_404($d, $row, $bot_flag); if (empty($d['n4'])) self::note_title($site, $path, (string)($d['ti'] ?? '')); }
         return $none;
+    }
+
+    /** Höchstzahl verschiedener Zeilen je Tag und Seite in der Do-Not-Track-Tabelle (Schutz vor Müll durch fremde Aufrufe) */
+    const DNT_MAX_ZEILEN = 3000;
+    const DNT_NAME = 'Do Not Track';
+
+    /**
+     * Do Not Track (0.67.21): zählt einen Aufruf („n“) oder einen Klick („nc“) als anonyme Tagessumme.
+     * Gespeichert wird nur: Tag, Website, Seitenpfad (ohne Query) bzw. Linkziel (Host, Produktnummer) und die Anzahl.
+     * Keine Uhrzeit, keine IP, keine Kennung, keine Herkunft, kein Browser, kein Gerät, kein Land: es lässt sich nichts verknüpfen.
+     */
+    static function dnt_count($site, $type, $d) {
+        global $wpdb;
+        $kind = $type === 'nc' ? 'c' : 'v';
+        $path = substr(wp_parse_url('http://x' . (string)($d['p'] ?? '/'), PHP_URL_PATH) ?: '/', 0, 255);
+        $to = $it = '';
+        if ($kind === 'c') {
+            $to = preg_replace('/^www\./', '', strtolower(preg_replace('/[^a-z0-9.\-]/i', '', (string)($d['to'] ?? ''))));
+            if ($to === '') return;
+            $it = substr(preg_replace('/[^A-Za-z0-9]/', '', (string)($d['i'] ?? '')), 0, 20);
+            $to = substr($to, 0, 100);
+        }
+        $t = self::table_dnt();
+        $day = gmdate('Y-m-d');
+        $k = md5($site . '|' . $kind . '|' . $path . '|' . $to . '|' . $it);
+        $exists = $wpdb->get_var($wpdb->prepare("SELECT 1 FROM $t WHERE day=%s AND k=%s LIMIT 1", $day, $k));
+        if (!$exists) {
+            $rows = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $t WHERE day=%s AND site=%s", $day, $site));
+            if ($rows >= self::DNT_MAX_ZEILEN) { // zu viele verschiedene Ziele: in einer Sammelzeile zusammenfassen
+                $path = $kind === 'v' ? '(weitere)' : ''; $to = $kind === 'c' ? '(weitere)' : ''; $it = '';
+                $k = md5($site . '|' . $kind . '|' . $path . '|' . $to . '|' . $it);
+            }
+        }
+        $wpdb->query($wpdb->prepare("INSERT INTO $t (day, k, kind, site, path, target, item, n) VALUES (%s, %s, %s, %s, %s, %s, %s, 1) ON DUPLICATE KEY UPDATE n = n + 1", $day, $k, $kind, $site, $path, $to, $it));
+    }
+
+    /** Karte „Do Not Track“ in der Übersicht: Aufrufe und Klicks von Besuchern mit eingeschaltetem „Do Not Track“, nur als Summen; mit Anteil an allen Aufrufen und Klicks */
+    static function dnt_card($wd, $views, $partner_clicks) {
+        global $wpdb;
+        $t = self::table_dnt();
+        $dv = (int)$wpdb->get_var("SELECT COALESCE(SUM(n),0) FROM $t WHERE kind='v' AND $wd");
+        $by = ['Amazon' => 0, 'eBay' => 0, 'Sonstige' => 0];
+        foreach ($wpdb->get_results("SELECT target, SUM(n) n FROM $t WHERE kind='c' AND $wd GROUP BY target") as $r) { $p = self::partner($r->target); if ($p !== 'Eigene Seiten') $by[$p] = ($by[$p] ?? 0) + (int)$r->n; }
+        $dc = $by['Amazon'] + $by['eBay'];
+        if ($dv + $dc + $by['Sonstige'] === 0) return '<div class="ms-card ms-dnt"><h2>Do Not Track</h2><p class="ms-note">Noch keine Aufrufe von Besuchern mit „Do Not Track“ im Zeitraum. Sie werden nur als Zahl gezählt (kein Cookie, keine Kennung, kein Verlauf) und hier und in der Grafik „Aufrufe pro Tag“ grau gezeigt.</p></div>';
+        $all = $dv + $views; $pv = $all ? 100 * $dv / $all : 0;
+        $ac = $dc + $partner_clicks; $pc = $ac ? 100 * $dc / $ac : 0;
+        $o = '<div class="ms-card ms-dnt"><h2>Do Not Track <small>nur gezählt, nicht verfolgt</small></h2><div class="ms-kpis">';
+        foreach ([
+            [number_format_i18n($dv), 'Aufrufe mit „Do Not Track“'],
+            [number_format_i18n($pv, 1) . ' %', 'Anteil an allen Aufrufen (' . number_format_i18n($all) . ')'],
+            [number_format_i18n($dc), 'Klicks zu Amazon / eBay mit „Do Not Track“'],
+            [$ac ? number_format_i18n($pc, 1) . ' %' : '–', 'Anteil an allen Klicks zu Amazon / eBay (' . number_format_i18n($ac) . ')'],
+        ] as $k) $o .= '<div class="ms-kpi"><b>' . esc_html($k[0]) . '</b><span>' . esc_html($k[1]) . '</span></div>';
+        $o .= '</div>';
+        $o .= '<div class="ms-row"><span class="n">Aufrufe</span><div class="ms-bar"><i style="width:' . round($pv, 1) . '%;background:#9aa0a6"></i></div><span class="v">' . number_format_i18n($pv, 1) . '&nbsp;%</span></div>';
+        if ($ac) $o .= '<div class="ms-row"><span class="n">Klicks</span><div class="ms-bar"><i style="width:' . round($pc, 1) . '%;background:#9aa0a6"></i></div><span class="v">' . number_format_i18n($pc, 1) . '&nbsp;%</span></div>';
+        $top = $wpdb->get_results("SELECT site, path, SUM(n) n FROM $t WHERE kind='v' AND $wd GROUP BY site, path ORDER BY n DESC LIMIT 8");
+        $sites_ = count(array_unique(array_map(fn($x) => $x->site, $top))) > 1;
+        $rows = []; foreach ($top as $r) $rows[] = [self::pg_name($r->path, $r->site, $sites_), (int)$r->n];
+        ob_start();
+        if ($rows) self::bars('Meistbesuchte Seiten mit „Do Not Track“', $rows);
+        $o .= ob_get_clean();
+        $o .= '<p class="ms-note">Von diesen Besuchern wird nur gezählt, dass es einen Aufruf oder Klick gab: Tag, Seite und Linkziel, sonst nichts. Keine IP-Adresse, keine Kennung, kein Cookie, nichts im Browser, keine Uhrzeit, keine Herkunft, kein Gerät. Deshalb lässt sich nicht sehen, was dieselbe Person sonst getan hat, und Filter wirken auf diese Zahlen nicht. Wie bei den übrigen Zahlen sind Roboter herausgenommen und es zählt nur, wer Maus, Touch, Taste oder Scrollen benutzt hat.</p></div>';
+        return $o;
     }
 
     // Interne Suche und 404-Seiten (nur aus dem Aufruf-Signal; ohne IP, ohne Cookie)
@@ -2902,7 +2998,7 @@ b.innerHTML=h;ex(b);
             . "Wir messen auf dieser Website anonym, wie sie genutzt wird und wie schnell sie lädt, um Inhalte und Technik zu verbessern. Dafür verwenden wir keine Cookies und speichern nichts auf Ihrem Gerät. Ihre IP-Adresse wird nicht gespeichert.\n\n"
             . "Was gemessen wird: aufgerufene Seite, Herkunftsseite (nur die Domain), Kampagnen-Kennzeichen aus der Adresse (utm-Angaben wie Quelle, Medium, Kampagne, Inhalt, Begriff), grobe Geräteklasse (Handy, Tablet, Computer), Browser und Betriebssystem als grobe Klasse, Sprache, Land (geschätzt aus Zeitzone und Sprache; bei Aufrufen ohne Mausbewegung, Berührung oder Scrollen zusätzlich als Ländercode aus dem Server-Kopf, ohne Speicherung der IP-Adresse und nur bis zu einem späteren Bewegungssignal), Verweildauer, Scrolltiefe, Klicks auf Links zu anderen Websites, Ladezeiten und Messwerte zur Seitenqualität (zum Beispiel Core Web Vitals), Anzahl und Art von Fehlern beim Laden der Seite sowie, ob Dunkelmodus, Querformat oder Datensparmodus eingestellt sind.\n\n"
             . "Zur Erkennung wiederkehrender Besucher wird aus Ihren technischen Angaben ein Kurzwert gebildet, der sich nach " . ($z > 1 ? $z . ' Tagen' : 'einem Tag') . " ändert und sich danach nicht mehr einer Person zuordnen lässt. " . $keep . "\n\n"
-            . "Rechtsgrundlage ist unser berechtigtes Interesse an einer sicheren, schnellen und nutzerfreundlichen Website (Art. 6 Abs. 1 lit. f DSGVO). Sie können der Messung widersprechen, indem Sie in Ihrem Browser „Do Not Track“ aktivieren; dann wird nicht gemessen.\n\n"
+            . "Rechtsgrundlage ist unser berechtigtes Interesse an einer sicheren, schnellen und nutzerfreundlichen Website (Art. 6 Abs. 1 lit. f DSGVO). Sie können der Messung widersprechen, indem Sie in Ihrem Browser „Do Not Track“ aktivieren. Dann wird nichts über Ihren Besuch aufgezeichnet und Sie werden nicht wiedererkannt; wir zählen nur anonym mit, dass es einen Aufruf einer Seite oder einen Klick auf einen Link gab (Tag, Seite und Linkziel als reine Zahl, ohne IP-Adresse, Kennung, Cookie, Uhrzeit, Herkunft oder Gerät). Diese Zahl lässt sich keiner Person zuordnen.\n\n"
             . "Für eine Heatmap zählen wir je Seite ohne Bezug zu einer Person, wie weit gelesen wird (auch je Zwischenüberschrift), welche Produktstellen sichtbar waren und welche Links, Knöpfe und Bilder angeklickt werden.\n\n"
             . (class_exists('Mini_Statistik_Replay') && Mini_Statistik_Replay::aktiv() ? Mini_Statistik_Replay::datenschutz_absatz(!empty(Mini_Statistik_Replay::opts()['einwilligung']), (int)Mini_Statistik_Replay::opts()['tage']) . "\n\n" : "")
             . "Die Daten bleiben auf unseren eigenen Servern und werden nicht an Dritte weitergegeben.";
@@ -3154,6 +3250,9 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
         }
         $hw .= $fcond;
         $w = $w_all . $hw;
+        // 0.67.21: Do Not Track (nur anonyme Tagessummen, deshalb weder filterbar noch einem Besucher zuzuordnen)
+        $wd = $wpdb->prepare('day >= %s AND day <= %s', $from, $to) . ($sel ? $wpdb->prepare(' AND site = %s', $sel) : '');
+        $dnt_an = !$fq && (bool)$wpdb->get_var('SHOW TABLES LIKE \'' . esc_sql(self::table_dnt()) . '\'');
 
         $sites = $wpdb->get_col($wpdb->prepare("SELECT DISTINCT site FROM $t WHERE day >= %s AND day <= %s ORDER BY site", $from, $to));
         $base = self::$remote !== null ? self::REMOTE_BASE : admin_url('admin.php?page=mini-statistik');
@@ -3207,8 +3306,13 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
             $series[$key][$r->site] = ($series[$key][$r->site] ?? 0) + (int)$r->n;
             $site_tot[$r->site] = ($site_tot[$r->site] ?? 0) + (int)$r->n;
         }
+        if ($dnt_an) foreach ($wpdb->get_results("SELECT day, SUM(n) n FROM " . self::table_dnt() . " WHERE kind='v' AND $wd GROUP BY day") as $r) {
+            $key = $days > 120 ? substr($r->day, 0, 7) : $r->day;
+            $series[$key][self::DNT_NAME] = ($series[$key][self::DNT_NAME] ?? 0) + (int)$r->n;
+            $site_tot[self::DNT_NAME] = ($site_tot[self::DNT_NAME] ?? 0) + (int)$r->n;
+        }
         arsort($site_tot); $col = []; $ci = 0;
-        foreach ($site_tot as $sn => $x_) $col[$sn] = $pal[$ci++ % count($pal)];
+        foreach ($site_tot as $sn => $x_) $col[$sn] = $sn === self::DNT_NAME ? '#9aa0a6' : $pal[$ci++ % count($pal)];
         if ($days <= 120) { $full = []; for ($i = $days - 1; $i >= 0; $i--) { $d = gmdate('Y-m-d', strtotime($to) - $i * 86400); $full[$d] = $series[$d] ?? []; } $series = $full; $unit = 'Tag'; }
         else { ksort($series); $unit = 'Monat'; }
         if (!$series) $series = [gmdate('Y-m-d') => []];
@@ -3220,8 +3324,10 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
         $i = 0;
         foreach ($series as $d => $parts) {
             $x = $i * $bw; $y = 150; $tip = $d . ': ' . $tot[$d] . ' Aufrufe';
+            $dn_ = $parts[self::DNT_NAME] ?? null; unset($parts[self::DNT_NAME]);
             arsort($parts);
-            foreach ($parts as $sn => $v) $tip .= "\n" . $sn . ': ' . $v;
+            if ($dn_ !== null) $parts[self::DNT_NAME] = $dn_; // Do Not Track liegt immer oben auf dem Balken
+            foreach ($parts as $sn => $v) $tip .= "\n" . $sn . ': ' . $v . ($sn === self::DNT_NAME && $tot[$d] > 0 ? ' (' . round(100 * $v / $tot[$d], 1) . ' % der Aufrufe)' : '');
             foreach ($parts as $sn => $v) {
                 $h = 125 * $v / $max; $y -= $h;
                 echo '<rect x="' . round($x + $bw * 0.12, 1) . '" y="' . round($y, 1) . '" width="' . round($bw * 0.76, 1) . '" height="' . round(max($h, 1), 1) . '" fill="' . $col[$sn] . '"><title>' . esc_html($tip) . '</title></rect>';
@@ -3233,7 +3339,7 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
             $i++;
         }
         echo '<text x="0" y="186" font-size="12" fill="#646970">' . esc_html(array_key_first($series)) . '</text><text x="1000" y="186" font-size="12" text-anchor="end" fill="#646970">' . esc_html(array_key_last($series)) . '  (Spitze: ' . $max . ')</text></svg><p class="ms-note">';
-        foreach ($col as $sn => $c_) echo '<span style="color:' . $c_ . '">▮</span> ' . esc_html($sn) . ' (' . (int)$site_tot[$sn] . ') &nbsp; ';
+        foreach ($col as $sn => $c_) echo '<span style="color:' . $c_ . '">▮</span> ' . esc_html($sn === self::DNT_NAME ? 'Do Not Track, anonym nur gezählt' : $sn) . ' (' . (int)$site_tot[$sn] . ') &nbsp; ';
         echo '</p></div>';
 
         // Kennzahlen
@@ -3409,6 +3515,7 @@ document.querySelectorAll(".ms-tbl").forEach(function(tb){var b=tb.tBodies[0];if
             [$pct('any') . ' %', 'Besucher mit Klick auf Amazon oder eBay'],
         ] as $k) echo '<div class="ms-kpi"><b>' . esc_html($k[0]) . '</b><span>' . esc_html($k[1]) . '</span>' . ($k[2] ?? '') . '</div>';
         echo '</div>';
+        if ($dnt_an) echo self::dnt_card($wd, $views, $partner_clicks);
         ob_start(); echo '<div class="ms-kpis">';
         if ($meas >= 20) foreach ([
             [round(100 * $rob) . ' %', 'vermutlich Roboter (' . number_format_i18n($bots) . ' als automatisiert gemeldet, ' . number_format_i18n($quiet) . ' ganz ohne Maus, Touch oder Taste; gemessen an ' . number_format_i18n($meas) . ($pure ? ' Aufrufen, Schätzung aus Summen' : ' Besuchern seit Version 0.23') . ')'],
