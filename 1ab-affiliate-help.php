@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 1AB Affiliate Help
  * Description: Kleiner Ersatz für AAWP. Zeigt Amazon-Produktbilder, Namen und Textlinks über die Creators API. Bilder kommen vom eigenen Server. Erkennt ausgefallene Produkte und setzt den nächsten Ersatz aus einer Liste ein.
- * Version: 0.99.48
+ * Version: 0.99.50
  * Requires at least: 5.0
  * Requires PHP: 7.4
  */
@@ -54,7 +54,7 @@ final class SAB {
     const TTL      = DAY_IN_SECONDS;      // Amazon: Bilder und Links höchstens 1 Tag zwischenspeichern
     const BILD_MAX = DAY_IN_SECONDS + HOUR_IN_SECONDS; // Amazon-Regel: Bilder höchstens 1 Tag; ältere werden nie gezeigt (1 h Puffer für den Cron)
 
-    const VERSION = '0.99.48';
+    const VERSION = '0.99.50';
     const NAME = '1AB Affiliate Help';   // Anzeigename (Menü, Überschrift, Mails); Ordner, Slug und Update-Weg bleiben bei „schlanke-amazon-box“, damit die Auto-Updates weiterlaufen
     const FAV_TEXT = ['de' => 'Unsere Empfehlung', 'es' => 'Nuestra elección', 'fr' => 'Notre choix', 'it' => 'La nostra scelta', 'co.uk' => 'Our pick', 'com' => 'Our pick'];
     const PREIS_STAND = ['de' => 'Stand', 'es' => 'a fecha', 'fr' => 'au', 'it' => 'al', 'co.uk' => 'as of', 'com' => 'as of'];
@@ -983,6 +983,10 @@ final class SAB {
             // „Unbekannt“ nur bei eindeutiger Antwort von Amazon (Produkt nicht gefunden/nicht zugänglich); jede andere Fehlermeldung zählt als „nicht erreichbar“, nie als „Produkt weg“
             $codes = []; foreach ((array) ($j['errors'] ?? []) as $e_) { $codes[] = (string) ($e_['code'] ?? '') . ' ' . (string) ($e_['message'] ?? ''); }
             if ($codes && !preg_match('/ItemNotAccessible|InvalidParameterValue|ItemNotFound|NoResults|NotFound|not\s+(?:found|accessible)/i', implode(' ', $codes))) { return null; }
+            // 0.99.49: „ItemNotAccessible“ heißt nur: die Schnittstelle gibt das Produkt für diese Partner-ID nicht frei. Das Produkt kann bei Amazon trotzdem da sein
+            // (30.12.2026: Craghoppers-Hemd und Vogelfutter-Schale waren erreichbar). Darum nicht als „weg“ melden, sondern als „nicht abrufbar“.
+            $nur_nz = $codes && preg_match('/ItemNotAccessible|not\s+accessible/i', implode(' ', $codes)) && !preg_match('/InvalidParameterValue|ItemNotFound|NoResults|NotFound|not\s+found/i', implode(' ', $codes));
+            if ($nur_nz) { return ['ts' => time(), 'titel' => $alt['titel'] ?? '', 'bild' => $alt['bild'] ?? '', 'link' => $alt['link'] ?? '', 'weg' => false, 'nz' => true, 'verfuegbar' => true]; }
             // Amazon antwortet, kennt das Produkt aber nicht (mehr)
             return ['ts' => time(), 'titel' => $alt['titel'] ?? '', 'bild' => '', 'link' => '', 'weg' => true, 'verfuegbar' => false];
         }
@@ -1778,7 +1782,7 @@ final class SAB {
             'seit'   => $alt['seit'] ?? time(),
             'ersatz' => $ersatz ?: ($alt['ersatz'] ?? ''),
             'seite'  => $seite ?: ($alt['seite'] ?? ''),
-            'grund'  => !empty($p['weg']) ? 'Amazon kennt das Produkt nicht mehr' : (empty($p['verfuegbar']) ? 'nicht lieferbar' : 'kein Bild'),
+            'grund'  => !empty($p['weg']) ? 'Amazon kennt das Produkt nicht mehr' : (!empty($p['nz']) ? 'Bild über die Schnittstelle nicht abrufbar (Produkt kann bei Amazon trotzdem da sein)' : (empty($p['verfuegbar']) ? 'nicht lieferbar' : 'kein Bild')),
         ];
         update_option('sab_ausfall', $liste, false);
     }
@@ -3085,7 +3089,10 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
     /** null = nichts entschieden, '' = „keins passt“ (keine eBay-Karte), sonst die Angebotsnummer. */
     private static function ebay_wahl(string $asin, string $land): ?string {
         $t = ((array) get_option('sab_ebay_treffer', []))[$land . '|' . $asin] ?? null;
-        if ($t === null) { return null; }
+        if ($t === null) {   // 0.99.50: kein bestätigter Treffer, aber ein sicherer automatischer (gleiches Bild): direkt auf das Angebot, nicht auf eine Suche
+            $au = ((array) get_option('sab_ebay_auto', []))[$land . '|' . $asin] ?? null;
+            return (is_array($au) && !empty($au['sicher']) && !empty($au['id'])) ? (string) $au['id'] : null;
+        }
         if (!empty($t['weg'])) { return null; }   // beendet: bis du neu wählst, gilt wieder die Suche
         return (string) $t['id'];
     }
@@ -3097,6 +3104,72 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
         else { $alle[$k] = ['id' => $wahl === 'keins' ? '' : preg_replace('/[^0-9v|]/', '', $wahl), 'ts' => time()]; }
         update_option('sab_ebay_treffer', $alle, false);
         return $wahl === 'neu' ? 'Wahl zurückgesetzt.' : 'Gespeichert.';
+    }
+
+    /* ---------- 0.99.50: automatische Zuordnung Amazon-Produkt -> eBay-Angebot ---------- */
+    /** Bildabdruck (dHash, 64 Bit als 16 Hexzeichen). '' = Bild nicht lesbar. */
+    public static function bild_abdruck(string $url): string {
+        if ($url === '' || !function_exists('imagecreatefromstring')) { return ''; }
+        $r = wp_remote_get($url, ['timeout' => 10, 'redirection' => 3]);
+        if (is_wp_error($r) || (int) wp_remote_retrieve_response_code($r) !== 200) { return ''; }
+        $im = @imagecreatefromstring((string) wp_remote_retrieve_body($r));
+        if (!$im) { return ''; }
+        $k = imagecreatetruecolor(9, 8); imagecopyresampled($k, $im, 0, 0, 0, 0, 9, 8, imagesx($im), imagesy($im));
+        $bits = '';
+        for ($y = 0; $y < 8; $y++) { for ($x = 0; $x < 8; $x++) { $a = imagecolorat($k, $x, $y); $b = imagecolorat($k, $x + 1, $y); $bits .= ((($a >> 16 & 255) + ($a >> 8 & 255) + ($a & 255)) > (($b >> 16 & 255) + ($b >> 8 & 255) + ($b & 255))) ? '1' : '0'; } }
+                $h = ''; for ($i = 0; $i < 64; $i += 4) { $h .= dechex(bindec(substr($bits, $i, 4))); }
+        return $h;
+    }
+    /** Ähnlichkeit zweier Bildabdrücke 0..1 (1 = gleich). */
+    public static function abdruck_aehnlich(string $a, string $b): float {
+        if (strlen($a) !== 16 || strlen($b) !== 16) { return 0.0; }
+        $d = 0; for ($i = 0; $i < 16; $i++) { $d += substr_count(decbin(hexdec($a[$i]) ^ hexdec($b[$i])), '1'); }
+        return 1 - $d / 64;
+    }
+    /** Titelähnlichkeit 0..1 (gemeinsame Wörter). */
+    public static function titel_aehnlich(string $a, string $b): float {
+        $w = function (string $t): array { return array_values(array_unique(array_filter(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($t)), function ($x) { return mb_strlen($x) >= 3; }))); };
+        $x = $w($a); $y = $w($b); if (!$x || !$y) { return 0.0; }
+        return count(array_intersect($x, $y)) / count(array_unique(array_merge($x, $y)));
+    }
+    /** Gesamtwertung 0..1: Bild 55 %, Titel 30 %, Preis 15 %. Preis nur, wenn beide bekannt sind (sonst zählt er neutral 0,5). */
+    public static function ebay_wertung(float $bild, float $titel, ?float $preis_a, ?float $preis_e): float {
+        $pr = ($preis_a && $preis_e) ? max(0.0, 1 - abs($preis_a - $preis_e) / max($preis_a, $preis_e)) : 0.5;
+        return 0.55 * $bild + 0.30 * $titel + 0.15 * $pr;
+    }
+    /** Sucht zu einem Produkt die besten eBay-Kandidaten und merkt den besten. „sicher“ nur bei fast gleichem Bild (>= 92 %) und Gesamtwertung >= 0,80. */
+    public static function ebay_zuordnen(string $asin, string $land): string {
+        $p = self::produkt($asin, $land, false, true);
+        $q = self::ebay_suchwort($asin, $land, $p);
+        if ($q === '') { return 'kein Suchwort'; }
+        $liste = self::ebay_liste($q, $land, 10);
+        if ($liste === null) { return 'eBay nicht erreichbar'; }
+        $ah = self::bild_abdruck((string) ($p['bild'] ?? ''));
+        $titel = (string) (self::produkte()[$asin] ?? ($p['titel'] ?? ''));
+        $pa = isset($p['preis']) ? (float) preg_replace('/[^0-9.]/', '', str_replace(',', '.', (string) $p['preis'])) : null;
+        $best = null;
+        foreach ($liste as $e) {
+            $bs = $ah !== '' ? self::abdruck_aehnlich($ah, self::bild_abdruck((string) $e['bild'])) : 0.0;
+            $w = self::ebay_wertung($bs, self::titel_aehnlich($titel, (string) $e['titel']), $pa, (float) $e['preis']);
+            if ($best === null || $w > $best['wert']) { $best = ['id' => (string) $e['id'], 'titel' => (string) $e['titel'], 'bild' => (string) $e['bild'], 'preis' => (float) $e['preis'], 'bildgleich' => round($bs, 3), 'wert' => round($w, 3)]; }
+        }
+        $alle = (array) get_option('sab_ebay_auto', []);
+        if ($best === null) { $alle[$land . '|' . $asin] = ['ts' => time(), 'sicher' => false, 'id' => '']; $m = 'kein Treffer'; }
+        else { $best['sicher'] = $ah !== '' && $best['bildgleich'] >= 0.92 && $best['wert'] >= 0.80; $best['ts'] = time(); $alle[$land . '|' . $asin] = $best; $m = $best['sicher'] ? 'sicherer Treffer' : 'Vorschlag (bitte ansehen)'; }
+        update_option('sab_ebay_auto', $alle, false);
+        return $m;
+    }
+    /** Ein Durchgang für die Verwaltungsseite: die nächsten $n Produkte ohne Zuordnung. */
+    public static function ebay_zuordnen_lauf(string $land, int $n = 8): string {
+        $auto = (array) get_option('sab_ebay_auto', []); $fest = (array) get_option('sab_ebay_treffer', []); $z = ['sicher' => 0, 'vorschlag' => 0, 'sonst' => 0]; $getan = 0;
+        foreach (array_map('strval', self::alle_asins()) as $asin) {
+            if ($getan >= $n) { break; }
+            $k = $land . '|' . $asin;
+            if (isset($auto[$k]) || isset($fest[$k])) { continue; }
+            $m = self::ebay_zuordnen($asin, $land); $getan++;
+            if ($m === 'sicherer Treffer') { $z['sicher']++; } elseif (strpos($m, 'Vorschlag') === 0) { $z['vorschlag']++; } else { $z['sonst']++; }
+        }
+        return $getan === 0 ? 'Alle Produkte sind schon zugeordnet.' : $getan . ' Produkte bearbeitet: ' . $z['sicher'] . ' sichere Treffer, ' . $z['vorschlag'] . ' Vorschläge, ' . $z['sonst'] . ' ohne Treffer. Bitte noch einmal klicken, bis alle durch sind.';
     }
 
     /** Wöchentlich: Gibt es die bestätigten Angebote noch? */
@@ -3119,7 +3192,9 @@ if ($alter > self::TTL && !$laden && !defined('SAB_SYNC') && self::$sofort_bilde
             check_admin_referer('sab_ebay_treffer');
             $meldung = self::ebay_treffer_speichern(sanitize_text_field(wp_unslash($_POST['sab_ebay_asin'])), self::land(''), sanitize_text_field(wp_unslash($_POST['sab_ebay_wahl'])));
         }
+        if (isset($_POST['sab_ebay_auto_lauf'])) { check_admin_referer('sab_ebay_treffer'); $meldung = self::ebay_zuordnen_lauf(self::land('')); }
         echo '<div class="wrap"><h1>eBay-Treffer</h1>';
+        if (self::ebay_karte_an()) { echo '<form method="post" style="margin:1em 0">'; wp_nonce_field('sab_ebay_treffer'); echo '<button class="button button-primary" name="sab_ebay_auto_lauf" value="1">Passende eBay-Angebote automatisch suchen (8 Produkte je Klick)</button> <span class="description">Vergleicht Bild, Titel und Preis. Nur bei fast gleichem Bild („sicher“) verlinkt die Karte direkt auf das Angebot, sonst bleibt es bei der Suche.</span></form>'; }
         if ($meldung !== '') { echo '<div class="notice notice-success"><p>' . esc_html($meldung) . '</p></div>'; }
         if (!self::ebay_karte_an()) { echo '<p>Erst unter Einstellungen die eBay-Schlüssel und die Kampagnen-ID eintragen und „eBay-Karte“ anhaken.</p></div>'; return; }
         echo self::ebay_treffer_html(max(1, (int) ($_GET['blatt'] ?? 1))) . '</div>';
@@ -12327,6 +12402,7 @@ JS;
                 $p = self::abrufen($a, $land, []);
                 if ($p === null) { $s['ok'] = $alt['ok'] ?? null; $s['grund'] = ($alt['grund'] ?? '') !== '' ? (string) $alt['grund'] : 'Amazon nicht erreichbar'; }
                 elseif (!empty($p['weg'])) { $s['ok'] = false; $s['weg'] = 1; $s['grund'] = 'Amazon kennt die ASIN in diesem Land nicht'; }
+                elseif (!empty($p['nz'])) { $s['ok'] = null; $s['grund'] = 'Schnittstelle gibt das Produkt nicht frei (kann bei Amazon trotzdem da sein, bitte von Hand ansehen)'; }
                 elseif (empty($p['verfuegbar'])) { $s['ok'] = false; $s['grund'] = 'nicht kaufbar'; }
                 elseif (empty($p['bild']) || empty($p['link'])) { $s['ok'] = false; $s['grund'] = 'kein Bild'; }
                 else { $s['ok'] = true; }

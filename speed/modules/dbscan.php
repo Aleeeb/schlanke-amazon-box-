@@ -15,7 +15,7 @@ function abdb_core_tables() {
 	return array( 'commentmeta', 'comments', 'links', 'options', 'postmeta', 'posts', 'term_relationships', 'term_taxonomy', 'termmeta', 'terms', 'usermeta', 'users' );
 }
 /* Anfangswörter der eigenen (1AB) Optionen: nie löschbar */
-function abdb_own_families() { return array( 'mini', 'ms', 'abspeed', 'abbk', 'abmon', 'abdb', 'ab1', 'sab', 'mindoflove' ); }
+function abdb_own_families() { return array( 'mini', 'ms', 'abspeed', 'abbk', 'abmon', 'abdb', 'ab1', 'sab', 'mindoflove', 'ab', 'abspam', 'abwarm', 'abcost', 'abseo', 'abanb' ); }
 /* Von mehreren Plugins gemeinsam genutzte Bausteine (Action Scheduler, Freemius u. a.): nie löschbar */
 function abdb_shared_keys() { return array( 'actionscheduler', 'fs', 'freemius', 'redux', 'kirki', 'carbon' ); }
 function abdb_is_shared( $name ) {
@@ -63,7 +63,7 @@ function abdb_match_plugin( $name, $slugs ) {
 }
 function abdb_is_own( $name ) {
 	$n = abdb_norm( ltrim( (string) $name, '_' ) );
-	foreach ( array( 'ministatistik', 'ab1', 'abspeed', 'abbk', 'abmon', 'abdb', 'sab', 'mindoflove' ) as $k ) { if ( strpos( $n, $k ) === 0 ) { return true; } }
+	foreach ( array( 'ministatistik', 'ab1', 'abspeed', 'abbk', 'abmon', 'abdb', 'sab', 'mindoflove', 'abspam', 'abanb', 'abwarm', 'abcost', 'abseo' ) as $k ) { if ( strpos( $n, $k ) === 0 ) { return true; } }
 	return (bool) preg_match( '/^ms_/', (string) $name );
 }
 

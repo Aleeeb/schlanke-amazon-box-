@@ -417,7 +417,7 @@ function abwarm_render() {
 	echo '<h2>Cache aufwärmen</h2>';
 	echo '<p>Nach dem Leeren des Caches (z. B. bei Cloudflare) sind die ersten Aufrufe langsam. Der Knopf ruft die Startseite, die Kategorie- und Schlagwortseiten und alle veröffentlichten Seiten und Beiträge nacheinander ab, damit sie wieder schnell ausgeliefert werden. Das geht sanft (zwei Seiten, dann eine kurze Pause). Dieses Fenster bitte offen lassen, bis „Fertig“ erscheint.</p>';
 	echo '<p>Zuletzt komplett aufgewärmt: <strong>' . ( $last ? esc_html( wp_date( 'd.m.Y H:i', $last ) ) : 'noch nie' ) . '</strong></p>';
-	echo '<p><button type="button" class="button button-primary" id="abw-go">Cache jetzt aufwärmen</button> <button type="button" class="button" id="abw-stop" style="display:none">Anhalten</button></p>';
+	echo '<p><button type="button" class="button button-primary" id="abw-go">Cache jetzt aufwärmen</button> <button type="button" class="button button-primary" id="abw-purgego" title="Leert erst den Seitenspeicher (Varnish) und ruft danach alle Seiten wieder ab">Cache leeren und alle Seiten aufwärmen</button> <button type="button" class="button" id="abw-stop" style="display:none">Anhalten</button></p>';
 	echo '<div style="max-width:600px;background:#e5e5e5;border-radius:4px;height:18px;overflow:hidden"><div id="abw-bar" style="height:18px;width:0;background:#2271b1"></div></div>';
 	echo '<p id="abw-msg" style="min-height:1.5em"></p><div id="abw-err" style="color:#b32d2e"></div>';
 	$cfg = wp_json_encode( array( 'ajax' => admin_url( 'admin-ajax.php' ), 'n' => wp_create_nonce( 'abwarm' ) ) );
@@ -429,6 +429,10 @@ bar.style.width=Math.round(d.next*100/Math.max(1,d.total))+"%";msg.textContent=d
 d.fails.forEach(function(x){bad++;var p=document.createElement("div");p.textContent="Nicht erreichbar: "+x;err.appendChild(p);});
 if(d.done){msg.textContent="Fertig: "+d.total+" Seiten abgerufen"+(bad?", "+bad+" mit Fehler":"")+".";go.disabled=false;st.style.display="none";return;}
 setTimeout(function(){step(d.next);},400);}).catch(function(e){msg.textContent="Abgebrochen: "+e.message+" (bei "+o+").";go.disabled=false;st.style.display="none";});}
+var pg=document.getElementById("abw-purgego");
+pg.onclick=function(){var a=document.querySelector("#wpadminbar a[href*=vhp_flush_do]");if(!a){if(!confirm("Hier gibt es keinen Varnish-Knopf (z. B. Cloudflare). Nur aufwärmen?")){return;}go.onclick();return;}
+pg.disabled=true;go.disabled=true;msg.textContent="Cache wird geleert …";
+fetch(a.href,{credentials:"same-origin"}).then(function(r){if(!r.ok){throw new Error("Status "+r.status);}msg.textContent="Cache geleert, Aufwärmen startet …";pg.disabled=false;go.disabled=false;setTimeout(function(){go.onclick();},1500);}).catch(function(e){pg.disabled=false;go.disabled=false;msg.textContent="Leeren fehlgeschlagen: "+e.message+" (nichts aufgewärmt).";});};
 go.onclick=function(){stop=false;bad=0;err.innerHTML="";go.disabled=true;st.style.display="";msg.textContent="Starte …";step(0);};
 st.onclick=function(){stop=true;};})();</script>';
 	abwarm_auto_box();
