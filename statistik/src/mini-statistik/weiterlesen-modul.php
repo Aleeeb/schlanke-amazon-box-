@@ -246,6 +246,7 @@ class AB1_Weiterlesen {
         add_action('wp_footer', array(__CLASS__, 'popup_ausgeben'), 50);
         add_action('wp_footer', array(__CLASS__, 'modus_zaehler'), 60);
         add_action('wp_footer', array(__CLASS__, 'knopf3_zaehler'), 60);
+        add_action('wp_footer', array(__CLASS__, 'teilen_zaehler'), 60);
     }
 
     public static function aktivieren() {
@@ -743,6 +744,60 @@ JS;
             . 'document.addEventListener("th-drei",function(e){var d={b:"k3",v:e.detail.v,e:e.detail.e};if(ok)s(d);else q.push(d)})})();</script>' . "\n";
     }
 
+    /** 0.67.23: Zählt Klicks in der Danke-Karte (Kommentar-Knopf, WhatsApp, Facebook, Pinterest, E-Mail), die Wahl im Teilen-Fenster des Kopf-Knopfes (Link kopieren, WhatsApp, E-Mail) und den Weg des Kommentar-Knopfes (geklickt, angefangen zu schreiben, abgeschickt). Nur Zahlen je Tag, ohne Cookie, ohne Kennung, nichts im Browser gespeichert (der Merker „Kommentar-Knopf geklickt“ lebt nur im Arbeitsspeicher der geöffneten Seite). Nur auf Einzelseiten; ein Klick-Hörer, kein Layout-Einfluss. */
+    public static function teilen_zaehler() {
+        if (is_admin() || is_feed() || !is_singular() || current_user_can('edit_posts')) return;
+        $u = esc_url_raw(rest_url(self::REST . '/ereignis'));
+        $k = '.dk-danke,.sh-danke,.rh-dank,.ab-dank';
+        echo '<script id="ab1-dk">(function(){var u=' . wp_json_encode($u) . ',C=' . wp_json_encode($k) . ',ok=0,q=[],ck=0,sg=0,ev=["pointermove","pointerdown","touchstart","keydown","wheel"];try{if(navigator.webdriver||localStorage.getItem("ms_off"))return}catch(x){}'
+            . 'function s(d){try{var b=new Blob([JSON.stringify(d)],{type:"text/plain"});if(navigator.sendBeacon)navigator.sendBeacon(u,b)}catch(x){}}'
+            . 'function g(e){if(ok||!e.isTrusted)return;ok=1;ev.forEach(function(n){removeEventListener(n,g,true)});q.forEach(s);q=[]}'
+            . 'ev.forEach(function(n){addEventListener(n,g,{capture:true,passive:true})});'
+            . 'document.addEventListener("click",function(e){if(!e.isTrusted)return;var t=e.target;if(!t||!t.closest)return;var a=t.closest("a");'
+            . 'if(a&&a.closest(C)){var h=a.getAttribute("href")||"",v="";if(h==="#respond")v="a";else if(/wa\\.me|whatsapp\\.com/.test(h))v="b";else if(/facebook\\.com\\/sharer/.test(h))v="c";else if(/pinterest\\./.test(h))v="d";else if(h.indexOf("mailto:")===0)v="e";'
+            . 'if(v==="a"){if(!ck){ck=1;s({b:"dk",v:"a",e:"c"})}}else if(v)s({b:"dk",v:v,e:"c"});return}'
+            . 'var w=t.closest(".th-drei-wahl");if(w&&w.closest(".th-drei-fenster")&&w.parentNode.querySelector(\'a[href*="wa.me"]\')){var r=w.getAttribute("href")||"";s({b:"ts",v:r.indexOf("wa.me")>0?"b":r.indexOf("mailto:")===0?"c":"a",e:"c"})}},false);'
+            . 'document.addEventListener("input",function(e){if(ck&&!sg&&e.isTrusted&&e.target&&e.target.id==="comment"){sg=1;s({b:"dk",v:"a",e:"g"})}},true);'
+            . 'document.addEventListener("submit",function(e){var f=e.target;if(ck&&f&&f.getAttribute&&(f.id==="commentform"||/wp-comments-post/.test(f.getAttribute("action")||""))){ck=0;s({b:"dk",v:"a",e:"s"})}},true);'
+            . 'var c=document.querySelector(C);if(c&&window.IntersectionObserver){var o=new IntersectionObserver(function(l){if(l.some(function(x){return x.isIntersecting})){o.disconnect();var d={b:"dk",v:"z",e:"i"};if(ok)s(d);else q.push(d)}},{threshold:.25});o.observe(c)}})();</script>' . "\n";
+    }
+
+    private static function teilen_tabelle() {
+        global $wpdb;
+        $t = $wpdb->prefix . 'ab1_wl_zaehler';
+        $rows = $wpdb->get_results("SELECT bereich,variante,ereignis,SUM(n) n FROM $t WHERE bereich IN ('dk','ts','k3') AND tag >= '2027-01-01' AND tag >= (CURDATE() - INTERVAL " . self::tage() . " DAY) GROUP BY bereich,variante,ereignis", ARRAY_A);
+        $n = array();
+        foreach ($rows as $r) $n[$r['bereich']][$r['variante']][$r['ereignis']] = (int) $r['n'];
+        $dk = $n['dk'] ?? array(); $ts = $n['ts'] ?? array(); $b = $n['k3']['b'] ?? array();
+        $h = '<div class="ab1-karte"><h3>Danke-Karte: Teilen, E-Mail und Kommentar</h3><p class="d">Wie oft die Knöpfe am Ende der Artikel angeklickt werden. „Karte gesehen“ zählt, wenn mindestens ein Viertel der Karte im Sichtbereich war und sich der Besucher bewegt hat. Gezählt werden nur Zahlen je Tag, ohne Cookie und ohne Wiedererkennung; angemeldete Redakteure und Roboter zählen nicht.</p>';
+        $g = (int) ($dk['z']['i'] ?? 0);
+        if (!$dk) return $h . '<p class="d">Noch keine Klicks (Zählung seit 0.67.23).</p></div>' . self::teilen_menue($ts, $b);
+        $h .= '<table class="ab1-t"><thead><tr><th>Knopf</th><th>Klicks</th><th>Anteil an „Karte gesehen“</th></tr></thead><tbody>';
+        $h .= '<tr><td><b>Karte gesehen</b></td><td>' . $g . '</td><td>–</td></tr>';
+        foreach (array('b' => 'WhatsApp', 'c' => 'Facebook', 'd' => 'Pinterest', 'e' => 'E-Mail', 'a' => 'Kommentar schreiben') as $k => $l) {
+            $c = (int) ($dk[$k]['c'] ?? 0);
+            $h .= '<tr><td>' . esc_html($l) . '</td><td>' . $c . '</td><td>' . ($g ? number_format_i18n(100 * $c / $g, 2) . ' %' : '–') . '</td></tr>';
+        }
+        $h .= '</tbody></table>';
+        $c = (int) ($dk['a']['c'] ?? 0); $a = (int) ($dk['a']['g'] ?? 0); $s = (int) ($dk['a']['s'] ?? 0);
+        $h .= '<h4>Weg des Kommentar-Knopfes</h4><table class="ab1-t"><thead><tr><th>Schritt</th><th>Anzahl</th><th>Anteil der Klicks</th></tr></thead><tbody>'
+            . '<tr><td>Knopf geklickt</td><td>' . $c . '</td><td>–</td></tr>'
+            . '<tr><td>Danach angefangen zu schreiben</td><td>' . $a . '</td><td>' . ($c ? number_format_i18n(100 * $a / $c, 1) . ' %' : '–') . '</td></tr>'
+            . '<tr><td>Danach abgeschickt</td><td>' . $s . '</td><td>' . ($c ? number_format_i18n(100 * $s / $c, 1) . ' %' : '–') . '</td></tr>'
+            . '<tr><td><b>Geklickt, aber nichts abgeschickt</b></td><td>' . max(0, $c - $s) . '</td><td>' . ($c ? number_format_i18n(100 * max(0, $c - $s) / $c, 1) . ' %' : '–') . '</td></tr>'
+            . '<tr><td>Angefangen, aber nicht abgeschickt</td><td>' . max(0, $a - $s) . '</td><td>' . ($c ? number_format_i18n(100 * max(0, $a - $s) / $c, 1) . ' %' : '–') . '</td></tr>'
+            . '</tbody></table><p class="d">Abgeschickt zählt nur, wenn der Kommentar auf derselben Seite nach dem Klick auf den Knopf abgeschickt wurde. Ob ein Kommentar später freigegeben wird, steht unter Kommentare.</p></div>';
+        return $h . self::teilen_menue($ts, $b);
+    }
+
+    private static function teilen_menue($ts, $b) {
+        $h = '<div class="ab1-karte"><h3>Teilen-Knopf im Kopf (Menü)</h3><p class="d">Der Knopf ist nur an jedem dritten Tag zu sehen (ABC-Test, siehe unten). Hier steht, was im aufgeklappten Fenster gewählt wurde. Am Handy öffnet der Knopf direkt das Teilen-Menü des Geräts; welche App dort gewählt wird, ist nicht zu erfahren (das zeigt nur die Zeile „Genutzt“ in der Tabelle des ABC-Tests).</p>';
+        if (!$ts) return $h . '<p class="d">Noch keine Klicks im Fenster (Zählung seit 0.67.23).</p></div>';
+        $h .= '<table class="ab1-t"><thead><tr><th>Gewählt</th><th>Klicks</th></tr></thead><tbody>';
+        foreach (array('a' => 'Link kopieren', 'b' => 'WhatsApp', 'c' => 'E-Mail') as $k => $l) $h .= '<tr><td>' . esc_html($l) . '</td><td>' . (int) ($ts[$k]['c'] ?? 0) . '</td></tr>';
+        return $h . '</tbody></table></div>';
+    }
+
     private static function knopf3_tabelle() {
         global $wpdb;
         $t = $wpdb->prefix . 'ab1_wl_zaehler';
@@ -793,6 +848,11 @@ JS;
                 $g = (string) ($x['g'] ?? ''); if (!in_array($g, array('z', 'b', 'n', 'g'), true) || !$q) continue;
                 if (!isset($ok[$q])) $ok[$q] = get_post_status($q) === 'publish'; if (empty($ok[$q])) continue;
                 $popz[] = $wpdb->prepare('(%s,%s,%s,%s,%s,%d,%d,1)', gmdate('Y-m-d'), $dv, '', 'v', $g, 0, $q); continue;
+            }
+            if ($b === 'dk' || $b === 'ts') { // 0.67.23: Danke-Karte (dk: a Kommentar-Knopf c/g/s, b WhatsApp, c Facebook, d Pinterest, e E-Mail je c, z Karte gesehen i) und Teilen-Fenster im Kopf (ts: a Link kopieren, b WhatsApp, c E-Mail je c)
+                $erl = $b === 'ts' ? array('a' => 'c', 'b' => 'c', 'c' => 'c') : array('a' => 'cgs', 'b' => 'c', 'c' => 'c', 'd' => 'c', 'e' => 'c', 'z' => 'i');
+                if (!isset($erl[$v]) || strlen($e) !== 1 || strpos($erl[$v], $e) === false || (class_exists('Mini_Statistik') && Mini_Statistik::is_bot((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')))) continue;
+                $zeilen[] = $wpdb->prepare('(%s,%s,%s,%s,%d,%d,%d,1)', gmdate('Y-m-d'), $b, $v, $e, 0, 0, 0); continue;
             }
             if (!in_array($b, array('wl', 'wk', 'wo', 'wt', 'wf', 'wp', 'tz', 'pu', 'tm', 'k3'), true) || !preg_match('/^[a-jz]$/', $v) || !in_array($e, array('i', 'c', 's'), true)) continue;
             if ($b === 'tm') { if ($e !== 'c' || !in_array($v, array('a', 'b', 'c'), true)) continue; $zeilen[] = $wpdb->prepare('(%s,%s,%s,%s,%d,%d,%d,1)', gmdate('Y-m-d'), 'tm', $v, 'c', 0, 0, 0); continue; }
@@ -1181,6 +1241,7 @@ JS;
             . self::ergebnis_tabelle('wp', 'Position: Teaser oben gegen nur Ende', 'Klicks auf alle Empfehlungen des Artikels.')
             . self::ergebnis_tabelle('tz', 'Teaser weiter oben', 'Nur der Teaser selbst.')
             . (class_exists('Mini_Statistik_Tests') ? Mini_Statistik_Tests::karte() : '')
+            . self::teilen_tabelle()
             . self::knopf3_tabelle()
             . self::modus_tabelle();
         $z = $GLOBALS['wpdb']->prefix . 'ab1_wl_zaehler';
